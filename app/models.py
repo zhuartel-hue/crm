@@ -1032,6 +1032,11 @@ class PurchaseInvoice(Base):
     source_ref: Mapped[str] = mapped_column(String(120), default="", index=True)  # np. "firmao:123"
     verified_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     verified_by: Mapped[str] = mapped_column(String(60), default="")
+    # Biala lista VAT: czy konto do przelewu jest w wykazie sprzedawcy (ok/brak/nievat/blad, "" = nie sprawdzano).
+    # wl_request_id to identyfikator zapytania MF: dowod sprawdzenia dla urzedu skarbowego.
+    wl_status: Mapped[str] = mapped_column(String(10), default="", server_default="")
+    wl_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    wl_request_id: Mapped[str] = mapped_column(String(40), default="", server_default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
     company: Mapped[Company] = relationship()
@@ -1699,3 +1704,21 @@ class Shipment(Base):
     @property
     def state_label(self) -> str:
         return SHIPMENT_STATES.get(self.state, self.state)
+
+
+class NipRegistry(Base):
+    """Publiczne dane o NIP z GUS (REGON) i bialej listy VAT (MF), wspolne dla wszystkich organizacji.
+
+    To nie sa dane klienta, tylko kopia rejestrow panstwowych (jak slownik), dlatego bez organisation_id.
+    Sluzy jako pamiec podreczna: MF pozwala na 100 wyszukiwan dziennie z jednego adresu IP.
+    """
+
+    __tablename__ = "nip_registry"
+
+    nip: Mapped[str] = mapped_column(String(10), primary_key=True)
+    wl_json: Mapped[str] = mapped_column(Text, default="", server_default="")
+    wl_status: Mapped[str] = mapped_column(String(20), default="", server_default="")  # Czynny/Zwolniony/brak
+    wl_request_id: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    wl_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    gus_json: Mapped[str] = mapped_column(Text, default="", server_default="")
+    gus_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)

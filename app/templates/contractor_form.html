@@ -6,6 +6,16 @@
   <span class="spacer"></span><a class="btn small primary" href="/faktury/nowa?kontrahent={{ c.id }}">+ Faktura</a><a class="btn small" href="/wz/nowa?kontrahent={{ c.id }}">+ WZ</a>
   <a class="btn small" href="/oferty/nowa?kontrahent={{ c.id }}">+ Oferta</a><a class="btn small" href="/kontrahenci/{{ c.id }}?napisz=1#napisz">E-mail</a><a class="btn small" href="#sms">SMS</a></div>
 <div class="muted" style="margin-bottom:6px">{% if c.nip %}NIP {{ c.nip }} · {% endif %}{% if c.regon %}REGON {{ c.regon }} · {% endif %}{% if c.krs %}KRS {{ c.krs }} · {% endif %}{{ c.address_lines|join(', ') }}{% if c.phone %} · <a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% endif %}{% if c.email %} · <a href="/poczta/nowa?kontrahent={{ c.id }}">{{ c.email }}</a>{% endif %}{% if c.website %} · <a href="{{ c.website if '://' in c.website else 'https://' ~ c.website }}" target="_blank" rel="noopener">{{ c.website }}</a>{% endif %}{% if c.corr_address %}<br>Adres do korespondencji: {{ c.corr_address }}{% endif %}{% if c.bank_account %}<br>Konto: {{ c.bank_account }}{% endif %}</div>
+{% if c.is_company and c.nip %}<form method="post" action="/kontrahenci/{{ c.id }}/biala-lista" id="dane-rejestry" class="row wl-line">
+  {% if reg.checked %}
+  <span class="badge {{ 'ok' if reg.active else 'warn' }}" title="Wykaz podatników VAT Ministerstwa Finansów">VAT: {{ reg.status if reg.status != 'brak' else 'brak w wykazie' }}</span>
+  {% if c.bank_account %}{% if reg.has_account(c.bank_account) %}<span class="badge ok" title="Konto z karty jest w wykazie">konto na białej liście</span>{% else %}<span class="badge warn" title="Konta z karty nie ma w wykazie MF">konta z karty nie ma na białej liście</span>{% endif %}{% endif %}
+  {% if reg.accounts %}<details class="wl-acc"><summary>rachunki z wykazu ({{ reg.accounts|length }})</summary>{% for a in reg.accounts %}<div>{{ fmt_account(a) }}</div>{% endfor %}</details>{% endif %}
+  {% if reg.gus.get('ended') %}<span class="badge warn">GUS: działalność zakończona {{ reg.gus.ended }}</span>{% endif %}
+  <span class="muted">sprawdzono {{ reg.checked_at.strftime('%d.%m.%Y %H:%M') }}</span>
+  {% else %}<span class="muted">Biała lista VAT: jeszcze nie sprawdzono.</span>{% endif %}
+  <button class="btn small">Sprawdź teraz</button>
+</form>{% endif %}
 <div class="grid stats" style="margin-bottom:6px">
   <div class="card stat"><div class="l">Do zapłaty</div><div class="v"><a href="/naleznosci?q={{ (c.nip or c.name)|urlencode }}">{{ owed.total|money }} zł</a></div><div class="muted">{{ owed.count }} faktur</div></div>
   <div class="card stat"><div class="l">Po terminie</div><div class="v"{% if owed.overdue_total > 0 %} style="color:var(--danger)"{% endif %}>{{ owed.overdue_total|money }} zł</div><div class="muted">{{ owed.overdue_count }} faktur</div></div>
@@ -23,7 +33,7 @@
 <div class="grid">
   <div style="grid-column:1/-1"><label>Nazwa / imię i nazwisko</label><input name="name" id="c_name" value="{{ c.name or '' }}" required></div>
   <div><label>NIP</label><div class="row" style="flex-wrap:nowrap"><input name="nip" id="c_nip" value="{{ c.nip or '' }}" inputmode="numeric">
-    <button type="button" class="btn small" data-nip-lookup='{"nip":"c_nip","name":"c_name","street":"c_street","postal":"c_postal","city":"c_city","company":"c_company","info":"c_nip_info"}'>Pobierz dane po NIP</button></div>
+    <button type="button" class="btn small" data-nip-lookup='{"nip":"c_nip","name":"c_name","street":"c_street","postal":"c_postal","city":"c_city","company":"c_company","regon":"c_regon","krs":"c_krs","info":"c_nip_info","auto":true}'>Pobierz z GUS</button></div>
     <div class="muted" id="c_nip_info"></div></div>
   <div><label>PESEL (opcjonalnie)</label><input name="pesel" value="{{ c.pesel or '' }}" inputmode="numeric"></div>
   <div style="grid-column:1/-1"><label>Ulica i numer</label><input name="street" id="c_street" value="{{ c.street or '' }}"></div>
@@ -35,8 +45,8 @@
   <div style="grid-column:1/-1"><label>Strona www</label><input name="website" value="{{ c.website or '' }}" inputmode="url"></div>
   <div><label>Typ</label><select name="customer_type"><option value="">—</option>{% for k, v in (CUSTOMER_TYPES or {}).items() %}<option value="{{ k }}" {{ 'selected' if c.customer_type == k }}>{{ v }}</option>{% endfor %}</select></div>
   <div><label>Następny kontakt</label><input type="date" name="next_contact" value="{{ c.next_contact.isoformat() if c.next_contact }}"></div>
-  <div><label>REGON</label><input name="regon" value="{{ c.regon or '' }}" inputmode="numeric"></div>
-  <div><label>KRS</label><input name="krs" value="{{ c.krs or '' }}" inputmode="numeric"></div>
+  <div><label>REGON</label><input name="regon" id="c_regon" value="{{ c.regon or '' }}" inputmode="numeric"></div>
+  <div><label>KRS</label><input name="krs" id="c_krs" value="{{ c.krs or '' }}" inputmode="numeric"></div>
   <div style="grid-column:1/-1"><label>Numer konta</label><input name="bank_account" value="{{ c.bank_account or '' }}"></div>
   <div style="grid-column:1/-1"><label>Adres do korespondencji (gdy inny)</label><input name="corr_address" value="{{ c.corr_address or '' }}"></div>
   <div style="grid-column:1/-1"><label><input type="checkbox" name="ksef_auto" value="1" {{ 'checked' if c.ksef_auto }}> wysyłaj faktury do KSeF automatycznie zaraz po wystawieniu (także cykliczne)</label>
@@ -208,4 +218,4 @@
 {% else %}<p class="muted">Brak wpisów.</p>{% endif %}
 </div>{% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/nip.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/nip.js?v=2"></script>{% endblock %}

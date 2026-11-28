@@ -9,7 +9,7 @@ Faktura VAT, proforma i zaliczkowa. Korektę i fakturę końcową robisz z istni
    ![Nowa faktura](../zrzuty/faktura-nowa.png)
 2. Sprawdź daty, **Płatność** i **Termin płatności**.
 3. **Nabywca**: zacznij pisać nazwę w **Kontrahent z bazy (szukaj)** albo wpisz **NIP** i kliknij **Pobierz po NIP**:
-   nazwa i adres uzupełnią się z białej listy VAT. Dla osoby prywatnej zostaw NIP pusty.
+   nazwa i adres uzupełnią się z GUS i białej listy VAT (zob. [Dane firmy po NIP](gus-biala-lista.md)). Dla osoby prywatnej zostaw NIP pusty.
    Zaznaczone **zapisz jako nowego kontrahenta** doda nabywcę do bazy.
 4. **Pozycje**: wpisz nazwę (podpowiadają się produkty), ilość, jednostkę, cenę i VAT. Kolejna pozycja:
    **+ Pozycja**. **ceny brutto** przełącza wpisywanie cen netto/brutto.

@@ -24,6 +24,7 @@
   {% endif %}
 </form>
 
+{% if wl_warning and not pi.status == 'rejected' %}<div class="error" style="margin-bottom:6px">⚠ {{ wl_warning }}</div>{% endif %}
 <div class="split">
 <div class="docview">
   {% set has_ksef = pi.xml %}
@@ -67,6 +68,13 @@
   {% if pi.due_date %}<br>Termin płatności <b>{{ pi.due_date|date }}</b>{% endif %}
   {% if data.get('payment_form') %}<br>Forma płatności {{ data.payment_form }}{% endif %}
   {% if pi.bank_account %}<br>Konto <b>{{ pi.bank_account }}</b>{% endif %}
+  {% if pi.seller_nip %}<form method="post" action="/koszty/{{ pi.id }}/biala-lista" class="row wl-line" style="margin:4px 0 0">
+    {% if pi.wl_status %}<span class="badge {{ 'ok' if pi.wl_status == 'ok' else 'warn' }}">{{ WL_STATUSES.get(pi.wl_status, pi.wl_status) }}</span>{% elif pi.wl_checked_at %}<span class="badge">brak polskiego konta na fakturze</span>{% endif %}
+    {% if pi.wl_checked_at %}<span class="muted" title="{{ 'Identyfikator zapytania MF (dowód sprawdzenia): ' ~ pi.wl_request_id if pi.wl_request_id }}">biała lista {{ pi.wl_checked_at.strftime('%d.%m.%Y %H:%M') }}{% if pi.wl_request_id %} · {{ pi.wl_request_id }}{% endif %}</span>{% endif %}
+    <button class="btn small" title="Sprawdź konto sprzedawcy w wykazie VAT, najlepiej w dniu przelewu">Sprawdź na białej liście</button>
+  </form>
+  {% if pi.wl_status in ('brak', 'nievat') and wl_reg.accounts %}<details class="wl-acc"><summary>rachunki sprzedawcy z wykazu ({{ wl_reg.accounts|length }})</summary>{% for a in wl_reg.accounts %}<div>{{ fmt_account(a) }}</div>{% endfor %}</details>{% endif %}
+  {% endif %}
   <br><span class="muted">{% if pi.in_ksef %}Nr KSeF {{ pi.ksef_number }}{% if pi.ksef_env and pi.ksef_env != 'prod' %} ({{ pi.ksef_env }}){% endif %}{% elif pi.is_manual %}Dodana ręcznie, spoza KSeF{% else %}Bez numeru KSeF{% endif %}</span>
 </div>
 <div class="card tbl"><table>

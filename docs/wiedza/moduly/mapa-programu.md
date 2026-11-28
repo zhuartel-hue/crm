@@ -22,5 +22,5 @@ Menu po lewej (na telefonie: **Więcej** na dolnym pasku). Co widzisz, zależy o
   **Claude** (`/dostep`: połączenie z Claude), **Dziennik zmian** (`/dziennik`), **Użytkownicy** (`/ustawienia/uzytkownicy`),
   **Konto** (`/konto`: hasło i weryfikacja dwuetapowa).
 
-Przełącznik firm jest u góry menu. Nowy kontrahent: **Kontrahenci → + Kontrahent**.
+Przełącznik firm jest u góry menu. Nowy kontrahent: **Kontrahenci → + Kontrahent**. Dane firmy pobierają się po NIP z GUS i białej listy VAT: [Dane firmy po NIP](gus-biala-lista.md).
 ![Nowy kontrahent](../zrzuty/kontrahent-nowy.png)

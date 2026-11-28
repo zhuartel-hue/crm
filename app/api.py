@@ -51,6 +51,17 @@ def contractors(company: str = "", q: str = "", limit: int = 20, p: Principal = 
     return {"contractors": run(lambda: svc.search_contractors(db, company, q, limit))}
 
 
+@router.get("/nip/{nip}")
+def nip(nip: str, p: Principal = Depends(principal), db: Session = Depends(get_db)):
+    """Dane firmy po NIP: GUS (REGON) + biala lista VAT (status i rachunki)."""
+    from . import nip_lookup
+    need(p, "read")
+    try:
+        return nip_lookup.lookup(nip, db)
+    except nip_lookup.NipLookupError as e:
+        raise HTTPException(422, str(e))
+
+
 @router.post("/contractors", status_code=201)
 async def contractor_create(request: Request, p: Principal = Depends(principal), db: Session = Depends(get_db)):
     need(p, "write")

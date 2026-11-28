@@ -18,7 +18,8 @@ nabywca), nazwa jest zwykłym tekstem.
 - Dane kontrahenta edytujesz po rozwinięciu **Dane kontrahenta (edycja)**.
 
 ## Dane jak w Firmao
-Oprócz nazwy, NIP i adresu: **typ** (klient, dostawca, partner, podwykonawca, producent, inwestor, konkurencja, inny),
+Po wpisaniu NIP-u nazwa, adres, REGON i KRS pobierają się same z GUS, a karta pokazuje status VAT i rachunki
+z białej listy ([Dane firmy po NIP i biała lista](gus-biala-lista.md)). Oprócz nazwy, NIP i adresu: **typ** (klient, dostawca, partner, podwykonawca, producent, inwestor, konkurencja, inny),
 **REGON**, **KRS**, **numer konta**, **adres do korespondencji** i **następny kontakt**. Te pola wczytują się też
 z Firmao przy ponownym imporcie. Na liście kontrahentów filtr **skontaktować się dziś** pokazuje tych, z którymi
 kontakt wypada dziś lub wcześniej, a filtr typu zawęża listę np. do dostawców.
