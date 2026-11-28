@@ -41,11 +41,12 @@ SCREENS = [
      "steps": [{"css": "a.btn", "text": "+ Faktura", "label": "przycisk + Faktura"}]},
     {"id": "faktura-formularz", "title": "Formularz faktury", "page": "/faktury/nowa",
      "steps": [{"css": "#buyer_nip", "label": "pole NIP nabywcy"},
-               {"css": "button", "text": "Pobierz po NIP", "label": "Pobierz po NIP (dane z białej listy VAT)"},
+               {"css": "button", "text": "Pobierz po NIP", "label": "Pobierz po NIP (dane z GUS i białej listy VAT; po wpisaniu NIP-u pobierają się same)"},
                {"css": "#add", "label": "+ Pozycja (kolejny towar lub usługa)"},
                {"css": "button[value=issue]", "label": "Wystaw fakturę (nadaje numer)"}]},
     {"id": "ustawienia-dane-firmy", "title": "Ustawienia: dane firmy na fakturze", "page": "/ustawienia",
      "steps": [{"css": "input[name=nip]", "label": "NIP firmy"},
+               {"css": "button", "text": "Pobierz z GUS", "label": "Pobierz z GUS: nazwa, adres i konto z rejestrów"},
                {"css": "input[name=bank_account]", "label": "numer konta na fakturze"}]},
     {"id": "ustawienia-logo", "title": "Ustawienia: logo i wygląd faktury", "page": "/ustawienia",
      "steps": [{"css": "input[name=logo]", "label": "Wybierz plik z logo (PNG lub JPG)"},
@@ -70,6 +71,15 @@ SCREENS = [
      "steps": [{"css": ".note-pin textarea", "label": "stała notatka: kliknij i pisz, zapisuje się po wyjściu z pola"},
                {"css": "#notatki ~ form textarea[name=text]", "label": "nowa notatka (Ctrl+Enter zapisuje)"},
                {"css": ".note-edit", "label": "Edytuj (albo kliknij w treść notatki), potem Zapisz"}]},
+    {"id": "kontrahent-gus", "title": "Nowy kontrahent: dane z GUS po NIP", "page": "/kontrahenci/nowy",
+     "steps": [{"css": "#c_nip", "label": "wpisz NIP: nazwa, adres, REGON i KRS uzupełnią się same"},
+               {"css": "button", "text": "Pobierz z GUS", "label": "Pobierz z GUS (nadpisuje pola danymi z rejestru)"}]},
+    {"id": "kontrahent-biala-lista", "title": "Karta kontrahenta: status VAT i rachunki z białej listy", "page": "/kontrahenci/1",
+     "steps": [{"css": "#dane-rejestry .badge", "label": "status VAT z wykazu MF i czy konto z karty jest na białej liście"},
+               {"css": "#dane-rejestry button", "text": "Sprawdź teraz", "label": "Sprawdź teraz (odświeża dane z MF i GUS)"}]},
+    {"id": "koszt-biala-lista", "title": "Koszt: ostrzeżenie, gdy konta nie ma na białej liście", "page": "/koszty/1",
+     "steps": [{"css": ".error", "label": "ostrzeżenie: konta z faktury nie ma w wykazie sprzedawcy"},
+               {"css": "button", "text": "Sprawdź na białej liście", "label": "Sprawdź na białej liście (najlepiej w dniu przelewu)"}]},
     {"id": "produkt-nowy", "title": "Produkty: nowy produkt", "page": "/produkty",
      "steps": [{"css": "a.btn", "text": "+ Produkt", "label": "przycisk + Produkt"}]},
     {"id": "oferta-nowa", "title": "Oferty: nowa oferta", "page": "/oferty",
@@ -99,7 +109,7 @@ def _demo_data() -> None:
 
     from app import features, services
     from app.db import SessionLocal
-    from app.models import Company, Contractor, ContractorNote, Organisation, Product
+    from app.models import Company, Contractor, ContractorNote, NipRegistry, Organisation, Product, PurchaseInvoice
 
     with SessionLocal() as db:
         demo = [("Demo", "DEMO SPÓŁKA Z O.O.", "1234563218"), ("Przykład JDG", "JAN PRZYKŁADOWY", "5260250274")]
@@ -114,6 +124,17 @@ def _demo_data() -> None:
         db.flush()
         hurt = db.scalar(select(Contractor).where(Contractor.name.like("Hurtownia%")))
         hurt.notes = "Płaci przelewem 14 dni. Decyzje: pan Nowak."
+        # Fikcyjny NIP z wpisem z rejestrow (bez sieci: REJESTRY_WYLACZONE), do zrzutow GUS / bialej listy.
+        hurt.nip, hurt.regon, hurt.krs = "1130000016", "000000000", "0000000000"
+        hurt.street, hurt.postal_code, hurt.bank_account = "ul. Testowa 2", "30-001", "11 1140 0000 0000 0000 0000 0001"
+        now = dt.datetime.now().replace(microsecond=0)
+        db.add(NipRegistry(nip="1130000016", wl_status="Czynny", wl_checked_at=now, wl_json=json.dumps(
+            {"status": "Czynny", "accounts": ["11114000000000000000000001", "22105000000000000000000002"]})))
+        db.add(PurchaseInvoice(company_id=first.id, ksef_number="RECZNA-demo", invoice_number="FV 15/11/2026",
+                               seller_nip="1130000016", seller_name="Hurtownia Przykład Sp. z o.o.", net=16260.16,
+                               vat=3739.84, gross=20000, issue_date=dt.date(2026, 11, 20), due_date=dt.date(2026, 12, 4),
+                               bank_account="33 1240 0000 0000 0000 0000 0003", wl_status="brak", wl_checked_at=now,
+                               wl_request_id="demo-1234-5678"))
         db.add(ContractorNote(contractor_id=hurt.id, author="admin", at=dt.datetime(2026, 11, 27, 10, 15),
                               text="Rozmowa telefoniczna: chce ofertę na serwis kwartalny."))
         db.add(Product(company_id=first.id, name="Usługa serwisowa", unit="szt.", price_net=150, vat_rate="23",
@@ -132,7 +153,7 @@ def main(only: list[str]) -> int:
     os.environ.update({
         "DATABASE_URL": f"sqlite:///{tmp / 'demo.db'}", "ADMIN_PASSWORD": "demo-haslo-zrzuty", "SECRET_KEY": "zrzuty",
         "MAIL_SYNC_MINUTES": "0", "KSEF_PURCHASE_SYNC_HOURS": "0", "RECURRING_CHECK_MINUTES": "0", "BANK_SYNC_HOURS": "0",
-        "BACKGROUND_JOBS": "off",
+        "BACKGROUND_JOBS": "off", "REJESTRY_WYLACZONE": "1",
     })
     sys.path.insert(0, str(ROOT))
     import uvicorn

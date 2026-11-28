@@ -226,3 +226,16 @@ KSeF: podpisy XAdES, certyfikaty i XML (FA(3)) mają tu dojrzałe biblioteki.
 4. Poczta: wysyłka faktur z istniejącej skrzynki (SMTP), odbiór (IMAP).
 5. Import z Firmao przez API (faktury jako archiwum tylko do odczytu).
 6. Moduły CRM: kontakty, notatki, zadania, szanse sprzedaży, oferty.
+
+## Dane firmy po NIP: GUS i biała lista VAT
+
+Funkcja podstawowa (każdy plan, bez przełącznika). Kod: `app/gus.py` (REGON, BIR 1.1, SOAP) i `app/nip_lookup.py`
+(łączenie z białą listą MF, wspólna tabela `nip_registry`, sprawdzanie kont na kosztach).
+
+- `GUS_API_KEY`: klucz użytkownika GUS (darmowy, wniosek na regon_bir@stat.gov.pl). Bez klucza produkcja bierze dane
+  tylko z białej listy; panel testowy (`TRYB_TESTOWY`) używa środowiska testowego GUS z publicznym kluczem.
+  `GUS_ENV=test` wymusza środowisko testowe.
+- Biała lista MF bez klucza; limit z jednego IP: 100 wyszukiwań i 5000 sprawdzeń konta dziennie, dlatego wyniki
+  wyszukiwań trzymamy w `nip_registry` (24 h; karta kontrahenta odświeża po 7 dniach), a konta sprawdzamy metodą
+  „check” (identyfikator zapytania zapisany przy koszcie jako dowód).
+- `REJESTRY_WYLACZONE=1`: bez automatycznych zapytań (testy, zrzuty); przyciski działają dalej.

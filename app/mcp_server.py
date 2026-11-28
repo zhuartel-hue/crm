@@ -59,6 +59,14 @@ def _t_companies(db, p, a, base):
     return {"companies": svc.list_companies(db)}
 
 
+def _t_lookup_nip(db, p, a, base):
+    from . import nip_lookup
+    try:
+        return nip_lookup.lookup(a.get("nip", ""), db)
+    except nip_lookup.NipLookupError as e:
+        raise svc.ServiceError(str(e)) from None
+
+
 def _t_search_contractors(db, p, a, base):
     return {"contractors": svc.search_contractors(db, a.get("company"), a.get("query", ""), a.get("limit", 20))}
 
@@ -143,6 +151,9 @@ TOOLS = [
          "Szuka kontrahentów podanej firmy (każda firma ma swoich) po nazwie, NIP, mieście, telefonie lub e-mailu.", "read",
          _obj({"company": COMPANY, "query": {"type": "string"}, "limit": {"type": "integer", "default": 20}}, ["company"]),
          _t_search_contractors),
+    Tool("lookup_nip", "Dane firmy po NIP",
+         "Dane firmy z rejestru REGON (GUS) i białej listy VAT MF: nazwa, adres, REGON, KRS, status VAT, rachunki bankowe.",
+         "read", _obj({"nip": {"type": "string"}}, ["nip"]), _t_lookup_nip),
     Tool("create_contractor", "Nowy kontrahent", "Dodaje kontrahenta do podanej firmy. Dla osoby prywatnej bez NIP.", "write",
          _obj({"company": COMPANY, "name": {"type": "string"}, "nip": {"type": "string"}, "is_company": {"type": "boolean"},
                "street": {"type": "string"}, "postal_code": {"type": "string"}, "city": {"type": "string"},

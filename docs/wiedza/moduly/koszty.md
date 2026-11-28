@@ -28,7 +28,7 @@ Do każdej faktury kosztowej możesz dodać skan albo PDF (do 25 MB, kilka naraz
 podglądem. Pliki są w bazie, więc są też w kopii zapasowej. Ikona spinacza na liście pokazuje, że faktura ma załącznik.
 
 ## Faktura spoza KSeF
-Przycisk **Dodaj koszt**: wpisz numer, NIP (przycisk **Pobierz** uzupełnia nazwę z białej listy VAT), daty i kwoty
+Przycisk **Dodaj koszt**: wpisz numer, NIP (nazwa uzupełni się sama z GUS / białej listy VAT), daty i kwoty
 (brutto liczy się samo z netto i VAT), dodaj skan. Koszt trafia do **Do weryfikacji**. W kolumnie KSeF ma czerwony
 krzyżyk z podpowiedzią „Dodana ręcznie, spoza KSeF”.
 
@@ -51,3 +51,6 @@ Przycisk **Raport kosztów** (albo menu **Raporty → Koszty**): zestawienie za 
 PDF i Excela. Opis w [raporty.md](raporty.md).
 
 Każda zmiana zapisuje się w Dzienniku zmian.
+
+## Biała lista VAT przy zapłacie
+Konto z faktury jest sprawdzane na białej liście sprzedawcy; ostrzeżenie i dowód sprawdzenia: [Dane firmy po NIP i biała lista](gus-biala-lista.md#koszty-sprawdzenie-konta-przed-zapłatą).

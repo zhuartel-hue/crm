@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import os
 import re
 from urllib.parse import quote
@@ -1065,8 +1066,12 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
     accounts = [a for a in _company_accounts(db, company_id) if a.active]
     phones = [x for x in [c.phone] + [p.phone for p in c.contacts] if x]
     emails = [x for x in [c.email] + [p.email for p in c.contacts] if x]
+    reg = nip_lookup.cached(db, c.nip)
+    if c.is_company and (reg.row is None or reg.checked_at and dt.datetime.now() - reg.checked_at > nip_lookup.CARD_REFRESH_AGE):
+        _contractor_registry(db, c)
+        reg = nip_lookup.cached(db, c.nip)
     return render(request, db, "contractor_form.html", c=c, invoices=invoices, mails=mails, offers=offer_rows,
-                  mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files,
+                  reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files,
                   mail_files=mail_files, timeline=timeline, accounts=accounts, phones=phones,
                   emails=emails, CUSTOMER_TYPES=CUSTOMER_TYPES, sms_ready=sms_mod.provider_configured(None),
                   orders=order_rows, calls=call_rows, CALL_DIRECTIONS=CALL_DIRECTIONS,
@@ -1150,6 +1155,26 @@ def contractor_mails(cid: int, request: Request, osoba: int = 0, kierunek: str =
                   kierunek=kierunek, q=q)
 
 
+def _contractor_registry(db: Session, c: Contractor, force: bool = False) -> list[str]:
+    """Odswieza dane z GUS i bialej listy VAT dla NIP kontrahenta i uzupelnia puste REGON/KRS. Zwraca bledy."""
+    nip = nip_lookup.clean_nip(c.nip)
+    if not c.is_company or not nip_lookup.valid_nip(nip) or (nip_lookup.offline() and not force):
+        return []
+    try:
+        row, errors = nip_lookup.refresh(db, nip, wl_age=dt.timedelta(0) if force else nip_lookup.WL_MAX_AGE)
+    except Exception as e:  # noqa: BLE001  - rejestry nie moga blokowac pracy na kontrahencie
+        logging.getLogger("sygnavo.nip").warning("Rejestry %s: %s", nip, e)
+        db.rollback()
+        return [str(e)]
+    reg = nip_lookup.Registry(row)
+    regon = reg.gus.get("regon") or reg.wl.get("regon") or ""
+    krs = reg.gus.get("krs") or reg.wl.get("krs") or ""
+    if (regon and not c.regon) or (krs and not c.krs):
+        c.regon, c.krs = c.regon or regon, c.krs or krs
+        db.commit()
+    return errors
+
+
 async def _save_contractor(request: Request, db: Session, c: Contractor):
     form = await request.form()
     for f in CONTRACTOR_FIELDS:
@@ -1174,6 +1199,7 @@ async def _save_contractor(request: Request, db: Session, c: Contractor):
     is_new = c.id is None
     db.add(c)
     db.commit()
+    _contractor_registry(db, c)
     flash(request, "Zapisano kontrahenta.")
     return redirect("/kontrahenci" if is_new else f"/kontrahenci/{c.id}")
 
@@ -1274,6 +1300,19 @@ async def contractor_sms(cid: int, request: Request, db: Session = Depends(get_d
         db.rollback()
         flash(request, str(e))
     return redirect(f"/kontrahenci/{c.id}#sms")
+
+
+@app.post("/kontrahenci/{cid}/biala-lista")
+def contractor_registry_check(cid: int, request: Request, db: Session = Depends(get_db)):
+    """Sprawdz teraz: status VAT i konta z bialej listy MF (+ dane z GUS)."""
+    c = _own(db, request, Contractor, cid)
+    if c is None:
+        raise HTTPException(404)
+    errors = _contractor_registry(db, c, force=True)
+    reg = nip_lookup.cached(db, c.nip)
+    flash(request, ("Nie udało się sprawdzić: " + " · ".join(errors)) if errors and not reg.checked else
+          f"Biała lista VAT: {reg.status or 'brak w wykazie'}" + (f", rachunków: {len(reg.accounts)}" if reg.accounts else ""))
+    return redirect(f"/kontrahenci/{cid}#dane-rejestry")
 
 
 @app.post("/kontrahenci/{cid}/ksef-auto")
@@ -3825,7 +3864,11 @@ def purchase_view(pid: int, request: Request, db: Session = Depends(get_db)):
     nxt = _next_to_verify(db, p)
     waiting = db.scalar(select(func.count()).select_from(PurchaseInvoice).where(
         PurchaseInvoice.company_id == p.company_id, PurchaseInvoice.status == "new"))
+    if not p.wl_checked_at and not p.paid_at and p.seller_nip and not nip_lookup.offline():
+        nip_lookup.check_purchase(db, p)
     return render(request, db, "purchase_view.html", pi=p, data=data, files=files, next_pi=nxt, waiting=waiting,
+                  wl_warning=nip_lookup.purchase_warning(p), WL_STATUSES=nip_lookup.WL_STATUSES,
+                  wl_reg=nip_lookup.cached(db, p.seller_nip), fmt_account=nip_lookup.fmt_account,
                   STATUSES=PURCHASE_STATUSES, INLINE=_INLINE_TYPES, today_iso=dt.date.today().isoformat())
 
 
@@ -3849,6 +3892,8 @@ async def purchase_update(pid: int, request: Request, db: Session = Depends(get_
             p.paid_at = dt.date.fromisoformat(form.get("paid_at") or "")
         except ValueError:
             p.paid_at = dt.date.today()
+        if not nip_lookup.offline():  # sprawdzenie z dnia zaplaty (dowod: identyfikator zapytania MF)
+            nip_lookup.check_purchase(db, p)
     elif action == "unpaid":
         p.paid_at = None
     if "notes" in form:
@@ -3861,7 +3906,21 @@ async def purchase_update(pid: int, request: Request, db: Session = Depends(get_
         nxt = _next_to_verify(db, p)
         flash(request, "Zweryfikowano." + ("" if nxt else " To była ostatnia faktura do weryfikacji."))
         return redirect(f"/koszty/{nxt.id}" if nxt else "/koszty?status=accepted")
-    flash(request, "Zapisano.")
+    warning = nip_lookup.purchase_warning(p) if action == "paid" else ""
+    flash(request, f"Zapisano. Uwaga: {warning}" if warning else "Zapisano.")
+    return redirect(f"/koszty/{p.id}")
+
+
+@app.post("/koszty/{pid}/biala-lista")
+def purchase_registry_check(pid: int, request: Request, db: Session = Depends(get_db)):
+    """Sprawdz teraz konto sprzedawcy na bialej liscie VAT (np. tuz przed przelewem)."""
+    p = _get_purchase(db, request, pid)
+    status = nip_lookup.check_purchase(db, p)
+    audit(db, web_actor(request), "purchase.whitelist", f"Koszt {p.invoice_number}: biała lista: "
+          f"{nip_lookup.WL_STATUSES.get(status, 'brak konta na fakturze')}{' (' + p.wl_request_id + ')' if p.wl_request_id else ''}",
+          company_id=p.company_id, entity="purchase", entity_id=p.id)
+    db.commit()
+    flash(request, "Biała lista VAT: " + nip_lookup.WL_STATUSES.get(status, "brak polskiego konta na fakturze, sprawdzono tylko status VAT"))
     return redirect(f"/koszty/{p.id}")
 
 
@@ -3871,6 +3930,10 @@ async def purchase_toggle_paid(pid: int, request: Request, db: Session = Depends
     p = _get_purchase(db, request, pid)
     form = await request.form()
     p.paid_at = dt.date.today() if form.get("paid") == "1" else None
+    if p.paid_at and not nip_lookup.offline():
+        nip_lookup.check_purchase(db, p)
+        if nip_lookup.purchase_warning(p):
+            flash(request, f"{p.invoice_number}: {nip_lookup.purchase_warning(p)}")
     audit(db, web_actor(request), "purchase.update",
           f"Koszt {p.invoice_number} od {p.seller_name[:80]}: {'zapłacona (ręcznie)' if p.paid_at else 'cofnięto zapłatę'}",
           company_id=p.company_id, entity="purchase", entity_id=p.id)
@@ -3967,10 +4030,10 @@ def purchase_file_delete(pid: int, fid: int, request: Request, db: Session = Dep
 
 
 @app.get("/nip/{nip}")
-def nip_data(nip: str, request: Request):
-    """Dane firmy z bialej listy VAT do uzupelnienia formularza (kontrahent, nabywca)."""
+def nip_data(nip: str, request: Request, db: Session = Depends(get_db)):
+    """Dane firmy po NIP (GUS + biala lista VAT) do uzupelnienia formularza (kontrahent, nabywca, firma)."""
     try:
-        return JSONResponse(nip_lookup.lookup(nip))
+        return JSONResponse(nip_lookup.lookup(nip, db))
     except nip_lookup.NipLookupError as e:
         return JSONResponse({"error": str(e)}, status_code=422)
 
