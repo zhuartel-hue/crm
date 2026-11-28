@@ -53,6 +53,8 @@ log "Harmonogram kopii i testu odtwarzania"
 install -m 644 "$SERWER_DIR/systemd/"*.service "$SERWER_DIR/systemd/"*.timer /etc/systemd/system/
 sed -i "s#@SERWER_DIR@#$SERWER_DIR#g" /etc/systemd/system/sygnavo-*.service
 systemctl daemon-reload
+# Straz serwera dziala zawsze (sprawdzanie co 5 min, restart programu po 3 nieudanych sprawdzeniach).
+systemctl enable --now sygnavo-straz.timer
 if grep -q '^RESTIC_REPOSITORY=.' /etc/sygnavo/serwer.env; then
   systemctl enable --now sygnavo-kopia.timer sygnavo-test-odtwarzania.timer
   echo "Kopie wlaczone (co godzine), test odtwarzania co niedziele."

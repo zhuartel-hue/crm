@@ -9,6 +9,7 @@ potem zmiana, potem sprawdzenie. Nic nie robimy ręcznie „na żywo” poza tym
 | `zainstaluj.sh` | instalacja i każda aktualizacja programu (kopia przed zmianą, test zdrowia) |
 | `kopia.sh` | kopia bazy: lokalnie + zaszyfrowana na Storage Box (co godzinę) |
 | `test-odtwarzania.sh` | co tydzień odtwarza kopię w osobnej bazie i porównuje z produkcją |
+| `straz.sh` | co 5 min: program, baza, dysk, wiek kopii, błędy; restart programu po 3 nieudanych sprawdzeniach; alarm przez `HC_STRAZ_URL` |
 | `wydania.sh` | co 2 minuty: nowy kod z GitHuba na panel testowy, zatwierdzona wersja na produkcję |
 | `panel-testowy.sh` | panel testowy ze świeżą kopią danych, bez maili, KSeF i banku |
 | `przenies.sh` | uruchamiany na iMacu: przeniesienie danych ze starego serwera (próba lub końcowe) |

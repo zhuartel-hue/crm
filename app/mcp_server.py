@@ -21,9 +21,9 @@ from .db import get_db
 from .models import CAR_STATUSES, PAYMENT_METHODS, VAT_RATES
 
 PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"]
-SERVER_INFO = {"name": "sygnavo", "title": "Sygnavo: faktury i CRM (Margot, ARI ERDMANN WORLDS)", "version": "0.3.0"}
+SERVER_INFO = {"name": "sygnavo", "title": "Sygnavo: faktury i CRM", "version": "0.3.0"}
 INSTRUCTIONS = (
-    "Sygnavo: program do faktur i CRM autokomisu, dwie firmy: Margot (JDG) i ARI ERDMANN WORLDS (spółka). "
+    "Sygnavo: program do faktur i CRM. Firmy tej organizacji pokazuje narzędzie list_companies. "
     "Kwoty w PLN jako tekst z kropką (np. \"36150.00\"). Rodzaje: faktura VAT, proforma, zaliczkowa, "
     "końcowa (rozlicza zaliczki) i korygująca. "
     "Zasady: najpierw create_invoice_draft, pokaż użytkownikowi nabywcę, pozycje, kwoty netto, VAT i brutto, "
@@ -51,7 +51,7 @@ def _obj(props: dict, required: list[str] | None = None) -> dict:
     return {"type": "object", "properties": props, "required": required or [], "additionalProperties": False}
 
 
-COMPANY = {"type": "string", "description": "Firma: id albo nazwa, np. \"Margot\" albo \"ARI\"."}
+COMPANY = {"type": "string", "description": "Firma: id albo krótka nazwa z list_companies."}
 MONEY = {"type": ["string", "number"], "description": "Kwota w PLN, np. \"36150.00\"."}
 
 

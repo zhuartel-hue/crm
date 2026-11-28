@@ -8,7 +8,7 @@ TMP="$(mktemp -d /var/tmp/sygnavo-test.XXXX)"
 KONTENER=sygnavo-test-odtwarzania
 sprzatnij() { docker rm -f "$KONTENER" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
 trap 'sprzatnij' EXIT
-trap 'hc_ping "${HC_TEST_URL:-}" fail' ERR
+trap 'hc_ping "${HC_TEST_URL:-}" fail; printf '"'"'{"stan":"blad","czas":"%s"}\n'"'"' "$(date -Is)" > /var/lib/sygnavo/stan/test-odtwarzania.json' ERR
 
 [ -n "${RESTIC_REPOSITORY:-}" ] || { echo "Brak RESTIC_REPOSITORY: nie ma czego testowac."; false; }
 log "Pobieram najnowsza kopie ze Storage Box"
@@ -44,5 +44,7 @@ for para in "$t_f:$p_f" "$t_k:$p_k" "$t_p:$p_p"; do
   [ "$t" -gt 0 ] && [ "$t" -le "$p" ] && [ "$t" -ge $(( p * 98 / 100 )) ] || { echo "Niezgodnosc liczby rekordow."; false; }
 done
 [ "$t_v" = "$p_v" ] || echo "Uwaga: inna wersja bazy (bylo wdrozenie po kopii) - to nie jest blad."
+printf '{"stan":"ok","czas":"%s","zrzut":"%s","faktury":%s,"kontrahenci":%s}\n' "$(date -Is)" "$(basename "$ZRZUT")" "$t_f" "$t_k" \
+  > /var/lib/sygnavo/stan/test-odtwarzania.json
 hc_ping "${HC_TEST_URL:-}"
 log "Test odtwarzania OK"

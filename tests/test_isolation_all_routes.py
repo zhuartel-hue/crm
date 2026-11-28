@@ -1,0 +1,284 @@
+"""Izolacja organizacji sprawdzana na WSZYSTKICH adresach programu, nie tylko na wybranych.
+
+Obca organizacja dostaje po jednym rekordzie w kazdej tabeli z danymi klienta, zawsze z id = OBCY_ID
+i z tekstem TAJNE w polach tekstowych. Nasza organizacja nie ma zadnego rekordu o tym id, wiec:
+
+- kazdy adres z parametrem (np. /faktury/{iid}/pdf) wywolany z OBCY_ID musi odpowiedziec bez tekstu
+  TAJNE i bez bledu serwera (zwykle 404),
+- po wywolaniu wszystkich adresow POST (usun, zapisz, wyslij...) dane obcej organizacji sa nietkniete,
+- to samo przez REST API kluczem naszej organizacji.
+
+Nowy adres lub nowa tabela sa sprawdzane automatycznie, bez dopisywania testu.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+from decimal import Decimal
+
+import sqlalchemy as sa
+from fastapi.routing import APIRoute
+
+OBCY_ID = 900001
+MARK = "TAJNE"
+# Tabele wspolne dla calego programu (nie dane klienta) albo zakladane osobno ponizej.
+GLOBAL_TABLES = {"app_settings", "oauth_clients", "alembic_version", "organisations", "companies", "users"}
+# Adresy, ktore celowo nie dotycza danych po id albo koncza sesje.
+SKIP_PATHS = {"/logout", "/wyloguj"}
+
+
+def _value(col):
+    t = col.type
+    py = None
+    try:
+        py = t.python_type
+    except NotImplementedError:
+        pass
+    if col.foreign_keys:
+        return OBCY_ID
+    if py is bool:
+        return False
+    if py is int:
+        return 1
+    if py is Decimal or py is float:
+        return Decimal("1")
+    if py is dt.datetime:
+        return dt.datetime(2026, 1, 1, 12, 0)
+    if py is dt.date:
+        return dt.date(2026, 1, 1)
+    if py is bytes:
+        return b"TAJNE-BAJTY"
+    if py is str:
+        length = getattr(t, "length", None)
+        return MARK if not length or length >= len(MARK) else MARK[:length]
+    if py in (dict, list):
+        return {}
+    return None
+
+
+def _seed_foreign_org(db) -> dict[str, int]:
+    """Obca organizacja z rekordem w kazdej tabeli; zwraca liczbe rekordow per tabela (do porownania)."""
+    from app import password as pw
+    from app.db import Base
+    from app.models import Company, Organisation, User
+
+    db.add(Organisation(id=OBCY_ID, name="Obca TAJNE"))
+    db.flush()
+    db.add(Company(id=OBCY_ID, organisation_id=OBCY_ID, short_name="ObcaT", name="OBCA TAJNE", nip="1111111111"))
+    db.flush()
+    db.add(User(id=OBCY_ID, organisation_id=OBCY_ID, login="obcy-tajne", role="wlasciciel",
+                password_hash=pw.hash_password("obce-haslo-123")))
+    db.flush()
+    conn = db.connection()
+    for table in Base.metadata.sorted_tables:
+        if table.name in GLOBAL_TABLES:
+            continue
+        row = {}
+        for col in table.columns:
+            if col.name == "id":
+                row["id"] = OBCY_ID
+                continue
+            fk_self = any(fk.column.table is table for fk in col.foreign_keys)
+            if fk_self:
+                row[col.name] = None
+                continue
+            if col.name in ("company_id", "organisation_id"):
+                row[col.name] = OBCY_ID
+                continue
+            if col.nullable and not col.foreign_keys and not isinstance(col.type, sa.String):
+                continue
+            if col.nullable and col.foreign_keys:
+                # opcjonalne powiazania tez ustawiamy, zeby sciezki przez relacje byly sprawdzone
+                pass
+            v = _value(col)
+            if v is not None:
+                row[col.name] = v
+        conn.execute(table.insert().values(**row))
+    db.commit()
+    return _counts(db)
+
+
+def _counts(db) -> dict[str, int]:
+    from app.db import Base
+
+    out = {}
+    for table in Base.metadata.sorted_tables:
+        if table.name in GLOBAL_TABLES - {"organisations", "companies", "users"}:
+            continue
+        idcol = table.c.get("id")
+        if idcol is None:
+            continue
+        out[table.name] = db.execute(sa.select(sa.func.count()).select_from(table).where(idcol == OBCY_ID)).scalar()
+    return out
+
+
+def _snapshot(db) -> dict:
+    """Wszystkie wartosci rekordow obcej organizacji, do sprawdzenia, ze nic sie nie zmienilo."""
+    from app.db import Base
+
+    out = {}
+    for table in Base.metadata.sorted_tables:
+        if table.name in ("app_settings", "oauth_clients"):
+            continue
+        idcol = table.c.get("id")
+        if idcol is None:
+            continue
+        rows = db.execute(sa.select(table).where(idcol == OBCY_ID)).mappings().all()
+        out[table.name] = [{k: v for k, v in r.items() if k not in ("updated_at", "last_login_at", "last_used_at")}
+                           for r in rows]
+    return out
+
+
+def _routes(method: str):
+    from app.main import app
+
+    for r in app.routes:
+        if isinstance(r, APIRoute) and method in r.methods and "{" in r.path and r.path not in SKIP_PATHS:
+            if ":path}" in r.path:
+                continue
+            yield r.path
+
+
+def _fill(path: str) -> str:
+    return re.sub(r"\{[^}]+\}", str(OBCY_ID), path)
+
+
+def test_foreign_ids_are_invisible_on_every_page(client):
+    from app.db import SessionLocal
+
+    with SessionLocal() as db:
+        _seed_foreign_org(db)
+        before = _snapshot(db)
+    leaks, errors = [], []
+    for path in _routes("GET"):
+        url = _fill(path)
+        try:
+            r = client.get(url, follow_redirects=False)
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"GET {path}: {type(e).__name__}: {e}")
+            continue
+        if r.status_code >= 500:
+            errors.append(f"GET {path}: {r.status_code}")
+        elif MARK in r.text or b"TAJNE-BAJTY" in r.content:
+            leaks.append(f"GET {path}: {r.status_code}")
+    for path in _routes("POST"):
+        url = _fill(path)
+        try:
+            r = client.post(url, data={}, follow_redirects=False)
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"POST {path}: {type(e).__name__}: {e}")
+            continue
+        if r.status_code >= 500:
+            errors.append(f"POST {path}: {r.status_code}")
+        elif MARK in r.text:
+            leaks.append(f"POST {path}: {r.status_code}")
+    with SessionLocal() as db:
+        after = _snapshot(db)
+    changed = [t for t in before if before[t] != after.get(t)]
+    assert not leaks, "Obce dane widoczne:\n" + "\n".join(leaks)
+    assert not changed, "Obce dane zmienione lub usuniete: " + ", ".join(changed)
+    assert not errors, "Bledy serwera:\n" + "\n".join(errors)
+
+
+def test_foreign_ids_are_invisible_through_api(client):
+    from app import auth
+    from app.db import SessionLocal
+    from app.models import User
+
+    with SessionLocal() as db:
+        _seed_foreign_org(db)
+        before = _snapshot(db)
+        admin = db.scalar(sa.select(User).where(User.login == "admin"))
+        key = auth.create_api_key(db, "nasza", ["read", "write", "issue", "mail", "ksef"] , admin.organisation_id)
+    h = {"Authorization": f"Bearer {key}"}
+    leaks, errors = [], []
+    for method in ("GET", "POST", "PUT", "PATCH", "DELETE"):
+        for path in _routes(method):
+            if not path.startswith("/api/"):
+                continue
+            try:
+                r = client.request(method, _fill(path), headers=h, json={})
+            except Exception as e:  # noqa: BLE001
+                errors.append(f"{method} {path}: {type(e).__name__}: {e}")
+                continue
+            if r.status_code >= 500:
+                errors.append(f"{method} {path}: {r.status_code}")
+            elif MARK in r.text:
+                leaks.append(f"{method} {path}: {r.status_code}")
+    with SessionLocal() as db:
+        after = _snapshot(db)
+    changed = [t for t in before if before[t] != after.get(t)]
+    assert not leaks, "Obce dane widoczne przez API:\n" + "\n".join(leaks)
+    assert not changed, "Obce dane zmienione przez API: " + ", ".join(changed)
+    assert not errors, "Bledy serwera w API:\n" + "\n".join(errors)
+
+
+def _mcp_args(schema: dict) -> dict:
+    """Argumenty narzedzia MCP: kazde id = OBCY_ID, firma = obca firma."""
+    out = {}
+    for name, prop in (schema.get("properties") or {}).items():
+        t = prop.get("type")
+        if name == "company":
+            out[name] = "ObcaT"
+        elif t == "integer":
+            out[name] = OBCY_ID
+        elif t == "object":
+            out[name] = _mcp_args(prop)
+        elif t == "string":
+            out[name] = str(OBCY_ID)
+    return out
+
+
+def test_foreign_ids_are_invisible_through_mcp(client):
+    from app import auth
+    from app.db import SessionLocal
+    from app.mcp_server import TOOLS
+    from app.models import User
+
+    with SessionLocal() as db:
+        _seed_foreign_org(db)
+        before = _snapshot(db)
+        admin = db.scalar(sa.select(User).where(User.login == "admin"))
+        key = auth.create_api_key(db, "nasza", list(auth.SCOPES), admin.organisation_id)
+    h = {"Authorization": f"Bearer {key}"}
+    leaks, errors = [], []
+    for i, tool in enumerate(TOOLS):
+        for args in (_mcp_args(tool.schema), {"company": str(OBCY_ID), **_mcp_args(tool.schema)}):
+            msg = {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": tool.name, "arguments": args}}
+            r = client.post("/mcp", json=msg, headers=h)
+            assert r.status_code != 401, "klucz API nie zadzialal"
+            if r.status_code >= 500:
+                errors.append(f"{tool.name}: {r.status_code}")
+            elif MARK in r.text:
+                leaks.append(f"{tool.name}: {r.text[:200]}")
+    with SessionLocal() as db:
+        after = _snapshot(db)
+    changed = [t for t in before if before[t] != after.get(t)]
+    assert not leaks, "Obce dane widoczne przez MCP:\n" + "\n".join(leaks)
+    assert not changed, "Obce dane zmienione przez MCP: " + ", ".join(changed)
+    assert not errors, "Bledy serwera w MCP:\n" + "\n".join(errors)
+
+
+def test_foreign_data_not_in_lists_search_or_exports(client):
+    """Listy, wyszukiwarki, raporty i eksporty (CSV/PDF) bez obcych danych, takze przy szukaniu."""
+    from app.db import SessionLocal
+    from app.main import app
+
+    with SessionLocal() as db:
+        _seed_foreign_org(db)
+    leaks, errors = [], []
+    for r in app.routes:
+        if not (isinstance(r, APIRoute) and "GET" in r.methods and "{" not in r.path) or r.path in SKIP_PATHS:
+            continue
+        for params in ({}, {"q": "TAJ"}, {"szukaj": "TAJ"}, {"rok": "2026"}, {"od": "2025-01-01", "do": "2026-12-31"}):
+            try:
+                resp = client.get(r.path, params=params, follow_redirects=False)
+            except Exception as e:  # noqa: BLE001
+                errors.append(f"{r.path} {params}: {type(e).__name__}: {e}")
+                continue
+            if resp.status_code >= 500:
+                errors.append(f"{r.path} {params}: {resp.status_code}")
+            elif MARK in resp.text or b"TAJNE-BAJTY" in resp.content:
+                leaks.append(f"{r.path} {params}")
+    assert not leaks, "Obce dane na listach:\n" + "\n".join(leaks)
+    assert not errors, "Bledy serwera:\n" + "\n".join(errors)

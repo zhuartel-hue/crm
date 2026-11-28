@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import os
 import re
 from urllib.parse import quote
@@ -103,6 +104,13 @@ from .models import (
 from .seed import seed
 
 HERE = Path(__file__).parent
+log = logging.getLogger("sygnavo")
+if not log.handlers:  # pod uvicornem: wlasny wypis na stderr (docker logs), z data i pelnym sladem bledu
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(asctime)s %(name)s %(levelname)s %(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+    log.propagate = False
 templates = Jinja2Templates(directory=HERE / "templates")
 templates.env.filters["money"] = calc.format_money
 templates.env.filters["qty"] = calc.format_qty
@@ -276,7 +284,35 @@ def flash(request: Request, text: str) -> None:
 
 @app.get("/health")
 def health():
+    """Dla strazy serwera i zewnetrznego monitoringu: 200 tylko gdy program ORAZ baza odpowiadaja."""
+    from sqlalchemy import text as sql_text
+
+    try:
+        with SessionLocal() as db:
+            db.execute(sql_text("SELECT 1"))
+    except Exception:  # noqa: BLE001
+        log.exception("health: baza nie odpowiada")
+        return JSONResponse({"ok": False, "db": False, "version": config.APP_VERSION, "test": config.TEST_PANEL},
+                            status_code=503)
     return {"ok": True, "version": config.APP_VERSION, "test": config.TEST_PANEL}
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    """Nieoczekiwany blad: zapis w logu z kodem (straz serwera liczy te wpisy) i czytelna strona dla osoby."""
+    import secrets as _secrets
+
+    code = _secrets.token_hex(3).upper()
+    log.error("SYGNAVO-BLAD %s %s %s: %s: %s", code, request.method, request.url.path, type(exc).__name__, exc,
+              exc_info=(type(exc), exc, exc.__traceback__))
+    if request.url.path.startswith(("/api/", "/mcp")) or "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"error": "internal_error", "code": code}, status_code=500)
+    return HTMLResponse(
+        "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+        "<title>Błąd</title><body style='font-family:system-ui;max-width:36em;margin:3em auto;padding:0 1em'>"
+        f"<h1>Coś poszło nie tak</h1><p>Program zapisał ten błąd (kod <b>{code}</b>) i zajmiemy się nim. "
+        "Twoje dane są bezpieczne. Spróbuj ponownie za chwilę.</p><p><a href='/'>Wróć na Start</a></p>",
+        status_code=500)
 
 
 @app.get("/login", response_class=HTMLResponse)
@@ -1591,7 +1627,7 @@ def product_photo_delete(pid: int, photo_id: int, request: Request, db: Session 
 
 
 @app.post("/produkty/{pid}/zdjecie/{photo_id}/glowne")
-def product_photo_main(pid: int, photo_id: int, db: Session = Depends(get_db)):
+def product_photo_main(pid: int, photo_id: int, request: Request, db: Session = Depends(get_db)):
     p = _get_product(db, pid, request)
     prod.set_main_photo(p, photo_id)
     db.commit()
@@ -2019,7 +2055,8 @@ def _company_accounts(db: Session, company_id: int) -> list[MailAccount]:
 
 def _get_message(db: Session, request: Request, mid: int) -> MailMessage:
     m = db.get(MailMessage, mid)
-    if m is None or m.account.company_id != current_company(request, db).id:
+    # skrzynka innej organizacji jest odfiltrowana (app/tenancy.py), wtedy m.account to None
+    if m is None or m.account is None or m.account.company_id != current_company(request, db).id:
         raise HTTPException(404)
     return m
 
