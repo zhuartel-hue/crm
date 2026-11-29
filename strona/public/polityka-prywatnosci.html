@@ -161,6 +161,8 @@ pytania,</li>
 obsługa płatności kartą i BLIK,</li>
 <li><strong>Cloudflare, Inc.</strong>: domena i ochrona przed atakami
 (DNS, ewentualnie pośredniczenie w ruchu), jeżeli jest używana,</li>
+<li><strong>Meta Platforms Ireland Ltd.</strong>: tylko gdy zgodzisz się
+na cookies marketingowe na sygnavo.com (piksel Meta, pkt 7),</li>
 <li><strong>Anthropic</strong> (dostawca modelu AI): tylko gdy Klient
 włączy opcjonalny asystent AI; dane wysyłane do asystenta nie są używane
 do trenowania modeli,</li>
@@ -204,9 +206,13 @@ zapamiętanie Twojej decyzji o cookies. Bez nich program nie działa.</li>
 <li><strong>Analityczne</strong> (tylko po Twojej zgodzie): statystyki
 odwiedzin sygnavo.com, np. [NARZĘDZIE, np. Plausible / Matomo / Google
 Analytics 4]. Obecnie [nie używamy / używamy] takich narzędzi.</li>
-<li><strong>Marketingowe</strong> (tylko po Twojej zgodzie): pomiar
-skuteczności reklam, np. [Meta Pixel, Google Ads], jeśli zaczniemy je
-stosować.</li>
+<li><strong>Marketingowe</strong> (tylko po Twojej zgodzie): piksel Meta
+(Meta Platforms Ireland Ltd.) na sygnavo.com, który mierzy skuteczność
+naszych reklam na Facebooku i Instagramie (odwiedziny strony, kliknięcie
+„Wypróbuj za darmo”) i pozwala pokazać reklamę osobom, które odwiedziły
+stronę. Meta jest w tym zakresie współadministratorem; zasady Meta:
+facebook.com/privacy/policy. Bez zgody piksel się nie ładuje. W
+programie (app.sygnavo.com) nie używamy cookies marketingowych.</li>
 <li>Zgodę wyrażasz i zmieniasz w okienku cookies na stronie (link
 „Ustawienia cookies” w stopce). Cookies możesz też usunąć lub zablokować
 w ustawieniach przeglądarki, ale zablokowanie niezbędnych uniemożliwi
@@ -241,10 +247,22 @@ logowanie.</li>
 <td>sesja</td>
 </tr>
 <tr class="odd">
-<td>[cookie_consent]</td>
+<td>sygnavo-zgoda (localStorage)</td>
 <td>niezbędny</td>
-<td>zapamiętanie wyboru zgód</td>
-<td>12 miesięcy</td>
+<td>zapamiętanie wyboru zgód na sygnavo.com</td>
+<td>do usunięcia w przeglądarce</td>
+</tr>
+<tr class="even">
+<td>_fbp (Meta)</td>
+<td>marketingowy, po zgodzie</td>
+<td>pomiar reklam Meta</td>
+<td>90 dni</td>
+</tr>
+<tr class="odd">
+<td>fr (Meta, domena facebook.com)</td>
+<td>marketingowy, po zgodzie</td>
+<td>dopasowanie i pomiar reklam Meta</td>
+<td>90 dni</td>
 </tr>
 </tbody>
 </table></div>

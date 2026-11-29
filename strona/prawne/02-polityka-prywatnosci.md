@@ -39,6 +39,7 @@ Przekazujemy dane tylko tym podmiotom, które pomagają nam świadczyć usługę
 - **Google** (Google Ireland Ltd.): poczta e‑mail, za pomocą której wysyłamy wiadomości systemowe i odpowiadamy na pytania,
 - **[OPERATOR PŁATNOŚCI, np. Przelewy24 / Stripe]**: obsługa płatności kartą i BLIK,
 - **Cloudflare, Inc.**: domena i ochrona przed atakami (DNS, ewentualnie pośredniczenie w ruchu), jeżeli jest używana,
+- **Meta Platforms Ireland Ltd.**: tylko gdy zgodzisz się na cookies marketingowe na sygnavo.com (piksel Meta, pkt 7),
 - **Anthropic** (dostawca modelu AI): tylko gdy Klient włączy opcjonalny asystent AI; dane wysyłane do asystenta nie są używane do trenowania modeli,
 - biuro rachunkowe, kancelaria prawna, a także organy państwowe, gdy wymaga tego prawo.
 
@@ -61,14 +62,16 @@ Stosujemy m.in.: szyfrowane połączenie (HTTPS), logowanie dwuetapowe (2FA), sz
 1. Cookies to małe pliki zapisywane w przeglądarce. Używamy też pamięci przeglądarki (localStorage) w podobnym celu.
 2. **Niezbędne** (bez zgody, art. 399 ust. 3 Prawa komunikacji elektronicznej): utrzymanie sesji po zalogowaniu, ochrona przed atakami (CSRF), zapamiętanie wyboru firmy i ustawień widoku, zapamiętanie Twojej decyzji o cookies. Bez nich program nie działa.
 3. **Analityczne** (tylko po Twojej zgodzie): statystyki odwiedzin sygnavo.com, np. [NARZĘDZIE, np. Plausible / Matomo / Google Analytics 4]. Obecnie [nie używamy / używamy] takich narzędzi.
-4. **Marketingowe** (tylko po Twojej zgodzie): pomiar skuteczności reklam, np. [Meta Pixel, Google Ads], jeśli zaczniemy je stosować.
+4. **Marketingowe** (tylko po Twojej zgodzie): piksel Meta (Meta Platforms Ireland Ltd.) na sygnavo.com, który mierzy skuteczność naszych reklam na Facebooku i Instagramie (odwiedziny strony, kliknięcie „Wypróbuj za darmo”) i pozwala pokazać reklamę osobom, które odwiedziły stronę. Meta jest w tym zakresie współadministratorem; zasady Meta: facebook.com/privacy/policy. Bez zgody piksel się nie ładuje. W programie (app.sygnavo.com) nie używamy cookies marketingowych.
 5. Zgodę wyrażasz i zmieniasz w okienku cookies na stronie (link „Ustawienia cookies” w stopce). Cookies możesz też usunąć lub zablokować w ustawieniach przeglądarki, ale zablokowanie niezbędnych uniemożliwi logowanie.
 
 | Nazwa | Rodzaj | Cel | Ważność |
 |-----|-----|--------|----|
 | [session / sygnavo_session] | niezbędny | sesja zalogowanego Użytkownika | do wylogowania lub [X dni] |
 | [csrf_token] | niezbędny | bezpieczeństwo formularzy | sesja |
-| [cookie_consent] | niezbędny | zapamiętanie wyboru zgód | 12 miesięcy |
+| sygnavo-zgoda (localStorage) | niezbędny | zapamiętanie wyboru zgód na sygnavo.com | do usunięcia w przeglądarce |
+| _fbp (Meta) | marketingowy, po zgodzie | pomiar reklam Meta | 90 dni |
+| fr (Meta, domena facebook.com) | marketingowy, po zgodzie | dopasowanie i pomiar reklam Meta | 90 dni |
 
 *(Tabelę trzeba uzupełnić faktycznymi nazwami z programu i strony przed publikacją.)*
 

@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import INTEGRATION_KINDS, Integration, Order, Product, ProductLink, Shipment
+from ..models import INTEGRATION_KINDS, Contractor, ContractorNote, Integration, Order, Product, ProductLink, Shipment
 from ..services import audit
-from . import allegro, apaczka, shopify
+from . import allegro, apaczka, meta_leads, shopify
 from .common import IntegrationError, secrets_of, store_secrets, update_settings
 from .service import sync_one
 
@@ -108,10 +108,15 @@ def integration_view(iid: int, request: Request, db: Session = Depends(get_db)):
     stats = {"links": len(links), "linked": sum(1 for x in links if x.product_id),
              "orders": db.scalar(select(func.count(Order.id))
                                  .where(Order.integration_id == integ.id)) or 0}
+    if integ.kind == "meta_leads":
+        stats["leads"] = db.scalar(select(func.count(ContractorNote.id)).join(Contractor)
+                                   .where(Contractor.company_id == integ.company_id,
+                                          ContractorNote.source_ref.like(f"meta-lead:{integ.id}:%"))) or 0
     return m.render(request, db, "integration.html", i=integ, s=integ.settings,
                     masked={k: mask(v) for k, v in sec.items() if k in ("client_id", "client_secret", "admin_token",
-                                                                         "app_id", "app_secret")},
-                    connected=bool(sec.get("refresh_token") or sec.get("admin_token") or sec.get("access_token")),
+                                                                         "app_id", "app_secret", "page_token")},
+                    connected=bool(sec.get("refresh_token") or sec.get("admin_token") or sec.get("access_token")
+                                   or sec.get("page_token")),
                     stats=stats, redirect_url=_redirect_allegro(request))
 
 
@@ -121,7 +126,7 @@ async def integration_keys(iid: int, request: Request, db: Session = Depends(get
     integ = _get(db, request, iid)
     form = await request.form()
     sec = secrets_of(integ)
-    for k in ("client_id", "client_secret", "admin_token", "app_id", "app_secret"):
+    for k in ("client_id", "client_secret", "admin_token", "app_id", "app_secret", "page_token"):
         v = (form.get(k) or "").strip()
         if v:
             sec[k] = v
@@ -140,6 +145,14 @@ async def integration_keys(iid: int, request: Request, db: Session = Depends(get
             update_settings(integ, env="sandbox" if form.get("env") == "sandbox" else "prod",
                             first_days=int(form.get("first_days") or 30))
             store_secrets(integ, sec)
+        elif integ.kind == "meta_leads":
+            update_settings(integ, page_id=meta_leads.normalize_page(form.get("page_id") or integ.settings.get("page_id") or ""),
+                            first_days=min(90, int(form.get("first_days") or 30)))
+            store_secrets(integ, sec)
+            integ.name = meta_leads.test(integ)
+            integ.state = "active"
+            m.flash(request, f"Połączono ze stroną {integ.name}: formularzy {integ.settings.get('forms', 0)}. "
+                             "Zgłoszenia pobiorą się w ciągu kilku minut albo kliknij „Pobierz teraz”.")
         elif integ.kind == "apaczka":
             sender = {f: (form.get(f"sender_{f}") or "").strip() for f in
                       ("name", "line1", "line2", "postal_code", "city", "contact_person", "email", "phone")}
@@ -187,7 +200,11 @@ def integration_sync(iid: int, request: Request, db: Session = Depends(get_db)):
     integ = _get(db, request, iid)
     try:
         res = sync_one(db, integ, m.web_actor(request))
-        m.flash(request, f"Pobrano: {res.get('new', 0)} nowych, {res.get('updated', 0)} zaktualizowanych zamówień.")
+        if integ.kind == "meta_leads":
+            m.flash(request, f"Pobrano: {res.get('new', 0)} nowych zgłoszeń "
+                             f"(nowych kontrahentów: {res.get('new_contractors', 0)}).")
+        else:
+            m.flash(request, f"Pobrano: {res.get('new', 0)} nowych, {res.get('updated', 0)} zaktualizowanych zamówień.")
     except IntegrationError as e:
         m.flash(request, str(e))
     return m.redirect(f"{BASE}/{iid}")

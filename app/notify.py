@@ -53,6 +53,7 @@ class Event:
 EVENTS: dict[str, Event] = {
     "koszt_ksef": Event("Nowy koszt z KSeF", "Faktura kosztowa pobrana z KSeF czeka na zatwierdzenie.", "/koszty"),
     "zamowienie": Event("Nowe zamówienie ze sklepu", "Zamówienie z Shopify, Allegro lub innego sklepu.", "/zamowienia"),
+    "lead": Event("Nowe zgłoszenie z reklamy", "Formularz z reklamy na Facebooku lub Instagramie.", "/kontrahenci"),
     "wplata": Event("Wpłata od klienta", "Wpłata z banku dopasowana do faktury.", "/faktury"),
     "po_terminie": Event("Faktura po terminie", "Raz dziennie rano: faktury, którym wczoraj minął termin.", "/naleznosci"),
     "umowa_konczy": Event("Umowa się kończy", "30 dni i 7 dni przed końcem umowy z kontrahentem.", "/umowy"),
@@ -119,6 +120,17 @@ def shop_orders(db: Session, company_id: int, source: str, new: int) -> None:
     emit(db, company_id, "zamowienie",
          f"{name}: {new} {plural(new, 'nowe zamówienie', 'nowe zamówienia', 'nowych zamówień')} ({source})",
          "Otwórz Zamówienia, żeby je przygotować.", "/zamowienia")
+
+
+def leads(db: Session, company_id: int, new: int, contractor_id: int | None = None) -> None:
+    if new <= 0:
+        return
+    company = db.get(Company, company_id)
+    name = company.short_name if company else ""
+    url = f"/kontrahenci/{contractor_id}" if new == 1 and contractor_id else "/kontrahenci"
+    emit(db, company_id, "lead",
+         f"{name}: {new} {plural(new, 'nowe zgłoszenie', 'nowe zgłoszenia', 'nowych zgłoszeń')} z reklamy",
+         "Zadzwoń dziś. Odpowiedzi z formularza są w notatce na karcie kontrahenta.", url)
 
 
 def payment(db: Session, inv: Invoice, amount: Decimal, key: str) -> None:

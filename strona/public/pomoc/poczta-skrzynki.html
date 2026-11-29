@@ -45,7 +45,7 @@
 <article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>Skrzynki pocztowe</h1>
- <p class="sub">Aktualizacja: 2026-11-27</p>
+ <p class="sub">Aktualizacja: 2026-11-29</p>
  <h2 id="do-czego-służy">Do czego służy</h2>
 <p>Podłączona skrzynka pozwala wysyłać faktury, oferty i maile z adresu
 firmy, a odebrane maile pokazują się w <strong>Poczta</strong> i na
@@ -70,6 +70,71 @@ skrzynkę</strong>, potem <strong>Test</strong> przy skrzynce na liście.
 <h2 id="gmail">Gmail</h2>
 <p>Dla Gmaila potrzebne jest „hasło aplikacji” z ustawień konta Google.
 Serwery: imap.gmail.com port 993, smtp.gmail.com port 465.</p>
+<h2 id="foldery-poczty">Foldery poczty</h2>
+<p>W <strong>Poczta → Wiadomości</strong> po lewej (na telefonie u góry)
+są foldery: <strong>Odebrane</strong>, <strong>Wysłane</strong>,
+<strong>Robocze</strong>, <strong>Archiwum</strong> i
+<strong>Spam</strong>. Lista pokazuje jeden mail w wierszu: nadawca,
+temat z początkiem treści i godzina (starsze: data). Nieprzeczytane są
+pogrubione, a liczba przy Odebranych to nieprzeczytane. -
+<strong>Archiwizuj</strong> przy mailu przenosi go do Archiwum w Sygnavo
+(na serwerze poczty nic się nie zmienia); <strong>Przywróć z
+archiwum</strong> cofa. - <strong>Zapisz roboczą</strong> w nowej
+wiadomości zapisuje ją w Robocze (bez załączników z dysku); po wysłaniu
+robocza znika. - <strong>Spam</strong> przenosi mail do folderu Spam (w
+Sygnavo i na serwerze). <strong>To nie spam</strong> przywraca go do
+Odebranych w Sygnavo.</p>
+<h2 id="szablony-maili">Szablony maili</h2>
+<p>Wszystkie szablony są w <strong>Poczta → Szablony</strong> (zakładki
+u góry: Wiadomości, Szablony, Skrzynki). Rodzaje: ogólny mail, wysyłka
+faktury, przypomnienie o płatności, WZ, oferta, <strong>zamówienie do
+dostawcy</strong> i <strong>faktura cykliczna</strong> (automatyczny
+mail z umowy). - Gwiazdka ★ oznacza szablon domyślny danego rodzaju;
+kliknij ☆ przy innym, żeby był domyślny. - Domyślny szablon faktury
+cyklicznej wysyła się sam; w umowie (pole „Szablon maila”) możesz wybrać
+inny. - Szablon może mieć <strong>markę</strong>: jej logo wstawi się w
+miejscu {logo}, gdy dokument nie ma własnej marki.</p>
+<h2 id="stopka-maila-i-logo">Stopka maila i logo</h2>
+<ul>
+<li>Pole <strong>Stopka maila</strong> przy skrzynce dopisuje się pod
+każdym mailem z tej skrzynki.</li>
+<li>Logo nie dochodzi do maili samo. Wpisz znacznik
+<strong>{logo}</strong> w stopce albo w szablonie maila (Szablony), a w
+tym miejscu pojawi się logo. W treści pisanego maila ten sam znacznik
+wygląda tak: <strong>[logo firmy]</strong>.</li>
+<li>Które logo: wybrana przy wysyłce <strong>marka</strong>, inaczej
+marka skrzynki (pole „Marka” przy skrzynce), inaczej logo firmy z
+Ustawień. Marka faktury lub oferty podpowiada się sama przy
+wysyłce.</li>
+</ul>
+<h2 id="alias-jako-osobna-skrzynka-google-workspace">Alias jako osobna
+skrzynka (Google Workspace)</h2>
+<p>Gdy firma ma drugą domenę jako alias na tym samym koncie Google (np.
+info@druga-domena.pl przychodzi do info@pierwsza-domena.pl), alias może
+być osobną skrzynką w Sygnavo: 1. W Gmailu dodaj alias w
+<strong>Ustawienia → Konta → Wyślij pocztę jako</strong> (inaczej Gmail
+podmieni nadawcę). 2. W Sygnavo dodaj nową skrzynkę: <strong>Adres
+e-mail</strong> = alias, <strong>Login</strong> = główny adres konta,
+<strong>Hasło</strong> = to samo hasło aplikacji, serwery Gmaila jak
+wyżej. 3. Na liście skrzynek alias ma plakietkę „alias konta …”.</p>
+<p>W skrzynce aliasu są tylko maile wysłane na alias (oraz wysłane z
+aliasu), a odpowiedzi idą z aliasu. Skrzynka główna pomija maile, które
+trafiły tylko na alias, więc każdy mail jest w jednym miejscu (mail
+wysłany na oba adresy widać w obu). Skrzynka główna i alias mogą należeć
+do różnych firm tej samej organizacji.</p>
+<h2 id="spam-i-blokowanie-nadawców">Spam i blokowanie nadawców</h2>
+<ul>
+<li>Sygnavo pobiera tylko <strong>Odebrane</strong> i
+<strong>Wysłane</strong>. Filtr spamu dostawcy poczty (np. Gmaila)
+działa więc przed Sygnavo.</li>
+<li>Przycisk <strong>Spam</strong> przy mailu przenosi go do folderu
+spamu na serwerze poczty (Gmail uczy się na tym filtra) i usuwa z
+Sygnavo.</li>
+<li><strong>Blokuj nadawcę</strong> lub <strong>Blokuj domenę</strong>:
+kolejne maile od tego adresu albo z tej domeny nie są pobierane, a
+dotychczasowe znikają z Sygnavo (na serwerze poczty zostają). Listę
+blokad i <strong>Odblokuj</strong> znajdziesz w Poczta → Skrzynki.</li>
+</ul>
 <h2 id="dobrze-wiedzieć">Dobrze wiedzieć</h2>
 <ul>
 <li>Sygnavo pobiera pocztę co kilka minut i niczego nie usuwa ani nie
