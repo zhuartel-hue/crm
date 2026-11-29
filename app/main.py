@@ -21,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import dashboard as dash
+from . import doc_items
 from . import offer_statuses as ost
 from . import calls, orders, reports, start_panel, themes
 from . import assistant, features, jobs, tenancy
@@ -271,6 +272,8 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx["feature"] = lambda key: features.enabled(org, key)
     ctx["flash"] = request.session.pop("flash", None)
     ctx.setdefault("theme", themes.for_request(request, db))
+    ctx.setdefault("item_cols", lambda: doc_items.load(db, ctx["company"].id, request.session.get("user", "")))
+    ctx.setdefault("ITEM_COLUMNS", doc_items.COLUMNS)
     return templates.TemplateResponse(request, name, ctx)
 
 
@@ -516,6 +519,41 @@ async def dashboard_layout_save(request: Request, db: Session = Depends(get_db))
     layout = dash.save(db, company.id, user, data.get("items"))
     db.commit()
     return {"ok": True, "items": layout}
+
+
+@app.post("/ustawienia/kolumny-pozycji")
+async def item_columns_save(request: Request, db: Session = Depends(get_db)):
+    """Kolumny tabeli pozycji (oferta, zamowienie, WZ) wybrane przez uzytkownika."""
+    company = current_company(request, db)
+    try:
+        data = await request.json()
+    except ValueError:
+        raise HTTPException(400)
+    cols = doc_items.save(db, company.id, request.session.get("user", ""), data.get("cols"))
+    db.commit()
+    return {"ok": True, "cols": cols}
+
+
+def _products_json(db: Session, company_id: int) -> str:
+    return script_json(prod.picker_json(prod.search(db, company_id, "", active_only=True)))
+
+
+async def _inline_items_save(request: Request, db: Session, doc, set_items, save, url: str, action: str, entity: str,
+                             label: str):
+    """Pozycje zmienione prosto na podgladzie dokumentu (dodaj, usun, nazwa, ilosc, cena)."""
+    form = await request.form()
+    try:
+        set_items(db, doc, *doc_items.item_lists(form))
+        save(db, doc)
+        audit(db, web_actor(request), action, f"{label}: zmienione pozycje ({len(doc.items)})",
+              company_id=doc.company_id, entity=entity, entity_id=doc.id)
+        db.commit()
+    except ValueError as e:
+        db.rollback()
+        flash(request, f"Nie zapisano pozycji. {e}")
+        return redirect(url)
+    flash(request, "Zapisano pozycje.")
+    return redirect(url)
 
 
 # --- faktury --------------------------------------------------------------
@@ -2546,7 +2584,22 @@ async def wz_create(request: Request, db: Session = Depends(get_db)):
 @app.get("/wz/{wid}", response_class=HTMLResponse)
 def wz_view(wid: int, request: Request, db: Session = Depends(get_db)):
     d = _get_wz(db, request, wid)
-    return render(request, db, "wz_view.html", d=d, signature=wz.signature_data_url(d))
+    return render(request, db, "wz_view.html", d=d, signature=wz.signature_data_url(d),
+                  products_json=_products_json(db, d.company_id) if d.status == "draft" else "{}")
+
+
+def _wz_require_items(db: Session, d: Delivery) -> None:
+    if not d.items:
+        raise ValueError(f"{d.kind_short} nie ma pozycji.")
+
+
+@app.post("/wz/{wid}/pozycje")
+async def wz_items_save(wid: int, request: Request, db: Session = Depends(get_db)):
+    d = _get_wz(db, request, wid)
+    if d.status != "draft":
+        raise HTTPException(409, "Dokument jest już wystawiony.")
+    return await _inline_items_save(request, db, d, wz.set_items, _wz_require_items, f"/wz/{d.id}", "wz.items",
+                                    "wz", f"{d.kind_short} (szkic)")
 
 
 @app.get("/wz/{wid}/edytuj", response_class=HTMLResponse)
@@ -3337,7 +3390,15 @@ async def offer_create(request: Request, db: Session = Depends(get_db)):
 @app.get("/oferty/{oid}", response_class=HTMLResponse)
 def offer_view(oid: int, request: Request, db: Session = Depends(get_db)):
     o = _get_offer(db, request, oid)
-    return render(request, db, "offer_view.html", o=o, STATUSES=ost.visible(db, o.company_id, o.status))
+    return render(request, db, "offer_view.html", o=o, STATUSES=ost.visible(db, o.company_id, o.status),
+                  products_json=_products_json(db, o.company_id))
+
+
+@app.post("/oferty/{oid}/pozycje")
+async def offer_items_save(oid: int, request: Request, db: Session = Depends(get_db)):
+    o = _get_offer(db, request, oid)
+    return await _inline_items_save(request, db, o, offers.set_items, offers.save, f"/oferty/{o.id}", "offer.items",
+                                    "offer", f"Oferta {o.number}")
 
 
 @app.get("/oferty/{oid}/edytuj", response_class=HTMLResponse)
@@ -3565,7 +3626,15 @@ async def order_create(request: Request, db: Session = Depends(get_db)):
 @app.get("/zamowienia/{zid}", response_class=HTMLResponse)
 def order_view(zid: int, request: Request, db: Session = Depends(get_db)):
     z = _get_order(db, request, zid)
-    return render(request, db, "order_view.html", z=z, STATUSES=ost.visible(db, z.company_id, z.status, kind="order"))
+    return render(request, db, "order_view.html", z=z, STATUSES=ost.visible(db, z.company_id, z.status, kind="order"),
+                  products_json=_products_json(db, z.company_id))
+
+
+@app.post("/zamowienia/{zid}/pozycje")
+async def order_items_save(zid: int, request: Request, db: Session = Depends(get_db)):
+    z = _get_order(db, request, zid)
+    return await _inline_items_save(request, db, z, orders.set_items, orders.save, f"/zamowienia/{z.id}",
+                                    "order.items", "order", f"Zamówienie {z.number}")
 
 
 @app.get("/zamowienia/{zid}/edytuj", response_class=HTMLResponse)

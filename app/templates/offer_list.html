@@ -11,9 +11,9 @@
   {% for t in offer_templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>{% endif %}
   <a class="btn primary small" href="/oferty/nowa">+ Oferta</a>
 </form>
-<div class="grid stats">
-  <div class="card stat"><div class="l">Otwarte oferty</div><div class="v"><a href="/oferty?status=otwarte">{{ stats.open_count }}</a></div></div>
-  <div class="card stat"><div class="l">Wartość otwartych (brutto)</div><div class="v">{{ stats.open_gross|money }} zł</div></div>
+<div class="kstats">
+  <a class="kstat" href="/oferty?status=otwarte"><span class="l">Otwarte oferty</span><b>{{ stats.open_count }}</b></a>
+  <span class="kstat"><span class="l">Wartość otwartych</span><b>{{ stats.open_gross|money }} zł</b></span>
 </div>
 
 <div class="card tbl"><table>

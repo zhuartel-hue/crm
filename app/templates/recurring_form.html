@@ -23,7 +23,7 @@
     <div><label>Kontrahent z bazy</label><select name="contractor_id" id="contractor"><option value="">— wpisz ręcznie —</option>
       {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" data-email="{{ c.invoice_to }}" {{ 'selected' if c.id == r.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
     <div><label>NIP</label><input name="buyer_nip" value="{{ r.buyer_nip }}" inputmode="numeric"></div>
-    <div style="grid-column:1/-1"><label>Nabywca</label><input name="recipient_name" id="recipient_name" value="{{ r.buyer_name }}"></div>
+    <div style="grid-column:1/-1"><label>Nabywca</label><input name="recipient_name" id="recipient_name" data-client="contractor" value="{{ r.buyer_name }}"></div>
     {{ address_fields("recipient_address", r.buyer_address, "Adres", "recipient_country", r.buyer_country) }}
     <div style="grid-column:1/-1"><label>Adnotacje do umowy (tylko w programie)</label><textarea name="contract_notes" rows="2" placeholder="np. warunki, zakres serwisu, aneksy">{{ r.contract_notes or '' }}</textarea></div>
   </div>
