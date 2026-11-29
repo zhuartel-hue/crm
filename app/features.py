@@ -44,13 +44,13 @@ FEATURES: dict[str, Feature] = {
 }
 
 
-# Plany od najmniejszego. Cena za uzytkownika miesiecznie (cennik v4, docs/wiedza i raport cennika).
+# Plany od najmniejszego. Cena za uzytkownika miesiecznie (cennik v5, netto, docs/wiedza i raport cennika).
 PLANS: dict[str, tuple[str, str]] = {
     "start": ("Start", "0 zł"),
-    "faktury": ("Faktury", "19 zł"),
-    "firma": ("Firma", "79 zł"),
-    "handel": ("Handel", "129 zł"),
-    "biznes": ("Biznes", "179 zł"),
+    "faktury": ("Faktury", "24 zł"),
+    "firma": ("Firma", "89 zł"),
+    "handel": ("Handel", "139 zł"),
+    "biznes": ("Biznes", "199 zł"),
     "wewnetrzny": ("Wewnętrzny (wszystko)", "bez opłat"),
 }
 _PLAN_ORDER = list(PLANS)
