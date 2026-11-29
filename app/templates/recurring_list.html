@@ -6,9 +6,9 @@
   <select name="status" style="width:auto" aria-label="Status" onchange="this.form.submit()"><option value="">aktywne</option><option value="wszystkie" {{ 'selected' if status == 'wszystkie' }}>wszystkie</option><option value="zakonczone" {{ 'selected' if status == 'zakonczone' }}>zakończone</option>
   <optgroup label="status umowy">{% for k, v in CSTATUSES.items() %}<option value="s:{{ k }}" {{ 'selected' if status == 's:' ~ k }}>{{ v }}</option>{% endfor %}</optgroup></select>
   <span class="spacer"></span><a class="btn primary small" href="/umowy/nowa">+ Umowa</a></form>
-<div class="grid stats">
-  <div class="card stat"><div class="l">Aktywne umowy</div><div class="v">{{ active_count }}</div></div>
-  <div class="card stat"><div class="l">Faktury cykliczne średnio miesięcznie (brutto)</div><div class="v">{{ monthly|money }} zł</div></div>
+<div class="kstats">
+  <span class="kstat"><span class="l">Aktywne umowy</span><b>{{ active_count }}</b></span>
+  <span class="kstat"><span class="l">Faktury cykliczne średnio miesięcznie</span><b>{{ monthly|money }} zł</b></span>
 </div>
 
 <p class="muted">Umowa z włączonymi fakturami cyklicznymi sama tworzy fakturę w wyznaczonym dniu (szkic, wystawioną albo wystawioną i wysłaną mailem), z numerem umowy na fakturze.
