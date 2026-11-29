@@ -58,6 +58,18 @@ Skrzynka główna pomija maile, które trafiły tylko na alias, więc każdy mai
 - **Blokuj nadawcę** lub **Blokuj domenę**: kolejne maile od tego adresu albo z tej domeny nie są pobierane,
   a dotychczasowe znikają z Sygnavo (na serwerze poczty zostają). Listę blokad i **Odblokuj** znajdziesz w Poczta → Skrzynki.
 
+## Historia maili z poprzedniego programu (Firmao)
+- Dawne maile z Firmao (odebrane i wysłane, z treścią) można przenieść do Sygnavo. Trafiają do skrzynki o tym
+  samym adresie. Jeśli takiej skrzynki jeszcze nie ma, powstaje **skrzynka-archiwum**: widać w niej historię,
+  ale nic się z niej nie wysyła ani nie pobiera.
+- Maile od razu widać na karcie kontrahenta w zakładce **Maile**: z jego adresów, od jego osób kontaktowych
+  i od wszystkich ludzi z jego domeny (cała firma). Osoba kontaktowa pokazuje tylko swoje maile.
+- Powiązanie z kontrahentem bierze się z Firmao, a gdy go nie ma, z adresu e-mail.
+- Przeniesienie można powtarzać: niczego nie dubluje. Maile oznaczone w Firmao jako spam trafiają do folderu Spam,
+  wersje robocze są pomijane.
+- Załączników Firmao nie udostępnia. Gdy później podłączysz tę skrzynkę (Poczta → Skrzynki, ten sam adres),
+  Sygnavo dopisze treść i załączniki z serwera poczty do tych samych wiadomości, bez duplikatów.
+
 ## Dobrze wiedzieć
 - Sygnavo pobiera pocztę co kilka minut i niczego nie usuwa ani nie zmienia na serwerze poczty.
 - Hasło jest zapisane w postaci zaszyfrowanej.

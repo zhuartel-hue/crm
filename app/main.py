@@ -2817,6 +2817,12 @@ async def mail_settings_save(request: Request, db: Session = Depends(get_db)):
                                                             password_enc="")
     if acc is None or acc.company_id != company.id:
         raise HTTPException(404)
+    if not aid:
+        # Ten sam adres juz jest (np. archiwum historii z Firmao): podpinamy serwer do niej, bez drugiej skrzynki.
+        same = db.scalar(select(MailAccount).where(MailAccount.company_id == company.id,
+                                                   MailAccount.email == (form.get("email") or "").strip().lower()))
+        if same is not None:
+            acc = same
     for f in MAIL_FIELDS:
         setattr(acc, f, (form.get(f) or "").strip())
     acc.email = acc.email.lower()
