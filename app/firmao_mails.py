@@ -103,7 +103,7 @@ def _bare(addr: str) -> str:
 
 
 def _bodies(r: dict) -> tuple[str, str]:
-    """(tekst, html). Firmao w LONG podaje tresc w htmlContent albo content (HTML albo zwykly tekst)."""
+    """(tekst, html). Firmao w LONG podaje tresc w contentMarkdown (sprawdzone 29.11.2026), czasem w htmlContent/content."""
     from .mail.service import html_to_text
 
     html_body = ""
@@ -112,7 +112,7 @@ def _bodies(r: dict) -> tuple[str, str]:
             html_body = r[k]
             break
     text = ""
-    for k in ("content", "textContent", "plainContent", "text", "body"):
+    for k in ("content", "contentMarkdown", "textContent", "plainContent", "text", "body"):
         v = r.get(k)
         if isinstance(v, str) and v.strip():
             if HTML_RE.search(v):
