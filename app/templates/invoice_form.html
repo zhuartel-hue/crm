@@ -54,7 +54,7 @@
     <div><label for="buyer_email">E-mail</label><input name="buyer_email" id="buyer_email" type="text" inputmode="email" autocomplete="off" value="{{ inv.contractor.email if inv.contractor else '' }}" placeholder="adres do wysyłki faktury"></div>
     <div><label for="buyer_phone">Telefon</label><input name="buyer_phone" id="buyer_phone" type="tel" autocomplete="off" value="{{ inv.contractor.phone if inv.contractor else '' }}"></div>
   </div>
-  <div class="muted" style="font-size:12px">E-mail i telefon zapisują się na karcie kontrahenta.</div>
+  <div class="muted" style="font-size:12px;margin:4px 0 6px">E-mail i telefon zapisują się na karcie kontrahenta.</div>
   <label id="save-wrap"><input type="checkbox" name="save_contractor" value="1" checked> zapisz jako nowego kontrahenta</label>
 </div>
 

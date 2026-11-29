@@ -1,6 +1,6 @@
 {
  "generated": "2026-11-29",
- "commit": "5c3afe4",
+ "commit": "77b4792",
  "screens": [
   {
    "id": "start-pulpit",
@@ -81,6 +81,14 @@
      "css": "button",
      "text": "Pobierz po NIP",
      "label": "Pobierz po NIP (dane z GUS i białej listy VAT; po wpisaniu NIP-u pobierają się same)"
+    },
+    {
+     "css": "#buyer_address_street",
+     "label": "adres w trzech polach: ulica i numer, kod pocztowy, miejscowość"
+    },
+    {
+     "css": "#buyer_phone",
+     "label": "telefon nabywcy (zapisuje się na karcie kontrahenta, tak jak e-mail)"
     },
     {
      "css": "#add",
