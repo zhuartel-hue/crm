@@ -8,6 +8,7 @@ potem zmiana, potem sprawdzenie. Nic nie robimy ręcznie „na żywo” poza tym
 | `przygotuj-serwer.sh` | jednorazowo na nowym serwerze: łatki, Docker, zapora, SSH tylko kluczem, Volume na bazę |
 | `zainstaluj.sh` | instalacja i każda aktualizacja programu (kopia przed zmianą, test zdrowia) |
 | `kopia.sh` | kopia bazy: lokalnie + zaszyfrowana na Storage Box (co godzinę) |
+| `konto-awaryjne.sh` | awaryjny dostęp do konta: nowe hasło, wyłączenie 2FA, odblokowanie (docs/wiedza/faq/awaryjny-dostep-wlasciciela.md) |
 | `test-odtwarzania.sh` | co tydzień odtwarza kopię w osobnej bazie i porównuje z produkcją |
 | `wydania.sh` | co 2 minuty: nowy kod z GitHuba na panel testowy, zatwierdzona wersja na produkcję |
 | `panel-testowy.sh` | panel testowy ze świeżą kopią danych, bez maili, KSeF i banku |

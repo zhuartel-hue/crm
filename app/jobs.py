@@ -58,6 +58,11 @@ def _push(db):
     notify.run_job(db)
 
 
+def _account_mail(db):
+    from . import recovery
+    recovery.send_pending(db)
+
+
 def all_jobs() -> list[Job]:
     return [
         Job("mail-sync", config.MAIL_SYNC_MINUTES * 60, None, _mail),
@@ -65,6 +70,7 @@ def all_jobs() -> list[Job]:
         Job("ksef-purchases", config.KSEF_PURCHASE_SYNC_HOURS * 3600, None, _purchases),
         Job("bank-sync", config.BANK_SYNC_HOURS * 3600, 120, _bank),
         Job("integrations-sync", config.INTEGRATIONS_SYNC_MINUTES * 60, 180, _integrations),
+        Job("account-mail", config.ACCOUNT_MAIL_SECONDS, 5, _account_mail),
         Job("push-send", config.PUSH_SEND_SECONDS, 30, _push),
     ]
 

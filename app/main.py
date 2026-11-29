@@ -223,6 +223,9 @@ def _check_session(request: Request) -> tuple[list[int], tuple[str, ...]] | None
 
 app.include_router(auth.router)
 app.include_router(users_mod.router)
+from . import recovery  # noqa: E402
+
+app.include_router(recovery.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
 app.include_router(operator_mod.router)
@@ -315,7 +318,7 @@ def health():
 
 @app.get("/login", response_class=HTMLResponse)
 def login_form(request: Request):
-    return templates.TemplateResponse(request, "login.html", {"error": None})
+    return templates.TemplateResponse(request, "login.html", {"error": None, "notice": request.session.pop("flash_login", None)})
 
 
 @app.post("/login")

@@ -9,5 +9,10 @@
 <p><label>Kod</label><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" autofocus required></p>
 <button class="btn primary" style="width:100%">Zaloguj</button>
 </form>
-<p class="muted" style="margin-top:12px">Zgubiony telefon? Poproś właściciela, żeby wyłączył Ci weryfikację w Użytkownikach.</p>
+<details style="margin-top:12px"><summary>Nie masz telefonu? Użyj kodu zapasowego</summary>
+<form method="post" action="/login/kod" style="margin-top:8px">
+<p><label>Kod zapasowy (np. abcde-23456)</label><input name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="14" required></p>
+<button class="btn" style="width:100%">Zaloguj kodem zapasowym</button>
+</form></details>
+<p class="muted" style="margin-top:12px">Nie masz telefonu ani kodów? Poproś właściciela firmy, żeby wyłączył Ci weryfikację w Użytkownikach.</p>
 </div></main></body></html>
