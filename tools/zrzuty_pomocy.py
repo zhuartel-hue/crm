@@ -33,6 +33,12 @@ WIDTH = 1280
 
 # id: krotki, z malych liter i myslnikow. steps: css (selektor), text (fragment napisu), label (opis dla asystenta).
 SCREENS = [
+    {"id": "start-pulpit", "title": "Start: sprzedaż dnia i sprawy do załatwienia", "page": "/",
+     "steps": [{"css": ".st-seg a", "text": "7 dni", "label": "okres: Dziś, 7 dni albo 30 dni (liczba i wykres)"},
+               {"css": ".st-alert .btn", "label": "najważniejszy alert z przyciskiem akcji"},
+               {"css": ".st-queue .st-count", "label": "Czeka na Ciebie: ile spraw czeka na decyzję"},
+               {"css": ".st-item.first button[data-key=ok]", "label": "Zatwierdź (albo klawisz Enter)"},
+               {"css": ".st-item.first button[data-key=no]", "label": "Odrzuć (albo klawisz Esc)"}]},
     {"id": "pomoc-okienko", "title": "Przycisk Pomoc", "page": "/",
      "steps": [{"css": ".pz-btn", "label": "przycisk Pomoc (znak zapytania) w prawym dolnym rogu"}]},
     {"id": "firma-przelacznik", "title": "Przełącznik firm", "page": "/",
@@ -94,6 +100,10 @@ SCREENS = [
                {"css": "a.btn", "text": "PDF", "label": "PDF (albo Drukuj / Excel obok)"}]},
     {"id": "bank-polaczenie", "title": "Bank: podłączenie konta", "page": "/bank",
      "steps": [{"css": "a.btn", "text": "bank", "label": "Połącz z bankiem"}]},
+    {"id": "powiadomienia-wlacz", "title": "Powiadomienia: włączenie na urządzeniu i wybór", "page": "/konto/powiadomienia",
+     "steps": [{"css": "#push-on", "label": "Włącz powiadomienia na tym urządzeniu (potem Zezwól w okienku)"},
+               {"css": "input[type=checkbox]", "label": "zaznacz, które powiadomienia chcesz, osobno dla każdej firmy"},
+               {"css": "button", "text": "Zapisz", "label": "Zapisz"}]},
 ]
 
 
@@ -109,7 +119,8 @@ def _demo_data() -> None:
 
     from app import features, services
     from app.db import SessionLocal
-    from app.models import Company, Contractor, ContractorNote, NipRegistry, Organisation, Product, PurchaseInvoice
+    from app.models import (Company, Contractor, ContractorNote, NipRegistry, Order, Organisation, Product,
+                            PurchaseInvoice)
 
     with SessionLocal() as db:
         demo = [("Demo", "DEMO SPÓŁKA Z O.O.", "1234563218"), ("Przykład JDG", "JAN PRZYKŁADOWY", "5260250274")]
@@ -143,6 +154,20 @@ def _demo_data() -> None:
         for buyer, price in (("Hurtownia Przykład Sp. z o.o.", "1200"), ("Anna Testowa", "350")):
             services.create_invoice_draft(db, "zrzuty", {"company": first.short_name, "buyer": {"name": buyer},
                                                          "items": [{"name": "Usługa serwisowa", "quantity": 1, "unit_price": price}]})
+        # Sprzedaz z ostatnich 14 dni (wykres na Start) i jedna faktura po terminie, nowe zamowienie do potwierdzenia.
+        today = dt.date.today()
+        pattern = [900, 0, 2100, 1400, 3200, 0, 0, 1800, 2600, 1200, 4100, 2900, 0, 3400]
+        for back, amount in zip(range(13, -1, -1), pattern):
+            if not amount:
+                continue
+            d = today - dt.timedelta(days=back)
+            inv = services.create_invoice_draft(db, "zrzuty", {
+                "company": first.short_name, "buyer": {"name": "Anna Testowa" if back % 2 else "Serwis Demo s.c."},
+                "issue_date": d.isoformat(), "due_days": 3 if back == 13 else 14,
+                "items": [{"name": "Usługa serwisowa", "quantity": 1, "unit_price": str(amount)}]})
+            services.issue_invoice(db, "zrzuty", inv.id)
+        db.add(Order(company_id=first.id, issue_date=today, recipient_name="Serwis Demo s.c.", title="Serwis kwartalny",
+                     total_gross=1845, due_date=today + dt.timedelta(days=5)))
         for org in db.scalars(select(Organisation)).all():
             features.set_enabled(db, org, "asystent_ai", True)
         db.commit()
@@ -180,6 +205,8 @@ def main(only: list[str]) -> int:
         browser = (p.chromium.launch(executable_path=exe, args=args) if exe else p.chromium.launch(args=args))
         page = browser.new_page(viewport={"width": WIDTH, "height": 800}, device_scale_factor=1, locale="pl-PL",
                                 color_scheme="light")
+        # Przegladarka bez okna zawsze blokuje powiadomienia; zrzut ma pokazac stan przed klikniecie "Wlacz".
+        page.add_init_script("if (window.Notification) Object.defineProperty(Notification, 'permission', {get: () => 'default'});")
         page.goto(base + "/login")
         page.fill("input[name=login]", "admin")
         page.fill("input[name=password]", "demo-haslo-zrzuty")

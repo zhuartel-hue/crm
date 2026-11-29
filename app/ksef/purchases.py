@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Company, Contractor, PurchaseInvoice
+from .. import notify
 from ..services import ServiceError, audit
 from . import incoming, service
 from .client import KsefError
@@ -114,6 +115,7 @@ def fetch(db: Session, actor: str, company: Company, since: dt.date | None = Non
     if added:
         audit(db, actor, "purchase.fetch", f"Pobrano z KSeF {added} faktur kosztowych", company_id=company.id,
               entity="purchase")
+        notify.ksef_costs(db, company, added)
     db.commit()
     return added
 

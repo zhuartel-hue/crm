@@ -26,6 +26,8 @@ RECURRING_CHECK_MINUTES = int(os.environ.get("RECURRING_CHECK_MINUTES", "60"))
 BANK_SYNC_HOURS = float(os.environ.get("BANK_SYNC_HOURS", "6"))
 # Zamowienia ze sklepu i Allegro oraz statusy przesylek co tyle minut (0 = tylko przyciskiem).
 INTEGRATIONS_SYNC_MINUTES = int(os.environ.get("INTEGRATIONS_SYNC_MINUTES", "10"))
+# Powiadomienia push: co ile sekund zadanie w tle wysyla kolejke (0 = wylaczone).
+PUSH_SEND_SECONDS = int(os.environ.get("PUSH_SEND_SECONDS", "60"))
 
 # Panel testowy (test.sygnavo.com): kopia danych, ale ZERO kontaktu ze swiatem - bez wysylki maili, bez
 # pobierania poczty, bez KSeF, bez banku i bez zadan w tle. Ustawiane tylko w .env instancji testowej.

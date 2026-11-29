@@ -22,7 +22,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import dashboard as dash
 from . import offer_statuses as ost
-from . import calls, orders, reports
+from . import calls, orders, reports, start_panel
 from . import assistant, features, jobs, tenancy
 from . import users as users_mod
 from . import sms as sms_mod
@@ -202,6 +202,9 @@ app.include_router(auth.router)
 app.include_router(users_mod.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
+from . import notify  # noqa: E402
+
+app.include_router(notify.router)
 from .integrations import web as integrations_web  # noqa: E402
 
 app.include_router(integrations_web.router)
@@ -353,7 +356,7 @@ def switch_company(company_id: int, request: Request, db: Session = Depends(get_
 
 
 @app.get("/", response_class=HTMLResponse)
-def dashboard(request: Request, db: Session = Depends(get_db)):
+def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_db)):
     company = current_company(request, db)
     today = dt.date.today()
     month_start = today.replace(day=1)
@@ -389,13 +392,49 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
     tasks_today = tasks_mod.today_tasks(db, company.id, today, limit=8)
     layout, custom = dash.load(db, company.id, request.session.get("user", ""), has_cars=bool(cars_on_lot))
     shown = {it["k"] for it in layout}
-    return render(request, db, "dashboard.html", company=company, recent=recent, stats=stats, cars=cars_on_lot,
+    bank_warn = bank_connect.warnings(db, company.id)
+    waiting = start_panel.queue(db, company.id, today, ksef_on=stats["ksef_todo"] is not None)
+    return render(request, db, "dashboard.html", company=company, hero=start_panel.hero(db, company.id, okres, today),
+                  waiting=waiting, top_alert=start_panel.alert(waiting, bank_warn), PERIODS=start_panel.PERIODS,
+                  long_date=start_panel.long_date(today), recent=recent, stats=stats, cars=cars_on_lot,
                   equipment_due=equipment_due, tasks_today=tasks_today, now=dt.datetime.now(),
-                  bank_warnings=bank_connect.warnings(db, company.id), overdue=overdue, deliveries=deliveries,
+                  bank_warnings=bank_warn, overdue=overdue, deliveries=deliveries,
                   mails=mails, offers_expiring=offers.expiring(db, company.id), today=today,
                   orders_due=orders.due_soon(db, company.id),
                   layout=layout, custom_layout=custom, WIDGETS=dash.WIDGETS, DASH_COLS=dash.COLS, DASH_MAX_H=dash.MAX_H,
                   hidden=[k for k in dash.WIDGETS if k not in shown])
+
+
+@app.post("/start/koszt/{pid}")
+async def dashboard_cost_decide(pid: int, request: Request, db: Session = Depends(get_db)):
+    """Zatwierdz / odrzuc koszt prosto z kolejki "Czeka na Ciebie" (to samo co na karcie kosztu)."""
+    p = _get_purchase(db, request, pid)
+    action = (await request.form()).get("action") or ""
+    if action not in ("accepted", "rejected"):
+        raise HTTPException(400)
+    p.status = action
+    if action == "accepted":
+        p.verified_at = dt.datetime.now()
+        p.verified_by = str(request.session.get("user", ""))[:60]
+    audit(db, web_actor(request), "purchase.update", f"Koszt {p.invoice_number} od {p.seller_name[:80]}: "
+          f"{p.status_label} (ze Startu)", company_id=p.company_id, entity="purchase", entity_id=p.id)
+    db.commit()
+    flash(request, f"Koszt {p.invoice_number}: " + ("zweryfikowany." if action == "accepted"
+                                                    else "odrzucony (jest w folderze Odrzucone)."))
+    return redirect("/")
+
+
+@app.post("/start/zamowienie/{zid}")
+def dashboard_order_confirm(zid: int, request: Request, db: Session = Depends(get_db)):
+    """Potwierdz nowe zamowienie z kolejki na Start."""
+    z = _get_order(db, request, zid)
+    if z.status == "new":
+        orders.set_status(z, "confirmed")
+        audit(db, web_actor(request), "order.status", f"{z.number}: status {z.status_label} (ze Startu)",
+              company_id=z.company_id, entity="order", entity_id=z.id)
+        db.commit()
+        flash(request, f"Zamówienie {z.display_number} potwierdzone.")
+    return redirect("/")
 
 
 def _cols_key(request: Request, table: str) -> str:
@@ -1508,9 +1547,15 @@ def car_delete(car_id: int, request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/produkty", response_class=HTMLResponse)
-def product_list(request: Request, q: str = "", pokaz: str = "", db: Session = Depends(get_db)):
-    rows = prod.search(db, current_company(request, db).id, q, active_only=pokaz != "wszystkie")
-    return render(request, db, "products.html", products=rows, q=q, pokaz=pokaz,
+def product_list(request: Request, q: str = "", pokaz: str = "", przypisz: str = "", db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    # Zeskanowany EAN w wyszukiwarce: od razu karta produktu.
+    if q.strip() and not przypisz and prod.clean_code(q) == q.strip().upper():
+        hit = prod.ean_owner(db, company.id, q)
+        if hit is not None:
+            return redirect(f"/produkty/{hit.id}")
+    rows = prod.search(db, company.id, q, active_only=pokaz != "wszystkie")
+    return render(request, db, "products.html", products=rows, q=q, pokaz=pokaz, przypisz=prod.clean_code(przypisz),
                   suppliers=_last_suppliers(db, [r.id for r in rows]))
 
 
@@ -1529,9 +1574,9 @@ def _last_suppliers(db: Session, product_ids: list[int]) -> dict[int, str]:
 
 
 @app.get("/produkty/nowy", response_class=HTMLResponse)
-def product_new(request: Request, db: Session = Depends(get_db)):
+def product_new(request: Request, ean: str = "", db: Session = Depends(get_db)):
     return render(request, db, "product_form.html", product=Product(name="", code="", unit="szt.", vat_rate="23",
-                                                              ean="", description="", active=True))
+                                                              ean=prod.clean_code(ean), description="", active=True))
 
 
 def _get_product(db: Session, pid: int, request: Request) -> Product:
@@ -1542,12 +1587,15 @@ def _get_product(db: Session, pid: int, request: Request) -> Product:
 
 
 @app.get("/produkty/{pid}", response_class=HTMLResponse)
-def product_edit(pid: int, request: Request, db: Session = Depends(get_db)):
+def product_edit(pid: int, request: Request, ean: str = "", db: Session = Depends(get_db)):
     p = _get_product(db, pid, request)
+
     used = db.scalar(select(func.count()).select_from(InvoiceItem).where(InvoiceItem.product_id == pid))
     moves = db.scalars(select(StockMovement).where(StockMovement.product_id == pid)
                        .order_by(StockMovement.date.desc(), StockMovement.id.desc()).limit(50)).all()
-    return render(request, db, "product_form.html", product=p, used=used, moves=moves)
+    # Przypisanie zeskanowanego kodu z dokumentu: pole EAN wypelnione, zapis po kliknieciu Zapisz.
+    new_ean = prod.clean_code(ean) if not p.ean else ""
+    return render(request, db, "product_form.html", product=p, used=used, moves=moves, new_ean=new_ean)
 
 
 async def _save_product(request: Request, db: Session, p: Product):
@@ -1561,6 +1609,9 @@ async def _save_product(request: Request, db: Session, p: Product):
         p.unit = (form.get("unit") or "").strip() or "szt."
         p.vat_rate = form.get("vat_rate") or "23"
         p.ean = (form.get("ean") or "").strip()
+        other = prod.ean_owner(db, p.company_id, p.ean, exclude_id=p.id)
+        if other is not None:
+            raise ValueError(f"Kod EAN {p.ean} ma już produkt {other.label}. Jeden kod może mieć tylko jeden produkt.")
         p.description = (form.get("description") or "").strip()
         p.active = form.get("active") == "1"
         p.is_service = form.get("is_service") == "1"
@@ -3621,11 +3672,9 @@ async def firmao_import_run(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/sw.js")
 def service_worker():
-    # Minimalny service worker: pozwala zainstalowac Sygnavo jako aplikacje; niczego nie zapisuje offline
-    # (dane firmy nie zostaja w pamieci telefonu).
-    js = "self.addEventListener('install', e => self.skipWaiting());\n" \
-         "self.addEventListener('activate', e => self.clients.claim());\n" \
-         "self.addEventListener('fetch', () => {});\n"
+    # Service worker: pozwala zainstalowac Sygnavo jako aplikacje i odbiera powiadomienia push; niczego nie
+    # zapisuje offline (dane firmy nie zostaja w pamieci telefonu). Kod w app/static/sw.js.
+    js = (HERE / "static" / "sw.js").read_text(encoding="utf-8")
     return Response(js, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
 
 

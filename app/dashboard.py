@@ -13,6 +13,8 @@ MAX_H = 6  # wysokosc w rzedach po ok. 120 px
 
 # klucz -> (nazwa w edytorze, domyslna szerokosc, domyslna wysokosc)
 WIDGETS: dict[str, tuple[str, int, int]] = {
+    "sales_day": ("Sprzedaż dnia z wykresem", 3, 3),
+    "waiting": ("Czeka na Ciebie", 1, 4),
     "stat_month": ("Sprzedaż w tym miesiącu", 1, 1),
     "stat_unpaid": ("Nieopłacone", 1, 1),
     "stat_overdue": ("Po terminie (liczba)", 1, 1),
@@ -27,8 +29,12 @@ WIDGETS: dict[str, tuple[str, int, int]] = {
     "equipment": ("Przeglądy i gwarancje", 2, 3),
     "cars": ("Auta na placu", 2, 3),
 }
-DEFAULT_ORDER = ["stat_month", "stat_unpaid", "stat_overdue", "stat_ksef", "tasks", "invoices", "mails", "wz",
+# Nieoplacone i Po terminie sa teraz na gorze Startu (liczba dnia, alert, Czeka na Ciebie), wiec nie w domyslnym ukladzie.
+DEFAULT_ORDER = ["sales_day", "waiting", "stat_month", "stat_ksef", "tasks", "invoices", "mails", "wz",
                  "overdue", "offers", "orders", "equipment"]
+
+
+NEW_IN_V2 = ("sales_day", "waiting")
 
 
 def _key(company_id: int, user: str) -> str:
@@ -63,7 +69,14 @@ def load(db: Session, company_id: int, user: str, has_cars: bool = False) -> tup
     row = db.get(AppSetting, _key(company_id, user))
     if row is not None:
         try:
-            return clean(json.loads(row.value)), True
+            data = json.loads(row.value)
+            if isinstance(data, dict):
+                return clean(data.get("items")), True
+            # Uklad zapisany przed nowym Startem (zwykla lista): nowe kafelki na gorze, reszta bez zmian.
+            # Kazdy moze je potem schowac w "Dostosuj"; nowy zapis ma juz wersje, wiec nie wroca same.
+            items = clean(data)
+            have = {it["k"] for it in items}
+            return [{"k": k, "w": WIDGETS[k][1], "h": WIDGETS[k][2]} for k in NEW_IN_V2 if k not in have] + items, True
         except ValueError:
             pass
     return default_layout(has_cars), False
@@ -73,7 +86,7 @@ def save(db: Session, company_id: int, user: str, items) -> list[dict]:
     layout = clean(items)
     key = _key(company_id, user)
     row = db.get(AppSetting, key) or AppSetting(key=key)
-    row.value = json.dumps(layout)
+    row.value = json.dumps({"v": 2, "items": layout})
     db.add(row)
     return layout
 

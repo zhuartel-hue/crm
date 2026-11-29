@@ -1,7 +1,36 @@
 {
- "generated": "2026-11-28",
- "commit": "2aad74a",
+ "generated": "2026-11-29",
+ "commit": "5c3afe4",
  "screens": [
+  {
+   "id": "start-pulpit",
+   "title": "Start: sprzedaż dnia i sprawy do załatwienia",
+   "page": "/",
+   "steps": [
+    {
+     "css": ".st-seg a",
+     "text": "7 dni",
+     "label": "okres: Dziś, 7 dni albo 30 dni (liczba i wykres)"
+    },
+    {
+     "css": ".st-alert .btn",
+     "label": "najważniejszy alert z przyciskiem akcji"
+    },
+    {
+     "css": ".st-queue .st-count",
+     "label": "Czeka na Ciebie: ile spraw czeka na decyzję"
+    },
+    {
+     "css": ".st-item.first button[data-key=ok]",
+     "label": "Zatwierdź (albo klawisz Enter)"
+    },
+    {
+     "css": ".st-item.first button[data-key=no]",
+     "label": "Odrzuć (albo klawisz Esc)"
+    }
+   ],
+   "image": "start-pulpit.png"
+  },
   {
    "id": "pomoc-okienko",
    "title": "Przycisk Pomoc",
@@ -348,6 +377,27 @@
     }
    ],
    "image": "bank-polaczenie.png"
+  },
+  {
+   "id": "powiadomienia-wlacz",
+   "title": "Powiadomienia: włączenie na urządzeniu i wybór",
+   "page": "/konto/powiadomienia",
+   "steps": [
+    {
+     "css": "#push-on",
+     "label": "Włącz powiadomienia na tym urządzeniu (potem Zezwól w okienku)"
+    },
+    {
+     "css": "input[type=checkbox]",
+     "label": "zaznacz, które powiadomienia chcesz, osobno dla każdej firmy"
+    },
+    {
+     "css": "button",
+     "text": "Zapisz",
+     "label": "Zapisz"
+    }
+   ],
+   "image": "powiadomienia-wlacz.png"
   }
  ]
 }
