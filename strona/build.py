@@ -36,8 +36,12 @@ LAYOUT = """<!doctype html>
 {robots}<link rel="canonical" href="{SITE}/{path}">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
-<meta property="og:image" content="{SITE}/img/start-komputer.webp">
+<meta property="og:image" content="{SITE}/img/og-sygnavo.jpg">
 <meta property="og:locale" content="pl_PL">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sygnavo">
+<meta property="og:url" content="{SITE}/{path}">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0b0d12">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
@@ -259,7 +263,10 @@ def pomoc():
             # linki do instrukcji, ktorych nie publikujemy, zamieniamy na zwykly tekst
             frag = re.sub(r'<a href="/pomoc/([\w-]+)">(.*?)</a>',
                           lambda m: m.group(0) if m.group(1) in znane else m.group(2), frag)
-            opis = re.sub(r"<[^>]+>", "", re.search(r"<p>(.*?)</p>", frag, re.S).group(1))[:155].strip()
+            akapity = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", a)).strip() for a in re.findall(r"<p>(.*?)</p>", frag, re.S)]
+            opis = next((a for a in akapity if len(a) > 40), tytul)
+            if len(opis) > 155:
+                opis = opis[:152].rsplit(" ", 1)[0] + "…"
             body = f"""<article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>{html.escape(tytul)}</h1>
@@ -270,7 +277,7 @@ def pomoc():
             crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
                 {"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": SITE + "/pomoc"},
                 {"@type": "ListItem", "position": 2, "name": tytul, "item": f"{SITE}/{prefix}{slug}"}]}
-            page(prefix + slug, tytul + " · Pomoc Sygnavo", opis or tytul, body, ld=ld_json(crumbs))
+            page(prefix + slug, tytul + " · Sygnavo" if len(tytul) < 55 else tytul, opis, body, ld=ld_json(crumbs))
     karty = "".join(f'<a class="f" href="/pomoc/{s}"><h3>{html.escape(t)}</h3></a>' for s, t, _ in moduly)
     pyt = "".join(f'<li><a href="/pomoc/pytania/{s}">{html.escape(t)}</a></li>' for s, t, _ in faq)
     body = f"""<main class="sub k1">
@@ -328,7 +335,7 @@ def blog():
                "author": {"@type": "Organization", "name": "Sygnavo"},
                "publisher": {"@type": "Organization", "name": "Sygnavo", "logo": SITE + "/img/icon-512.png"},
                "mainEntityOfPage": f"{SITE}/blog/{f.stem}"}
-        page("blog/" + f.stem, meta["title"] + " · Sygnavo", meta["desc"], fill(body), ld=ld_json(art))
+        page("blog/" + f.stem, meta["title"] + " · Sygnavo" if len(meta["title"]) < 55 else meta["title"], meta["desc"], fill(body), ld=ld_json(art))
     wpisy.sort(key=lambda w: w[1]["date"], reverse=True)
     karty = "".join(f'<a class="f" href="/blog/{s}"><small class="eyebrow">{m["date"]}</small><h3>{html.escape(m["title"])}</h3>'
                     f'<p>{html.escape(m["desc"])}</p></a>' for s, m in wpisy)
