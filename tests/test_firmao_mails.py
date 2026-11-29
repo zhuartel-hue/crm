@@ -67,6 +67,12 @@ def test_import_mails(client, tmp_path):
         assert s2["dodane"] == 0 and s2["zaktualizowane"] == 3
         assert db.query(MailMessage).count() == 3
 
+    from app import mail_tools
+    with SessionLocal() as db:
+        found = mail_tools.search_mails(db, "Margot", contractor_id=cid)
+        assert {m["subject"] for m in found} == {"Oferta 2026/10/007"}
+        assert [a["email"] for a in mail_tools.list_mailboxes(db, "Margot")] == []  # archiwum nie do wysylki
+
     page = client.get(f"/kontrahenci/{cid}/maile").text
     assert "Oferta 2026/10/007" in page and "Re: Oferta" in page and "Wygrałeś" not in page
     # ze skrzynki-archiwum nic sie nie wysyla

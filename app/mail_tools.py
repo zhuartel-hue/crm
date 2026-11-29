@@ -42,7 +42,9 @@ def _msg_dict(m: MailMessage, full: bool = False) -> dict:
 
 
 def search_mails(db: Session, company, query: str = "", contractor_id: int | None = None, limit: int = 20) -> list[dict]:
-    ids = [a.id for a in _accounts(db, company)]
+    # Szukamy tez w nieaktywnych skrzynkach (np. archiwum historii z Firmao); wysylka nadal tylko z aktywnych.
+    c = svc.resolve_company(db, company)
+    ids = list(db.scalars(select(MailAccount.id).where(MailAccount.company_id == c.id)))
     if not ids:
         return []
     q = select(MailMessage).where(MailMessage.account_id.in_(ids), mail_visible())
