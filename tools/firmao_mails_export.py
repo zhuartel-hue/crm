@@ -29,6 +29,20 @@ def slim(r: dict) -> dict:
     return {k: v for k, v in r.items() if k not in DROP and v not in (None, "", [], {})}
 
 
+def pobierz(api, params: dict, proby: int = 5) -> dict:
+    """GET z ponowieniem przy przekroczeniu czasu lub zerwanym polaczeniu (Firmao bywa wolne)."""
+    import time
+    for i in range(proby):
+        try:
+            return api.get("mails", params)
+        except (TimeoutError, OSError) as e:
+            if i == proby - 1:
+                raise
+            print(f"\nponawiam po bledzie: {e}", file=sys.stderr)
+            time.sleep(5 * (i + 1))
+    return {}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--plik", default="~/Documents/AI/firmao-api.txt")
@@ -55,7 +69,7 @@ def main() -> None:
     n = start = 0
     with gzip.open(tmp, "wt", encoding="utf-8") as fh:
         while True:
-            d = api.get("mails", {**params, "start": start, "limit": a.limit})
+            d = pobierz(api, {**params, "start": start, "limit": a.limit})
             page = d.get("date")
             if page is None:
                 page = d.get("data") or []
