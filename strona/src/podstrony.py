@@ -10,8 +10,8 @@ PODSTRONY = [
         slug="funkcje/faktury-ksef",
         menu="Faktury i KSeF",
         title="Program do faktur z KSeF dla małej firmy · Sygnavo",
-        desc="Wystawiaj faktury VAT, proformy, zaliczkowe i korekty, wysyłaj je do KSeF jednym kliknięciem. "
-             "Faktury cykliczne, przypomnienia o płatności, raport dla księgowej. Start za 0 zł.",
+        desc="Faktury VAT, proformy, zaliczkowe i korekty wysyłane do KSeF jednym kliknięciem. Faktury cykliczne, "
+             "przypomnienia o płatności, raport dla księgowej. Start 0 zł.",
         eyebrow="Faktury i KSeF",
         h1="Program do faktur z KSeF",
         lead="Wystawiasz fakturę w minutę, wysyłasz ją do KSeF jednym kliknięciem i od razu widzisz ją "
@@ -52,8 +52,8 @@ PODSTRONY = [
         slug="funkcje/koszty-ksef",
         menu="Faktury kosztowe z KSeF",
         title="Faktury kosztowe z KSeF w jednym miejscu · Sygnavo",
-        desc="Faktury zakupowe same pobierają się z KSeF. Sprawdzasz je w folderze Do weryfikacji, dodajesz "
-             "skan, zaznaczasz zapłatę, a konto sprzedawcy sprawdza się na białej liście VAT.",
+        desc="Faktury zakupowe same pobierają się z KSeF. Sprawdzasz je w jednym folderze, dodajesz skan, "
+             "a konto sprzedawcy sprawdza się na białej liście VAT.",
         eyebrow="Koszty",
         h1="Faktury kosztowe same przychodzą z KSeF",
         lead="Nie szukasz faktur w mailach. Każda faktura, na której Twoja firma jest nabywcą, trafia do "
@@ -86,8 +86,8 @@ PODSTRONY = [
         slug="funkcje/crm",
         menu="CRM i karta klienta",
         title="Prosty CRM dla małej firmy z fakturami · Sygnavo",
-        desc="Karta klienta z całą historią: faktury, WZ, oferty, maile, rozmowy, notatki i pliki. Dane firmy "
-             "po NIP z GUS, status VAT z białej listy, należności i przypomnienia o kontakcie.",
+        desc="Karta klienta z całą historią: faktury, WZ, oferty, maile, notatki i pliki. Dane firmy po NIP "
+             "z GUS, status VAT z białej listy i należności.",
         eyebrow="CRM",
         h1="CRM, w którym faktury są na karcie klienta",
         lead="Klikasz nazwę klienta w dowolnym miejscu programu i widzisz wszystko: ile winien, co mu "
@@ -117,7 +117,7 @@ PODSTRONY = [
         menu="Magazyn, WZ i PZ",
         title="Program magazynowy z WZ, PZ i czytnikiem kodów · Sygnavo",
         desc="Wydania WZ i przyjęcia PZ, stany produktów, jedna faktura z kilku WZ i czytnik kodów kreskowych "
-             "w telefonie albo na USB. Magazyn połączony z fakturami i zamówieniami.",
+             "w telefonie albo na USB.",
         eyebrow="Magazyn",
         h1="Magazyn z WZ, PZ i fakturą z kilku WZ",
         lead="Wydajesz towar dokumentem WZ, przyjmujesz dostawę na PZ, a stany zmieniają się same. Na koniec "
@@ -145,7 +145,7 @@ PODSTRONY = [
         menu="Oferty i zamówienia",
         title="Oferty PDF i zamówienia w jednym programie · Sygnavo",
         desc="Oferty w PDF z gotowych wzorów, zamówienie z oferty jednym kliknięciem, a z zamówienia faktura i WZ. "
-             "Zamówienia z terminem realizacji, statusami i przypomnieniem na pulpicie.",
+             "Terminy i statusy na pulpicie.",
         eyebrow="Oferty i zamówienia",
         h1="Od oferty do faktury bez przepisywania",
         lead="Wysyłasz klientowi ładną ofertę w PDF. Gdy ją przyjmie, robisz z niej zamówienie, a potem fakturę "
@@ -204,8 +204,8 @@ def _s(slug, menu, title, desc, eyebrow, h1, lead, kolor, sekcje, pytania, grupa
 
 PODSTRONY += [
     _s("integracje/ksef", "KSeF", "Integracja z KSeF: wysyłka i pobieranie faktur · Sygnavo",
-       "Sygnavo łączy się z Krajowym Systemem e-Faktur: wysyła faktury sprzedaży, pobiera faktury kosztowe, "
-       "pokazuje numer KSeF, XML i UPO. Logowanie tokenem albo certyfikatem.",
+       "Sygnavo wysyła faktury sprzedaży do KSeF, pobiera faktury kosztowe i pokazuje numer KSeF, XML i UPO. "
+       "Logowanie tokenem albo certyfikatem.",
        "Integracja", "KSeF w Sygnavo", "Połączenie z Krajowym Systemem e-Faktur jest w każdym planie, także "
        "w darmowym. Podłączasz je raz, w Ustawieniach firmy.", "k2",
        [("Co robi integracja", "Wysyła faktury sprzedaży do KSeF i co kilka godzin pobiera faktury kosztowe.", [
@@ -286,7 +286,7 @@ PODSTRONY += [
        ])],
        [("Czy ewidencja aut jest w każdym planie?", "Napisz do nas, a włączymy moduł aut dla Twojej firmy.")],
        "branze"),
-    _s("branze/sklep-internetowy", "Sklep internetowy", "Program dla sklepu internetowego: Shopify, Allegro, faktury · Sygnavo",
+    _s("branze/sklep-internetowy", "Sklep internetowy", "Program dla sklepu internetowego z Shopify i Allegro · Sygnavo",
        "Zamówienia z Shopify i Allegro, magazyn, faktury z KSeF i nadawanie paczek w jednym programie "
        "dla sklepu internetowego.",
        "Branża", "Jeden program dla sklepu internetowego", "Zamówienia ze sklepu i z Allegro, stany magazynu, "
@@ -305,7 +305,7 @@ PODSTRONY += [
         ("Należności", "Na karcie klienta widać, ile winien i co jest po terminie. Przypomnienie o płatności "
          "wysyłasz z faktury.", [])],
        [("Który plan wybrać?", "Plan Firma: magazyn, WZ, czytnik kodów i karta klienta.")], "branze"),
-    _s("branze/uslugi", "Firma usługowa", "Program dla firmy usługowej: umowy, faktury cykliczne, CRM · Sygnavo",
+    _s("branze/uslugi", "Firma usługowa", "Program dla firmy usługowej: umowy i faktury cykliczne",
        "Umowy z klientami, faktury cykliczne, oferty, zadania i sprzęt u klienta w jednym programie dla "
        "firmy usługowej i serwisu.",
        "Branża", "Program dla firmy usługowej", "Umowa z klientem sama wystawia faktury co miesiąc, a na "
