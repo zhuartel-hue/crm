@@ -201,3 +201,11 @@ def test_contact_edit_form_shows_person(client):
     assert r.status_code in (302, 303)
     with SessionLocal() as db:
         assert db.query(Contact).count() == 1 and db.get(Contact, pid).position == "Dyrektor"
+
+
+def test_contractor_tabs_mails_after_notes(client):
+    """Zakładka Maile stoi zaraz za Notatkami, przed Fakturami."""
+    cid = _contractor(client)
+    card = client.get(f"/kontrahenci/{cid}").text
+    tabs = card[card.index('id="ktabs"'):]
+    assert tabs.index('href="#notatki"') < tabs.index('href="#maile"') < tabs.index('href="#faktury"')
