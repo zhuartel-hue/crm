@@ -27,6 +27,7 @@ from . import assistant, features, jobs, tenancy
 from . import users as users_mod
 from . import sms as sms_mod
 from . import api, auth, calc, config, firmao_import, mail_templates, mcp_server, migrate, nip_lookup, numbering, offers, password, payments, pdf, recurring, secretbox, wz
+from . import address as addr
 from . import products as prod
 from . import tasks as tasks_mod
 from .bank import service as bank
@@ -118,6 +119,7 @@ templates.env.globals["ksef_can_send"] = ksef.can_send
 templates.env.globals["wz_payment"] = wz.payment_state
 templates.env.globals["CUSTOMER_TYPES"] = CUSTOMER_TYPES
 templates.env.globals["TEST_PANEL"] = config.TEST_PANEL
+templates.env.globals["split_address"] = addr.split
 
 
 def _klink(contractor_id, name, cls: str = "klink"):
@@ -559,7 +561,8 @@ def _form_context(db: Session, company: Company) -> dict:
     cars = db.scalars(select(Car).where(Car.company_id == company.id).order_by(Car.id.desc())).all()
     contractors_json = json.dumps(
         {
-            c.id: dict(name=c.name, nip=c.nip, address="\n".join(c.address_lines))
+            c.id: dict(name=c.name, nip=c.nip, street=c.street, postal=c.postal_code, city=c.city,
+                       email=c.email, phone=c.phone)
             for c in contractors
         },
         ensure_ascii=False,
@@ -636,7 +639,7 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     inv.notes = form.get("notes", "").strip()
     inv.buyer_name = form.get("buyer_name", "").strip()
     inv.buyer_nip = form.get("buyer_nip", "").replace("-", "").replace(" ", "").strip()
-    inv.buyer_address = form.get("buyer_address", "").strip()
+    inv.buyer_address = addr.from_form(form, "buyer_address")
     if inv.kind == "correction":
         inv.correction_reason = form.get("correction_reason", "").strip()
     if inv.kind == "advance":
@@ -647,17 +650,23 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     cid = form.get("contractor_id") or ""
     own = db.get(Contractor, int(cid)) if cid.isdigit() else None
     inv.contractor_id = own.id if own is not None and own.company_id == inv.company_id else None
+    email = (form.get("buyer_email") or "").strip()[:200]
+    phone = (form.get("buyer_phone") or "").strip()[:40]
     if inv.contractor_id is None and form.get("save_contractor") == "1" and inv.buyer_name:
-        lines = inv.buyer_address.splitlines()
-        street = lines[0] if lines else ""
-        postal, _, city = (lines[1] if len(lines) > 1 else "").partition(" ")
+        street, postal, city, _ = addr.split(inv.buyer_address)
         c = Contractor(
             company_id=inv.company_id, name=inv.buyer_name, nip=inv.buyer_nip, is_company=bool(inv.buyer_nip),
-            street=street, postal_code=postal, city=city,
+            street=street[:200], postal_code=postal[:10], city=city[:100], email=email, phone=phone,
         )
         db.add(c)
         db.flush()
         inv.contractor_id = c.id
+    elif own is not None and inv.contractor_id == own.id:
+        # E-mail i telefon nabywcy to dane kontrahenta: zmiana na fakturze poprawia jego karte.
+        if "buyer_email" in form and email != (own.email or ""):
+            own.email = email
+        if "buyer_phone" in form and phone != (own.phone or ""):
+            own.phone = phone
 
     car_id = form.get("car_id") or ""
     inv.car_id = int(car_id) if car_id.isdigit() else None
@@ -2451,7 +2460,7 @@ def wz_new(request: Request, faktura: int = 0, rodzaj: str = "wz", kontrahent: i
 async def _wz_save(request: Request, db: Session, d: Delivery):
     form = await request.form()
     d.recipient_name = (form.get("recipient_name") or "").strip()[:300]
-    d.recipient_address = (form.get("recipient_address") or "").strip()
+    d.recipient_address = addr.from_form(form, "recipient_address")
     d.notes = (form.get("notes") or "").strip()
     if d.id is None and form.get("kind") in DELIVERY_KINDS:
         d.kind = form.get("kind")
@@ -3164,7 +3173,7 @@ async def _offer_save(request: Request, db: Session, o: Offer):
     o.title = (form.get("title") or "").strip()[:300]
     o.heading = (form.get("heading") or "").strip()[:300]
     o.recipient_name = (form.get("recipient_name") or "").strip()[:300]
-    o.recipient_address = (form.get("recipient_address") or "").strip()
+    o.recipient_address = addr.from_form(form, "recipient_address")
     o.contact_person = (form.get("contact_person") or "").strip()[:200]
     o.email = (form.get("email") or "").strip()[:200]
     o.notes = (form.get("notes") or "").strip()
@@ -3391,7 +3400,7 @@ async def _order_save(request: Request, db: Session, z: Order):
     for f, n in (("title", 300), ("recipient_name", 300), ("contact_person", 200), ("email", 200), ("phone", 40),
                  ("customer_ref", 100)):
         setattr(z, f, (form.get(f) or "").strip()[:n])
-    z.recipient_address = (form.get("recipient_address") or "").strip()
+    z.recipient_address = addr.from_form(form, "recipient_address")
     z.notes = (form.get("notes") or "").strip()
     z.internal_notes = (form.get("internal_notes") or "").strip()
     z.prices_gross = form.get("prices_gross") == "1"
@@ -4253,7 +4262,7 @@ async def _recurring_save(request: Request, db: Session, r: RecurringInvoice):
     c = _own(db, request, Contractor, int(cid)) if cid.isdigit() else None
     r.contractor_id = c.id if c else None
     r.buyer_name = (form.get("recipient_name") or (c.name if c else "")).strip()[:300]
-    r.buyer_address = (form.get("recipient_address") or "").strip()
+    r.buyer_address = addr.from_form(form, "recipient_address")
     r.buyer_nip = (c.nip if c else (form.get("buyer_nip") or "")).replace("-", "").replace(" ", "")[:20]
     r.prices_gross = form.get("prices_gross") == "1"
     r.payment_method = form.get("payment_method") or "transfer"

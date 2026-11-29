@@ -1,0 +1,12 @@
+{# Adres w trzech polach. Serwer sklada je w tekst "ulica\nkod miasto" (app/address.py: from_form). #}
+{% macro address_fields(name, value, title="Adres") %}
+{% set a = split_address(value) %}
+<div class="addr" data-addr="{{ name }}" style="grid-column:1/-1">
+  <div class="addr-grid">
+    <div class="addr-street"><label for="{{ name }}_street">{{ title }}: ulica i numer</label><input name="{{ name }}__street" id="{{ name }}_street" value="{{ a[0] }}" autocomplete="off"></div>
+    <div class="addr-postal"><label for="{{ name }}_postal">Kod pocztowy</label><input name="{{ name }}__postal" id="{{ name }}_postal" value="{{ a[1] }}" placeholder="00-000" maxlength="10" inputmode="numeric" data-postal autocomplete="off"></div>
+    <div class="addr-city"><label for="{{ name }}_city">Miejscowość</label><input name="{{ name }}__city" id="{{ name }}_city" value="{{ a[2] }}" autocomplete="off"></div>
+  </div>
+  {% if not a[3] %}<div class="muted addr-warn">Sprawdź adres. Był zapisany w jednym polu: „{{ value|replace('\n', ', ') }}”</div>{% endif %}
+</div>
+{% endmacro %}

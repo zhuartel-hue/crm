@@ -7,7 +7,7 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from . import calc, numbering
+from . import address, calc, numbering
 from .models import (
     CAR_STATUSES,
     INVOICE_KINDS,
@@ -337,14 +337,17 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
     else:
         inv.buyer_name = (buyer.get("name") or "").strip()
         inv.buyer_nip = (buyer.get("nip") or "").replace("-", "").replace(" ", "")
-        inv.buyer_address = (buyer.get("address") or "").strip()
+        if any(buyer.get(k) for k in ("street", "postal_code", "city")):
+            inv.buyer_address = address.join(buyer.get("street") or "", buyer.get("postal_code") or "",
+                                             buyer.get("city") or "")
+        else:
+            inv.buyer_address = (buyer.get("address") or "").strip()
         if not inv.buyer_name:
             raise ServiceError("Podaj nabywcę: contractor_id albo name (i ewentualnie nip, address).")
         if buyer.get("save_as_contractor"):
-            lines = inv.buyer_address.splitlines()
-            postal, _, city = (lines[1] if len(lines) > 1 else "").partition(" ")
+            street, postal, city, _ = address.split(inv.buyer_address)
             c = Contractor(company_id=company.id, name=inv.buyer_name, nip=inv.buyer_nip, is_company=bool(inv.buyer_nip),
-                           street=lines[0] if lines else "", postal_code=postal, city=city)
+                           street=street[:200], postal_code=postal[:10], city=city[:100])
             db.add(c)
             db.flush()
             inv.contractor_id = c.id

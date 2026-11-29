@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_address.html" import address_fields %}
 {% block title %}{{ 'Edycja ' ~ o.display_number if o.id else 'Nowa oferta' }}{% endblock %}
 {% block content %}
 <h1>{{ 'Edycja oferty ' ~ o.display_number if o.id else 'Nowa oferta' }}</h1>
@@ -15,7 +16,7 @@
     {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-email="{{ (c.email or '').split(',')[0]|trim }}" {{ 'selected' if c.id == o.contractor_id }}>{{ c.name }}</option>{% endfor %}
   </select></div>
   <div style="grid-column:1/-1"><label>Klient</label><input name="recipient_name" id="recipient_name" value="{{ o.recipient_name }}" required></div>
-  <div style="grid-column:1/-1"><label>Adres klienta</label><textarea name="recipient_address" id="recipient_address" rows="2">{{ o.recipient_address }}</textarea></div>
+  {{ address_fields("recipient_address", o.recipient_address, "Adres klienta") }}
   <div><label>Osoba kontaktowa</label><input name="contact_person" value="{{ o.contact_person }}"></div>
   <div><label>E-mail do wysyłki</label><input name="email" id="offer_email" value="{{ o.email }}" inputmode="email"></div>
 </div>
@@ -49,7 +50,7 @@
 {% endblock %}
 {% block scripts %}
 <script>const PRODUCTS = {{ products_json|safe }};</script>
-<script src="/static/wz.js"></script>
+<script src="/static/wz.js?v=2"></script>
 <script>
 document.getElementById('contractor').addEventListener('change', function () {
   var o = this.selectedOptions[0], e = document.getElementById('offer_email');

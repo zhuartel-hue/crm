@@ -69,7 +69,9 @@
     if (!c) return;
     document.getElementById('buyer_name').value = c.name;
     document.getElementById('buyer_nip').value = c.nip;
-    document.getElementById('buyer_address').value = c.address;
+    window.sygAddr.fill('buyer_address', c);
+    document.getElementById('buyer_email').value = c.email || '';
+    document.getElementById('buyer_phone').value = c.phone || '';
   });
   saveWrap.style.display = contractor.value ? 'none' : '';
 

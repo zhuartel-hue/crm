@@ -305,3 +305,7 @@ table.cols-fixed td,table.cols-fixed th{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1100px){.dash-w[data-k=sales_day],.dash-w[data-k=waiting]{grid-column:1/-1}}
 @media (max-width:700px){.dash{grid-auto-rows:minmax(104px,auto)}.dash-w[data-k=sales_day]>.card,.dash-w[data-k=waiting]>.card{overflow:visible}.st-hero-b{grid-template-columns:1fr}.st-big{font-size:36px}.st-head h1{font-size:20px}.st-head{align-items:center}}
 @media (prefers-color-scheme:dark){.st-item.first{box-shadow:none;border-color:color-mix(in srgb,var(--text) 30%,transparent)}}
+/* Adres w trzech polach: ulica | kod | miejscowosc; na telefonie ulica w osobnym wierszu */
+.addr-grid{display:grid;gap:10px 14px;grid-template-columns:minmax(0,2fr) 110px minmax(0,1.3fr)}
+.addr-warn{font-size:12px;margin-top:4px;color:#b45309}
+@media (max-width:700px){.addr-grid{grid-template-columns:110px minmax(0,1fr)}.addr-street{grid-column:1/-1}}
