@@ -3,14 +3,14 @@
 Tylko nowe kolumny z wartosciami domyslnymi. Kraj na istniejacych dokumentach przepisany z karty kontrahenta
 (tak jak dotad bral go KSeF), bez kontrahenta "PL". Migracja odwracalna.
 
-Revision ID: 0107
-Revises: 0106
+Revision ID: 0108
+Revises: 0107
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0107"
-down_revision = "0106"
+revision = "0108"
+down_revision = "0107"
 branch_labels = None
 depends_on = None
 
