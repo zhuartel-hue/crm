@@ -49,9 +49,11 @@ def _org_rows(db: Session) -> list[dict]:
         last = dict(db.execute(select(User.organisation_id, func.max(User.last_login_at))
                                .group_by(User.organisation_id)).all())
         rows = []
+        plans = features.load_plans(db)
+        where = {k: [p["name"] for p in plans if k in p["modules"]] for k in features.MODULES}
         for o in orgs:
             mods = [{"key": k, "label": f.label, "on": features.enabled(o, k), "source": features.source(o, k),
-                     "in_plan": features.plan_has(o.plan, k), "plan": f.plan} for k, f in features.MODULES.items()]
+                     "in_plan": features.plan_has(o.plan, k, db), "where": where[k]} for k, f in features.MODULES.items()]
             betas = [{"key": k, "label": f.label, "on": features.enabled(o, k), "stage": f.stage}
                      for k, f in features.FEATURES.items() if f.stage != "off"]
             rows.append({"org": o, "firms": [(c.short_name or c.name, c.nip) for c in companies.get(o.id, [])],
@@ -80,7 +82,7 @@ def panel(request: Request, org: int | None = None, db: Session = Depends(get_db
 
     _require(db, request)
     rows = _org_rows(db)
-    return render(request, db, "operator.html", rows=rows, plans=features.PLANS, open_org=org,
+    return render(request, db, "operator.html", rows=rows, plans=features.plan_names(db), open_org=org,
                   modules=features.MODULES)
 
 
@@ -92,7 +94,7 @@ def _back(oid: int) -> RedirectResponse:
 def set_plan(oid: int, request: Request, plan: str = Form(...), status: str = Form("active"),
              db: Session = Depends(get_db)):
     _require(db, request)
-    if plan not in features.PLANS or status not in ("active", "blocked"):
+    if plan not in features.plan_names(db) or status not in ("active", "blocked"):
         raise HTTPException(400, "Nieznany plan lub status")
     with tenancy.scope(None):
         org = _org(db, oid)
@@ -122,3 +124,97 @@ def set_module(oid: int, request: Request, key: str = Form(...), state: str = Fo
         db.commit()
         request.session["flash"] = f"{features.get(key).label}: {word} ({org.name})."
     return _back(oid)
+
+
+# --- edytor planow --------------------------------------------------------------------------------
+
+
+def _plans_page(request: Request, db: Session, error: str = ""):
+    from .main import render
+
+    plans = features.load_plans(db)
+    with tenancy.scope(None):
+        used = dict(db.execute(select(Organisation.plan, func.count(Organisation.id)).group_by(Organisation.plan)).all())
+    return render(request, db, "operator_plans.html", plans=plans, modules=features.MODULES, used=used, error=error)
+
+
+@router.get("/operator/plany", response_class=HTMLResponse)
+def plans_page(request: Request, db: Session = Depends(get_db)):
+    _require(db, request)
+    return _plans_page(request, db)
+
+
+@router.post("/operator/plany")
+async def plans_save(request: Request, db: Session = Depends(get_db)):
+    """Jeden formularz: nazwa i cena kazdego planu oraz zaznaczone moduly (pola mod_<plan>)."""
+    _require(db, request)
+    form = await request.form()
+    plans = features.load_plans(db)
+    new = []
+    for p in plans:
+        if f"name_{p['key']}" not in form:  # plan dodany w innej karcie: zostaw bez zmian
+            new.append(p)
+            continue
+        name = str(form.get(f"name_{p['key']}", p["name"])).strip()[:40] or p["name"]
+        price = str(form.get(f"price_{p['key']}", p["price"])).strip()[:30]
+        mods = [m for m in features.MODULES if m in form.getlist(f"mod_{p['key']}")]
+        new.append({"key": p["key"], "name": name, "price": price, "modules": mods})
+    changes = []
+    for old, cur in zip(plans, new):
+        added = [features.MODULES[m].label for m in cur["modules"] if m not in old["modules"]]
+        removed = [features.MODULES[m].label for m in old["modules"] if m not in cur["modules"]]
+        bits = ([f"nazwa {old['name']} → {cur['name']}"] if old["name"] != cur["name"] else []) + \
+               ([f"cena {old['price']} → {cur['price']}"] if old["price"] != cur["price"] else []) + \
+               ([f"dodano: {', '.join(added)}"] if added else []) + ([f"usunięto: {', '.join(removed)}"] if removed else [])
+        if bits:
+            changes.append(f"{cur['name']}: " + "; ".join(bits))
+    features.save_plans(db, new)
+    if changes:
+        _log(db, request, "operator.plany", "Plany: " + " | ".join(changes))
+    db.commit()
+    request.session["flash"] = "Zapisano plany." if changes else "Bez zmian."
+    return RedirectResponse("/operator/plany", status_code=303)
+
+
+def _slug(text: str) -> str:
+    import re
+    import unicodedata
+
+    t = unicodedata.normalize("NFKD", text.replace("ł", "l").replace("Ł", "L")).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "_", t.lower()).strip("_")[:30]
+
+
+@router.post("/operator/plany/nowy")
+def plan_add(request: Request, name: str = Form(...), price: str = Form(""), kopiuj: str = Form(""),
+             db: Session = Depends(get_db)):
+    _require(db, request)
+    plans = features.load_plans(db)
+    name = name.strip()[:40]
+    key = _slug(name)
+    if not key or key == features.INTERNAL or any(p["key"] == key or p["name"].lower() == name.lower() for p in plans):
+        return _plans_page(request, db, error=f"Plan „{name}” już jest albo nazwa jest pusta.")
+    src = next((p for p in plans if p["key"] == kopiuj), None)
+    plans = plans + [{"key": key, "name": name, "price": price.strip()[:30], "modules": list(src["modules"]) if src else []}]
+    features.save_plans(db, plans)
+    _log(db, request, "operator.plany", f"Nowy plan {name} ({price})" + (f", moduły jak w {src['name']}" if src else ""))
+    db.commit()
+    request.session["flash"] = f"Dodano plan {name}."
+    return RedirectResponse("/operator/plany", status_code=303)
+
+
+@router.post("/operator/plany/{key}/usun")
+def plan_delete(key: str, request: Request, db: Session = Depends(get_db)):
+    _require(db, request)
+    plans = features.load_plans(db)
+    plan = next((p for p in plans if p["key"] == key), None)
+    if plan is None:
+        raise HTTPException(404)
+    with tenancy.scope(None):
+        n = db.scalar(select(func.count(Organisation.id)).where(Organisation.plan == key)) or 0
+    if n:
+        return _plans_page(request, db, error=f"Planu {plan['name']} używa {n} firm. Najpierw zmień im plan.")
+    features.save_plans(db, [p for p in plans if p["key"] != key])
+    _log(db, request, "operator.plany", f"Usunięto plan {plan['name']}")
+    db.commit()
+    request.session["flash"] = f"Usunięto plan {plan['name']}."
+    return RedirectResponse("/operator/plany", status_code=303)

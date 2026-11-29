@@ -89,3 +89,41 @@ def test_start_hides_widgets_of_disabled_modules(client):
     page = client.get("/").text
     assert "Oferty do przypomnienia" not in page
     assert client.get("/oferty").status_code == 403
+
+
+def test_plan_editor_changes_plan_contents(client):
+    from app import features
+    from app.db import SessionLocal
+
+    with SessionLocal() as db:
+        _second_org(db)
+        oid = _orgs(db)[1].id
+    client.post(f"/operator/{oid}/plan", data={"plan": "start", "status": "active"})
+    assert "Zapisz plany" in client.get("/operator/plany").text
+    # dodaj Oferty do planu Start i zmien cene
+    form = {f"name_{p['key']}": p["name"] for p in features.default_plans()}
+    form.update({f"price_{p['key']}": p["price"] for p in features.default_plans()})
+    form["price_start"] = "5 zł"
+    data = dict(form, mod_start=["oferty"], **{f"mod_{p['key']}": p["modules"] for p in features.default_plans()
+                                               if p["key"] != "start"})
+    assert client.post("/operator/plany", data=data).status_code == 200
+    with SessionLocal() as db:
+        other = _orgs(db)[1]
+        assert features.enabled(other, "oferty") and not features.enabled(other, "zamowienia")
+        assert features.plan_names(db)["start"] == ("Start", "5 zł")
+    # nowy plan z modulami jak Firma, potem przypisanie i usuwanie
+    client.post("/operator/plany/nowy", data={"name": "Komis", "price": "99 zł", "kopiuj": "firma"})
+    client.post(f"/operator/{oid}/plan", data={"plan": "komis", "status": "active"})
+    with SessionLocal() as db:
+        other = _orgs(db)[1]
+        assert other.plan == "komis" and features.enabled(other, "magazyn") and not features.enabled(other, "bank")
+    assert "używa 1 firm" in client.post("/operator/plany/komis/usun").text
+    client.post(f"/operator/{oid}/plan", data={"plan": "start", "status": "active"})
+    client.post("/operator/plany/komis/usun")
+    with SessionLocal() as db:
+        assert "komis" not in features.plan_names(db)
+    # klient nie ma dostepu do edytora
+    c2 = TestClient(client.app)
+    _login(c2, "obcy", "obce-haslo-123")
+    assert c2.get("/operator/plany").status_code == 404
+    assert c2.post("/operator/plany/nowy", data={"name": "X"}).status_code == 404

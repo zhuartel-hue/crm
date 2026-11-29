@@ -25,6 +25,7 @@
 <b>Plany</b>
 <span class="muted" style="font-size:13px">
 {% for k, (name, price) in plans.items() if k != 'wewnetrzny' %}{{ name }} {{ price }}{% if not loop.last %} · {% endif %}{% endfor %} (za użytkownika miesięcznie)</span>
+<a class="btn small" href="/operator/plany" style="margin-left:8px">Ustaw plany →</a>
 </div>
 
 {% for r in rows %}{% set o = r.org %}
@@ -46,7 +47,7 @@
   <div class="op-mods">
   {% for m in r.modules %}
     <div class="op-mod">
-      <span class="nm">{{ m.label }}<small>{% if m.source == 'recznie' %}ustawione ręcznie{% elif m.in_plan %}w planie{% elif m.plan %}od planu {{ plans[m.plan][0] }}{% else %}dodatek{% endif %}</small></span>
+      <span class="nm">{{ m.label }}<small>{% if m.source == 'recznie' %}ustawione ręcznie{% elif m.in_plan %}w planie{% elif m.where %}w planach: {{ m.where|join(', ') }}{% else %}dodatek{% endif %}</small></span>
       {% if m.source == 'recznie' %}<form method="post" action="/operator/{{ o.id }}/modul"><input type="hidden" name="key" value="{{ m.key }}"><input type="hidden" name="state" value="plan"><button class="op-reset" title="Wróć do ustawienia z planu">jak w planie</button></form>{% endif %}
       <form method="post" action="/operator/{{ o.id }}/modul"><input type="hidden" name="key" value="{{ m.key }}"><input type="hidden" name="state" value="{{ 'off' if m.on else 'on' }}">
         <button class="tg {{ 'on' if m.on }}" aria-label="{{ m.label }}: {{ 'wyłącz' if m.on else 'włącz' }}" title="{{ 'Wyłącz' if m.on else 'Włącz' }}"></button></form>

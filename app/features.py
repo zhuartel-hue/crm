@@ -85,14 +85,91 @@ def all_keys() -> list[str]:
     return [*FEATURES, *MODULES]
 
 
-def plan_has(plan: str | None, key: str) -> bool:
-    """Czy modul jest w planie. Nieznany plan traktujemy jak wewnetrzny (wszystko), jak dotad."""
-    f = MODULES.get(key)
-    if f is None:
+# --- plany zapisane w bazie (edytor w Panelu Sygnavo) -----------------------------------------------
+# PLANS i Feature.plan to tylko stan poczatkowy. Wlasciciel Sygnavo zmienia sklad, nazwy i ceny planow
+# oraz dodaje nowe plany w /operator; zapis w app_settings pod kluczem PLANS_KEY (JSON).
+PLANS_KEY = "plany"
+INTERNAL = "wewnetrzny"  # zawsze wszystkie moduly, nieedytowalny
+
+
+def default_plans() -> list[dict]:
+    out = []
+    for key, (name, price) in PLANS.items():
+        if key == INTERNAL:
+            continue
+        idx = _PLAN_ORDER.index(key)
+        mods = [k for k, f in MODULES.items() if f.plan and _PLAN_ORDER.index(f.plan) <= idx]
+        out.append({"key": key, "name": name, "price": price, "modules": mods})
+    return out
+
+
+def load_plans(db: Session | None) -> list[dict]:
+    """Plany do sprzedazy (bez wewnetrznego), w kolejnosci. Odczyt raz na sesje bazy."""
+    import json
+
+    if db is None:
+        return default_plans()
+    cached = db.info.get(PLANS_KEY)
+    if cached is not None:
+        return cached
+    from .models import AppSetting
+
+    plans = default_plans()
+    row = db.get(AppSetting, PLANS_KEY)
+    if row is not None and row.value:
+        try:
+            data = json.loads(row.value)
+            plans = [{"key": str(p["key"]), "name": str(p["name"]), "price": str(p.get("price", "")),
+                      "modules": [m for m in p.get("modules", []) if m in MODULES]}
+                     for p in data if p.get("key") and p["key"] != INTERNAL]
+        except (ValueError, TypeError, KeyError):
+            pass
+    db.info[PLANS_KEY] = plans
+    return plans
+
+
+def save_plans(db: Session, plans: list[dict]) -> None:
+    import json
+
+    from .models import AppSetting
+
+    row = db.get(AppSetting, PLANS_KEY)
+    if row is None:
+        row = AppSetting(key=PLANS_KEY, value="")
+        db.add(row)
+    row.value = json.dumps(plans, ensure_ascii=False)
+    db.info[PLANS_KEY] = plans
+
+
+def plan_names(db: Session | None) -> dict[str, tuple[str, str]]:
+    """{klucz: (nazwa, cena)} wszystkich planow, z wewnetrznym na koncu."""
+    out = {p["key"]: (p["name"], p["price"]) for p in load_plans(db)}
+    out[INTERNAL] = PLANS[INTERNAL]
+    return out
+
+
+def plan_modules(db: Session | None, plan: str | None) -> set[str] | None:
+    """Moduly planu; None = wszystkie (plan wewnetrzny albo nieznany, jak dotad)."""
+    if plan == INTERNAL:
+        return None
+    for p in load_plans(db):
+        if p["key"] == plan:
+            return set(p["modules"])
+    return None
+
+
+def _db_of(org: Organisation | None) -> Session | None:
+    from sqlalchemy.orm import object_session
+
+    return object_session(org) if org is not None else None
+
+
+def plan_has(plan: str | None, key: str, db: Session | None = None) -> bool:
+    """Czy modul jest w planie."""
+    if key not in MODULES:
         return False
-    if plan not in PLANS or plan == "wewnetrzny":
-        return True
-    return bool(f.plan) and _PLAN_ORDER.index(f.plan) <= _PLAN_ORDER.index(plan)
+    mods = plan_modules(db, plan)
+    return mods is None or key in mods
 
 
 def org_keys(org: Organisation | None) -> set[str]:
@@ -109,7 +186,7 @@ def enabled(org: Organisation | None, key: str) -> bool:
     if key in keys:
         return True
     if key in MODULES:
-        return org is None or plan_has(org.plan, key)
+        return org is None or plan_has(org.plan, key, _db_of(org))
     return f.stage == "all"
 
 

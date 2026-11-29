@@ -12,6 +12,9 @@ Faktury (VAT, proforma, zaliczkowa, końcowa, korekta), KSeF, kontrahenci, produ
 lista VAT, ustawienia firmy, użytkownicy, powiadomienia i Pomoc.
 
 ## Moduły w planach
+Poniżej stan początkowy. Zespół Sygnavo może zmienić skład planów, ceny i dodać nowe plany; aktualny
+cennik jest na sygnavo.com.
+
 | Moduł | Od planu |
 |---|---|
 | Należności i przypomnienia, Umowy i faktury cykliczne, Koszty z KSeF, Poczta i szablony maili, Raporty | Faktury |
