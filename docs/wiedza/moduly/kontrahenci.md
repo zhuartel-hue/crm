@@ -9,6 +9,9 @@ nabywca), nazwa jest zwykłym tekstem.
 
 ## Co jest na karcie
 - Na górze: nazwa, NIP, adres, telefon, e-mail i szybkie przyciski **+ Faktura**, **+ WZ**, **+ Oferta**, **E-mail**.
+- W danych kontrahenta są dwa adresy e-mail: **E-mail kontaktowy** (zwykła korespondencja) i **E-mail do faktur**
+  (np. księgowość klienta). Faktury, przypomnienia o płatności i faktury cykliczne podpowiadają e-mail do faktur,
+  a gdy jest pusty, kontaktowy. **Kraj** wybierasz z listy (domyślnie Polska); idzie na faktury i do KSeF.
 - Podsumowanie: **Do zapłaty** (wszystkie nieopłacone faktury), **Po terminie**, **Sprzedaż razem**.
 - Pasek skrótów z liczbami, który przenosi do sekcji: Notatki, Faktury, WZ/PZ, Oferty, Zamówienia, Umowy,
   Zadania, Sprzęt, Koszty, Rozmowy, Maile, Osoby, Historia.

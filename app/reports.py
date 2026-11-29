@@ -199,3 +199,14 @@ def costs_csv(rep: dict) -> bytes:
               r["currency"], r["status"], _d(r["paid_at"]), r["ksef"]] for r in rep["rows"]]
     return _csv(["Numer", "Data wystawienia", "Sprzedawca", "NIP", "Netto", "VAT", "Brutto", "Waluta", "Status",
                  "Zapłacona", "Numer KSeF"], lines)
+
+
+def equipment_csv(rows) -> bytes:
+    """Zestawienie sprzetu z wartoscia zakupu (lista /sprzet z tymi samymi filtrami)."""
+    lines = [[e.name, e.category, e.contractor.name if e.contractor else "", e.serial_no, e.inventory_no, e.location,
+              e.supplier, _d(e.purchase_date), _num(e.value_net), e.vat_rate if e.value_net is not None else "",
+              _num(e.value_gross), _d(e.warranty_until), _d(e.next_service), "tak" if e.active else "wycofany"]
+             for e in rows]
+    return _csv(["Urządzenie", "Rodzaj", "Klient", "Nr seryjny", "Nr inwentarzowy", "Lokalizacja", "Dostawca",
+                 "Data zakupu", "Wartość netto", "Stawka VAT", "Wartość brutto", "Gwarancja do", "Następny przegląd",
+                 "W użyciu"], lines)
