@@ -90,12 +90,22 @@
 <div class="row" style="margin-bottom:16px"><button class="btn primary">Zapisz</button><a class="btn" href="/umowy">Anuluj</a></div>
 </form>
 <div>
-  <div class="card preview">
-    <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd</div>
-    <div style="font-size:22px;font-weight:700">{{ totals.gross|money }} zł <span class="muted" style="font-size:14px;font-weight:400">brutto · netto {{ totals.net|money }}</span></div>
-    <p>{{ r.interval_label|capitalize }}{% if r.day_of_month %}, {{ r.day_of_month }}. dnia miesiąca{% else %}, ostatniego dnia miesiąca{% endif %}. {{ r.mode_label|capitalize }}.</p>
-    {% if schedule %}<div class="muted" style="font-size:13px">Najbliższe terminy</div>
-    <ul style="margin:6px 0 0;padding-left:18px">{% for d in schedule %}<li>{{ d|date }}</li>{% endfor %}</ul>{% endif %}
+  <div class="card preview" id="inv-preview">
+    <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd faktury</div>
+    <div class="muted" style="font-size:12px">Pierwsza faktura</div>
+    <div style="font-size:16px;font-weight:700" id="pv-date">{{ r.next_date|date if r.next_date else '—' }}</div>
+    <div class="muted" style="font-size:12px" id="pv-rule">{{ r.interval_label|capitalize }}. {{ r.mode_label|capitalize }}.</div>
+    <div style="margin-top:8px"><div class="muted" style="font-size:12px">Nabywca</div>
+      <b id="pv-buyer">{{ r.buyer_name or '—' }}</b><div id="pv-nip" class="muted" style="font-size:12px"></div>
+      <div id="pv-addr" style="white-space:pre-line;font-size:13px">{{ r.buyer_address }}</div></div>
+    <table style="width:100%;margin-top:8px;font-size:13px"><tbody id="pv-items"></tbody></table>
+    <div style="margin-top:8px;border-top:1px solid var(--line);padding-top:6px">
+      <div class="row" style="justify-content:space-between"><span class="muted">Netto</span><span id="pv-net">{{ totals.net|money }}</span></div>
+      <div class="row" style="justify-content:space-between"><span class="muted">VAT</span><span id="pv-vat">{{ (totals.gross - totals.net)|money }}</span></div>
+      <div class="row" style="justify-content:space-between;font-size:18px;font-weight:700"><span>Do zapłaty</span><span id="pv-gross">{{ totals.gross|money }} zł</span></div>
+      <div class="muted" style="font-size:12px" id="pv-due"></div>
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:6px" id="pv-note">Numer faktury program nada przy wystawieniu.</div>
   </div>
   {% if r.id %}<div class="card" id="pliki">
     <div class="row"><h2 style="margin:0">Dokumenty umowy</h2><span class="spacer"></span><span class="muted" style="font-size:12px">{{ files|length }}</span></div>
@@ -136,6 +146,66 @@
   const tpl = document.getElementById('tpl'), subj = document.getElementById('mail_subject'), body = document.getElementById('mail_body');
   const fillTpl = () => { const o = tpl.selectedOptions[0]; if (o) { subj.value = o.dataset.subject || ''; body.value = o.dataset.body || ''; } };
   tpl.addEventListener('change', fillTpl); fillTpl();
+})();
+// Podglad faktury na zywo: data pierwszej faktury (nie przed "Obowiazuje od", nie po "Obowiazuje do"), nabywca, pozycje, kwoty.
+(function () {
+  const $ = (n) => document.querySelector('[name="' + n + '"]');
+  const MONTHS = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+  const iso = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const dim = (y, m, day) => { const last = new Date(y, m + 1, 0).getDate(); return new Date(y, m, day === 0 ? last : Math.min(day, last)); };
+  const pl = (d) => d ? String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear() : '—';
+  const toIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const num = (v) => { const x = parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')); return isNaN(x) ? 0 : x; };
+  const money = (x) => x.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function firstDate() {
+    const day = Math.max(0, Math.min(28, parseInt($('day_of_month').value || '1', 10) || 0));
+    const nx = iso($('next_date').value), st = iso($('start_date').value);
+    let d = nx ? dim(nx.getFullYear(), nx.getMonth(), day) : null;
+    if (st && (!d || d < st)) { d = dim(st.getFullYear(), st.getMonth(), day); if (d < st) d = dim(st.getFullYear(), st.getMonth() + 1, day); }
+    return d;
+  }
+  function fill(text, d) {
+    if (!d) return text;
+    return text.replace(/\{okres\}/g, String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear())
+      .replace(/\{miesiac\}/g, MONTHS[d.getMonth()] + ' ' + d.getFullYear()).replace(/\{rok\}/g, d.getFullYear());
+  }
+  function render() {
+    const d = firstDate(), end = iso($('end_date').value), inv = document.getElementById('invoicing').checked;
+    const dateEl = document.getElementById('pv-date');
+    if (!inv) dateEl.textContent = 'faktury cykliczne wyłączone';
+    else if (d && end && d > end) dateEl.textContent = 'brak: umowa kończy się ' + pl(end);
+    else dateEl.textContent = pl(d);
+    const iv = $('interval_months'), md = document.querySelector('[name=mode]:checked');
+    document.getElementById('pv-rule').textContent = (iv ? iv.selectedOptions[0].textContent : '') + (md ? ' · ' + md.parentNode.textContent.trim() : '');
+    document.getElementById('pv-buyer').textContent = $('recipient_name').value || '—';
+    const nip = $('buyer_nip').value; document.getElementById('pv-nip').textContent = nip ? 'NIP ' + nip : '';
+    const st = $('recipient_address__street'), pc = $('recipient_address__postal'), ci = $('recipient_address__city');
+    document.getElementById('pv-addr').textContent = [st && st.value, [pc && pc.value, ci && ci.value].filter(Boolean).join(' ')].filter(Boolean).join('\n');
+    const gross = document.getElementById('prices_gross').checked;
+    let tn = 0, tv = 0, tg = 0, rows = '';
+    document.querySelectorAll('#items .item').forEach((it) => {
+      const name = it.querySelector('[name=item_name]').value.trim(); if (!name) return;
+      const q = num(it.querySelector('[name=item_qty]').value), p = num(it.querySelector('[name=item_price]').value);
+      const rt = it.querySelector('[name=item_rate]').value, r = /^\d+$/.test(rt) ? +rt / 100 : 0;
+      let n, g; if (gross) { g = Math.round(q * p * 100) / 100; n = Math.round(g / (1 + r) * 100) / 100; } else { n = Math.round(q * p * 100) / 100; g = Math.round(n * (1 + r) * 100) / 100; }
+      tn += n; tv += g - n; tg += g;
+      rows += '<tr><td style="padding:3px 0">' + esc(fill(name, d)) + '<div class="muted" style="font-size:11px">' + esc(String(q).replace('.', ',')) + ' × ' + money(p) + ' · VAT ' + esc(rt) + (/^\d+$/.test(rt) ? '%' : '') + '</div></td><td style="text-align:right;vertical-align:top">' + money(g) + '</td></tr>';
+    });
+    document.getElementById('pv-items').innerHTML = rows || '<tr><td class="muted">Dodaj pozycje, a pojawią się tutaj.</td></tr>';
+    document.getElementById('pv-net').textContent = money(tn);
+    document.getElementById('pv-vat').textContent = money(tv);
+    document.getElementById('pv-gross').textContent = money(tg) + ' zł';
+    const dd = parseInt($('due_days').value || '0', 10) || 0;
+    document.getElementById('pv-due').textContent = d ? 'Termin płatności ' + pl(new Date(d.getFullYear(), d.getMonth(), d.getDate() + dd)) : '';
+  }
+  // "Obowiazuje od" przesuwa najblizsza fakture, gdy wypadalaby przed poczatkiem umowy
+  $('start_date').addEventListener('change', () => { const st = iso($('start_date').value), nx = iso($('next_date').value); const d = firstDate(); if (st && d && (!nx || nx < st)) $('next_date').value = toIso(d); });
+  const form = document.getElementById('items').closest('form');
+  form.addEventListener('input', render); form.addEventListener('change', render);
+  document.getElementById('items').addEventListener('click', () => setTimeout(render, 0));
+  document.getElementById('add') && document.getElementById('add').addEventListener('click', () => setTimeout(render, 0));
+  setTimeout(render, 0);
 })();
 </script>
 {% endblock %}

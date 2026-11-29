@@ -4737,7 +4737,7 @@ def _recurring_form(request: Request, db: Session, r: RecurringInvoice, error: s
     return render(request, db, "recurring_form.html", r=r, accounts=accounts, files=files, FILE_KINDS=CONTRACT_FILE_KINDS,
                   default_tpl_id=default_tpl.id if default_tpl else None, rows=recurring.items(r) or [None], products=products,
                   products_json=script_json(prod.picker_json(products)), contractors=contractors, tpls=tpls,
-                  INTERVALS=RECURRING_INTERVALS, MODES=RECURRING_MODES, schedule=recurring.schedule(r) if r.next_date else [],
+                  INTERVALS=RECURRING_INTERVALS, MODES=RECURRING_MODES,
                   totals=recurring.totals(r), history=history, has_mail=has_mail, error=error,
                   CSTATUSES=ost.visible(db, company.id, r.contract_status, kind="contract"),
                   period=recurring.period_ctx(r.next_date or dt.date.today()))
@@ -4807,6 +4807,9 @@ async def _recurring_save(request: Request, db: Session, r: RecurringInvoice):
         r.due_days = max(0, int(form.get("due_days") or 14))
         start = dt.date.fromisoformat(form.get("next_date") or "")
         r.next_date = recurring.day_in_month(start.year, start.month, r.day_of_month)
+        if r.start_date and r.next_date < r.start_date:
+            # pierwsza faktura nie moze byc przed poczatkiem umowy
+            r.next_date = recurring.first_date(r.start_date, r.day_of_month)
         r.end_date = dt.date.fromisoformat(form["end_date"]) if form.get("end_date") else None
         recurring.set_items(db, r, form.getlist("item_name"), form.getlist("item_qty"), form.getlist("item_unit"),
                             form.getlist("item_price"), form.getlist("item_rate"), form.getlist("item_product"),

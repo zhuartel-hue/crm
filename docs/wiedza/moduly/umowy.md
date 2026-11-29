@@ -1,5 +1,5 @@
 # Umowy: statusy, faktury cykliczne i dokumenty
-Aktualizacja: 2026-11-26 · wersja: 737b428
+Aktualizacja: 2026-11-29 · wersja: 737b428
 
 Umowa w Sygnavo ma trzy niezależne części.
 
@@ -15,6 +15,10 @@ W umowie, w sekcji **Faktury cykliczne**, włączasz „Wystawiaj faktury cyklic
 - datę końca (albo bezterminowo),
 - co program robi w tym dniu: tylko szkic, wystawia, albo wystawia i wysyła mailem,
 - pozycje faktury i treść maila.
+
+Po prawej stronie formularza jest **Podgląd faktury**: nabywca, pozycje, netto, VAT, brutto, termin płatności i data
+pierwszej faktury. Odświeża się przy każdej zmianie. Pierwsza faktura nigdy nie wypada przed „Obowiązuje od”
+(np. umowa od 02.12, faktura 1. dnia miesiąca, więc pierwsza faktura 01.01) ani po „Obowiązuje do”.
 
 Na liście umów kolumna „Faktury” pokazuje „nie wystawia faktur”, gdy umowa trwa, ale faktury są wyłączone.
 **Zakończ umowę** zatrzymuje faktury i ustawia status „wygasła”. **Wznów** robi odwrotnie.
