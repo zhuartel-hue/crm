@@ -2759,16 +2759,6 @@ def _get_equipment(db: Session, request: Request, eid: int) -> Equipment:
     return e
 
 
-EQUIPMENT_SORT = {
-    "nazwa": scol("Urządzenie", stext(Equipment.name)),
-    "klient": scol("Klient", stext(Contractor.name)),
-    "seryjny": scol("Nr seryjny", Equipment.serial_no),
-    "lokalizacja": scol("Lokalizacja", stext(Equipment.location)),
-    "gwarancja": scol("Gwarancja", Equipment.warranty_until),
-    "przeglad": scol("Przegląd", Equipment.next_service),
-}
-
-
 @app.get("/sprzet", response_class=HTMLResponse)
 def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
@@ -2792,13 +2782,13 @@ def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: st
         cond.append(Equipment.active.is_(False))
     else:
         cond.append(Equipment.active)
-    default = "przeglad" if widok == "przeglady" else ("gwarancja" if widok == "gwarancje" else "nazwa")
-    sorter = sorting.resolve(request, db, f"sprzet:{default}", EQUIPMENT_SORT, default, Equipment.id)
-    rows = db.scalars(sorter.apply(stmt.where(*cond)).limit(500)).all()
+    order = Equipment.next_service if widok == "przeglady" else (
+        Equipment.warranty_until if widok == "gwarancje" else Equipment.name)
+    rows = db.scalars(stmt.where(*cond).order_by(order, Equipment.id).limit(500)).all()
     categories = [c for c in db.scalars(select(Equipment.category).where(Equipment.company_id == company.id,
                                                                           Equipment.category != "").distinct()
                                         .order_by(Equipment.category))]
-    return render(request, db, "equipment_list.html", sorter=sorter, rows=rows, q=q, widok=widok, kategoria=kategoria,
+    return render(request, db, "equipment_list.html", rows=rows, q=q, widok=widok, kategoria=kategoria,
                   categories=categories, today=today)
 
 
