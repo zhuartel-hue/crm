@@ -30,7 +30,7 @@ from typing import Iterable, Iterator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Company, Contact, Contractor, Invoice, MailAccount, MailMessage
+from .models import Company, CompanyBrand, Contact, Contractor, Invoice, MailAccount, MailMessage
 
 FOLDER = "firmao"
 SPAM_TAGS = {"spam"}
@@ -197,6 +197,12 @@ class Importer:
             acc = MailAccount(company_id=self.company.id, email=email_, display_name=label or email_,
                               imap_host="", smtp_host="", username="", password_enc="", signature="",
                               active=False, sync_state="{}", last_error="")
+            # Marka (logo w stopce) po nazwie domeny, np. skrzynka info@ipkam.pl -> marka "ipkam".
+            stem = email_.rsplit("@", 1)[-1].split(".")[0]
+            for b in self.db.scalars(select(CompanyBrand).where(CompanyBrand.company_id == self.company.id)):
+                if len(stem) >= 3 and stem in (b.name or "").lower().replace(" ", ""):
+                    acc.brand_id = b.id
+                    break
             self.db.add(acc)
             self.db.flush()
             self.stats["skrzynki_nowe"] += 1

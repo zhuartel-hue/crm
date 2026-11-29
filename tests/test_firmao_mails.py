@@ -31,6 +31,8 @@ def _setup(db):
     c = Contractor(company_id=margot.id, name="Klient Sp. z o.o.", source_ref="firmao:10", email="biuro@klient.test",
                    notes="")
     db.add(c)
+    from app.models import CompanyBrand
+    db.add(CompanyBrand(company_id=margot.id, name="IPKAM"))
     db.flush()
     return margot, c
 
@@ -48,6 +50,7 @@ def test_import_mails(client, tmp_path):
         assert s["dodane"] == 3 and s["pominiete"] == 1 and s["skrzynki_nowe"] == 1
         acc = db.query(MailAccount).filter_by(email="info@ipkam.test").one()
         assert acc.active is False and acc.company_id == margot.id and not acc.smtp_host
+        assert acc.brand is not None and acc.brand.name == "IPKAM"
         out = db.query(MailMessage).filter_by(uid=1, folder="firmao").one()
         assert out.direction == "out" and out.contractor_id == c.id and "oferta" in out.body_text
         assert out.date.hour == 13  # 12:03 UTC = 13:03 w Polsce
