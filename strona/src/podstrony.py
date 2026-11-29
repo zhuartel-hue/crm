@@ -10,8 +10,8 @@ PODSTRONY = [
         slug="funkcje/faktury-ksef",
         menu="Faktury i KSeF",
         title="Program do faktur z KSeF dla małej firmy · Sygnavo",
-        desc="Faktury VAT, proformy, zaliczkowe i korekty wysyłane do KSeF jednym kliknięciem. Faktury cykliczne, "
-             "przypomnienia o płatności, raport dla księgowej. Start 0 zł.",
+        desc="Faktury VAT, proformy, zaliczkowe i korekty wysyłane do KSeF jednym kliknięciem. Przypomnienia "
+             "o płatności i raport dla księgowej. Start 0 zł.",
         eyebrow="Faktury i KSeF",
         h1="Program do faktur z KSeF",
         lead="Wystawiasz fakturę w minutę, wysyłasz ją do KSeF jednym kliknięciem i od razu widzisz ją "
@@ -31,9 +31,9 @@ PODSTRONY = [
                 "Token i klucz zapisane w postaci zaszyfrowanej",
                 "Filtr „KSeF: do wysłania” pokazuje, co jeszcze nie poszło",
             ]),
-            ("Mniej pracy co miesiąc", "Faktury za abonament, najem czy serwis wystawiają się same. Klient "
-             "dostaje przypomnienie, gdy minie termin płatności.", [
-                "Faktury cykliczne i umowy z automatyczną fakturą",
+            ("Mniej pracy co miesiąc", "Klient dostaje przypomnienie, gdy minie termin płatności. W planie Firma faktury za abonament, "
+             "najem czy serwis wystawiają się same.", [
+                "Faktury cykliczne i umowy z automatyczną fakturą (od planu Firma)",
                 "Jedna faktura z kilku dokumentów WZ",
                 "Raport sprzedaży dla księgowej w PDF i CSV",
             ]),
