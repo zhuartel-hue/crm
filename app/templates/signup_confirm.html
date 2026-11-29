@@ -1,0 +1,14 @@
+{% set page_title = "Aktywuj konto" %}{% include "_signup_head.html" %}
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+{% if state == "ok" %}
+<h1 class="signup-h">Aktywuj konto</h1>
+<p>Adres e-mail potwierdzony. Kliknij, żeby założyć konto firmy <b>{{ name }}</b> w Sygnavo.</p>
+<form method="post" action="/rejestracja/potwierdz/{{ token }}"><button class="btn primary" style="width:100%">Aktywuj konto</button></form>
+{% elif state == "done" %}
+<p>To konto jest już aktywne. <a href="/login">Zaloguj się</a>.</p>
+{% elif state == "expired" %}
+<p>Link wygasł (działa 48 godzin). <a href="/rejestracja">Zarejestruj firmę jeszcze raz</a>.</p>
+{% else %}
+<p>Ten link jest nieprawidłowy albo już nie działa. <a href="/rejestracja">Zarejestruj firmę</a> albo <a href="/login">zaloguj się</a>.</p>
+{% endif %}
+</div></main></body></html>

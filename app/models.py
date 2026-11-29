@@ -1634,7 +1634,48 @@ class Organisation(Base):
     status: Mapped[str] = mapped_column(String(20), default="active", server_default="active")  # active / blocked
     # Funkcje w fazie wczesnej wlaczone tej organizacji (app/features.py), klucze oddzielone przecinkami.
     features: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # Samodzielna rejestracja (app/signup.py): do trial_ends_at organizacja ma wszystkie moduly najwyzszego
+    # planu; potem plan z kolumny `plan` (po rejestracji "start", po oplaceniu wybrany plan).
+    trial_ends_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    chosen_plan: Mapped[str] = mapped_column(String(30), default="", server_default="")  # plan wybrany przy rejestracji
+    billing_period: Mapped[str] = mapped_column(String(10), default="", server_default="")  # miesiac / rok
+    terms_accepted_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    # Zaakceptowana wersja Regulaminu i Umowy powierzenia (config.TERMS_VERSION) i kto ja zaakceptowal (e-mail).
+    terms_version: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    terms_accepted_by: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    # Wyslane przypomnienia o koncu okresu probnego (dni przed koncem, np. "7,1").
+    trial_reminded: Mapped[str] = mapped_column(String(20), default="", server_default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Signup(Base):
+    """Zgloszenie rejestracji nowej firmy, czeka na klikniecie linku z e-maila. Po potwierdzeniu powstaje
+    organizacja; niepotwierdzone usuwamy po 7 dniach. Haslo tylko jako skrot, token tylko jako SHA-256."""
+
+    __tablename__ = "signups"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(200), index=True)
+    nonce: Mapped[str] = mapped_column(String(64), unique=True)  # link = id.nonce.podpis HMAC (SECRET_KEY)
+    data_json: Mapped[str] = mapped_column(Text, default="{}")  # dane firmy, imie, plan, okres
+    password_hash: Mapped[str] = mapped_column(String(200))
+    mail_pending: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    confirmed_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    organisation_id: Mapped[int | None] = mapped_column(ForeignKey("organisations.id"), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class RateHit(Base):
+    """Licznik prob dla limitow (rejestracja, sprawdzanie NIP-u bez logowania). Klucz zawiera skrot IP,
+    nie samo IP. Wpisy starsze niz 2 dni usuwa zadanie w tle."""
+
+    __tablename__ = "rate_hits"
+    __table_args__ = (Index("ix_rate_hits_key_at", "key", "at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(100))
+    at: Mapped[dt.datetime] = mapped_column(DateTime)
 
 
 class User(Base):

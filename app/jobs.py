@@ -61,6 +61,8 @@ def _push(db):
 def _account_mail(db):
     from . import recovery
     recovery.send_pending(db)
+    from . import signup
+    signup.send_pending(db)
 
 
 def all_jobs() -> list[Job]:
