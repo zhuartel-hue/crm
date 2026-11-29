@@ -190,7 +190,8 @@ def test_mail_requires_own_company(client, fake_mail):
     assert "Nie ma jeszcze skrzynki" in client.get("/poczta").text
 
 
-def test_mail_has_company_logo(client, fake_mail):
+def test_mail_logo_only_where_placed(client, fake_mail):
+    """Logo firmy nie dochodzi samo; jest tylko w miejscu znacznika {logo} / [logo firmy] (np. stopka w szablonie)."""
     import io
 
     from PIL import Image
@@ -205,12 +206,20 @@ def test_mail_has_company_logo(client, fake_mail):
         db.commit()
     acc_id = _account(client)
     client.post("/poczta/nowa", data={"account_id": str(acc_id), "to": "klient@test.pl", "cc": "", "subject": "Oferta",
-                                      "body": "Dzień dobry,\nw załączniku <oferta>.", "in_reply_to": "", "invoice_id": ""})
+                                      "body": "Dzień dobry,\nbez logo.", "in_reply_to": "", "invoice_id": ""})
+    msg = FakeSmtp.sent[-1]
+    assert msg.get_body(("html",)) is None and not any(p.get_content_type() == "image/png" for p in msg.walk())
+    client.post("/poczta/nowa", data={"account_id": str(acc_id), "to": "klient@test.pl", "cc": "", "subject": "Oferta",
+                                      "body": "Dzień dobry,\nw załączniku <oferta>.\n\nStopka\n[logo firmy]\n",
+                                      "in_reply_to": "", "invoice_id": ""})
     msg = FakeSmtp.sent[-1]
     html_part = msg.get_body(("html",))
     assert "&lt;oferta&gt;" in html_part.get_content() and "cid:" in html_part.get_content()
     assert any(p.get_content_type() == "image/png" for p in msg.walk())
-    assert "w załączniku <oferta>" in msg.get_body(("plain",)).get_content()
+    plain = msg.get_body(("plain",)).get_content()
+    assert "w załączniku <oferta>" in plain and "[logo firmy]" not in plain
+    from app import mail_templates
+    assert mail_templates.render("Pozdrawiam\n{logo}", {"logo": mail_templates.LOGO_MARK}) == "Pozdrawiam\n[logo firmy]"
 
 
 def test_contractor_card_mail_sms_timeline(client, fake_mail):

@@ -23,7 +23,11 @@ PLACEHOLDERS = {
     "dni_po_terminie": "ile dni po terminie",
     "okres": "okres faktury cyklicznej, np. 11/2026",
     "miesiac": "miesiąc faktury cyklicznej, np. listopad 2026",
+    "logo": "logo firmy (obrazek w tym miejscu maila, np. w stopce)",
 }
+
+# Znacznik logo w tresci maila; przy wysylce zamieniany na obrazek (mail/service.py), w wersji tekstowej usuwany.
+LOGO_MARK = "[logo firmy]"
 
 DEFAULTS = [
     ("invoice", "Wysyłka faktury", "{rodzaj} {numer} – {firma}",
@@ -73,7 +77,8 @@ def default_for(db: Session, company: Company, kind: str) -> EmailTemplate | Non
 def context(company: Company, inv: Invoice | None = None, delivery: Delivery | None = None,
             offer: Offer | None = None) -> dict:
     ctx = {"firma": company.name, "konto": company.bank_account or "", "nabywca": "", "numer": "", "rodzaj": "",
-           "data_wystawienia": "", "kwota": "", "do_zaplaty": "", "termin": "", "dni_po_terminie": "0"}
+           "data_wystawienia": "", "kwota": "", "do_zaplaty": "", "termin": "", "dni_po_terminie": "0",
+           "logo": LOGO_MARK}
     if inv is not None:
         ctx.update(nabywca=inv.buyer_name, numer=inv.display_number, rodzaj=inv.kind_label.lower(),
                    data_wystawienia=f"{inv.issue_date:%d.%m.%Y}", kwota=calc.format_money(inv.total_gross),
