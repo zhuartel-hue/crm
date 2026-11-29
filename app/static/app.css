@@ -433,10 +433,11 @@ th.n .sort-link{flex-direction:row-reverse}
 .co-logo.sm{max-height:28px;max-width:150px;padding:2px 5px}
 /* Strona logowania: logo Sygnavo */
 .login-logo{display:block;width:220px;max-width:80%;height:auto;margin:4px auto 6px}
-.login-bg{position:fixed;inset:0;z-index:-1;background:#0b1a33 url(/static/brand/hero-runway.webp) center/cover no-repeat}
-.login-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(11,26,51,.55),rgba(37,99,235,.25) 60%,rgba(124,58,237,.25))}
-.login .card{box-shadow:0 18px 50px rgba(0,0,0,.35);border:0}
-@media (max-width:700px){.login-bg{background-image:url(/static/brand/hero-runway-tel.webp)}.login{margin:8vh auto}}
+.login-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(circle at 15% 20%,#2563eb 0,transparent 45%),radial-gradient(circle at 85% 30%,#7c3aed 0,transparent 45%),radial-gradient(circle at 60% 90%,#db2777 0,transparent 50%),#0b1a33}
+.login-bg i{position:absolute;width:120px;height:120px;border-radius:30px;opacity:.18}
+.login .card{box-shadow:0 30px 80px rgba(0,0,0,.45);border:0;border-radius:16px;padding:28px}
+.login .login-ft{text-align:center;color:rgba(255,255,255,.75);font-size:13px;margin-top:16px}.login .login-ft a{color:#fff;text-decoration:underline}
+@media (max-width:700px){.login{margin:8vh auto}.login-bg i{width:80px;height:80px;border-radius:20px}}
 .login .tagline{text-align:center;margin:0 0 16px}
 .login .btn.primary{justify-content:center;text-align:center}
 
