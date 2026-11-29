@@ -99,3 +99,22 @@ def test_client_logo_in_menu_and_signature_logo(client, fake_mail):
     msg = FakeSmtp.sent[-1]
     assert "cid:" in msg.get_body(("html",)).get_content()
     assert "{logo}" not in msg.get_body(("plain",)).get_content()
+
+
+def test_templates_under_mail_with_default_star_and_brand(client):
+    from app.db import SessionLocal
+    from app.models import EmailTemplate
+    page = client.get("/szablony").text
+    assert 'href="/poczta">Wiadomości' in page and "Faktura cykliczna" in page
+    bid = _brand(client, "Marka Szablonu")
+    r = client.post("/szablony/nowy", data={"name": "Cykliczna B", "kind": "recurring", "subject": "{numer}",
+                                            "body": "Dzień dobry\n{logo}", "brand_id": str(bid)}, follow_redirects=False)
+    assert r.status_code == 303
+    with SessionLocal() as db:
+        t = db.query(EmailTemplate).filter_by(name="Cykliczna B").one()
+        tid, assert_brand = t.id, t.brand_id
+        assert assert_brand == bid and not t.is_default
+    client.post(f"/szablony/{tid}/domyslny")
+    with SessionLocal() as db:
+        rows = db.query(EmailTemplate).filter_by(company_id=1, kind="recurring").all()
+        assert [x.name for x in rows if x.is_default] == ["Cykliczna B"]

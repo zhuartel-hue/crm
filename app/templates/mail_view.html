@@ -4,7 +4,13 @@
 <div class="row"><h1>{{ m.subject or '(bez tematu)' }}</h1></div>
 <div class="row" style="margin-bottom:12px">
   <a class="btn primary" href="/poczta/nowa?odpowiedz={{ m.id }}">Odpowiedz</a>
-  <a class="btn" href="/poczta">← Poczta</a>
+  <a class="btn" href="/poczta?f={{ 'spam' if m.box == 'spam' else ('archiwum' if m.box == 'archiwum' else ('wyslane' if m.direction == 'out' else 'odebrane')) }}">← Poczta</a>
+  {% if m.box != 'spam' %}<form method="post" action="/poczta/{{ m.id }}/archiwum" style="margin:0"><button class="btn">{{ 'Przywróć z archiwum' if m.box == 'archiwum' else 'Archiwizuj' }}</button></form>{% endif %}
+  {% if m.box == 'spam' %}<form method="post" action="/poczta/{{ m.id }}/nie-spam" style="margin:0"><button class="btn">To nie spam</button></form>{% endif %}
+  {% if m.direction == 'in' and m.box != 'spam' %}<span class="spacer"></span>
+  <form method="post" action="/poczta/{{ m.id }}/spam" style="margin:0" onsubmit="return confirm('Oznaczyć jako spam? Mail trafi do folderu spamu na serwerze poczty i do folderu Spam w Sygnavo.')"><button class="btn">Spam</button></form>
+  <form method="post" action="/poczta/{{ m.id }}/blokuj" style="margin:0" onsubmit="return confirm('Blokować {{ m.from_addr }}? Kolejne maile od niego nie będą pobierane.')"><button class="btn">Blokuj nadawcę</button></form>
+  <form method="post" action="/poczta/{{ m.id }}/blokuj" style="margin:0" onsubmit="return confirm('Blokować całą domenę nadawcy? Kolejne maile z tej domeny nie będą pobierane.')"><input type="hidden" name="domena" value="1"><button class="btn">Blokuj domenę</button></form>{% endif %}
 </div>
 <div class="card">
   <b>{{ m.from_name or m.from_addr }}</b> &lt;{{ m.from_addr }}&gt;<br>

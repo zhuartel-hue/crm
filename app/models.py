@@ -722,6 +722,17 @@ class CompanyBrand(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class MailBlock(Base):
+    """Zablokowany nadawca firmy: adres (jan@x.pl) albo domena (@x.pl). Takich maili Sygnavo nie pobiera."""
+
+    __tablename__ = "mail_blocks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    pattern: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class MailAccount(Base):
     """Skrzynka pocztowa firmy (IMAP do odbioru, SMTP do wysylki). Haslo zaszyfrowane (app/secretbox.py)."""
 
@@ -756,6 +767,13 @@ class MailAccount(Base):
         return f"{self.display_name} <{self.email}>" if self.display_name else self.email
 
 
+def mail_visible():
+    """Warunek: wiadomosc widoczna na kartach i w wyszukiwaniu (bez roboczych i spamu)."""
+    from sqlalchemy import and_
+
+    return and_(MailMessage.direction.in_(("in", "out")), MailMessage.box != "spam")
+
+
 class MailMessage(Base):
     __tablename__ = "mail_messages"
     __table_args__ = (
@@ -767,7 +785,9 @@ class MailMessage(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("mail_accounts.id", ondelete="CASCADE"))
-    direction: Mapped[str] = mapped_column(String(3), default="in")  # in / out
+    direction: Mapped[str] = mapped_column(String(3), default="in")  # in / out / drf (robocza, tylko w Sygnavo)
+    # Folder w Sygnavo: "" (Odebrane/Wyslane), "archiwum", "spam" (przeniesiony tez do spamu na serwerze).
+    box: Mapped[str] = mapped_column(String(10), default="", server_default="")
     folder: Mapped[str] = mapped_column(String(200), default="")
     uid: Mapped[int | None] = mapped_column(Integer, nullable=True)
     message_id: Mapped[str] = mapped_column(String(300), default="")
@@ -1130,6 +1150,9 @@ class EmailTemplate(Base):
     body: Mapped[str] = mapped_column(Text, default="")
     is_default: Mapped[bool] = mapped_column(default=False)  # domyslny dla rodzaju
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    # Marka (logo w miejscu {logo}), gdy dokument nie ma wlasnej; NULL = marka skrzynki albo logo firmy.
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
+    brand: Mapped["CompanyBrand | None"] = relationship()
 
     company: Mapped[Company] = relationship()
 

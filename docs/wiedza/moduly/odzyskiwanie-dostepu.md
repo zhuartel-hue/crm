@@ -1,5 +1,5 @@
 # Odzyskiwanie dostępu do konta
-Aktualizacja: 2026-11-29 · wersja: migracja 0110
+Aktualizacja: 2026-11-29 · wersja: migracja 0111
 
 ## Do czego służy
 Zabezpieczenie na wypadek, gdy zapomnisz hasła albo zgubisz telefon z aplikacją do kodów.

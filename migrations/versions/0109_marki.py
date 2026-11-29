@@ -1,7 +1,7 @@
 """Marki firmy (nazwa + logo) do wyboru na dokumentach i w mailach.
 
 Nowa tabela company_brands i kolumny brand_id (NULL = logo firmy, jak dotad) w invoices, offers,
-recurring_invoices i mail_accounts. Tylko dodawanie; migracja odwracalna.
+recurring_invoices, mail_accounts i email_templates. Tylko dodawanie; migracja odwracalna.
 
 Revision ID: 0109
 Revises: 0108
@@ -14,7 +14,7 @@ down_revision = "0108"
 branch_labels = None
 depends_on = None
 
-TABLES = ("invoices", "offers", "recurring_invoices", "mail_accounts")
+TABLES = ("invoices", "offers", "recurring_invoices", "mail_accounts", "email_templates")
 
 
 def upgrade() -> None:

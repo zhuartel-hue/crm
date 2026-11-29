@@ -427,5 +427,54 @@ th.n .sort-link{flex-direction:row-reverse}
 }
 
 /* Logo firmy klienta (Sygnavo zostaje obok jako znak programu) */
-.co-logo{display:block;max-height:30px;max-width:170px;object-fit:contain;margin:6px 6px 2px;padding:3px 6px;background:#fff;border-radius:4px}
-.co-logo.sm{display:inline-block;max-height:20px;max-width:90px;margin:0 6px 0 0;padding:1px 4px;vertical-align:middle}
+.co-head{display:flex;align-items:center;min-width:0;color:var(--text)}
+.co-head .co-name{font-weight:700;font-size:17px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co-logo{display:block;max-height:34px;max-width:170px;object-fit:contain;padding:3px 6px;background:#fff;border-radius:4px}
+.co-logo.sm{max-height:28px;max-width:150px;padding:2px 5px}
+/* Strona logowania: logo Sygnavo */
+.login-logo{display:block;width:220px;max-width:80%;height:auto;margin:4px auto 6px}
+.login-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(circle at 15% 20%,#2563eb 0,transparent 45%),radial-gradient(circle at 85% 30%,#7c3aed 0,transparent 45%),radial-gradient(circle at 60% 90%,#db2777 0,transparent 50%),#0b1a33}
+.login-bg i{position:absolute;width:120px;height:120px;border-radius:30px;opacity:.18}
+.login .card{box-shadow:0 30px 80px rgba(0,0,0,.45);border:0;border-radius:16px;padding:28px}
+.login .login-ft{text-align:center;color:rgba(255,255,255,.75);font-size:13px;margin-top:16px}.login .login-ft a{color:#fff;text-decoration:underline}
+@media (max-width:700px){.login{margin:8vh auto}.login-bg i{width:80px;height:80px;border-radius:20px}}
+.login .tagline{text-align:center;margin:0 0 16px}
+.login .btn.primary{justify-content:center;text-align:center}
+
+/* Nowa wiadomosc: zwarty formularz, Zalaczniki po lewej i Wyslij po prawej w jednym rzedzie */
+.compose .grid{gap:6px 12px;grid-template-columns:1fr 1fr}
+@media (max-width:700px){.compose .grid{grid-template-columns:1fr}}
+.compose label{margin-bottom:2px}
+.compose textarea#c-body{min-height:120px;resize:vertical}
+.compose-bar{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.compose-bar .spacer{flex:1}
+.compose-bar .btn{min-width:130px;justify-content:center;text-align:center;margin:0}
+#c-files-list{font-size:13px;overflow:hidden;text-overflow:ellipsis;max-width:50%}
+
+/* Poczta: foldery po lewej, lista jak w Gmailu (jeden wiersz na wiadomosc) */
+.mbar{gap:8px;margin-bottom:8px;flex-wrap:nowrap}
+.mbar .mbar-q{flex:1;min-width:120px;max-width:480px}
+.mbar .mbar-acc{max-width:220px}
+.mbox{display:grid;grid-template-columns:170px 1fr;gap:10px;align-items:start}
+.mfolders{display:flex;flex-direction:column;gap:2px}
+.mfolders a{display:flex;justify-content:space-between;padding:6px 10px;border-radius:5px;color:var(--text)}
+.mfolders a:hover{background:var(--line2)}
+.mfolders a.on{background:var(--line2);font-weight:650}
+.mfolders a b{font-weight:650;font-size:12px;color:var(--muted)}
+.mlist{padding:0;overflow:hidden}
+.mrow{display:grid;grid-template-columns:minmax(120px,210px) 1fr auto 52px;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line2);color:var(--text);font-size:14px}
+.mrow:last-child{border-bottom:0}
+.mrow:hover{background:var(--line2);color:var(--text)}
+.mrow>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .ms{color:var(--muted)}
+.mrow .mdate{text-align:right;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.mrow .mtags{display:flex;gap:4px;align-items:center}
+.mrow.unread .mwho,.mrow.unread .mt,.mrow.unread .mdate{font-weight:650;color:var(--text)}
+@media (max-width:700px){
+  .mbox{grid-template-columns:1fr}
+  .mfolders{flex-direction:row;overflow-x:auto;gap:4px}
+  .mfolders a{white-space:nowrap;border:1px solid var(--line);gap:6px}
+  .mrow{grid-template-columns:1fr auto;grid-template-areas:"who date" "sub sub";gap:2px 8px;padding:8px 10px}
+  .mrow .mwho{grid-area:who}.mrow .mdate{grid-area:date}.mrow .msub{grid-area:sub}.mrow .mtags{display:none}
+  .mbar .mbar-acc{display:none}
+}

@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Logowanie · Sygnavo</title><link rel="stylesheet" href="/static/app.css"></head>
-<body>{% if TEST_PANEL %}<div style="background:#b45309;color:#fff;text-align:center;font-size:12px;padding:3px 8px">PANEL TESTOWY · kopia danych</div>{% endif %}<main class="login"><div class="card">
-<h1>Sygnavo</h1><p class="muted">Faktury i CRM</p>
+<title>Logowanie · Sygnavo</title><link rel="icon" href="/static/brand/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/app.css?v=31"></head>
+<body>{% if TEST_PANEL %}<div style="background:#b45309;color:#fff;text-align:center;font-size:12px;padding:3px 8px">PANEL TESTOWY · kopia danych</div>{% endif %}<div class="login-bg" aria-hidden="true"><i style="left:6%;top:12%;background:#2563eb"></i><i style="right:8%;top:60%;background:#d4f56b"></i><i style="left:18%;bottom:8%;background:#db2777"></i></div><main class="login"><div class="card">
+<picture><source srcset="/static/brand/sygnavo-logo-biale.svg" media="(prefers-color-scheme: dark)"><img class="login-logo" src="/static/brand/sygnavo-logo.svg" alt="Sygnavo"></picture><p class="muted tagline">Cała firma w jednym miejscu</p>
 {% if error %}<div class="error">{{ error }}</div>{% endif %}
 {% if notice %}<div class="flash">{{ notice }}</div>{% endif %}
 <form method="post" action="/login">
 <p><label>E-mail</label><input name="login" autocomplete="username" inputmode="email" autocapitalize="none" required></p>
 <p><label>Hasło</label><input name="password" type="password" autocomplete="current-password" required></p>
+<p style="margin:-4px 0 12px;text-align:right;font-size:13px"><a href="/login/haslo">Nie pamiętam hasła</a></p>
 <button class="btn primary" style="width:100%">Zaloguj</button>
-</form>
-<p style="margin-top:12px;text-align:center"><a href="/login/haslo">Nie pamiętam hasła</a></p>
-</div></main></body></html>
+</form></div><p class="login-ft">Nie masz konta? <a href="mailto:info@sygnavo.com?subject=Chc%C4%99%20wypr%C3%B3bowa%C4%87%20Sygnavo">Napisz do nas</a></p></main></body></html>

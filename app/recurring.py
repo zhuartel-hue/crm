@@ -184,7 +184,7 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
     name = (inv.number or f"faktura-{inv.id}").replace("/", "-") + ".pdf"
     mail.send(db, acc, r.email_to, mail_templates.render(tpl.subject, ctx), mail_templates.render(tpl.body, ctx),
               attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id,
-              brand=inv.brand)
+              brand=inv.brand or tpl.brand)
     audit(db, actor, "mail.send", f"Faktura cykliczna {inv.number} wysłana do {r.email_to}",
           company_id=r.company_id, entity="invoice", entity_id=inv.id)
 
