@@ -7,10 +7,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=29">
+<link rel="stylesheet" href="/static/app.css?v=30">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
-<link rel="icon" href="/static/icons/icon-192.png">
+<link rel="icon" href="/static/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
 <meta name="theme-color" content="{{ THEMES[_th][3] }}">
 <meta name="apple-mobile-web-app-title" content="Sygnavo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -59,14 +60,13 @@
   '/zadania': ('/zadania/nowe', 'Nowe zadanie')} %}
 <div class="app">
 <aside class="side" id="side">
-  <div class="row" style="flex-wrap:nowrap"><a class="brand" href="/" title="Start"><img src="/static/icons/icon-192.png" alt=""><span>Sygnavo</span></a>
+  <div class="row" style="flex-wrap:nowrap"><a class="co-head" href="/" title="Start">{% if company.logo %}<img class="co-logo" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% else %}<span class="co-name">{{ company.short_name }}</span>{% endif %}</a>
   <span class="spacer"></span><button class="iconbtn hide-sm" type="button" onclick="location.reload()" aria-label="Odśwież" title="Odśwież">{{ icon('refresh') }}</button></div>
   <div class="switch">
     {% for c in companies %}
     <form method="post" action="/firma/{{ c.id }}"><button title="{{ c.name }}" class="{{ 'on' if c.id == company.id }}">{{ c.short_name }}</button></form>
     {% endfor %}
   </div>
-  {% if company.logo %}<img class="co-logo" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% endif %}
   <nav>
   {% for title, links in groups %}
     {% set ns = namespace(any=can_open is not defined) %}{% for l in links if not ns.any and l[0] and can_open(l[0]) %}{% set ns.any = true %}{% endfor %}
@@ -81,8 +81,7 @@
 <div class="content">
 <header class="top only-sm-block">
   <button class="iconbtn only-sm" id="menu-btn" aria-label="Menu">{{ icon('menu') }}</button>
-  <a class="brand only-sm" href="/" title="Start"><img src="/static/icons/icon-192.png" alt=""><span>Sygnavo</span></a>
-  <span class="co only-sm">{% if company.logo %}<img class="co-logo sm" src="/firma/logo?v={{ company.id }}" alt="">{% endif %}{{ company.short_name }}</span>
+  <a class="co-head only-sm" href="/" title="Start">{% if company.logo %}<img class="co-logo sm" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% else %}<span class="co-name">{{ company.short_name }}</span>{% endif %}</a>
   <span class="spacer"></span>
   <button class="iconbtn" id="reload-btn" aria-label="Odśwież" title="Odśwież">{{ icon('refresh') }}</button>
 </header>
