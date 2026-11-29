@@ -13,8 +13,8 @@ nabywca), nazwa jest zwykłym tekstem.
   (np. księgowość klienta). Faktury, przypomnienia o płatności i faktury cykliczne podpowiadają e-mail do faktur,
   a gdy jest pusty, kontaktowy. **Kraj** wybierasz z listy (domyślnie Polska); idzie na faktury i do KSeF.
 - Podsumowanie: **Do zapłaty** (wszystkie nieopłacone faktury), **Po terminie**, **Sprzedaż razem**.
-- Pasek skrótów z liczbami, który przenosi do sekcji: Notatki, Faktury, WZ/PZ, Oferty, Zamówienia, Umowy,
-  Zadania, Sprzęt, Koszty, Rozmowy, Maile, Osoby, Historia.
+- Pasek skrótów z liczbami, który przenosi do sekcji: Notatki, Maile, Faktury, WZ/PZ, Oferty, Zamówienia, Umowy,
+  Zadania, Sprzęt, Koszty, Rozmowy, SMS, Pliki, Osoby, Historia.
 - Sekcje w kolejności: notatki, faktury, WZ i PZ (z kolumną zapłaty), maile, rozmowy telefoniczne, oferty,
   zamówienia, umowy, zadania, sprzęt, koszty (faktury od tego kontrahenta, także dopasowane po NIP), osoby
   kontaktowe, historia zmian (kto i kiedy wystawił, zmienił albo zapłacił dokumenty tego kontrahenta).
