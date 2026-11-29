@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Poczta – ustawienia{% endblock %}
 {% block content %}
+{% include "_mail_tabs.html" %}
 <h1>Skrzynki pocztowe · {{ company.short_name }}</h1>
 <p class="muted">Każda skrzynka należy do jednej firmy (przełącznik u góry). Sygnavo pobiera pocztę co kilka minut i niczego nie usuwa ani nie zmienia na serwerze poczty.
 Hasło jest zapisane w bazie w postaci zaszyfrowanej i nigdzie się nie wyświetla. Dla Gmaila potrzebne jest „hasło aplikacji” (imap.gmail.com 993, smtp.gmail.com 465).</p>

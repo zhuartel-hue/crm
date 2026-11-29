@@ -1130,6 +1130,9 @@ class EmailTemplate(Base):
     body: Mapped[str] = mapped_column(Text, default="")
     is_default: Mapped[bool] = mapped_column(default=False)  # domyslny dla rodzaju
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    # Marka (logo w miejscu {logo}), gdy dokument nie ma wlasnej; NULL = marka skrzynki albo logo firmy.
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
+    brand: Mapped["CompanyBrand | None"] = relationship()
 
     company: Mapped[Company] = relationship()
 

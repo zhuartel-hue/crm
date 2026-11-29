@@ -429,3 +429,13 @@ th.n .sort-link{flex-direction:row-reverse}
 /* Logo firmy klienta (Sygnavo zostaje obok jako znak programu) */
 .co-logo{display:block;max-height:30px;max-width:170px;object-fit:contain;margin:6px 6px 2px;padding:3px 6px;background:#fff;border-radius:4px}
 .co-logo.sm{display:inline-block;max-height:20px;max-width:90px;margin:0 6px 0 0;padding:1px 4px;vertical-align:middle}
+
+/* Nowa wiadomosc: zwarty formularz, Zalaczniki po lewej i Wyslij po prawej w jednym rzedzie */
+.compose .grid{gap:6px 12px;grid-template-columns:1fr 1fr}
+@media (max-width:700px){.compose .grid{grid-template-columns:1fr}}
+.compose label{margin-bottom:2px}
+.compose textarea#c-body{min-height:120px;resize:vertical}
+.compose-bar{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.compose-bar .spacer{flex:1}
+.compose-bar .btn{min-width:130px;justify-content:center;text-align:center;margin:0}
+#c-files-list{font-size:13px;overflow:hidden;text-overflow:ellipsis;max-width:50%}
