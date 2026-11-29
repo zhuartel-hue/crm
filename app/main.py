@@ -167,7 +167,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Sygnavo", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
-PUBLIC_PATHS = ("/polityka-prywatnosci", "/regulamin", "/login", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/")
+PUBLIC_PATHS = ("/polityka-prywatnosci", "/regulamin", "/login", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/", "/zaplac/")
 
 
 @app.middleware("http")
@@ -235,6 +235,10 @@ app.include_router(notify.router)
 from .integrations import web as integrations_web  # noqa: E402
 
 app.include_router(integrations_web.router)
+from .online_pay import web as online_pay_web  # noqa: E402
+from .online_pay import service as online_pay  # noqa: E402
+
+app.include_router(online_pay_web.router)
 api.install(app)
 
 # SessionMiddleware musi byc dodany po require_login, zeby dzialal przed nim.
@@ -870,7 +874,8 @@ def invoice_view(invoice_id: int, request: Request, db: Session = Depends(get_db
                   today_iso=dt.date.today().isoformat(),
                   bank_payments=bank_payments, mails=mails, deliveries=deliveries, has_mail=_company_accounts(db, inv.company_id) != [],
                   ksef_enabled=ksef.enabled(inv.company), ksef_can_send=ksef.can_send(inv),
-                  ksef_label=ksef.status_label(inv), ksef_url=url, ksef_qr=ksef_qr.svg(url) if url else "")
+                  ksef_label=ksef.status_label(inv), ksef_url=url, ksef_qr=ksef_qr.svg(url) if url else "",
+                  pay=online_pay.view_info(db, auth.base_url(request), invoice=inv))
 
 
 @app.get("/faktury/{invoice_id}/edytuj", response_class=HTMLResponse)
@@ -2578,8 +2583,13 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         db.commit()
         if tpl is not None:
             ctx = mail_templates.context(company, inv, offer=offer)
+            pay_url = online_pay.link_for_mail(db, company, auth.base_url(request), invoice=inv) if inv else ""
+            ctx["link_platnosci"] = pay_url
             draft["subject"] = mail_templates.render(tpl.subject, ctx)
             draft["body"] = mail_templates.render(tpl.body, ctx)
+            if "{link_platnosci}" not in (tpl.body or ""):
+                draft["body"] = online_pay.insert_into_body(draft["body"], pay_url)
+            db.commit()
             draft["brand_id"] = draft["brand_id"] or tpl.brand_id or ""
     if kontakt and not draft["to"]:
         p = _own(db, request, Contact, kontakt)
@@ -4088,7 +4098,8 @@ async def order_create(request: Request, db: Session = Depends(get_db)):
 def order_view(zid: int, request: Request, db: Session = Depends(get_db)):
     z = _get_order(db, request, zid)
     return render(request, db, "order_view.html", z=z, STATUSES=ost.visible(db, z.company_id, z.status, kind="order"),
-                  products_json=_products_json(db, z.company_id))
+                  products_json=_products_json(db, z.company_id),
+                  pay=online_pay.view_info(db, auth.base_url(request), order=z))
 
 
 @app.post("/zamowienia/{zid}/pozycje")

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Płatności online{% endblock %}
+{% block content %}
+<div class="row"><h1>Płatności online · {{ company.short_name }}</h1>
+{% if integ %}<span class="badge {{ 'ok' if integ.state == 'active' else ('warn' if integ.state in ('error', 'new') else '') }}">{{ integ.state_label }}{% if integ.state == 'active' and s.sandbox %} · tryb testowy{% endif %}</span>{% endif %}</div>
+{% if integ and integ.last_error and integ.state == 'error' %}<div class="flash warn">{{ integ.last_error }}</div>{% endif %}
+
+<div class="card">
+<p style="margin-top:0">Klient dostaje w mailu z fakturą link <b>„Zapłać online”</b> i płaci od razu <b>BLIKIEM, szybkim przelewem albo kartą</b>.
+Pieniądze idą prosto na Twoje konto w PayU, a wpłata sama zapisuje się na fakturze (zamówienie dostaje status „opłacone”).
+Link jest też na stronie faktury i zamówienia, do skopiowania np. do SMS-a.</p>
+<p class="muted" style="margin-bottom:0">Prowizja PayU dla małych firm: 1,1% + 0,30 zł od płatności (BLIK, przelew, karta), aktywacja 29 zł, bez abonamentu
+(<a href="https://poland.payu.com/smb/" target="_blank" rel="noopener">cennik PayU</a>). Sygnavo nie pobiera od tego dodatkowej opłaty.</p>
+</div>
+
+<form method="post" class="card">
+<h2 style="margin-top:0">1. Wypróbuj od razu (tryb testowy)</h2>
+<p>Publiczne konto testowe PayU: bez rejestracji i bez prawdziwych pieniędzy. Na stronie płatności wybierz BLIK i wpisz dowolny kod
+zaczynający się od <b>777</b> (np. 777123), albo wybierz bank testowy.
+{% if not test_panel %}<br><span class="muted">Płatność testowa nie zapisuje wpłaty na prawdziwej fakturze, pokazuje tylko, że wszystko działa.</span>{% endif %}</p>
+<input type="hidden" name="action" value="demo">
+<button class="btn primary">{{ 'Włączone konto testowe – sprawdź ponownie' if integ and s.public_sandbox and integ.state == 'active' else 'Włącz tryb testowy PayU' }}</button>
+</form>
+
+<form method="post" class="card" autocomplete="off">
+<h2 style="margin-top:0">2. Własne konto PayU</h2>
+<p class="muted">Panel PayU → Moje sklepy → Punkty płatności → Klucze konfiguracyjne. Konto testowe (sandbox) założysz na
+<a href="https://developers.payu.com/europe/docs/testing/sandbox/" target="_blank" rel="noopener">stronie piaskownicy PayU</a>,
+prawdziwe na <a href="https://poland.payu.com/smb/" target="_blank" rel="noopener">poland.payu.com</a>.</p>
+<div class="grid">
+  <div><label>Tryb</label><select name="mode">
+    <option value="sandbox" {{ 'selected' if s.sandbox is not defined or s.sandbox }}>Testowy (sandbox)</option>
+    <option value="prod" {{ 'selected' if s.sandbox is defined and not s.sandbox }} {{ 'disabled' if test_panel }}>Prawdziwe płatności</option></select></div>
+  <div><label>Id punktu płatności (pos_id)</label><input name="pos_id" value="{{ s.pos_id if s.pos_id and not s.public_sandbox else '' }}" inputmode="numeric"></div>
+  <div><label>Drugi klucz (MD5) {% if has_md5 %}<span class="muted">(zapisany)</span>{% endif %}</label><input name="md5" type="password" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if has_md5 }}"></div>
+  <div><label>client_id (OAuth)</label><input name="client_id" value="{{ client_id }}"></div>
+  <div><label>client_secret (OAuth) {% if has_secret %}<span class="muted">(zapisany)</span>{% endif %}</label><input name="client_secret" type="password" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if has_secret }}"></div>
+</div>
+<p><button class="btn primary">Zapisz i sprawdź połączenie</button></p>
+</form>
+
+{% if integ and integ.state != 'off' %}<form method="post" class="card row" style="align-items:center"><input type="hidden" name="action" value="off">
+<span class="muted">Wyłączenie ukrywa link „Zapłać online” w nowych mailach i blokuje płatności z wysłanych linków.</span><span class="spacer"></span>
+<button class="btn" onclick="return confirm('Wyłączyć płatności online?')">Wyłącz płatności online</button></form>{% endif %}
+
+{% if recent %}<div class="card tbl"><div class="muted">Ostatnie płatności online</div><table>
+<tr><th>Data</th><th>Dokument</th><th class="num">Kwota</th><th>Metoda</th><th>Stan</th></tr>
+{% for p in recent %}<tr><td>{{ p.created_at.strftime('%d.%m.%Y %H:%M') if p.created_at }}</td>
+<td>{% if p.link.invoice %}<a href="/faktury/{{ p.link.invoice_id }}">{{ p.link.invoice.display_number }}</a>{% elif p.link.order %}<a href="/zamowienia/{{ p.link.order_id }}">Zamówienie {{ p.link.order.number or p.link.order_id }}</a>{% endif %}</td>
+<td class="num">{{ p.amount|money }} zł</td><td>{{ 'BLIK' if p.method == 'blik' else 'dowolna' }}</td>
+<td><span class="badge {{ 'ok' if p.state == 'paid' else ('warn' if p.state in ('failed', 'cancelled') else '') }}">{{ p.state_label }}</span>{% if p.sandbox %} <span class="muted">test</span>{% endif %}</td></tr>{% endfor %}
+</table></div>{% endif %}
+{% endblock %}

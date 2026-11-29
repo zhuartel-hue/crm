@@ -36,6 +36,7 @@
     {% if z.external_status %}<br><span class="muted">Status w {{ z.channel_label }}: {{ z.external_status }}</span>{% endif %}
     {% if z.invoice_requested %}<br><span class="badge warn">klient chce fakturę</span>{% if z.buyer_tax_id %} NIP {{ z.buyer_tax_id }}{% endif %}{% endif %}</div>{% endif %}
 </div>
+{% include "_online_pay.html" %}
 {% if z.shipments %}<div class="card tbl"><table>
 <tr><th>Przesyłka</th><th>Numer</th><th>Status</th><th class="n">Koszt brutto</th><th></th></tr>
 {% for s in z.shipments %}<tr><td>{{ s.service_name or s.provider }}</td>

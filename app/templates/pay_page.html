@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Płatność · {{ company.name }}</title><link rel="stylesheet" href="/static/app.css"></head>
+<body><main style="max-width:520px;margin:32px auto;padding:0 16px">
+<div class="card">
+<div class="muted">{{ company.name }}{% if company.nip %} · NIP {{ company.nip }}{% endif %}</div>
+<h1 style="margin:6px 0">{{ doc }}</h1>
+{% if inv %}<div class="muted">Wystawiona {{ inv.issue_date.strftime('%d.%m.%Y') }}{% if inv.due_date %} · termin płatności {{ inv.due_date.strftime('%d.%m.%Y') }}{% endif %}</div>{% endif %}
+
+{% if back and pay %}
+  {% if pay.state == 'paid' %}<div class="flash">Dziękujemy, płatność {{ money(pay.amount) }} zł została przyjęta{% if pay.sandbox %} (płatność testowa){% endif %}.</div>
+  {% elif pay.state in ('failed', 'cancelled') or provider_error %}<div class="flash warn">Płatność nie doszła do skutku. Możesz spróbować ponownie.</div>
+  {% else %}<div class="flash">Czekamy na potwierdzenie płatności od banku. To zwykle trwa kilka sekund. <a href="">Odśwież</a></div>{% endif %}
+{% endif %}
+{% if error %}<div class="flash warn">{{ error }}</div>{% endif %}
+
+{% if due > 0 %}
+  <p style="font-size:1.6em;margin:14px 0"><b>{{ money(due) }} zł</b> <span class="muted" style="font-size:.6em">do zapłaty</span></p>
+  {% if enabled %}
+  <form method="post"><input type="hidden" name="method" value="blik"><button class="btn primary" style="width:100%;padding:12px;font-size:1.1em">Zapłać BLIKIEM</button></form>
+  <form method="post" style="margin-top:8px"><input type="hidden" name="method" value=""><button class="btn" style="width:100%;padding:12px">Szybki przelew lub karta</button></form>
+  <p class="muted" style="font-size:.85em">Płatność obsługuje PayU S.A. Pieniądze trafiają bezpośrednio do {{ company.name }}.
+  {% if sandbox %}<br><b>Tryb testowy:</b> pieniądze nie są pobierane. W BLIK wpisz kod 777123.{% endif %}</p>
+  {% else %}
+  <p>Płatność online jest teraz niedostępna.</p>
+  {% endif %}
+  {% if company.bank_account %}<p class="muted" style="margin-bottom:0">Przelew tradycyjny: konto {{ company.bank_account }}, w tytule {{ inv.display_number if inv else doc }}.</p>{% endif %}
+{% else %}
+  <p><b>Ten dokument jest opłacony.</b> Dziękujemy!</p>
+{% endif %}
+</div>
+<p class="muted" style="text-align:center;font-size:.8em">Sygnavo</p>
+</main></body></html>

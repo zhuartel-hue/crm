@@ -23,6 +23,7 @@ PLACEHOLDERS = {
     "dni_po_terminie": "ile dni po terminie",
     "okres": "okres faktury cyklicznej, np. 11/2026",
     "miesiac": "miesiąc faktury cyklicznej, np. listopad 2026",
+    "link_platnosci": "link do zapłaty online (BLIK, przelew, karta); gdy go nie wpiszesz, dopiszemy go sam",
     "logo": "logo firmy (obrazek w tym miejscu maila, np. w stopce)",
 }
 
@@ -78,7 +79,7 @@ def context(company: Company, inv: Invoice | None = None, delivery: Delivery | N
             offer: Offer | None = None) -> dict:
     ctx = {"firma": company.name, "konto": company.bank_account or "", "nabywca": "", "numer": "", "rodzaj": "",
            "data_wystawienia": "", "kwota": "", "do_zaplaty": "", "termin": "", "dni_po_terminie": "0",
-           "logo": LOGO_MARK}
+           "link_platnosci": "", "logo": LOGO_MARK}
     if inv is not None:
         ctx.update(nabywca=inv.buyer_name, numer=inv.display_number, rodzaj=inv.kind_label.lower(),
                    data_wystawienia=f"{inv.issue_date:%d.%m.%Y}", kwota=calc.format_money(inv.total_gross),
@@ -100,7 +101,8 @@ def sample_context(company: Company) -> dict:
     return {"firma": company.name, "konto": company.bank_account or "00 0000 0000 0000 0000 0000 0000",
             "nabywca": "Przykładowy Klient Sp. z o.o.", "numer": f"FV/7/{today:%m/%Y}", "rodzaj": "faktura VAT",
             "data_wystawienia": f"{today - dt.timedelta(days=21):%d.%m.%Y}", "kwota": "1 230,00",
-            "do_zaplaty": "1 230,00", "termin": f"{today - dt.timedelta(days=7):%d.%m.%Y}", "dni_po_terminie": "7"}
+            "do_zaplaty": "1 230,00", "termin": f"{today - dt.timedelta(days=7):%d.%m.%Y}", "dni_po_terminie": "7",
+            "link_platnosci": "https://app.sygnavo.com/zaplac/przyklad"}
 
 
 def render(text: str, ctx: dict) -> str:
