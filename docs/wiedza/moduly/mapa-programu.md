@@ -13,7 +13,7 @@ Menu po lewej (na telefonie: **Więcej** na dolnym pasku). Co widzisz, zależy o
 - **Zakupy i magazyn**
   - **Koszty (KSeF)** (`/koszty`): faktury kosztowe. [Koszty](koszty.md)
   - **Magazyn WZ / PZ** (`/wz`). [Magazyn](magazyn-wz.md)
-  - **Produkty** (`/produkty`). [Produkty](produkty.md)
+  - **Produkty** (`/produkty`). [Produkty](produkty.md). [Czytnik kodów kreskowych](czytnik-kodow.md)
 - **Klienci**: **Kontrahenci** (`/kontrahenci`), **Osoby kontaktowe** (`/kontakty`), **Auta** (`/auta`),
   **Sprzęt i serwis** (`/sprzet`), **Poczta** (`/poczta`), **Połączenia** (`/polaczenia`).
 - **Organizacja**: **Zadania** (`/zadania`), **Kalendarz** (`/kalendarz`), **Raporty** (`/raporty`). [Raporty](raporty.md)

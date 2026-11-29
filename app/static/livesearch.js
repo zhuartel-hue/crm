@@ -14,6 +14,8 @@
       if (ctl) ctl.abort();
       ctl = new AbortController();
       fetch(url, { signal: ctl.signal, credentials: 'same-origin' }).then(function (r) {
+        // Strona przekierowala (np. zeskanowany EAN produktu): przechodzimy tam zamiast podmieniac liste.
+        if (r.redirected && new URL(r.url).pathname !== url.pathname) { location.href = r.url; return null; }
         return r.ok ? r.text() : null;
       }).then(function (html) {
         if (html === null) return;

@@ -305,3 +305,18 @@ table.cols-fixed td,table.cols-fixed th{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1100px){.dash-w[data-k=sales_day],.dash-w[data-k=waiting]{grid-column:1/-1}}
 @media (max-width:700px){.dash{grid-auto-rows:minmax(104px,auto)}.dash-w[data-k=sales_day]>.card,.dash-w[data-k=waiting]>.card{overflow:visible}.st-hero-b{grid-template-columns:1fr}.st-big{font-size:36px}.st-head h1{font-size:20px}.st-head{align-items:center}}
 @media (prefers-color-scheme:dark){.st-item.first{box-shadow:none;border-color:color-mix(in srgb,var(--text) 30%,transparent)}}
+/* Czytnik kodow kreskowych (scanner.js) */
+.scan-box{margin:0 0 8px;max-width:420px}.scan-box input{font-variant-numeric:tabular-nums}
+.scan-msg{font-size:12px;min-height:16px;margin-top:3px}.scan-msg.bad{color:var(--warn)}
+.item.scan-hit{background:var(--ok-weak);transition:background .3s}
+input.hl{border-color:var(--ok);background:var(--ok-weak)}
+/* Podpowiedzi produktow w pozycjach (productpicker.js) */
+.pp-list button{display:flex;gap:8px;justify-content:space-between;align-items:baseline}.pp-price{font-size:12px;white-space:nowrap}
+/* Telefon: glowny przycisk formularza (Zapisz, Wystaw...) po prawej, pod kciukiem; Anuluj/Wroc po jego lewej.
+   Pola daty i godziny w Safari nie wychodza poza karte. */
+@media (max-width:900px){
+  form .row:has(>.btn.primary:not(.small)),form p:has(>.btn.primary:not(.small)){display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+  form .row>.btn.primary:not(.small),form p>.btn.primary:not(.small){order:9;padding:9px 20px;font-size:15px}
+  main{padding-bottom:calc(140px + env(safe-area-inset-bottom))!important}
+  input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:36px;text-align:left;display:block}
+}

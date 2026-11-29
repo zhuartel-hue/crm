@@ -1547,9 +1547,15 @@ def car_delete(car_id: int, request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/produkty", response_class=HTMLResponse)
-def product_list(request: Request, q: str = "", pokaz: str = "", db: Session = Depends(get_db)):
-    rows = prod.search(db, current_company(request, db).id, q, active_only=pokaz != "wszystkie")
-    return render(request, db, "products.html", products=rows, q=q, pokaz=pokaz,
+def product_list(request: Request, q: str = "", pokaz: str = "", przypisz: str = "", db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    # Zeskanowany EAN w wyszukiwarce: od razu karta produktu.
+    if q.strip() and not przypisz and prod.clean_code(q) == q.strip().upper():
+        hit = prod.ean_owner(db, company.id, q)
+        if hit is not None:
+            return redirect(f"/produkty/{hit.id}")
+    rows = prod.search(db, company.id, q, active_only=pokaz != "wszystkie")
+    return render(request, db, "products.html", products=rows, q=q, pokaz=pokaz, przypisz=prod.clean_code(przypisz),
                   suppliers=_last_suppliers(db, [r.id for r in rows]))
 
 
@@ -1568,9 +1574,9 @@ def _last_suppliers(db: Session, product_ids: list[int]) -> dict[int, str]:
 
 
 @app.get("/produkty/nowy", response_class=HTMLResponse)
-def product_new(request: Request, db: Session = Depends(get_db)):
+def product_new(request: Request, ean: str = "", db: Session = Depends(get_db)):
     return render(request, db, "product_form.html", product=Product(name="", code="", unit="szt.", vat_rate="23",
-                                                              ean="", description="", active=True))
+                                                              ean=prod.clean_code(ean), description="", active=True))
 
 
 def _get_product(db: Session, pid: int, request: Request) -> Product:
@@ -1581,12 +1587,15 @@ def _get_product(db: Session, pid: int, request: Request) -> Product:
 
 
 @app.get("/produkty/{pid}", response_class=HTMLResponse)
-def product_edit(pid: int, request: Request, db: Session = Depends(get_db)):
+def product_edit(pid: int, request: Request, ean: str = "", db: Session = Depends(get_db)):
     p = _get_product(db, pid, request)
+
     used = db.scalar(select(func.count()).select_from(InvoiceItem).where(InvoiceItem.product_id == pid))
     moves = db.scalars(select(StockMovement).where(StockMovement.product_id == pid)
                        .order_by(StockMovement.date.desc(), StockMovement.id.desc()).limit(50)).all()
-    return render(request, db, "product_form.html", product=p, used=used, moves=moves)
+    # Przypisanie zeskanowanego kodu z dokumentu: pole EAN wypelnione, zapis po kliknieciu Zapisz.
+    new_ean = prod.clean_code(ean) if not p.ean else ""
+    return render(request, db, "product_form.html", product=p, used=used, moves=moves, new_ean=new_ean)
 
 
 async def _save_product(request: Request, db: Session, p: Product):
@@ -1600,6 +1609,9 @@ async def _save_product(request: Request, db: Session, p: Product):
         p.unit = (form.get("unit") or "").strip() or "szt."
         p.vat_rate = form.get("vat_rate") or "23"
         p.ean = (form.get("ean") or "").strip()
+        other = prod.ean_owner(db, p.company_id, p.ean, exclude_id=p.id)
+        if other is not None:
+            raise ValueError(f"Kod EAN {p.ean} ma już produkt {other.label}. Jeden kod może mieć tylko jeden produkt.")
         p.description = (form.get("description") or "").strip()
         p.active = form.get("active") == "1"
         p.is_service = form.get("is_service") == "1"

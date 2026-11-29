@@ -91,6 +91,17 @@ def products(request: Request, company: str = "", q: str = "", include_inactive:
     return {"products": [prod.product_dict(x, base_url(request)) for x in rows]}
 
 
+@router.get("/products/by-code/{code}")
+def product_by_code(code: str, request: Request, company: str = "", p: Principal = Depends(principal),
+                    db: Session = Depends(get_db)):
+    """Produkt po zeskanowanym kodzie (EAN albo kod produktu) - dla czytnika i aplikacji mobilnej."""
+    need(p, "read")
+    found = run(lambda: prod.find_by_code(db, svc.resolve_company(db, company).id, code))
+    if found is None:
+        raise HTTPException(404, "Nie ma produktu z tym kodem.")
+    return {"product": prod.product_dict(found, base_url(request))}
+
+
 @router.get("/invoices")
 def invoices(request: Request, company: str = "", kind: str = "", month: str = "", status: str = "",
              unpaid_only: bool = False, q: str = "", limit: int = 30,
