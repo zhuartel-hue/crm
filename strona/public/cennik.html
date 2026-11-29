@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cennik · Sygnavo</title>
-<meta name="description" content="Cennik Sygnavo: Start 0 zł, Faktury 19 zł, Firma 79 zł, Handel 129 zł, Biznes 179 zł za osobę miesięcznie.">
+<meta name="description" content="Cennik Sygnavo: Start 0 zł, Faktury 24 zł, Firma 89 zł, Handel 139 zł, Biznes 199 zł za osobę miesięcznie.">
 <link rel="canonical" href="https://sygnavo.com/cennik">
 <meta property="og:title" content="Cennik · Sygnavo">
-<meta property="og:description" content="Cennik Sygnavo: Start 0 zł, Faktury 19 zł, Firma 79 zł, Handel 129 zł, Biznes 179 zł za osobę miesięcznie.">
+<meta property="og:description" content="Cennik Sygnavo: Start 0 zł, Faktury 24 zł, Firma 89 zł, Handel 139 zł, Biznes 199 zł za osobę miesięcznie.">
 <meta property="og:image" content="https://sygnavo.com/img/og-sygnavo.jpg">
 <meta property="og:locale" content="pl_PL">
 <meta property="og:type" content="website">
@@ -48,7 +48,7 @@
    <div class="eyebrow">Cennik</div>
    <h1 style="font-size:clamp(30px,5vw,44px);margin-top:10px">Prosty cennik za osobę</h1>
    <p>Cała firma ma jeden plan i płaci za aktywne konta. Każdy wyższy plan zawiera wszystko z niższego.</p>
-   <div class="toggle"><button class="on" data-okres="m">Miesięcznie</button><button data-okres="y">Rocznie, 2 miesiące gratis</button></div>
+   <div class="toggle"><button class="on" data-okres="m">Miesięcznie</button><button data-okres="y">Rocznie <span class="soon" style="color:#166534;background:#dcfce7;border-color:#86efac">−17%, 2 miesiące gratis</span></button></div>
   </div>
   <div class="plans" id="plany">
  <div class="plan k7">
@@ -67,7 +67,7 @@
  <div class="plan k1">
   <div class="nm">Faktury</div>
   <div class="for">Wszystko do faktur i płatności.</div>
-  <div class="pr" data-m="19 zł" data-y="190 zł">19 zł</div>
+  <div class="pr" data-m="24 zł" data-y="240 zł">24 zł</div>
   <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
   <a class="btn" href="mailto:info@margotsystem.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj 30 dni</a>
   <ul>
@@ -82,7 +82,7 @@
  <div class="plan hot k3">
   <div class="nm">Firma <span class="pill">Polecany</span></div>
   <div class="for">Klienci, oferty i magazyn w jednym.</div>
-  <div class="pr" data-m="79 zł" data-y="790 zł">79 zł</div>
+  <div class="pr" data-m="89 zł" data-y="890 zł">89 zł</div>
   <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
   <a class="btn grad" href="mailto:info@margotsystem.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj 30 dni</a>
   <ul>
@@ -98,7 +98,7 @@
  <div class="plan k2">
   <div class="nm">Handel</div>
   <div class="for">Dla firm, które sprzedają w sieci.</div>
-  <div class="pr" data-m="129 zł" data-y="1 290 zł">129 zł</div>
+  <div class="pr" data-m="139 zł" data-y="1 390 zł">139 zł</div>
   <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
   <a class="btn" href="mailto:info@margotsystem.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj 30 dni</a>
   <ul>
@@ -111,7 +111,7 @@
  <div class="plan k4">
   <div class="nm">Biznes</div>
   <div class="for">Kilka firm i własne połączenia.</div>
-  <div class="pr" data-m="179 zł" data-y="1 790 zł">179 zł</div>
+  <div class="pr" data-m="199 zł" data-y="1 990 zł">199 zł</div>
   <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
   <a class="btn" href="mailto:info@margotsystem.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj 30 dni</a>
   <ul>
@@ -139,7 +139,7 @@ document.querySelectorAll('#plany [data-'+k+']').forEach(function(e){e.textConte
   <div class="tbl"><table>
    <tr><th>Konto</th><th>Co może</th><th>Cena</th></tr>
    <tr><td><b>Pełne</b></td><td>wszystkie funkcje planu, według uprawnień</td><td class="n">cena planu</td></tr>
-   <tr><td><b>Magazyn / kierowca</b></td><td>WZ, wydania, przyjęcia, stany, aplikacja na telefon <span class="soon">w trakcie realizacji</span></td><td class="n">50% ceny</td></tr>
+   <tr><td><b>Lekkie: magazyn / kierowca</b></td><td>WZ, wydania, przyjęcia, stany, czytnik kodów, aplikacja na telefon <span class="soon">w trakcie realizacji</span>. Od planu Firma, w Biznes 3 konta w cenie.</td><td class="n">25 zł / mies.</td></tr>
    <tr><td><b>Księgowa</b></td><td>podgląd faktur, kosztów i raportów</td><td class="n">0 zł</td></tr>
   </table></div>
  </div>
@@ -154,7 +154,7 @@ document.querySelectorAll('#plany [data-'+k+']').forEach(function(e){e.textConte
    <tr><td>Asystent AI, pakiet 200 pytań</td><td class="n">19 zł / mies.</td></tr>
    <tr><td>Kolejna firma (NIP) ponad limit planu</td><td class="n">19 zł / mies.</td></tr>
    <tr><td>Moduł Auta dla komisów samochodowych</td><td class="n">29 zł / mies.</td></tr>
-   <tr><td>API w planach Firma i Handel (w Biznes w cenie)</td><td class="n">49 zł / mies. za firmę</td></tr>
+   <tr><td>API w planach Firma i Handel (w Biznes w cenie)</td><td class="n">59 zł / mies. za firmę</td></tr>
    <tr><td>Wysyłka paczek</td><td class="n">według cennika kuriera</td></tr>
    <tr><td>Wdrożenie i import danych z innego programu</td><td class="n">od 299 zł raz</td></tr>
   </table></div>
@@ -164,6 +164,7 @@ document.querySelectorAll('#plany [data-'+k+']').forEach(function(e){e.textConte
 
 <section class="alt">
  <div class="wrap">
+  <div class="head"><h2>Rozbudowa na zamówienie</h2><p>Stale rozwijamy Sygnavo. O kolejności nowych funkcji decydują klienci: im więcej firm zgłasza potrzebę, tym szybciej ją wdrażamy. Potrzebujesz czegoś tylko dla siebie? Rozbudujemy program na zamówienie: 250 zł netto za godzinę albo stała cena projektu, zawsze z wyceną przed startem. Jeśli funkcja trafi do Sygnavo dla wszystkich, płacisz połowę.</p></div>
   <div class="head"><h2>Rabaty</h2></div>
   <div class="grid">
    <div class="f"><h3>Cena założycielska −30%</h3><p>Dla pierwszych 50 firm, które wybiorą płatny plan, na cały czas płacenia abonamentu.</p></div>

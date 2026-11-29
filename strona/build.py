@@ -133,7 +133,7 @@ APP_LD = {"@context": "https://schema.org", "@type": "SoftwareApplication", "nam
           "url": SITE, "inLanguage": "pl",
           "description": "Faktury z KSeF, klienci, oferty, magazyn i sklep internetowy w jednym programie.",
           "offers": [{"@type": "Offer", "name": n, "price": c, "priceCurrency": "PLN"} for n, c in
-                     [("Start", "0"), ("Faktury", "19"), ("Firma", "79"), ("Handel", "129"), ("Biznes", "179")]]}
+                     [("Start", "0"), ("Faktury", "24"), ("Firma", "89"), ("Handel", "139"), ("Biznes", "199")]]}
 
 
 def page(path, title, desc, body, index=True, ld=""):
@@ -366,7 +366,7 @@ def main():
          fill((ROOT / "src" / "index.html").read_text(encoding="utf-8")),
          ld=ld_json(ORG_LD, APP_LD, faq_ld(FAQ_GLOWNA)))
     page("cennik", "Cennik · Sygnavo",
-         "Cennik Sygnavo: Start 0 zł, Faktury 19 zł, Firma 79 zł, Handel 129 zł, Biznes 179 zł za osobę miesięcznie.",
+         "Cennik Sygnavo: Start 0 zł, Faktury 24 zł, Firma 89 zł, Handel 139 zł, Biznes 199 zł za osobę miesięcznie.",
          fill((ROOT / "src" / "cennik.html").read_text(encoding="utf-8")))
     legal("01-regulamin.md", "regulamin")
     legal("02-polityka-prywatnosci.md", "polityka-prywatnosci")

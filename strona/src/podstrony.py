@@ -137,7 +137,7 @@ PODSTRONY = [
             ("Czy mogę zrobić WZ z zamówienia?",
              "Tak. Z zamówienia od klienta robisz WZ, a z zamówienia do dostawcy PZ."),
             ("W którym planie jest magazyn?",
-             "Magazyn, WZ i czytnik kodów są od planu Firma (79 zł za osobę miesięcznie). Wiele magazynów (w trakcie realizacji) będzie w planie Handel."),
+             "Magazyn, WZ i czytnik kodów są od planu Firma (89 zł za osobę miesięcznie). Wiele magazynów (w trakcie realizacji) będzie w planie Handel."),
         ],
     ),
     dict(
