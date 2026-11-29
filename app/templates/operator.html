@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Panel Sygnavo{% endblock %}
+{% block content %}
+<style>
+.op-org{padding:0;overflow:hidden}
+.op-org>summary{list-style:none;cursor:pointer;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.op-org>summary::-webkit-details-marker{display:none}
+.op-org>summary b{font-size:15px}
+.op-body{border-top:1px solid var(--line);padding:10px 12px}
+.op-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 14px}
+.op-mod{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.op-mod form{margin:0}
+.op-mod .nm{flex:1;min-width:0}
+.op-mod .nm small{display:block;color:var(--muted);font-size:12px}
+.tg{width:38px;height:22px;border-radius:11px;border:0;background:var(--line);position:relative;cursor:pointer;flex:0 0 auto;padding:0}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);transition:left .15s}
+.tg.on{background:var(--ok)}
+.tg.on::after{left:19px}
+.op-reset{border:0;background:none;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;padding:0}
+</style>
+<h1>Panel Sygnavo</h1>
+<p class="muted">Tylko dla właściciela Sygnavo. Klienci tej strony nie widzą. Każda firma klienta ma plan, a plan ma swój zestaw modułów. Przełącznikiem włączysz moduł spoza planu (dodatek albo moduł zrobiony na zamówienie tego klienta) lub wyłączysz moduł z planu. Wyłączony moduł znika klientowi z menu. Faktury, KSeF, kontrahenci, produkty i Start są zawsze.</p>
+
+<div class="card" style="padding:8px 12px">
+<b>Plany</b>
+<span class="muted" style="font-size:13px">
+{% for k, (name, price) in plans.items() if k != 'wewnetrzny' %}{{ name }} {{ price }}{% if not loop.last %} · {% endif %}{% endfor %} (za użytkownika miesięcznie)</span>
+</div>
+
+{% for r in rows %}{% set o = r.org %}
+<details class="card op-org" id="org-{{ o.id }}" {{ 'open' if open_org == o.id or rows|length == 1 }}>
+<summary>
+  <b>{{ o.name }}</b>
+  <span class="badge {{ 'ok' if o.plan != 'start' }}">{{ plans[o.plan][0] if o.plan in plans else o.plan }}</span>
+  {% if o.status != 'active' %}<span class="badge" style="background:var(--danger-weak);color:var(--danger)">zablokowana</span>{% endif %}
+  <span class="muted" style="font-size:13px">{{ r.firms|map(attribute=0)|join(', ') or 'bez firmy' }} · użytkownicy: {{ r.users }} · moduły: {{ r.on_count }}/{{ r.modules|length }}{% if r.last_login %} · ostatnio: {{ r.last_login.strftime('%Y-%m-%d') }}{% endif %}</span>
+</summary>
+<div class="op-body">
+  <form method="post" action="/operator/{{ o.id }}/plan" class="row" style="gap:8px;align-items:flex-end;margin-bottom:10px">
+    <div><label>Plan</label><select name="plan">{% for k, (name, price) in plans.items() %}<option value="{{ k }}" {{ 'selected' if o.plan == k }}>{{ name }} · {{ price }}</option>{% endfor %}</select></div>
+    <div><label>Dostęp</label><select name="status"><option value="active" {{ 'selected' if o.status == 'active' }}>aktywna</option><option value="blocked" {{ 'selected' if o.status != 'active' }}>zablokowana</option></select></div>
+    <button class="btn primary">Zapisz plan</button>
+  </form>
+  {% if r.firms %}<p class="muted" style="font-size:13px;margin:0 0 8px">{% for n, nip in r.firms %}{{ n }}{% if nip %} (NIP {{ nip }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  <h3 style="margin:6px 0">Moduły</h3>
+  <div class="op-mods">
+  {% for m in r.modules %}
+    <div class="op-mod">
+      <span class="nm">{{ m.label }}<small>{% if m.source == 'recznie' %}ustawione ręcznie{% elif m.in_plan %}w planie{% elif m.plan %}od planu {{ plans[m.plan][0] }}{% else %}dodatek{% endif %}</small></span>
+      {% if m.source == 'recznie' %}<form method="post" action="/operator/{{ o.id }}/modul"><input type="hidden" name="key" value="{{ m.key }}"><input type="hidden" name="state" value="plan"><button class="op-reset" title="Wróć do ustawienia z planu">jak w planie</button></form>{% endif %}
+      <form method="post" action="/operator/{{ o.id }}/modul"><input type="hidden" name="key" value="{{ m.key }}"><input type="hidden" name="state" value="{{ 'off' if m.on else 'on' }}">
+        <button class="tg {{ 'on' if m.on }}" aria-label="{{ m.label }}: {{ 'wyłącz' if m.on else 'włącz' }}" title="{{ 'Wyłącz' if m.on else 'Włącz' }}"></button></form>
+    </div>
+  {% endfor %}
+  </div>
+  {% if r.betas %}<h3 style="margin:12px 0 6px">Funkcje próbne</h3>
+  <div class="op-mods">
+  {% for m in r.betas %}
+    <div class="op-mod">
+      <span class="nm">{{ m.label }}<small>{{ 'dla wszystkich' if m.stage == 'all' else 'w fazie próbnej' }}</small></span>
+      <form method="post" action="/operator/{{ o.id }}/modul"><input type="hidden" name="key" value="{{ m.key }}"><input type="hidden" name="state" value="{{ 'off' if m.on else 'on' }}">
+        <button class="tg {{ 'on' if m.on }}" aria-label="{{ m.label }}: {{ 'wyłącz' if m.on else 'włącz' }}"></button></form>
+    </div>
+  {% endfor %}
+  </div>{% endif %}
+</div>
+</details>
+{% endfor %}
+{% endblock %}

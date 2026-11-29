@@ -47,7 +47,8 @@
               ('/dziennik', 'Dziennik zmian', 'log', p.startswith('/dziennik')),
               ('/ustawienia/uzytkownicy', 'Użytkownicy', 'user', p.startswith('/ustawienia/uzytkownicy')),
               ('/konto/powiadomienia', 'Powiadomienia', 'bell', p.startswith('/konto/powiadomienia')),
-              ('/konto', 'Konto', 'user', p.startswith('/konto') and not p.startswith('/konto/powiadomienia'))]),
+              ('/konto', 'Konto', 'user', p.startswith('/konto') and not p.startswith('/konto/powiadomienia'))]
+              + ([('/operator', 'Panel Sygnavo', 'spark', p.startswith('/operator'))] if is_operator is defined and is_operator else [])),
 ] %}
 {# "+" przy pozycji menu: od razu nowy dokument / wpis. #}
 {% set NEW_LINKS = {'/faktury': ('/faktury/nowa', 'Nowa faktura'), '/oferty': ('/oferty/nowa', 'Nowa oferta'),
@@ -93,8 +94,8 @@
 <nav class="tabs only-sm">
   <a href="/" class="{{ 'on' if p == '/' }}">{{ icon('home') }}<span>Start</span></a>
   <a href="/faktury" class="{{ 'on' if p.startswith('/faktury') }}">{{ icon('invoice') }}<span>Faktury</span></a>
-  <a href="/wz" class="{{ 'on' if p.startswith('/wz') }}">{{ icon('box') }}<span>Magazyn</span></a>
-  <a href="/naleznosci" class="{{ 'on' if p.startswith('/naleznosci') }}">{{ icon('cash') }}<span>Należności</span></a>
+  {% if can_open is not defined or can_open('/wz') %}<a href="/wz" class="{{ 'on' if p.startswith('/wz') }}">{{ icon('box') }}<span>Magazyn</span></a>{% endif %}
+  {% if can_open is not defined or can_open('/naleznosci') %}<a href="/naleznosci" class="{{ 'on' if p.startswith('/naleznosci') }}">{{ icon('cash') }}<span>Należności</span></a>{% endif %}
   <a href="#" id="tab-menu">{{ icon('menu') }}<span>Więcej</span></a>
 </nav>
 {% block scripts %}{% endblock %}

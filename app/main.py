@@ -25,6 +25,7 @@ from . import doc_items
 from . import offer_statuses as ost
 from . import calls, orders, reports, start_panel, themes
 from . import assistant, features, jobs, tenancy
+from . import operator_panel as operator_mod
 from . import users as users_mod
 from . import sms as sms_mod
 from . import api, auth, calc, config, firmao_import, mail_templates, mcp_server, migrate, nip_lookup, numbering, offers, password, payments, pdf, recurring, secretbox, wz
@@ -184,6 +185,10 @@ async def require_login(request: Request, call_next):
         if not users_mod.can_open(request.session.get("role"), path):
             return HTMLResponse("<p>Ta część programu nie jest dostępna dla Twojej roli. "
                                 "<a href=\"/\">Wróć na Start</a></p>", status_code=403)
+        ids, blocked = ids
+        if blocked and path.startswith(blocked):
+            return HTMLResponse("<p>Ten moduł nie jest włączony w Twoim planie Sygnavo. "
+                                "<a href=\"/\">Wróć na Start</a></p>", status_code=403)
         # Od tej chwili wszystkie zapytania tej strony widza tylko firmy organizacji (app/tenancy.py).
         token = tenancy.set_scope(ids)
         try:
@@ -200,20 +205,24 @@ async def require_login(request: Request, call_next):
     return response
 
 
-def _check_session(request: Request) -> list[int] | None:
-    """Sprawdza konto zalogowanej osoby; zwraca id firm jej organizacji albo None (wyloguj)."""
+def _check_session(request: Request) -> tuple[list[int], tuple[str, ...]] | None:
+    """Sprawdza konto zalogowanej osoby; zwraca (id firm jej organizacji, strony wylaczonych modulow)
+    albo None (wyloguj)."""
     with SessionLocal() as db:
         if not users_mod.refresh_session(db, request):
             return None
         user = db.get(users_mod.User, request.session["user_id"])
         request.session["must_change"] = bool(user and user.must_change_password)
-        return [c.id for c in users_mod.org_companies(db, request.session.get("org_id"))]
+        org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
+        return ([c.id for c in users_mod.org_companies(db, request.session.get("org_id"))],
+                features.blocked_paths(org))
 
 
 app.include_router(auth.router)
 app.include_router(users_mod.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
+app.include_router(operator_mod.router)
 from . import notify  # noqa: E402
 
 app.include_router(notify.router)
@@ -272,8 +281,10 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("company", current_company(request, db))
     ctx["companies"] = users_mod.org_companies(db, request.session.get("org_id"))
     ctx["role"] = request.session.get("role", "wlasciciel")
-    ctx["can_open"] = lambda path: users_mod.can_open(ctx["role"], path)
     org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
+    blocked = features.blocked_paths(org)
+    ctx["can_open"] = lambda path: users_mod.can_open(ctx["role"], path) and not (blocked and path.startswith(blocked))
+    ctx["is_operator"] = operator_mod.is_operator(db, request)
     ctx["feature"] = lambda key: features.enabled(org, key)
     ctx["flash"] = request.session.pop("flash", None)
     ctx.setdefault("theme", themes.for_request(request, db))
@@ -422,7 +433,11 @@ def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_d
         if e.service_state(today) in ("over", "soon") or e.warranty_state(today) == "soon"][:8]
     tasks_today = tasks_mod.today_tasks(db, company.id, today, limit=8)
     layout, custom = dash.load(db, company.id, request.session.get("user", ""), has_cars=bool(cars_on_lot))
-    shown = {it["k"] for it in layout}
+    # Kafelki wylaczonych modulow (Panel Sygnavo) nie pokazujemy i nie proponujemy.
+    off = features.blocked_paths(db.get(users_mod.Organisation, request.session.get("org_id") or 0))
+    gone = {k for k, path in dash.WIDGET_PATHS.items() if off and path.startswith(off)}
+    layout = [it for it in layout if it["k"] not in gone]
+    shown = {it["k"] for it in layout} | gone
     bank_warn = bank_connect.warnings(db, company.id)
     waiting = start_panel.queue(db, company.id, today, ksef_on=stats["ksef_todo"] is not None)
     return render(request, db, "dashboard.html", company=company, hero=start_panel.hero(db, company.id, okres, today),

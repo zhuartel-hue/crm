@@ -10,6 +10,13 @@ Etapy funkcji:
 - "off": wylaczona wszystkim (np. awaryjnie).
 Nowa funkcja: dopisz ja do FEATURES ze stage="beta", w kodzie/szablonie sprawdzaj enabled()/feature(),
 po sprawdzeniu zmien stage na "all", a gdy jest u wszystkich - usun przelacznik z kodu.
+
+Moduly (MODULES) to czesci programu sprzedawane w planach (Start, Faktury, Firma, Handel, Biznes).
+Modul ma sciezki stron (paths): gdy jest wylaczony, znika z menu i jego strony sa zablokowane.
+Domyslnie organizacja ma moduly swojego planu (PLANS); wlasciciel Sygnavo moze w Panelu Sygnavo
+(/operator) recznie wlaczyc modul spoza planu (dodatek, modul na zamowienie klienta) albo wylaczyc
+modul z planu. Reczne ustawienia sa w Organisation.features: "klucz" = wlaczony, "-klucz" = wylaczony.
+Plan "wewnetrzny" (Margot, ARI) ma wszystkie moduly.
 """
 from __future__ import annotations
 
@@ -24,6 +31,8 @@ from .models import Organisation
 class Feature:
     label: str
     stage: str  # beta / all / off
+    paths: tuple[str, ...] = ()  # strony modulu (prefiksy); puste = zwykla funkcja, nie modul
+    plan: str = ""  # najnizszy plan z tym modulem; "" = tylko recznie (dodatek)
 
 
 FEATURES: dict[str, Feature] = {
@@ -35,23 +44,97 @@ FEATURES: dict[str, Feature] = {
 }
 
 
+# Plany od najmniejszego. Cena za uzytkownika miesiecznie (cennik v4, docs/wiedza i raport cennika).
+PLANS: dict[str, tuple[str, str]] = {
+    "start": ("Start", "0 zł"),
+    "faktury": ("Faktury", "19 zł"),
+    "firma": ("Firma", "79 zł"),
+    "handel": ("Handel", "129 zł"),
+    "biznes": ("Biznes", "179 zł"),
+    "wewnetrzny": ("Wewnętrzny (wszystko)", "bez opłat"),
+}
+_PLAN_ORDER = list(PLANS)
+
+# Moduly sprzedawane w planach. Faktury, kontrahenci, produkty, Start, ustawienia i konto sa zawsze.
+MODULES: dict[str, Feature] = {
+    "naleznosci": Feature("Należności i przypomnienia", "all", ("/naleznosci",), "faktury"),
+    "umowy": Feature("Umowy i faktury cykliczne", "all", ("/umowy", "/cykliczne"), "faktury"),
+    "koszty": Feature("Koszty z KSeF", "all", ("/koszty",), "faktury"),
+    "poczta": Feature("Poczta i szablony maili", "all", ("/poczta", "/szablony"), "faktury"),
+    "raporty": Feature("Raporty sprzedaży i kosztów", "all", ("/raporty",), "faktury"),
+    "oferty": Feature("Oferty", "all", ("/oferty",), "firma"),
+    "magazyn": Feature("Magazyn WZ / PZ", "all", ("/wz",), "firma"),
+    "kontakty": Feature("Osoby kontaktowe", "all", ("/kontakty",), "firma"),
+    "zadania": Feature("Zadania", "all", ("/zadania",), "firma"),
+    "kalendarz": Feature("Kalendarz", "all", ("/kalendarz",), "firma"),
+    "sprzet": Feature("Sprzęt i serwis", "all", ("/sprzet",), "firma"),
+    "polaczenia": Feature("Połączenia telefoniczne", "all", ("/polaczenia",), "firma"),
+    "zamowienia": Feature("Zamówienia", "all", ("/zamowienia",), "handel"),
+    "integracje": Feature("Integracje (sklep, Allegro, kurierzy)", "all", ("/ustawienia/integracje",), "handel"),
+    "bank": Feature("Bank (operacje i dopasowanie wpłat)", "all", ("/bank",), "biznes"),
+    "api": Feature("API i połączenie z Claude", "all", ("/dostep",), "biznes"),
+    "auta": Feature("Auta (komis)", "all", ("/auta",), ""),
+}
+
+
+def get(key: str) -> Feature | None:
+    return FEATURES.get(key) or MODULES.get(key)
+
+
+def all_keys() -> list[str]:
+    return [*FEATURES, *MODULES]
+
+
+def plan_has(plan: str | None, key: str) -> bool:
+    """Czy modul jest w planie. Nieznany plan traktujemy jak wewnetrzny (wszystko), jak dotad."""
+    f = MODULES.get(key)
+    if f is None:
+        return False
+    if plan not in PLANS or plan == "wewnetrzny":
+        return True
+    return bool(f.plan) and _PLAN_ORDER.index(f.plan) <= _PLAN_ORDER.index(plan)
+
+
 def org_keys(org: Organisation | None) -> set[str]:
     return {k.strip() for k in (org.features or "").split(",") if k.strip()} if org else set()
 
 
 def enabled(org: Organisation | None, key: str) -> bool:
-    f = FEATURES.get(key)
+    f = get(key)
     if f is None or f.stage == "off":
         return False
-    return f.stage == "all" or key in org_keys(org)
-
-
-def set_enabled(db: Session, org: Organisation, key: str, on: bool) -> None:
-    if key not in FEATURES:
-        raise ValueError(f"Nieznana funkcja: {key}")
     keys = org_keys(org)
-    keys.add(key) if on else keys.discard(key)
+    if "-" + key in keys:
+        return False
+    if key in keys:
+        return True
+    if key in MODULES:
+        return org is None or plan_has(org.plan, key)
+    return f.stage == "all"
+
+
+def source(org: Organisation | None, key: str) -> str:
+    """Skad bierze sie stan: "plan" (domyslny) albo "recznie" (ustawione w Panelu Sygnavo)."""
+    keys = org_keys(org)
+    return "recznie" if key in keys or "-" + key in keys else "plan"
+
+
+def set_enabled(db: Session, org: Organisation, key: str, on: bool | None) -> None:
+    """on=True/False ustawia recznie, on=None przywraca domyslny stan z planu."""
+    f = get(key)
+    if f is None:
+        raise ValueError(f"Nieznana funkcja: {key}")
+    keys = org_keys(org) - {key, "-" + key}
+    if on is True:
+        keys.add(key)
+    elif on is False and (key in MODULES or f.stage == "all"):
+        keys.add("-" + key)
     org.features = ",".join(sorted(keys))
+
+
+def blocked_paths(org: Organisation | None) -> tuple[str, ...]:
+    """Prefiksy stron wylaczonych modulow tej organizacji."""
+    return tuple(p for k, f in MODULES.items() if not enabled(org, k) for p in f.paths)
 
 
 def _cli(argv: list[str]) -> int:
@@ -60,9 +143,9 @@ def _cli(argv: list[str]) -> int:
 
     from .db import SessionLocal
 
-    if len(argv) != 3 or argv[0] not in ("wlacz", "wylacz") or argv[1] not in FEATURES:
+    if len(argv) != 3 or argv[0] not in ("wlacz", "wylacz") or argv[1] not in all_keys():
         print(_cli.__doc__)
-        print("Klucze: " + ", ".join(FEATURES))
+        print("Klucze: " + ", ".join(all_keys()))
         return 2
     with SessionLocal() as db:
         q = select(Organisation)

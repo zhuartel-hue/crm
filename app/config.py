@@ -38,3 +38,7 @@ APP_VERSION = os.environ.get("APP_VERSION", "")
 
 # Zadania w tle: "app" - watki w procesie aplikacji (jeden proces), "off" - osobny proces app.worker.
 BACKGROUND_JOBS = os.environ.get("BACKGROUND_JOBS", "app").strip().lower()
+
+# Wlasciciel Sygnavo (operator platformy): loginy/e-maile z dostepem do Panelu Sygnavo (/operator), gdzie
+# wlacza sie plany i moduly klientom. Gdy puste - tylko konto z dawnego loginu ADMIN_LOGIN.
+OPERATORS = [x.strip().lower() for x in os.environ.get("SYGNAVO_OPERATORZY", "").split(",") if x.strip()]
