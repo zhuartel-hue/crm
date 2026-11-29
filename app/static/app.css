@@ -310,3 +310,5 @@ table.cols-fixed td,table.cols-fixed th{overflow:hidden;text-overflow:ellipsis}
 .scan-msg{font-size:12px;min-height:16px;margin-top:3px}.scan-msg.bad{color:var(--warn)}
 .item.scan-hit{background:var(--ok-weak);transition:background .3s}
 input.hl{border-color:var(--ok);background:var(--ok-weak)}
+/* Podpowiedzi produktow w pozycjach (productpicker.js) */
+.pp-list button{display:flex;gap:8px;justify-content:space-between;align-items:baseline}.pp-price{font-size:12px;white-space:nowrap}

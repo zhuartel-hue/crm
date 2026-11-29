@@ -21,6 +21,7 @@
 
   const items = document.getElementById('items');
   if (!items || typeof PRODUCTS === 'undefined') return;
+  window.sygnavoScanner = true;
 
   const byCode = {};
   Object.keys(PRODUCTS).forEach((label) => {
@@ -115,6 +116,7 @@
       if (label && !PRODUCTS[el.value]) {
         const hit = addProduct(label, row);
         if (hit !== row) { el.value = ''; row.querySelector('[name=item_product]').value = ''; fire(el); }
+        const pl = row.querySelector('.pp-list'); if (pl) pl.hidden = true;
         scan.focus();
         return;
       }

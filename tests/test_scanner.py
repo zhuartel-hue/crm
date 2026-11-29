@@ -89,3 +89,9 @@ def test_features_cli(client, capsys):
     assert "włączony" in capsys.readouterr().out
     assert "scanner.js" in client.get("/wz/nowa").text
     assert features._cli(["wlacz", "nie_ma", "wszystkie"]) == 2
+
+
+def test_product_suggestions_script_on_item_forms(client):
+    for path in ("/faktury/nowa", "/wz/nowa", "/zamowienia/nowe", "/oferty/nowa", "/umowy/nowa"):
+        assert "productpicker.js" in client.get(path).text
+    assert client.get("/static/productpicker.js").status_code == 200

@@ -17,3 +17,9 @@ uzupełniają się same. Towary mają stan magazynowy.
 - Produkt nie podpowiada się na fakturze: sprawdź, czy ma zaznaczone **Aktywny (widoczny na fakturze)**.
 - Stan magazynowy zmienia się sam przy WZ i PZ. Ręczną zmianę wpiszesz w **Stan magazynowy** z **Powodem zmiany stanu**.
 - Kod produktu jest widoczny w Sygnavo, ale nie drukuje się na dokumentach dla klienta.
+
+## Podpowiedzi na dokumencie
+W pozycji faktury, WZ, zamówienia, oferty i umowy zacznij pisać nazwę, kod albo EAN produktu w polu **Nazwa**.
+Pod polem pojawia się lista pasujących produktów z ceną brutto (także na iPhonie). Wybierz produkt (stuknij
+albo strzałki i Enter), a cena, jednostka i VAT uzupełnią się same. Gdy produktu nie ma na liście, wpisana
+nazwa zostaje jako zwykła pozycja.
