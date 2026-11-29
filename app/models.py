@@ -271,7 +271,8 @@ NEW_KINDS = ("vat", "proforma", "advance")
 # Serie numeracji: faktura koncowa idzie w serii zwyklych faktur VAT.
 NUMBER_SERIES = {"vat": "vat", "final": "vat", "proforma": "proforma", "advance": "advance", "correction": "correction"}
 VAT_RATES = ["23", "8", "5", "0", "zw", "np"]
-PAYMENT_METHODS = {"transfer": "Przelew", "cash": "Gotówka", "card": "Karta", "compensation": "Kompensata"}
+PAYMENT_METHODS = {"transfer": "Przelew", "cash": "Gotówka", "card": "Karta", "compensation": "Kompensata",
+                   "online": "Płatność online"}
 
 
 class Invoice(Base):
@@ -1692,6 +1693,8 @@ ORDER_CHANNELS = {"": "ręcznie", "shopify": "sklep", "allegro": "Allegro"}
 PAYMENT_STATUSES = {"": "", "paid": "opłacone", "unpaid": "nieopłacone", "partial": "częściowo", "refunded": "zwrot",
                     "cod": "za pobraniem"}
 INTEGRATION_KINDS = {"shopify": "Sklep Shopify", "allegro": "Allegro", "apaczka": "Apaczka (kurierzy)"}
+# Operatorzy platnosci online (ustawienia w /ustawienia/platnosci, nie na liscie integracji).
+PAYMENT_PROVIDERS = {"payu": "PayU (BLIK, szybki przelew, karta)"}
 INTEGRATION_STATES = {"new": "do konfiguracji", "active": "działa", "error": "błąd", "off": "wyłączona"}
 
 
@@ -1874,3 +1877,55 @@ class Notification(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
     sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     delivered: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+ONLINE_PAY_STATES = {"new": "rozpoczęta", "pending": "w trakcie", "paid": "zapłacona", "failed": "nieudana",
+                     "cancelled": "anulowana"}
+
+
+class PayLink(Base):
+    """Publiczny link do zaplaty za dokument (/zaplac/<token>): faktura albo zamowienie. Jeden na dokument.
+    Token jest losowy (nie da sie zgadnac numeru), strona pokazuje tylko sprzedawce, numer i kwote."""
+
+    __tablename__ = "pay_links"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    token: Mapped[str] = mapped_column(String(40), unique=True)
+    invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="CASCADE"), nullable=True, index=True)
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), nullable=True, index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    company: Mapped[Company] = relationship()
+    invoice: Mapped[Invoice | None] = relationship()
+    order: Mapped["Order | None"] = relationship()
+
+
+class OnlinePayment(Base):
+    """Jedna proba zaplaty online u operatora (PayU). Po potwierdzeniu "paid" zapisujemy wplate na fakturze
+    (InvoicePayment, metoda "online") albo oznaczamy zamowienie jako oplacone. `sandbox` = platnosc testowa."""
+
+    __tablename__ = "online_payments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    link_id: Mapped[int] = mapped_column(ForeignKey("pay_links.id", ondelete="CASCADE"), index=True)
+    integration_id: Mapped[int | None] = mapped_column(ForeignKey("integrations.id", ondelete="SET NULL"), nullable=True)
+    provider: Mapped[str] = mapped_column(String(20), default="payu")
+    ext_id: Mapped[str] = mapped_column(String(64), unique=True)  # nasz identyfikator u operatora (extOrderId)
+    provider_order_id: Mapped[str] = mapped_column(String(64), default="", index=True)
+    method: Mapped[str] = mapped_column(String(20), default="")  # blik / wszystkie
+    amount: Mapped[Decimal] = mapped_column(Money)
+    currency: Mapped[str] = mapped_column(String(3), default="PLN")
+    state: Mapped[str] = mapped_column(String(10), default="new")  # ONLINE_PAY_STATES
+    provider_status: Mapped[str] = mapped_column(String(30), default="")
+    sandbox: Mapped[bool] = mapped_column(default=True)
+    payment_id: Mapped[int | None] = mapped_column(ForeignKey("invoice_payments.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    paid_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+
+    link: Mapped[PayLink] = relationship()
+
+    @property
+    def state_label(self) -> str:
+        return ONLINE_PAY_STATES.get(self.state, self.state)

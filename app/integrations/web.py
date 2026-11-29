@@ -27,7 +27,7 @@ def _m():
 
 def _get(db: Session, request: Request, iid: int) -> Integration:
     integ = db.get(Integration, iid)
-    if integ is None or integ.company_id != _m().current_company(request, db).id:
+    if integ is None or integ.kind not in INTEGRATION_KINDS or integ.company_id != _m().current_company(request, db).id:
         raise HTTPException(404)
     return integ
 
@@ -45,7 +45,8 @@ def mask(v: str) -> str:
 def integrations_list(request: Request, db: Session = Depends(get_db)):
     m = _m()
     company = m.current_company(request, db)
-    rows = db.scalars(select(Integration).where(Integration.company_id == company.id).order_by(Integration.id)).all()
+    rows = db.scalars(select(Integration).where(Integration.company_id == company.id,
+                                         Integration.kind.in_(list(INTEGRATION_KINDS))).order_by(Integration.id)).all()
     return m.render(request, db, "integrations.html", rows=rows, KINDS=INTEGRATION_KINDS)
 
 

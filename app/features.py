@@ -60,6 +60,8 @@ _PLAN_ORDER = list(PLANS)
 # Moduly sprzedawane w planach. Faktury, kontrahenci, produkty, Start, ustawienia i konto sa zawsze.
 MODULES: dict[str, Feature] = {
     "naleznosci": Feature("Należności i przypomnienia", "all", ("/naleznosci",), "faktury"),
+    "platnosci_online": Feature("Płatności online (BLIK, szybki przelew, karta) z linkiem w mailu", "all",
+                                ("/ustawienia/platnosci",), "faktury"),
     "umowy": Feature("Umowy i faktury cykliczne", "all", ("/umowy", "/cykliczne"), "firma"),
     "koszty": Feature("Koszty z KSeF", "all", ("/koszty",), "start"),
     "poczta": Feature("Poczta i szablony maili", "all", ("/poczta", "/szablony"), "faktury"),

@@ -19,6 +19,7 @@ Menu po lewej (na telefonie: **Więcej** na dolnym pasku). Co widzisz, zależy o
   **Sprzęt i serwis** (`/sprzet`), **Poczta** (`/poczta`), **Połączenia** (`/polaczenia`).
 - **Organizacja**: **Zadania** (`/zadania`), **Kalendarz** (`/kalendarz`), **Raporty** (`/raporty`). [Raporty](raporty.md)
 - **Finanse**: **Bank** (`/bank`): wczytanie wyciągu MT940 i dopasowanie wpłat do faktur.
+  **Płatności online** (`/ustawienia/platnosci`): konto PayU, link „Zapłać online” (BLIK, szybki przelew, karta) w mailu z fakturą.
 - **System**: **Ustawienia** (`/ustawienia`), **Szablony maili** (`/szablony`), **Import z Firmao** (`/import/firmao`),
   **Claude** (`/dostep`: połączenie z Claude), **Dziennik zmian** (`/dziennik`), **Użytkownicy** (`/ustawienia/uzytkownicy`),
   **Powiadomienia** (`/konto/powiadomienia`: powiadomienia na telefon i komputer, [powiadomienia.md](powiadomienia.md)),
