@@ -217,3 +217,10 @@ def test_contractor_tabs_mails_after_notes(client):
     card = client.get(f"/kontrahenci/{cid}").text
     tabs = card[card.index('id="ktabs"'):]
     assert tabs.index('href="#notatki"') < tabs.index('href="#maile"') < tabs.index('href="#faktury"')
+
+
+def test_klink_inside_row_link_is_span():
+    from app.main import _klink
+    s = str(_klink(7, "Hurt & Co", inner=True))
+    assert s.startswith('<span class="klink"') and 'data-href="/kontrahenci/7"' in s and "Hurt &amp; Co" in s
+    assert str(_klink(None, "X", inner=True)) == "X"

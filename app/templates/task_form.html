@@ -43,7 +43,7 @@
   <div class="card"><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em">Czas pracy</div>
     <div style="font-size:22px;font-weight:700">{{ fmt_minutes(t.total_minutes(now)) }}</div>
     {% if t.timer_started_at %}<div class="muted">licznik działa od {{ t.timer_started_at.strftime('%H:%M') }}</div>{% endif %}
-    {% if t.contractor %}<p style="margin-bottom:0"><a href="/kontrahenci/{{ t.contractor_id }}">{{ t.contractor.name }}</a>{% if t.contractor.phone %} · <a href="tel:{{ t.contractor.phone }}">{{ t.contractor.phone }}</a>{% endif %}</p>{% endif %}
+    {% if t.contractor %}<p style="margin-bottom:0">{{ klink(t.contractor_id, t.contractor.name) }}{% if t.contractor.phone %} · <a href="tel:{{ t.contractor.phone }}">{{ t.contractor.phone }}</a>{% endif %}</p>{% endif %}
     {% if t.equipment %}<p style="margin-bottom:0">Sprzęt: <a href="/sprzet/{{ t.equipment_id }}">{{ t.equipment.name }}</a></p>{% endif %}
     {% if t.contractor_id %}<p class="row" style="margin-bottom:0"><a class="btn small" href="/wz/nowa?kontrahent={{ t.contractor_id }}">+ WZ</a><a class="btn small" href="/faktury/nowa?kontrahent={{ t.contractor_id }}">+ Faktura</a></p>{% endif %}
   </div>

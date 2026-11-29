@@ -45,7 +45,7 @@ pasującymi do jednej faktury księguje się sama. Firma jest rozpoznawana po nu
     {% if t.state == 'suggested' and t.invoice %}
     <form method="post" action="/bank/{{ t.id }}/potwierdz" style="display:inline">
       <button class="btn small primary">✓ {{ t.invoice.number }}</button></form>
-    <span class="muted">{{ t.invoice.buyer_name }}, do zapłaty {{ t.invoice.to_pay|money }} zł</span><br>
+    <span class="muted">{{ klink(t.invoice.contractor_id, t.invoice.buyer_name) }}, do zapłaty {{ t.invoice.to_pay|money }} zł</span><br>
     {% endif %}
     <form method="post" action="/bank/{{ t.id }}/potwierdz" class="row" style="gap:4px;margin-top:4px">
       <input name="invoice" list="open-invoices" placeholder="Numer faktury" style="max-width:160px">

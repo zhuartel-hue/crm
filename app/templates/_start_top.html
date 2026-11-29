@@ -53,7 +53,7 @@
   </div>
   {% for it in waiting['items'] %}<div class="st-item {{ 'first' if loop.first }}" data-kind="{{ it.kind }}">
     <div class="st-item-h"><span class="st-tag {{ it.kind }}">{{ it.tag }}</span><span class="spacer"></span><span class="muted st-age">{{ it.age }}</span></div>
-    <a class="st-item-t" href="{{ it.href }}"><b>{{ it.title }}</b><span class="n">{{ it.amount|money }}{{ '' if it.currency == 'PLN' else ' ' ~ it.currency }}</span></a>
+    <a class="st-item-t" href="{{ it.href }}"><b>{{ klink(it.cid, it.title, inner=True) }}</b><span class="n">{{ it.amount|money }}{{ '' if it.currency == 'PLN' else ' ' ~ it.currency }}</span></a>
     <div class="muted st-item-s">{{ it.sub }}</div>
     <div class="st-act">
     {% if it.kind == 'cost' %}<form method="post" action="/start/koszt/{{ it.id }}"><button class="btn small st-ink" name="action" value="accepted" data-key="ok">Zatwierdź{% if loop.first %} <kbd>↵</kbd>{% endif %}</button><button class="btn small" name="action" value="rejected" data-key="no">Odrzuć{% if loop.first %} <kbd>Esc</kbd>{% endif %}</button></form>

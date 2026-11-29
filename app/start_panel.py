@@ -96,7 +96,7 @@ def queue(db: Session, company_id: int, today: dt.date, ksef_on: bool = False) -
     for p in db.scalars(costs_q.order_by(PurchaseInvoice.issue_date.asc(), PurchaseInvoice.id.asc())
                         .limit(QUEUE_PER_KIND)):
         items.append({"kind": "cost", "id": p.id, "tag": "Koszt", "href": f"/koszty/{p.id}",
-                      "title": f"{p.seller_name or p.seller_nip or 'Dostawca'}",
+                      "title": f"{p.seller_name or p.seller_nip or 'Dostawca'}", "cid": p.contractor_id,
                       "amount": p.gross, "currency": p.currency,
                       "sub": f"Faktura {p.invoice_number}" + (f" · termin {p.due_date:%d.%m}" if p.due_date else ""),
                       "since": p.issue_date})
@@ -105,6 +105,7 @@ def queue(db: Session, company_id: int, today: dt.date, ksef_on: bool = False) -
     for o in db.scalars(orders_q.order_by(Order.issue_date.asc(), Order.id.asc()).limit(QUEUE_PER_KIND)):
         items.append({"kind": "order", "id": o.id, "tag": "Zamówienie", "href": f"/zamowienia/{o.id}",
                       "title": o.recipient_name or o.title or o.display_number, "amount": o.total_gross,
+                      "cid": o.contractor_id if o.recipient_name else None,
                       "currency": "PLN",
                       "sub": " · ".join(x for x in (o.display_number, o.channel_label if o.channel else "",
                                                     f"termin {o.due_date:%d.%m}" if o.due_date else "") if x),
@@ -116,7 +117,7 @@ def queue(db: Session, company_id: int, today: dt.date, ksef_on: bool = False) -
     for i in db.scalars(select(Invoice).where(*over_cond).order_by(Invoice.due_date.asc()).limit(QUEUE_PER_KIND)):
         oldest = oldest or i
         items.append({"kind": "overdue", "id": i.id, "tag": "Po terminie", "href": f"/faktury/{i.id}",
-                      "title": i.buyer_name, "amount": i.to_pay, "currency": "PLN",
+                      "title": i.buyer_name, "cid": i.contractor_id, "amount": i.to_pay, "currency": "PLN",
                       "sub": f"{i.display_number} · {i.days_overdue} dni po terminie", "since": i.due_date})
     for it in items:
         it["age"] = age(it["since"], today)

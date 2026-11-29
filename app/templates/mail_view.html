@@ -15,7 +15,7 @@
 <div class="card">
   <b>{{ m.from_name or m.from_addr }}</b> &lt;{{ m.from_addr }}&gt;<br>
   <span class="muted">do {{ m.to_addrs }}{% if m.cc_addrs %}, dw {{ m.cc_addrs }}{% endif %} · {{ m.date.strftime('%d.%m.%Y %H:%M') if m.date }} · skrzynka {{ m.account.email }}</span>
-  {% if m.contractor %}<br>Kontrahent: <a href="/kontrahenci/{{ m.contractor_id }}">{{ m.contractor.name }}</a>{% endif %}
+  {% if m.contractor %}<br>Kontrahent: {{ klink(m.contractor_id, m.contractor.name) }}{% endif %}
   <form method="post" action="/poczta/{{ m.id }}/przypisz" class="row" style="gap:4px;margin-top:6px">
     Faktura: {% if m.invoice %}<a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number }}</a>{% endif %}
     <input name="invoice" placeholder="numer faktury" value="" style="max-width:160px">
