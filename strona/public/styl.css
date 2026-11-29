@@ -110,8 +110,8 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .final .btn{margin-top:22px;background:var(--lime);border-color:var(--lime);color:var(--lime-ink)}
 /* stopka */
 footer{border-top:1px solid var(--line);padding:36px 0 48px;font-size:14px;color:var(--muted)}
-footer .cols{display:grid;grid-template-columns:2fr 1fr 1fr;gap:24px}
-@media (max-width:700px){footer .cols{grid-template-columns:1fr}}
+footer .cols{display:grid;grid-template-columns:1.6fr 1fr 1.2fr 1.2fr 1fr;gap:24px}
+@media (max-width:700px){footer .cols{grid-template-columns:1fr 1fr}footer .cols>div:first-child{grid-column:1/-1}}
 footer a{display:block;text-decoration:none;padding:2px 0}footer a:hover{color:var(--text)}
 footer .logo{color:var(--text);margin-bottom:8px}
 footer h4{margin:0 0 6px;font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text)}
