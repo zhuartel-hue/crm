@@ -3,6 +3,10 @@
 - Odbior: INBOX i folder wyslanych (flaga \\Sent z LIST, inaczej typowe nazwy). Pierwsze pobranie
   bierze wiadomosci z ostatnich FIRST_SYNC_DAYS dni (najwyzej FIRST_SYNC_MAX), potem tylko nowe UID.
   Na serwerze niczego nie zmieniamy (BODY.PEEK, folder otwarty tylko do odczytu).
+- Starsza historia: przy kazdym pobraniu dociagamy w tle kolejna paczke (BACKFILL_BATCH) starszych maili, az do
+  poczatku skrzynki. Gdy serwer ma folder "wszystkie" (Gmail: [Gmail]/All Mail), bierzemy go zamiast INBOX i
+  wyslanych, bo w Gmailu zarchiwizowane maile nie sa w INBOX; kierunek ustalamy po nadawcy. Zalaczniki starych
+  maili zapisujemy bez tresci i pobieramy z serwera dopiero przy otwarciu (fetch_attachment).
 - Wysylka: SMTP (SSL albo STARTTLS); kopia trafia do folderu wyslanych przez IMAP APPEND
   (Gmail robi to sam, wiec dla Gmaila pomijamy).
 - Kontrahent: po adresie e-mail (pole e-mail kontrahenta moze miec kilka adresow po przecinku).
@@ -42,6 +46,8 @@ LOCAL_TZ = ZoneInfo("Europe/Warsaw")
 FIRST_SYNC_DAYS = 60
 FIRST_SYNC_MAX = 300
 BATCH_MAX = 200
+BACKFILL_BATCH = 150
+ALL_NAMES = ("[Gmail]/All Mail", "[Gmail]/Wszystkie", "[Google Mail]/All Mail")
 MAX_ATTACHMENT = 15 * 1024 * 1024
 SENT_NAMES = ("Sent", "INBOX.Sent", "Sent Items", "Sent Messages", "Wysłane", "INBOX.Wysłane", "[Gmail]/Sent Mail")
 
@@ -202,6 +208,10 @@ SPAM_NAMES = ("[Gmail]/Spam", "Spam", "Junk", "INBOX.Spam", "INBOX.Junk", "Junk 
 
 def sent_folder(m) -> str | None:
     return _special_folder(m, "\\sent", SENT_NAMES)
+
+
+def all_folder(m) -> str | None:
+    return _special_folder(m, "\\all", ALL_NAMES)
 
 
 def spam_folder(m) -> str | None:
@@ -396,7 +406,7 @@ def report_spam(db: Session, m: MailMessage) -> str:
 
 
 def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | None, direction: str,
-          seen: bool = False, aliases: set[str] | None = None) -> MailMessage | None:
+          seen: bool = False, aliases: set[str] | None = None, keep_data: bool = True) -> MailMessage | None:
     msg, text, html_body, atts, date = _parse(raw)
     if not belongs_to(db, acc, msg, direction, aliases):
         return None
@@ -428,7 +438,8 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
     inv = invoice_for(db, acc.company_id, subject)
     m.invoice_id = inv.id if inv else None
     for name, ctype, size, data in atts:
-        m.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size, data=data))
+        m.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size,
+                                            data=data if keep_data else None))
     db.add(m)
     return m
 
@@ -491,6 +502,7 @@ def sync_account(db: Session, acc: MailAccount) -> int:
             sent = sent_folder(m)
             if sent:
                 total += _sync_folder(db, acc, m, sent, "out", state)
+            total += _backfill(db, acc, m, sent, state)
             acc.sync_state = json.dumps(state)
         finally:
             try:
@@ -502,6 +514,124 @@ def sync_account(db: Session, acc: MailAccount) -> int:
         acc.last_error = str(e)[:500]
     acc.last_sync = _utcnow()
     return total
+
+
+def _own_addresses(db: Session, acc: MailAccount) -> set[str]:
+    own = {(acc.email or "").strip().lower(), (acc.username or "").strip().lower()} - {""}
+    return own | sibling_aliases(db, acc)
+
+
+def _backfill(db: Session, acc: MailAccount, m, sent: str | None, state: dict) -> int:
+    """Dociaga paczke starszych maili (od najnowszych do najstarszych). Stan w state["_hist"]."""
+    hist = state.get("_hist") or {}
+    if hist.get("done"):
+        return 0
+    allf = all_folder(m)
+    folders = [(allf, None)] if allf else [("INBOX", "in")] + ([(sent, "out")] if sent else [])
+    own = _own_addresses(db, acc)
+    aliases = sibling_aliases(db, acc)
+    budget, count, done = BACKFILL_BATCH, 0, True
+    for folder, direction in folders:
+        fst = hist.get(folder) or {}
+        if fst.get("done"):
+            continue
+        if budget <= 0:
+            done = False
+            continue
+        typ, _ = m.select(_quote(folder), readonly=True)
+        if typ != "OK":
+            fst["done"] = True
+            hist[folder] = fst
+            continue
+        _, data = m.response("UIDVALIDITY")
+        v = data[0] if data else None
+        validity = v.decode() if isinstance(v, bytes) else str(v or "")
+        if fst.get("validity") and validity and fst["validity"] != validity:
+            fst = {}
+        first = fst.get("first")
+        if first is None:
+            # start: od najstarszego juz pobranego w tym folderze, a dla folderu "wszystkie" od jego konca
+            if direction is not None:
+                low = db.scalar(select(MailMessage.uid).where(MailMessage.account_id == acc.id,
+                                                              MailMessage.folder == folder,
+                                                              MailMessage.uid.is_not(None))
+                                .order_by(MailMessage.uid.asc()).limit(1))
+                first = low if low is not None else int((state.get(folder) or {}).get("last") or 0) + 1
+            else:
+                typ, data = m.uid("SEARCH", None, "ALL")
+                ids = [int(x) for x in (data[0].split() if typ == "OK" and data and data[0] else [])]
+                first = (max(ids) + 1) if ids else 1
+        uids = []
+        if first > 1:
+            typ, data = m.uid("SEARCH", None, f"UID 1:{first - 1}")
+            uids = sorted((int(x) for x in (data[0].split() if typ == "OK" and data and data[0] else [])
+                           if int(x) < first), reverse=True)
+        batch = uids[:budget]
+        for uid in batch:
+            typ, data = m.uid("FETCH", str(uid), "(FLAGS BODY.PEEK[])")
+            first = uid
+            raw = flags = None
+            for item in data or []:
+                if isinstance(item, tuple) and len(item) >= 2:
+                    flags, raw = item[0], item[1]
+                    break
+            if typ != "OK" or raw is None or b"\\Draft" in (flags or b""):
+                continue
+            d = direction
+            if d is None:
+                msg = email.message_from_bytes(raw, policy=email.policy.default)
+                frm = {a for _, a in addresses(_hdr(msg, "From"))}
+                d = "out" if frm & own else "in"
+            seen = b"\\Seen" in (flags or b"")
+            if store(db, acc, raw, folder, uid, d, seen=seen, aliases=aliases, keep_data=False) is not None:
+                count += 1
+        budget -= len(batch)
+        fst.update(validity=validity, first=first)
+        if len(batch) == len(uids):
+            fst["done"] = True
+        else:
+            done = False
+        hist[folder] = fst
+    hist["done"] = done and all((hist.get(f) or {}).get("done") for f, _ in folders)
+    state["_hist"] = hist
+    return count
+
+
+def history_status(acc: MailAccount) -> str:
+    hist = _state(acc).get("_hist") or {}
+    if hist.get("done"):
+        return "done"
+    return "running" if hist else "waiting"
+
+
+def fetch_attachment(db: Session, att: MailAttachment) -> bytes | None:
+    """Tresc zalacznika, ktorego nie zapisalismy (stary mail): pobiera mail z serwera i zapisuje zalacznik."""
+    msg = att.message
+    acc = db.get(MailAccount, msg.account_id) if msg else None
+    if acc is None or not msg.uid or not msg.folder:
+        return None
+    m = connect_imap(acc)
+    try:
+        typ, _ = m.select(_quote(msg.folder), readonly=True)
+        if typ != "OK":
+            return None
+        typ, data = m.uid("FETCH", str(msg.uid), "(BODY.PEEK[])")
+        raw = next((it[1] for it in data or [] if isinstance(it, tuple) and len(it) >= 2), None)
+    finally:
+        try:
+            m.logout()
+        except Exception:  # noqa: BLE001
+            pass
+    if typ != "OK" or raw is None:
+        return None
+    parsed = _parse(raw)[3]
+    ids = sorted(a.id for a in msg.attachments)
+    idx = ids.index(att.id)
+    if idx >= len(parsed) or parsed[idx][0][:300] != att.filename or parsed[idx][3] is None:
+        return None
+    att.data = parsed[idx][3]
+    db.commit()
+    return att.data
 
 
 def sync_all(db: Session) -> int:

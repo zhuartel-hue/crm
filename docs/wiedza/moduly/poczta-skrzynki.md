@@ -26,6 +26,12 @@ W **Poczta → Wiadomości** po lewej (na telefonie u góry) są foldery: **Odeb
 - **Zapisz roboczą** w nowej wiadomości zapisuje ją w Robocze (bez załączników z dysku); po wysłaniu robocza znika.
 - **Spam** przenosi mail do folderu Spam (w Sygnavo i na serwerze). **To nie spam** przywraca go do Odebranych w Sygnavo.
 
+## Historia starszych maili
+Po podłączeniu skrzynki Sygnavo najpierw pobiera ostatnie maile, a potem w tle dociąga całą starszą historię, paczka co
+kilka minut (w Gmailu także maile zarchiwizowane). Postęp widać w **Poczta → Skrzynki** przy dacie pobrania („pobieram
+starszą historię…” albo „cała historia pobrana”). Dzięki temu na karcie kontrahenta i osoby kontaktowej widać też
+dawną korespondencję. Załączniki starych maili pobierają się z serwera poczty dopiero przy pierwszym otwarciu.
+
 ## Szablony maili
 Wszystkie szablony są w **Poczta → Szablony** (zakładki u góry: Wiadomości, Szablony, Skrzynki). Rodzaje: ogólny mail,
 wysyłka faktury, przypomnienie o płatności, WZ, oferta, **zamówienie do dostawcy** i **faktura cykliczna** (automatyczny mail z umowy).

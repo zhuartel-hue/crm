@@ -404,3 +404,40 @@ def test_order_to_supplier_without_prices(client, fake_mail):
     assert r.status_code == 303, r.text
     att = list(FakeSmtp.sent[-1].iter_attachments())
     assert att[0].get_filename().endswith("-bez-cen.pdf") and att[0].get_content()[:4] == b"%PDF"
+
+
+def test_old_history_backfilled_from_all_mail(client, fake_mail, monkeypatch):
+    """Gmail: starsze maile (tez zarchiwizowane) dochodza paczkami z [Gmail]/All Mail; zalacznik pobierany przy otwarciu."""
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import MailAccount, MailAttachment, MailMessage
+
+    class GmailImap(FakeImap):
+        def list(self):
+            return "OK", [b'(\\HasNoChildren) "/" "INBOX"', b'(\\HasNoChildren \\Sent) "/" "[Gmail]/Sent Mail"',
+                          b'(\\HasNoChildren \\All) "/" "[Gmail]/All Mail"']
+
+    monkeypatch.setattr(service, "imap_factory", GmailImap)
+    monkeypatch.setattr(service, "FIRST_SYNC_MAX", 1)
+    monkeypatch.setattr(service, "BACKFILL_BATCH", 2)
+    _account(client)
+    new = _raw(50, "Nowy <nowy@firma.test>", "biuro@margot.test", "Nowy mail", "x")
+    fake_mail.folders["INBOX"] = {50: new}
+    fake_mail.folders["[Gmail]/Sent Mail"] = {}
+    fake_mail.folders["[Gmail]/All Mail"] = {
+        1: _raw(1, "Honorata <h.k@polipol.test>", "biuro@margot.test", "Stary 1", "a", attach=("stary.pdf", b"%PDF-old")),
+        2: _raw(2, "biuro@margot.test", "h.k@polipol.test", "Odp stara", "b"),
+        3: _raw(3, "Honorata <h.k@polipol.test>", "biuro@margot.test", "Stary 3", "c"),
+        4: new,
+    }
+    client.post("/poczta/odswiez")
+    client.post("/poczta/odswiez")
+    with SessionLocal() as db:
+        subj = {m.subject: m.direction for m in db.query(MailMessage)}
+        assert subj == {"Nowy mail": "in", "Stary 3": "in", "Odp stara": "out", "Stary 1": "in"}
+        assert service.history_status(db.query(MailAccount).one()) == "done"
+        att = db.query(MailAttachment).one()
+        assert att.data is None and att.filename == "stary.pdf"
+        aid = att.id
+    r = client.get(f"/poczta/zalacznik/{aid}")
+    assert r.status_code == 200 and r.content == b"%PDF-old"

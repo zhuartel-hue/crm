@@ -767,6 +767,11 @@ class MailAccount(Base):
     def label(self) -> str:
         return f"{self.display_name} <{self.email}>" if self.display_name else self.email
 
+    @property
+    def history_status(self) -> str:
+        from .mail.service import history_status
+        return history_status(self)
+
 
 def mail_visible():
     """Warunek: wiadomosc widoczna na kartach i w wyszukiwaniu (bez roboczych i spamu)."""
