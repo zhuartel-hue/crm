@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import re
 
-POSTAL_RE = re.compile(r"(?<!\d)(\d{2})\s*-?\s*(\d{3})(?!\d)")
+POSTAL_RE = re.compile(r"(?<!\d)(\d{2})\s*(?:-+|\.)?\s*(\d{3})(?!\d)")
 
 
 def norm_postal(code: str) -> str:
     """'89 - 600' / '89 600' -> '89-600'. Inne formaty (np. niemieckie 10115) zostaja jak sa."""
     code = (code or "").strip()
-    m = re.fullmatch(r"(\d{2})\s*-\s*(\d{3})|(\d{2})\s+(\d{3})", code)
+    m = re.fullmatch(r"(\d{2})\s*(?:-+|\.)\s*(\d{3})|(\d{2})\s+(\d{3})", code)
     if m and m.group(3):
         return f"{m.group(3)}-{m.group(4)}"
     return f"{m.group(1)}-{m.group(2)}" if m else code
@@ -55,6 +55,8 @@ def split(text: str) -> tuple[str, str, str, bool]:
         return street, norm_postal(m.group(0)), city, ok
     if len(lines) == 2:
         return lines[0], "", lines[1], False
+    if len(lines) == 1 and not re.search(r"\d", lines[0]):
+        return "", "", lines[0], False  # sama miejscowosc (np. wies bez ulicy), bez kodu
     return ", ".join(lines), "", "", False
 
 
