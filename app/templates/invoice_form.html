@@ -42,9 +42,9 @@
   <div class="grid">
     <div><label>Kontrahent z bazy (szukaj)</label><select name="contractor_id" id="contractor">
       <option value="">— nowy / wpisz ręcznie —</option>
-      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" {{ 'selected' if inv.contractor_id == c.id }}>{{ c.name }}{% if c.nip %} ({{ c.nip }}){% endif %}</option>{% endfor %}
+      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-nip="{{ c.nip }}" data-city="{{ c.city }}" data-name="{{ c.name }}" {{ 'selected' if inv.contractor_id == c.id }}>{{ c.name }}{% if c.nip %} ({{ c.nip }}){% endif %}</option>{% endfor %}
     </select></div>
-    <div><label>NIP (pusty dla osoby prywatnej)</label><div class="row" style="flex-wrap:nowrap"><input name="buyer_nip" id="buyer_nip" value="{{ inv.buyer_nip }}" inputmode="numeric">
+    <div><label>NIP (pusty dla osoby prywatnej)</label><div class="row" style="flex-wrap:nowrap"><input name="buyer_nip" id="buyer_nip" data-client-nip="contractor" value="{{ inv.buyer_nip }}" inputmode="numeric">
       <button type="button" class="btn small" data-nip-lookup='{"nip":"buyer_nip","name":"buyer_name","street":"buyer_address_street","postal":"buyer_address_postal","city":"buyer_address_city","info":"buyer_nip_info","auto":true}'>Pobierz po NIP</button></div></div>
   </div>
   <div class="muted" id="buyer_nip_info"></div>
@@ -108,5 +108,5 @@ const CONTRACTORS = {{ contractors_json|safe }};
 const PRODUCTS = {{ products_json|safe }};
 </script>
 <script src="/static/invoice.js?v=2"></script>
-<script src="/static/nip.js?v=3"></script>
+<script src="/static/nip.js?v=4"></script>
 {% endblock %}

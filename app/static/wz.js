@@ -8,6 +8,8 @@
     const o = sel.selectedOptions[0];
     if (!o || !o.value) return;
     document.getElementById('recipient_name').value = o.dataset.name || '';
+    const nip = document.querySelector('input[data-client-nip="' + sel.id + '"]');
+    if (nip && o.dataset.nip !== undefined) nip.value = o.dataset.nip;
     window.sygAddr.fill('recipient_address', o.dataset.address || '', o.dataset.country);
   });
 })();

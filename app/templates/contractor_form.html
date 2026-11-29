@@ -32,7 +32,7 @@
 <p><label><input type="checkbox" name="is_company" id="c_company" value="1" {{ 'checked' if c.is_company }}> firma (odznacz dla osoby prywatnej)</label></p>
 <div class="grid">
   <div style="grid-column:1/-1"><label>Nazwa / imię i nazwisko</label><input name="name" id="c_name" value="{{ c.name or '' }}" required></div>
-  <div><label>NIP</label><div class="row" style="flex-wrap:nowrap"><input name="nip" id="c_nip" value="{{ c.nip or '' }}" inputmode="numeric">
+  <div><label>NIP</label><div class="row" style="flex-wrap:nowrap"><input name="nip" id="c_nip" data-client-nip-remote='{"go":1,"skip":{{ c.id or 0 }}}' value="{{ c.nip or '' }}" inputmode="numeric">
     <button type="button" class="btn small" data-nip-lookup='{"nip":"c_nip","name":"c_name","street":"c_street","postal":"c_postal","city":"c_city","company":"c_company","regon":"c_regon","krs":"c_krs","info":"c_nip_info","auto":true}'>Pobierz z GUS</button></div>
     <div class="muted" id="c_nip_info"></div></div>
   <div><label>PESEL (opcjonalnie)</label><input name="pesel" value="{{ c.pesel or '' }}" inputmode="numeric"></div>
@@ -225,4 +225,4 @@
 {% else %}<p class="muted">Brak wpisów.</p>{% endif %}
 </div>{% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/nip.js?v=2"></script><script src="/static/ktabs.js?v=2"></script>{% endblock %}
+{% block scripts %}<script src="/static/nip.js?v=4"></script><script src="/static/ktabs.js?v=2"></script>{% endblock %}

@@ -47,7 +47,11 @@
     if (cfg.auto && nipEl) {
       nipEl.addEventListener('input', () => {
         const nip = (nipEl.value || '').replace(/^PL/i, '').replace(/\D/g, '');
-        if (validNip(nip) && nip !== last) run(false);
+        // Chwila zwloki: clientname.js sprawdza, czy ten NIP jest juz w bazie kontrahentow (wtedy bez GUS).
+        if (validNip(nip) && nip !== last) setTimeout(() => {
+          const now = (nipEl.value || '').replace(/^PL/i, '').replace(/\D/g, '');
+          if (now === nip && nip !== last && nipEl.dataset.nipMatch !== '1') run(false);
+        }, 500);
       });
     }
   });
