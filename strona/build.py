@@ -52,7 +52,7 @@ LAYOUT = """<!doctype html>
   <nav>
    <a href="/#funkcje">Funkcje</a>
    <a href="/#cennik">Cennik</a>
-   <a href="/#bezpieczenstwo">Bezpieczeństwo</a>
+   <a href="/blog">Blog</a>
    <a href="/pomoc">Pomoc</a>
    <a href="{LOGIN}">Zaloguj się</a>
   </nav>
@@ -78,11 +78,19 @@ LAYOUT = """<!doctype html>
    <a href="/#funkcje">Funkcje</a>
    <a href="/cennik">Cennik</a>
    <a href="/pomoc">Centrum pomocy</a>
+   <a href="/narzedzia/kalkulator-vat">Kalkulator VAT</a>
+   <a href="/blog">Blog</a>
    <a href="{LOGIN}">Zaloguj się</a>
   </div>
   <div>
    <h4>Funkcje</h4>
 {FUNKCJE}
+  </div>
+  <div>
+   <h4>Integracje</h4>
+{INTEGRACJE}
+   <h4 style="margin-top:18px">Branże</h4>
+{BRANZE}
   </div>
   <div>
    <h4>Dokumenty</h4>
@@ -129,11 +137,13 @@ def page(path, title, desc, body, index=True, ld=""):
     robots = "" if index else '<meta name="robots" content="noindex">\n'
     if index:
         ZROBIONE.append(path)
-    funkcje = "\n".join(f'   <a href="/{p["slug"]}">{p["menu"]}</a>' for p in PODSTRONY)
+    def kol(*grupy):
+        return "\n".join(f'   <a href="/{p["slug"]}">{p["menu"]}</a>' for p in PODSTRONY if p["grupa"] in grupy)
     out = LAYOUT
     for k, v in dict(title=html.escape(title), desc=html.escape(desc), robots=robots,
                      path=path, body=body, ver=ver, SITE=SITE, LOGIN=LOGIN,
-                     TRIAL=html.escape(TRIAL), FIRMA=FIRMA, ld=ld, FUNKCJE=funkcje).items():
+                     TRIAL=html.escape(TRIAL), FIRMA=FIRMA, ld=ld, FUNKCJE=kol("funkcje", "przejscie"),
+                     INTEGRACJE=kol("integracje"), BRANZE=kol("branze")).items():
         out = out.replace("{" + k + "}", v)
     target = OUT / (path or "index.html")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -180,7 +190,11 @@ def podstrona(p):
         sekcje.append(f'<section{tint}><div class="wrap"><div class="head txt"><h2>{h}</h2><p>{txt}</p>{lista}'
                       f'</div></div></section>')
     faq = "".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in p["pytania"])
-    inne = "".join(f'<a class="btn ghost-d" href="/{x["slug"]}">{x["menu"]}</a>' for x in PODSTRONY if x is not p)
+    inne = "".join(f'<a class="btn ghost-d" href="/{x["slug"]}">{x["menu"]}</a>' for x in PODSTRONY
+                    if x is not p and x["grupa"] == p["grupa"])
+    if not inne:
+        inne = "".join(f'<a class="btn ghost-d" href="/{x["slug"]}">{x["menu"]}</a>' for x in PODSTRONY
+                       if x["grupa"] == "funkcje")
     body = f"""<main class="sub {p['kolor']}">
 <section class="sub-hero"><div class="wrap"><div class="head">
  <div class="eyebrow">{p['eyebrow']}</div>
@@ -271,6 +285,61 @@ def pomoc():
          "magazyn, zamówienia, raporty i ustawienia.", body)
 
 
+HUBY = {
+    "integracje": ("Integracje", "Sygnavo łączy się z tym, czego już używasz",
+                   "KSeF, GUS, biała lista VAT, Shopify, Allegro, kurierzy i poczta. Każda integracja działa w tle, "
+                   "a dane trafiają tam, gdzie ich szukasz.",
+                   "Integracje Sygnavo: KSeF, GUS, biała lista VAT, Shopify, Allegro, Apaczka, poczta Gmail i IMAP."),
+    "branze": ("Branże", "Sygnavo dla Twojej branży",
+               "Jeden program, ustawiony pod to, jak pracujesz: komis, sklep internetowy, hurtownia albo usługi.",
+               "Sygnavo dla autokomisu, sklepu internetowego, hurtowni i firmy usługowej."),
+}
+
+
+def huby():
+    for grupa, (eyebrow, h1, lead, desc) in HUBY.items():
+        karty = "".join(f'<a class="f {p["kolor"]}" href="/{p["slug"]}"><h3>{p["menu"]}</h3><p>{p["lead"]}</p></a>'
+                        for p in PODSTRONY if p["grupa"] == grupa)
+        body = f"""<main class="sub k1">
+<section class="sub-hero"><div class="wrap"><div class="head"><div class="eyebrow">{eyebrow}</div><h1>{h1}</h1><p>{lead}</p></div></div></section>
+<section><div class="wrap"><div class="grid pomoc-grid">{karty}</div></div></section>
+</main>"""
+        page(grupa, f"{eyebrow} · Sygnavo", desc, body)
+
+
+def blog():
+    wpisy = []
+    for f in sorted((ROOT / "blog").glob("*.md")):
+        src = f.read_text(encoding="utf-8")
+        meta = dict(re.findall(r'^(title|desc|date): "(.*)"$', src, re.M))
+        md = re.sub(r"^---\n.*?\n---\n", "", src, flags=re.S)
+        frag = subprocess.run(["pandoc", "-f", "markdown", "-t", "html5"], input=md, capture_output=True,
+                              text=True, check=True).stdout
+        frag = re.sub(r"<table", '<div class="tbl"><table', frag).replace("</table>", "</table></div>")
+        wpisy.append((f.stem, meta))
+        body = f"""<article class="doc pomoc">
+ <div class="eyebrow"><a href="/blog">Blog</a> · {meta['date']}</div>
+ <h1>{html.escape(meta['title'])}</h1>
+ {frag}
+ <div class="final" style="margin-top:40px"><h2>Cała firma w jednym miejscu</h2><p>Faktury z KSeF, koszty, klienci i magazyn. Start za 0 zł.</p><a class="btn" href="{{TRIAL}}">Wypróbuj za darmo</a></div>
+</article>"""
+        art = {"@context": "https://schema.org", "@type": "Article", "headline": meta["title"],
+               "description": meta["desc"], "datePublished": meta["date"], "inLanguage": "pl",
+               "author": {"@type": "Organization", "name": "Sygnavo"},
+               "publisher": {"@type": "Organization", "name": "Sygnavo", "logo": SITE + "/img/icon-512.png"},
+               "mainEntityOfPage": f"{SITE}/blog/{f.stem}"}
+        page("blog/" + f.stem, meta["title"] + " · Sygnavo", meta["desc"], fill(body), ld=ld_json(art))
+    wpisy.sort(key=lambda w: w[1]["date"], reverse=True)
+    karty = "".join(f'<a class="f" href="/blog/{s}"><small class="eyebrow">{m["date"]}</small><h3>{html.escape(m["title"])}</h3>'
+                    f'<p>{html.escape(m["desc"])}</p></a>' for s, m in wpisy)
+    body = f"""<main class="sub k3">
+<section class="sub-hero"><div class="wrap"><div class="head"><div class="eyebrow">Blog</div><h1>Poradniki dla małej firmy</h1>
+<p>KSeF, faktury, VAT, magazyn i porządek w firmie. Krótko i konkretnie.</p></div></div></section>
+<section><div class="wrap"><div class="grid pomoc-grid blog-grid">{karty}</div></div></section>
+</main>"""
+    page("blog", "Blog · Sygnavo", "Poradniki Sygnavo: KSeF, faktury, VAT, biała lista, magazyn i porządek w małej firmie.", body)
+
+
 def mapa():
     adresy = "".join(f"<url><loc>{SITE}/{a}</loc></url>" for a in ZROBIONE)
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/'
@@ -297,6 +366,11 @@ def main():
     legal("03-umowa-powierzenia.md", "umowa-powierzenia")
     for p in PODSTRONY:
         podstrona(p)
+    page("narzedzia/kalkulator-vat", "Kalkulator VAT netto brutto i VAT marża online · Sygnavo",
+         "Darmowy kalkulator VAT: brutto z netto, netto z brutto, VAT w procedurze marży i kwota słownie do faktury.",
+         fill((ROOT / "src" / "kalkulator-vat.html").read_text(encoding="utf-8")))
+    huby()
+    blog()
     pomoc()
     mapa()
 

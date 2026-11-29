@@ -110,8 +110,8 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .final .btn{margin-top:22px;background:var(--lime);border-color:var(--lime);color:var(--lime-ink)}
 /* stopka */
 footer{border-top:1px solid var(--line);padding:36px 0 48px;font-size:14px;color:var(--muted)}
-footer .cols{display:grid;grid-template-columns:2fr 1fr 1fr;gap:24px}
-@media (max-width:700px){footer .cols{grid-template-columns:1fr}}
+footer .cols{display:grid;grid-template-columns:1.6fr 1fr 1.2fr 1.2fr 1fr;gap:24px}
+@media (max-width:700px){footer .cols{grid-template-columns:1fr 1fr}footer .cols>div:first-child{grid-column:1/-1}}
 footer a{display:block;text-decoration:none;padding:2px 0}footer a:hover{color:var(--text)}
 footer .logo{color:var(--text);margin-bottom:8px}
 footer h4{margin:0 0 6px;font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text)}
@@ -268,3 +268,14 @@ background:radial-gradient(60% 80% at 10% 10%,#3b82f6 0%,transparent 60%),radial
 .pomoc-grid a.f:hover{border-color:var(--violet)}
 .pyt{columns:2 320px;gap:32px;padding-left:18px}.pyt li{margin:0 0 10px;break-inside:avoid}
 .pyt a{color:var(--text)}
+.kalk{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.kalk .karta{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+.kalk h2{font-size:20px;margin-bottom:12px}
+.kalk label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+.kalk input:not([type=radio]),.kalk select{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:17px;background:var(--card);color:var(--text)}
+.kalk .rad{display:flex;gap:16px}.kalk .rad label{display:flex;gap:6px;align-items:center;margin:8px 0 0}
+.kalk .wyn{width:100%;margin-top:14px;border-collapse:collapse}.kalk .wyn td{padding:8px 0;border-top:1px solid var(--line2)}
+.kalk .wyn td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.kalk .mini{font-size:14px;color:var(--muted)}
+.kalk .slownie{margin-top:14px;font-weight:600;font-size:17px}
+.blog-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.blog-grid .eyebrow{display:block;margin-bottom:6px}

@@ -191,3 +191,127 @@ PODSTRONY = [
         ],
     ),
 ]
+
+for _p in PODSTRONY:
+    _p.setdefault("grupa", "funkcje")
+PODSTRONY[-1]["grupa"] = "przejscie"
+
+
+def _s(slug, menu, title, desc, eyebrow, h1, lead, kolor, sekcje, pytania, grupa):
+    return dict(slug=slug, menu=menu, title=title, desc=desc, eyebrow=eyebrow, h1=h1, lead=lead, kolor=kolor,
+                sekcje=sekcje, pytania=pytania, grupa=grupa)
+
+
+PODSTRONY += [
+    _s("integracje/ksef", "KSeF", "Integracja z KSeF: wysyłka i pobieranie faktur · Sygnavo",
+       "Sygnavo łączy się z Krajowym Systemem e-Faktur: wysyła faktury sprzedaży, pobiera faktury kosztowe, "
+       "pokazuje numer KSeF, XML i UPO. Logowanie tokenem albo certyfikatem.",
+       "Integracja", "KSeF w Sygnavo", "Połączenie z Krajowym Systemem e-Faktur jest w każdym planie, także "
+       "w darmowym. Podłączasz je raz, w Ustawieniach firmy.", "k2",
+       [("Co robi integracja", "Wysyła faktury sprzedaży do KSeF i co kilka godzin pobiera faktury kosztowe.", [
+           "Numer KSeF, XML i UPO przy każdej fakturze",
+           "Wysyłka kilku faktur naraz",
+           "Środowisko testowe MF do bezpiecznej próby",
+       ]),
+        ("Jak podłączyć", "W Aplikacji Podatnika KSeF generujesz token albo certyfikat dla NIP firmy. W Sygnavo: "
+         "Ustawienia, sekcja KSeF, wklejasz token albo wgrywasz certyfikat i zapisujesz.", [])],
+       [("Czy integracja z KSeF kosztuje dodatkowo?", "Nie. KSeF jest w każdym planie, także w planie Start za 0 zł."),
+        ("Gdzie jest instrukcja?", "W centrum pomocy, w artykule KSeF: podłączenie i wysyłka faktur.")], "integracje"),
+    _s("integracje/gus-biala-lista", "GUS i biała lista VAT", "Dane firmy po NIP z GUS i biała lista VAT · Sygnavo",
+       "Wpisujesz NIP, a nazwa, adres, REGON i KRS pobierają się z GUS. Status VAT i rachunki bankowe "
+       "sprawdzają się na białej liście Ministerstwa Finansów.",
+       "Integracja", "Dane firmy po NIP i biała lista VAT", "Nie przepisujesz danych z rejestrów. Sygnavo pobiera "
+       "je samo i ostrzega, gdy konto do przelewu nie jest na białej liście.", "k4",
+       [("GUS (REGON)", "Oficjalna nazwa i adres siedziby, REGON, KRS i forma prawna. Działa też dla firm, "
+         "które nie są podatnikami VAT.", []),
+        ("Biała lista VAT", "Status VAT kontrahenta i jego rachunki zgłoszone do urzędu, na karcie kontrahenta "
+         "i przy każdej niezapłaconej fakturze kosztowej.", [
+           "Odświeżanie raz w tygodniu albo od razu przyciskiem",
+           "Ostrzeżenie, gdy konta z faktury nie ma w wykazie",
+       ])],
+       [("W którym planie jest sprawdzanie NIP?", "W każdym, także w darmowym planie Start.")], "integracje"),
+    _s("integracje/shopify", "Shopify", "Integracja Shopify z fakturami i magazynem · Sygnavo",
+       "Zamówienia ze sklepu Shopify same trafiają do Sygnavo co kilka minut. Z zamówienia robisz fakturę, "
+       "WZ i nadajesz paczkę u kuriera.",
+       "Integracja", "Shopify połączony z fakturami", "Zamówienia ze sklepu wpadają do jednej listy razem "
+       "z zamówieniami z telefonu i maila. Produkty łączą się z magazynem po kodzie SKU.", "k1",
+       [("Co przychodzi ze sklepu", "Pozycje, płatność (opłacone, nieopłacone, za pobraniem), sposób dostawy, "
+         "paczkomat, adres i to, czy klient chce fakturę na firmę.", [
+           "Bez dublowania zamówień przy kolejnych pobraniach",
+           "Klient dopasowany do kontrahenta po NIP albo e-mailu",
+           "Anulowane w sklepie przechodzi na „anulowane”",
+       ]),
+        ("Bezpiecznie", "Sygnavo tylko czyta sklep. Niczego w nim nie zmienia i nie pisze do Twoich klientów.", [])],
+       [("W którym planie jest Shopify?", "W planach Handel i Biznes.")], "integracje"),
+    _s("integracje/allegro", "Allegro", "Integracja Allegro z fakturami i magazynem · Sygnavo",
+       "Opłacone zamówienia z Allegro same trafiają do Sygnavo. Oferty łączą się z produktami w magazynie, "
+       "a z zamówienia wystawiasz fakturę i nadajesz paczkę.",
+       "Integracja", "Allegro połączone z magazynem i fakturami", "Do Sygnavo trafiają zamówienia gotowe do "
+       "realizacji, z ostatecznymi danymi kupującego i do faktury.", "k6",
+       [("Oferty i produkty", "Oferty łączą się z produktami w magazynie, gdy sygnatura oferty jest równa kodowi "
+         "produktu. Niepowiązane wybierasz z listy albo dodajesz do magazynu jednym przyciskiem.", []),
+        ("Z zamówienia dalej", "Faktura z zamówienia, WZ i paczka u kuriera, bez przepisywania danych.", [])],
+       [("W którym planie jest Allegro?", "W planach Handel i Biznes.")], "integracje"),
+    _s("integracje/apaczka", "Kurierzy (Apaczka)", "Nadawanie paczek z zamówienia przez Apaczkę · Sygnavo",
+       "Z zamówienia w Sygnavo sprawdzasz ceny kilku kurierów, zamawiasz odbiór i drukujesz etykietę. "
+       "Numer przesyłki i status zostają w zamówieniu.",
+       "Integracja", "Paczka nadana prosto z zamówienia", "Klikasz Nadaj paczkę, porównujesz ceny kurierów "
+       "i zamawiasz. Etykieta PDF i numer przesyłki zostają przy zamówieniu.", "k3",
+       [("Jak to działa", "Sygnavo łączy się z Twoim kontem w Apaczce. Płacisz Apaczce według jej cennika, "
+         "z jej konta.", [
+           "Ceny kilku kurierów w jednym oknie",
+           "Status przesyłki odświeża się sam",
+       ])],
+       [("W którym planie są kurierzy?", "W planach Handel i Biznes.")], "integracje"),
+    _s("integracje/poczta", "Poczta e-mail (Gmail, IMAP)", "Poczta firmowa w CRM: Gmail i IMAP · Sygnavo",
+       "Podłącz skrzynkę firmy przez IMAP i SMTP, także Gmail. Wysyłaj faktury i oferty z adresu firmy, "
+       "a maile od klientów zobaczysz na ich kartach.",
+       "Integracja", "Poczta firmy w jednym miejscu z klientami", "Faktury i oferty wychodzą z adresu Twojej "
+       "firmy, a odebrane maile lądują na karcie właściwego klienta.", "k5",
+       [("Jakie skrzynki", "Każda skrzynka z IMAP i SMTP: Gmail (z hasłem aplikacji), Google Workspace, "
+         "Microsoft, poczta u dostawcy hostingu.", []),
+        ("Na karcie klienta", "Maile z załącznikami są na osi czasu kontrahenta, obok faktur i notatek.", [])],
+       [("W którym planie?", "Własna skrzynka jest od planu Faktury, maile na karcie klienta od planu Firma.")],
+       "integracje"),
+    _s("branze/autokomis", "Autokomis i handel autami", "Program dla autokomisu: auta, faktury, klienci · Sygnavo",
+       "Program dla komisu i handlu samochodami: ewidencja aut z VIN, ceną zakupu i statusem, faktura "
+       "z karty auta, klienci, KSeF i koszty w jednym miejscu.",
+       "Branża", "Program dla autokomisu", "Sygnavo powstało w firmie, która handluje autami. Każde auto ma "
+       "kartę, a fakturę sprzedaży wystawiasz prosto z niej.", "k6",
+       [("Auta na placu", "Marka, model, VIN, rok, przebieg, rejestracja, data i cena zakupu, dokument zakupu "
+         "i cena sprzedaży. Status: na placu, zarezerwowany, sprzedany.", []),
+        ("Sprzedaż", "Przycisk Wystaw fakturę na karcie auta. Faktura trafia do KSeF i na kartę klienta.", [
+           "Koszty napraw i części z KSeF w jednym folderze",
+           "Historia klienta: oferty, maile, rozmowy",
+       ])],
+       [("Czy ewidencja aut jest w każdym planie?", "Napisz do nas, a włączymy moduł aut dla Twojej firmy.")],
+       "branze"),
+    _s("branze/sklep-internetowy", "Sklep internetowy", "Program dla sklepu internetowego: Shopify, Allegro, faktury · Sygnavo",
+       "Zamówienia z Shopify i Allegro, magazyn, faktury z KSeF i nadawanie paczek w jednym programie "
+       "dla sklepu internetowego.",
+       "Branża", "Jeden program dla sklepu internetowego", "Zamówienia ze sklepu i z Allegro, stany magazynu, "
+       "faktury i paczki. Bez przeklejania między pięcioma oknami.", "k1",
+       [("Cały dzień sklepu", "Rano widzisz nowe zamówienia na pulpicie Start, z zamówienia robisz fakturę "
+         "i WZ, a paczkę nadajesz u kuriera jednym kliknięciem.", []),
+        ("Magazyn", "Produkty łączą się z ofertami po kodzie. Czytnik kodów w telefonie przyspiesza pakowanie.", [])],
+       [("Który plan wybrać?", "Plan Handel: Shopify, Allegro, kurierzy i wiele magazynów.")], "branze"),
+    _s("branze/hurtownia", "Hurtownia i dystrybucja", "Program dla hurtowni: WZ, faktura z kilku WZ, KSeF · Sygnavo",
+       "Wydania WZ, faktura zbiorcza z kilku WZ, zamówienia z terminem, czytnik kodów i należności klientów "
+       "w jednym programie dla hurtowni.",
+       "Branża", "Program dla hurtowni", "Wydajesz towar na WZ przez cały miesiąc, a na koniec robisz jedną "
+       "fakturę z kilku WZ dla każdego odbiorcy.", "k7",
+       [("WZ i faktura zbiorcza", "Filtr „WZ bez faktury” pokazuje, czego jeszcze nie zafakturowano. "
+         "Kolumna Zapłata pokazuje, kto zapłacił.", []),
+        ("Należności", "Na karcie klienta widać, ile winien i co jest po terminie. Przypomnienie o płatności "
+         "wysyłasz z faktury.", [])],
+       [("Który plan wybrać?", "Plan Firma: magazyn, WZ, czytnik kodów i karta klienta.")], "branze"),
+    _s("branze/uslugi", "Firma usługowa", "Program dla firmy usługowej: umowy, faktury cykliczne, CRM · Sygnavo",
+       "Umowy z klientami, faktury cykliczne, oferty, zadania i sprzęt u klienta w jednym programie dla "
+       "firmy usługowej i serwisu.",
+       "Branża", "Program dla firmy usługowej", "Umowa z klientem sama wystawia faktury co miesiąc, a na "
+       "karcie klienta masz sprzęt, zadania i całą korespondencję.", "k3",
+       [("Umowy i faktury cykliczne", "Status umowy, skan podpisanej umowy i aneksów, faktura co miesiąc "
+         "bez Twojego udziału.", []),
+        ("Oferty i zadania", "Oferta w PDF z gotowego wzoru, zadania i kalendarz dla zespołu.", [])],
+       [("Który plan wybrać?", "Plan Firma: umowy, oferty, zadania, kalendarz i sprzęt.")], "branze"),
+]
