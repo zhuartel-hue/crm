@@ -1,5 +1,22 @@
 {% extends "base.html" %}
-{% block title %}{{ e.name if e.id else 'Nowy sprzęt' }}{% endblock %}
+{% block title %}{{ e.name if e.id else 'Nowy sprzęt' }}<script>
+(function () {
+  var box = document.querySelector('.eq-value'); if (!box) return;
+  var net = box.querySelector('[name=price]'), gross = box.querySelector('[name=price_gross]'),
+      rate = box.querySelector('[name=vat_rate]'), from = box.querySelector('[name=price_from]');
+  function num(v) { v = (v || '').replace(/[\s\u00a0]/g, '').replace(',', '.'); return v === '' || isNaN(v) ? null : parseFloat(v); }
+  function pct() { var r = parseFloat(rate.value); return isNaN(r) ? 0 : r; }
+  function fmt(v) { return v.toFixed(2).replace('.', ','); }
+  function calc() {
+    if (from.value === 'gross') { var g = num(gross.value); net.value = g === null ? '' : fmt(Math.round(g * 10000 / (100 + pct())) / 100); }
+    else { var n = num(net.value); gross.value = n === null ? '' : fmt(Math.round(n * (100 + pct())) / 100); }
+  }
+  net.addEventListener('input', function () { from.value = 'net'; calc(); });
+  gross.addEventListener('input', function () { from.value = 'gross'; calc(); });
+  rate.addEventListener('change', calc);
+})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="row"><h1>{{ e.name if e.id else 'Nowy sprzęt' }}</h1>{% if e.id %}<span>{% include "_equipment_badges.html" %}</span>{% endif %}
 <span class="spacer"></span><a class="btn" href="{{ '/kontrahenci/%d' % e.contractor_id if e.contractor_id and not e.id else '/sprzet' }}">Wróć</a></div>
@@ -25,8 +42,16 @@
   <div><label>Przypomnij przed końcem (dni)</label><input type="number" min="0" name="warranty_remind_days" value="{{ e.warranty_remind_days if e.warranty_remind_days is not none else 30 }}"></div>
   <div><label>Przegląd co (miesięcy, 0 = bez)</label><input type="number" min="0" max="60" name="service_interval_months" value="{{ e.service_interval_months or 0 }}"></div>
   <div><label>Następny przegląd</label><input type="date" name="next_service" value="{{ e.next_service.isoformat() if e.next_service }}"></div>
+</div></div>
+<div class="card" id="wartosc"><h2 style="margin-top:0">Wartość zakupu</h2><div class="grid eq-value">
+  <div><label>Netto</label><input name="price" inputmode="decimal" value="{{ e.price|money if e.price is not none else '' }}" placeholder="0,00"></div>
+  <div><label>Stawka VAT</label><select name="vat_rate">{% for r in ['23', '8', '5', '0', 'zw', 'np'] %}<option value="{{ r }}" {{ 'selected' if r == (e.vat_rate or '23') }}>{{ r ~ '%' if r[0].isdigit() else r }}</option>{% endfor %}</select></div>
+  <div><label>Brutto</label><input name="price_gross" inputmode="decimal" value="{{ e.value_gross|money if e.value_gross is not none else '' }}" placeholder="0,00"></div>
   <div><label>Dostawca</label><input name="supplier" value="{{ e.supplier or '' }}"></div>
-  <div><label>Cena zakupu</label><input name="price" inputmode="decimal" value="{{ e.price|money if e.price is not none else '' }}"></div>
+  <input type="hidden" name="price_from" value="net">
+  <p class="muted" style="grid-column:1/-1;font-size:12px;margin:0">Wpisz netto albo brutto, druga kwota policzy się sama. Suma wartości sprzętu i eksport do Excela są na liście Sprzęt.</p>
+</div></div>
+<div class="card"><div class="grid">
   <div style="grid-column:1/-1"><label>Notatki</label><textarea name="notes" rows="3" placeholder="np. hasło do rejestratora jest u klienta, dostęp przez kierownika">{{ e.notes or '' }}</textarea></div>
   {% if e.id %}<div style="grid-column:1/-1"><input type="hidden" name="active" value="1"><label><input type="checkbox" name="active" value="0" {{ 'checked' if not e.active }}> Wycofany (zdemontowany, sprzedany, zezłomowany)</label></div>{% endif %}
 </div></div>
@@ -62,4 +87,21 @@
 {% endif %}
 </div>
 </div>
+<script>
+(function () {
+  var box = document.querySelector('.eq-value'); if (!box) return;
+  var net = box.querySelector('[name=price]'), gross = box.querySelector('[name=price_gross]'),
+      rate = box.querySelector('[name=vat_rate]'), from = box.querySelector('[name=price_from]');
+  function num(v) { v = (v || '').replace(/[\s\u00a0]/g, '').replace(',', '.'); return v === '' || isNaN(v) ? null : parseFloat(v); }
+  function pct() { var r = parseFloat(rate.value); return isNaN(r) ? 0 : r; }
+  function fmt(v) { return v.toFixed(2).replace('.', ','); }
+  function calc() {
+    if (from.value === 'gross') { var g = num(gross.value); net.value = g === null ? '' : fmt(Math.round(g * 10000 / (100 + pct())) / 100); }
+    else { var n = num(net.value); gross.value = n === null ? '' : fmt(Math.round(n * (100 + pct())) / 100); }
+  }
+  net.addEventListener('input', function () { from.value = 'net'; calc(); });
+  gross.addEventListener('input', function () { from.value = 'gross'; calc(); });
+  rate.addEventListener('change', calc);
+})();
+</script>
 {% endblock %}

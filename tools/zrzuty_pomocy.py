@@ -48,6 +48,8 @@ SCREENS = [
     {"id": "faktura-formularz", "title": "Formularz faktury", "page": "/faktury/nowa",
      "steps": [{"css": "#buyer_nip", "label": "pole NIP nabywcy"},
                {"css": "button", "text": "Pobierz po NIP", "label": "Pobierz po NIP (dane z GUS i białej listy VAT; po wpisaniu NIP-u pobierają się same)"},
+               {"css": "#buyer_address_street", "label": "adres w trzech polach: ulica i numer, kod pocztowy, miejscowość"},
+               {"css": "#buyer_phone", "label": "telefon nabywcy (zapisuje się na karcie kontrahenta, tak jak e-mail)"},
                {"css": "#add", "label": "+ Pozycja (kolejny towar lub usługa)"},
                {"css": "button[value=issue]", "label": "Wystaw fakturę (nadaje numer)"}]},
     {"id": "ustawienia-dane-firmy", "title": "Ustawienia: dane firmy na fakturze", "page": "/ustawienia",

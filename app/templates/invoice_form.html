@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_address.html" import address_fields %}
 {% block title %}{{ 'Edycja' if inv.id else 'Nowa faktura' }}{% endblock %}
 {% block content %}
 <h1>{{ inv.kind_label }}{% if inv.id %} · {{ inv.display_number }}{% else %} · nowa{% endif %}</h1>
@@ -44,11 +45,17 @@
       {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" {{ 'selected' if inv.contractor_id == c.id }}>{{ c.name }}{% if c.nip %} ({{ c.nip }}){% endif %}</option>{% endfor %}
     </select></div>
     <div><label>NIP (pusty dla osoby prywatnej)</label><div class="row" style="flex-wrap:nowrap"><input name="buyer_nip" id="buyer_nip" value="{{ inv.buyer_nip }}" inputmode="numeric">
-      <button type="button" class="btn small" data-nip-lookup='{"nip":"buyer_nip","name":"buyer_name","address":"buyer_address","info":"buyer_nip_info","auto":true}'>Pobierz po NIP</button></div></div>
+      <button type="button" class="btn small" data-nip-lookup='{"nip":"buyer_nip","name":"buyer_name","street":"buyer_address_street","postal":"buyer_address_postal","city":"buyer_address_city","info":"buyer_nip_info","auto":true}'>Pobierz po NIP</button></div></div>
   </div>
   <div class="muted" id="buyer_nip_info"></div>
   <p><label>Nazwa / imię i nazwisko</label><input name="buyer_name" id="buyer_name" value="{{ inv.buyer_name }}" required></p>
-  <p><label>Adres (ulica, w drugiej linii kod i miasto)</label><textarea name="buyer_address" id="buyer_address">{{ inv.buyer_address }}</textarea></p>
+  <div class="grid">
+    {{ address_fields("buyer_address", inv.buyer_address, "Adres", "buyer_country", inv.buyer_country) }}
+    <div><label for="buyer_email">E-mail kontaktowy</label><input name="buyer_email" id="buyer_email" type="text" inputmode="email" autocomplete="off" value="{{ inv.contractor.email if inv.contractor else '' }}"></div>
+    <div><label for="buyer_invoice_email">E-mail do faktur</label><input name="buyer_invoice_email" id="buyer_invoice_email" type="text" inputmode="email" autocomplete="off" value="{{ inv.contractor.invoice_email if inv.contractor else '' }}" placeholder="pusty = na kontaktowy"></div>
+    <div><label for="buyer_phone">Telefon</label><input name="buyer_phone" id="buyer_phone" type="tel" autocomplete="off" value="{{ inv.contractor.phone if inv.contractor else '' }}"></div>
+  </div>
+  <div class="muted" style="font-size:12px;margin:4px 0 6px">E-maile i telefon zapisują się na karcie kontrahenta. Faktury wysyłamy na e-mail do faktur, a gdy jest pusty, na kontaktowy.</div>
   <label id="save-wrap"><input type="checkbox" name="save_contractor" value="1" checked> zapisz jako nowego kontrahenta</label>
 </div>
 
@@ -100,6 +107,6 @@
 const CONTRACTORS = {{ contractors_json|safe }};
 const PRODUCTS = {{ products_json|safe }};
 </script>
-<script src="/static/invoice.js"></script>
-<script src="/static/nip.js?v=2"></script>
+<script src="/static/invoice.js?v=2"></script>
+<script src="/static/nip.js?v=3"></script>
 {% endblock %}

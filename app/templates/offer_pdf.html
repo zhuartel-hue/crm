@@ -151,7 +151,7 @@ table.t .lp { color: #9aa3af; width: 7mm; }
   <div><div class="lbl">Sprzedawca</div><div class="nm">{{ c.name }}</div>
     {% for l in c.address_lines %}{{ l }}<br>{% endfor %}{% if c.nip %}<span class="mut">NIP {{ c.nip }}</span>{% endif %}</div>
   <div><div class="lbl">Nabywca</div><div class="nm">{{ o.recipient_name }}</div>
-    <span style="white-space:pre-line">{{ o.recipient_address }}</span>{% if o.contractor and o.contractor.nip %}<br><span class="mut">NIP {{ o.contractor.nip }}</span>{% endif %}</div>
+    <span style="white-space:pre-line">{{ o.recipient_address }}</span>{% if o.recipient_country and o.recipient_country != 'PL' %}<br>{{ country_name(o.recipient_country) }}{% endif %}{% if o.contractor and o.contractor.nip %}<br><span class="mut">NIP {{ o.contractor.nip }}</span>{% endif %}</div>
 </div>
 
 {% if tpl == 'katalog' %}

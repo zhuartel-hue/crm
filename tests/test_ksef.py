@@ -368,3 +368,26 @@ def test_invoice_list_is_limited(client, db, monkeypatch):
     page = client.get("/faktury").text
     assert "Pokazano 2 najnowszych z 3" in page and "30,00 zł" in page
     assert "Pokazano" not in client.get("/faktury?wszystkie=1").text
+
+
+def test_foreign_buyer_country_in_address(db):
+    """Kraj nabywcy z faktury idzie do Adres/KodKraju (i przy zagranicznym numerze do DaneIdentyfikacyjne)."""
+    inv = _issue(db, buyer={"name": "Muster GmbH", "nip": "HRB12345", "street": "Hauptstr. 3", "postal_code": "10115",
+                            "city": "Berlin", "country": "DE"},
+                 items=[{"name": "Usługa", "unit_price": "100.00"}])
+    assert inv.buyer_country == "DE" and inv.buyer_address == "Hauptstr. 3\n10115 Berlin"
+    doc = validate(_xml(inv))
+    assert t(doc, ".//f:Podmiot2/f:Adres/f:KodKraju") == ["DE"]
+    assert t(doc, ".//f:Podmiot2/f:Adres/f:AdresL1") == ["Hauptstr. 3"]
+    assert t(doc, ".//f:Podmiot2/f:DaneIdentyfikacyjne/f:KodKraju") == ["DE"]
+    pl = _issue(db, items=[{"name": "Usługa", "unit_price": "100.00"}])
+    assert t(validate(_xml(pl)), ".//f:Podmiot2/f:Adres/f:KodKraju") == ["PL"]
+
+
+def test_eu_vat_number_with_country(db):
+    inv = _issue(db, buyer={"name": "Muster GmbH", "nip": "DE123456789", "address": "Hauptstr. 3\n10115 Berlin",
+                            "country": "DE"}, items=[{"name": "Usługa", "unit_price": "100.00"}])
+    doc = validate(_xml(inv))
+    assert t(doc, ".//f:Podmiot2/f:DaneIdentyfikacyjne/f:KodUE") == ["DE"]
+    assert t(doc, ".//f:Podmiot2/f:DaneIdentyfikacyjne/f:NrVatUE") == ["123456789"]
+    assert t(doc, ".//f:Podmiot2/f:Adres/f:KodKraju") == ["DE"]

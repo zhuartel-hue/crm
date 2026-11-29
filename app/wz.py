@@ -23,6 +23,7 @@ MAX_SIGNATURE = 2 * 1024 * 1024
 def from_invoice(inv: Invoice) -> Delivery:
     d = Delivery(company_id=inv.company_id, kind="wz", status="draft", issue_date=dt.date.today(),
                  contractor_id=inv.contractor_id, recipient_name=inv.buyer_name, recipient_address=inv.buyer_address,
+                 recipient_country=inv.buyer_country or "PL",
                  invoice_id=inv.id, notes="", signed_by="", prices_gross=inv.prices_gross)
     for i, it in enumerate(inv.after_items, start=1):
         d.items.append(DeliveryItem(position=i, product_id=it.product_id, code=it.product.code if it.product else "",
@@ -168,7 +169,7 @@ def to_invoice_many(db: Session, actor: str, docs: list[Delivery]) -> Invoice:
             items.append(row)
     first = docs[0]
     buyer = {"contractor_id": first.contractor_id} if first.contractor_id else \
-        {"name": first.recipient_name, "address": first.recipient_address}
+        {"name": first.recipient_name, "address": first.recipient_address, "country": first.recipient_country}
     numbers = ", ".join(d.number for d in docs)
     try:
         inv = create_invoice_draft(db, actor, dict(company=first.company_id, kind="vat", buyer=buyer, items=items,
