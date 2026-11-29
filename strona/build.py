@@ -20,7 +20,7 @@ OUT = ROOT / "public"
 APP = "https://app.sygnavo.com"
 LOGIN = APP + "/login"
 # Samodzielnej rejestracji jeszcze nie ma: do tego czasu przycisk otwiera e-mail.
-TRIAL = "mailto:info@margotsystem.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87"
+TRIAL = "mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87"
 SITE = "https://sygnavo.com"
 
 FIRMA = ("ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · "
@@ -287,7 +287,7 @@ def pomoc():
  <h1>{html.escape(tytul)}</h1>
  <p class="sub">{'Aktualizacja: ' + data if data else ''}</p>
  {frag}
- <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@margotsystem.com">Napisz do nas</a></div>
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>
 </article>"""
             crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
                 {"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": SITE + "/pomoc"},
