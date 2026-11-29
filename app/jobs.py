@@ -53,6 +53,11 @@ def _integrations(db):
     integrations.sync_all(db)
 
 
+def _push(db):
+    from . import notify
+    notify.run_job(db)
+
+
 def all_jobs() -> list[Job]:
     return [
         Job("mail-sync", config.MAIL_SYNC_MINUTES * 60, None, _mail),
@@ -60,6 +65,7 @@ def all_jobs() -> list[Job]:
         Job("ksef-purchases", config.KSEF_PURCHASE_SYNC_HOURS * 3600, None, _purchases),
         Job("bank-sync", config.BANK_SYNC_HOURS * 3600, 120, _bank),
         Job("integrations-sync", config.INTEGRATIONS_SYNC_MINUTES * 60, 180, _integrations),
+        Job("push-send", config.PUSH_SEND_SECONDS, 30, _push),
     ]
 
 

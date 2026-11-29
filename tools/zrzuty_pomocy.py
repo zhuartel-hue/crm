@@ -100,6 +100,10 @@ SCREENS = [
                {"css": "a.btn", "text": "PDF", "label": "PDF (albo Drukuj / Excel obok)"}]},
     {"id": "bank-polaczenie", "title": "Bank: podłączenie konta", "page": "/bank",
      "steps": [{"css": "a.btn", "text": "bank", "label": "Połącz z bankiem"}]},
+    {"id": "powiadomienia-wlacz", "title": "Powiadomienia: włączenie na urządzeniu i wybór", "page": "/konto/powiadomienia",
+     "steps": [{"css": "#push-on", "label": "Włącz powiadomienia na tym urządzeniu (potem Zezwól w okienku)"},
+               {"css": "input[type=checkbox]", "label": "zaznacz, które powiadomienia chcesz, osobno dla każdej firmy"},
+               {"css": "button", "text": "Zapisz", "label": "Zapisz"}]},
 ]
 
 
@@ -201,6 +205,8 @@ def main(only: list[str]) -> int:
         browser = (p.chromium.launch(executable_path=exe, args=args) if exe else p.chromium.launch(args=args))
         page = browser.new_page(viewport={"width": WIDTH, "height": 800}, device_scale_factor=1, locale="pl-PL",
                                 color_scheme="light")
+        # Przegladarka bez okna zawsze blokuje powiadomienia; zrzut ma pokazac stan przed klikniecie "Wlacz".
+        page.add_init_script("if (window.Notification) Object.defineProperty(Notification, 'permission', {get: () => 'default'});")
         page.goto(base + "/login")
         page.fill("input[name=login]", "admin")
         page.fill("input[name=password]", "demo-haslo-zrzuty")

@@ -305,6 +305,35 @@ table.cols-fixed td,table.cols-fixed th{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1100px){.dash-w[data-k=sales_day],.dash-w[data-k=waiting]{grid-column:1/-1}}
 @media (max-width:700px){.dash{grid-auto-rows:minmax(104px,auto)}.dash-w[data-k=sales_day]>.card,.dash-w[data-k=waiting]>.card{overflow:visible}.st-hero-b{grid-template-columns:1fr}.st-big{font-size:36px}.st-head h1{font-size:20px}.st-head{align-items:center}}
 @media (prefers-color-scheme:dark){.st-item.first{box-shadow:none;border-color:color-mix(in srgb,var(--text) 30%,transparent)}}
+/* Czytnik kodow kreskowych (scanner.js) */
+.scan-box{margin:0 0 8px;max-width:420px}.scan-box input{font-variant-numeric:tabular-nums}
+.scan-msg{font-size:12px;min-height:16px;margin-top:3px}.scan-msg.bad{color:var(--warn)}
+.item.scan-hit{background:var(--ok-weak);transition:background .3s}
+input.hl{border-color:var(--ok);background:var(--ok-weak)}
+/* Podpowiedzi produktow w pozycjach (productpicker.js) */
+.pp-list button{display:flex;gap:8px;justify-content:space-between;align-items:baseline}.pp-price{font-size:12px;white-space:nowrap}
+/* Telefon: glowny przycisk formularza (Zapisz, Wystaw...) po prawej, pod kciukiem; Anuluj/Wroc po jego lewej.
+   Pola daty i godziny w Safari nie wychodza poza karte. */
+@media (max-width:900px){
+  form .row:has(>.btn.primary:not(.small)),form p:has(>.btn.primary:not(.small)){display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+  form .row>.btn.primary:not(.small),form p>.btn.primary:not(.small){order:9;padding:9px 20px;font-size:15px}
+  main{padding-bottom:calc(140px + env(safe-area-inset-bottom))!important}
+  input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:36px;text-align:left;display:block}
+}
+/* Menu: "+" przy pozycji (nowa faktura, nowa WZ...) */
+.side nav .nav-i{display:flex;align-items:center;gap:2px}
+.side nav .nav-i>a:first-child{flex:1;min-width:0}
+.side nav a.nav-plus{flex:none;width:26px;height:26px;padding:0;justify-content:center;border-radius:4px;color:var(--muted);font-size:17px;font-weight:500;line-height:1}
+.side nav a.nav-plus:hover{background:var(--accent-weak);color:var(--accent)}
+@media (max-width:900px){.side nav a.nav-plus{width:38px;height:30px;font-size:20px;border:1px solid var(--line2)}}
+/* Karta kontrahenta: podsumowanie w jednej niskiej linii */
+.kstats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.kstat{display:inline-flex;align-items:baseline;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--text);font-size:13px;white-space:nowrap}
+a.kstat:hover{background:var(--line2);color:var(--text)}
+.kstat .l{color:var(--muted)}.kstat b{font-variant-numeric:tabular-nums;font-weight:650}
+/* Karta kontrahenta: zakladki */
+.ktabs .btn.on{background:var(--text);border-color:var(--text);color:var(--card)}
+.kcard.tabbed .kpane>h2:first-child,.kcard.tabbed .kpane>.row:first-child h2{margin-top:4px}
 /* Adres w trzech polach: ulica | kod | miejscowosc; na telefonie ulica w osobnym wierszu */
 .addr-grid{display:grid;gap:10px 14px;grid-template-columns:minmax(0,2fr) 110px minmax(0,1.3fr)}
 .addr-warn{font-size:12px;margin-top:4px;color:#b45309}
