@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Buduje statyczna strone sygnavo.com do katalogu public/.
+
+Strony glowna i cennik sa w src/*.html (sam srodek strony), dokumenty prawne
+w prawne/*.md (Markdown, zamieniany przez pandoc). Uruchom: python3 build.py
+"""
+import html
+import pathlib
+import re
+import subprocess
+
+ROOT = pathlib.Path(__file__).parent
+OUT = ROOT / "public"
+
+APP = "https://app.sygnavo.com"
+LOGIN = APP + "/login"
+# Samodzielnej rejestracji jeszcze nie ma: do tego czasu przycisk otwiera e-mail.
+TRIAL = "mailto:info@margotsystem.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87"
+SITE = "https://sygnavo.com"
+
+FIRMA = ("ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · "
+         "NIP 5552144076 · KRS 0001179031")
+
+LAYOUT = """<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+{robots}<link rel="canonical" href="{SITE}/{path}">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:image" content="{SITE}/img/start-komputer.webp">
+<meta property="og:locale" content="pl_PL">
+<meta name="theme-color" content="#0b0d12">
+<link rel="icon" href="/img/icon-192.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="stylesheet" href="/styl.css?v={ver}">
+</head>
+<body>
+<header class="top" id="top">
+ <div class="wrap">
+  <a class="logo" href="/"><i>S</i>Sygnavo</a>
+  <nav>
+   <a href="/#funkcje">Funkcje</a>
+   <a href="/#cennik">Cennik</a>
+   <a href="/#bezpieczenstwo">Bezpieczeństwo</a>
+   <a href="/#pytania">Pytania</a>
+   <a href="{LOGIN}">Zaloguj się</a>
+  </nav>
+  <div class="act">
+   <a class="btn sm login" href="{LOGIN}">Zaloguj</a>
+   <a class="btn sm ink" href="{TRIAL}">Wypróbuj za darmo</a>
+   <button class="btn menu-btn" aria-label="Menu" onclick="document.getElementById('top').classList.toggle('open')">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+   </button>
+  </div>
+ </div>
+</header>
+{body}
+<footer>
+ <div class="wrap cols">
+  <div>
+   <a class="logo" href="/"><i>S</i>Sygnavo</a>
+   <p>Cała firma w jednym miejscu.</p>
+   <p style="margin-top:10px">{FIRMA}</p>
+  </div>
+  <div>
+   <h4>Program</h4>
+   <a href="/#funkcje">Funkcje</a>
+   <a href="/cennik">Cennik</a>
+   <a href="{LOGIN}">Zaloguj się</a>
+  </div>
+  <div>
+   <h4>Dokumenty</h4>
+   <a href="/regulamin">Regulamin</a>
+   <a href="/polityka-prywatnosci">Polityka prywatności</a>
+   <a href="/umowa-powierzenia">Umowa powierzenia (RODO)</a>
+  </div>
+ </div>
+</footer>
+<script>document.querySelectorAll('.top nav a').forEach(a=>a.addEventListener('click',()=>document.getElementById('top').classList.remove('open')))</script>
+</body>
+</html>
+"""
+
+
+def page(path, title, desc, body, index=True):
+    ver = "1"
+    robots = "" if index else '<meta name="robots" content="noindex">\n'
+    out = LAYOUT
+    for k, v in dict(title=html.escape(title), desc=html.escape(desc), robots=robots,
+                     path=path, body=body, ver=ver, SITE=SITE, LOGIN=LOGIN,
+                     TRIAL=html.escape(TRIAL), FIRMA=FIRMA).items():
+        out = out.replace("{" + k + "}", v)
+    target = OUT / (path or "index.html")
+    if path and not path.endswith(".html"):
+        target = OUT / (path + ".html")
+    target.write_text(out, encoding="utf-8")
+    print("zapisano", target.relative_to(ROOT))
+
+
+def fill(text):
+    plany = (ROOT / "src" / "_plany.html").read_text(encoding="utf-8")
+    text = text.replace("{PLANY}", plany)
+    return (text.replace("{TRIAL}", html.escape(TRIAL)).replace("{LOGIN}", LOGIN)
+            .replace("{APP}", APP))
+
+
+def legal(md_name, path):
+    src = (ROOT / "prawne" / md_name).read_text(encoding="utf-8")
+    meta = dict(re.findall(r'^(title|subtitle): "(.*)"$', src, re.M))
+    body_md = re.sub(r"^---\n.*?\n---\n", "", src, flags=re.S)
+    frag = subprocess.run(["pandoc", "-f", "markdown", "-t", "html5", "--shift-heading-level-by=1"],
+                          input=body_md, capture_output=True, text=True, check=True).stdout
+    frag = re.sub(r"<table", '<div class="tbl"><table', frag)
+    frag = frag.replace("</table>", "</table></div>")
+    heads = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', frag)
+    toc = "".join(f'<a href="#{i}">{t}</a>' for i, t in heads)
+    body = f"""<article class="doc">
+ <div class="eyebrow">Dokument</div>
+ <h1>{meta['title']}</h1>
+ <p class="sub">{meta.get('subtitle', '')}</p>
+ <div class="draft"><b>Projekt.</b> Ten dokument czeka na sprawdzenie przez prawnika i jeszcze nie obowiązuje. Treść może się zmienić przed startem sprzedaży.</div>
+ <nav class="toc">{toc}</nav>
+ {frag}
+</article>"""
+    page(path, meta["title"] + " · Sygnavo", meta["title"], body, index=False)
+
+
+def main():
+    page("", "Sygnavo · Cała firma w jednym miejscu",
+         "Faktury z KSeF, klienci, oferty, magazyn i sklep internetowy w jednym prostym programie. "
+         "Na komputerze i w telefonie. Start za 0 zł.",
+         fill((ROOT / "src" / "index.html").read_text(encoding="utf-8")))
+    page("cennik", "Cennik · Sygnavo",
+         "Cennik Sygnavo: Start 0 zł, Faktury 19 zł, Firma 79 zł, Handel 129 zł, Biznes 179 zł za osobę miesięcznie.",
+         fill((ROOT / "src" / "cennik.html").read_text(encoding="utf-8")))
+    legal("01-regulamin.md", "regulamin")
+    legal("02-polityka-prywatnosci.md", "polityka-prywatnosci")
+    legal("03-umowa-powierzenia.md", "umowa-powierzenia")
+
+
+if __name__ == "__main__":
+    main()

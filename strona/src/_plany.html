@@ -1,0 +1,77 @@
+<div class="plans" id="plany">
+ <div class="plan">
+  <div class="nm">Start</div>
+  <div class="for">Na początek i dla małej działalności.</div>
+  <div class="pr" data-m="0 zł" data-y="0 zł">0 zł</div>
+  <div class="per">na zawsze, 1 osoba</div>
+  <a class="btn" href="{TRIAL}">Zacznij za darmo</a>
+  <ul>
+   <li>do 10 faktur w miesiącu</li>
+   <li>KSeF: wysyłka i koszty</li>
+   <li>dane klienta z GUS po NIP</li>
+   <li>produkty i kontrahenci</li>
+  </ul>
+ </div>
+ <div class="plan">
+  <div class="nm">Faktury</div>
+  <div class="for">Wszystko do faktur i płatności.</div>
+  <div class="pr" data-m="19 zł" data-y="190 zł">19 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <a class="btn" href="{TRIAL}">Wypróbuj 30 dni</a>
+  <ul>
+   <li class="plus">Wszystko ze Start, oraz:</li>
+   <li>faktury bez limitu, marża, zaliczki, waluty</li>
+   <li>faktury cykliczne i przypomnienia</li>
+   <li>koszty z weryfikacją</li>
+   <li>raport dla księgowej</li>
+   <li>własne logo i skrzynka</li>
+  </ul>
+ </div>
+ <div class="plan hot">
+  <div class="nm">Firma <span class="pill">Polecany</span></div>
+  <div class="for">Klienci, oferty i magazyn w jednym.</div>
+  <div class="pr" data-m="79 zł" data-y="790 zł">79 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <a class="btn ink" href="{TRIAL}">Wypróbuj 30 dni</a>
+  <ul>
+   <li class="plus">Wszystko z Faktur, oraz:</li>
+   <li>karta klienta: historia, maile, pliki</li>
+   <li>oferty, umowy, zamówienia</li>
+   <li>magazyn, WZ i czytnik kodów</li>
+   <li>kalendarz, zadania, sprzęt</li>
+   <li>role i uprawnienia</li>
+  </ul>
+ </div>
+ <div class="plan">
+  <div class="nm">Handel</div>
+  <div class="for">Dla firm, które sprzedają w sieci.</div>
+  <div class="pr" data-m="129 zł" data-y="1 290 zł">129 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <a class="btn" href="{TRIAL}">Wypróbuj 30 dni</a>
+  <ul>
+   <li class="plus">Wszystko z Firmy, oraz:</li>
+   <li>Shopify i Allegro</li>
+   <li>kurierzy i etykiety</li>
+   <li>wiele magazynów</li>
+  </ul>
+ </div>
+ <div class="plan">
+  <div class="nm">Biznes</div>
+  <div class="for">Kilka firm i własne połączenia.</div>
+  <div class="pr" data-m="179 zł" data-y="1 790 zł">179 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <a class="btn" href="{TRIAL}">Wypróbuj 30 dni</a>
+  <ul>
+   <li class="plus">Wszystko z Handlu, oraz:</li>
+   <li>do 3 firm (NIP) na jednym koncie</li>
+   <li>API w cenie</li>
+   <li>asystent AI: 100 pytań / mies.</li>
+   <li>historia działań, pierwszeństwo wsparcia</li>
+  </ul>
+ </div>
+</div>
+<script>
+(function(){var t=document.querySelectorAll('[data-okres]');t.forEach(function(b){b.addEventListener('click',function(){
+var k=b.dataset.okres;t.forEach(function(x){x.classList.toggle('on',x===b)});
+document.querySelectorAll('#plany [data-'+k+']').forEach(function(e){e.textContent=e.dataset[k]})})})})();
+</script>
