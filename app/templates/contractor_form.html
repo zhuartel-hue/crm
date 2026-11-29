@@ -16,10 +16,10 @@
   {% else %}<span class="muted">Biała lista VAT: jeszcze nie sprawdzono.</span>{% endif %}
   <button class="btn small">Sprawdź teraz</button>
 </form>{% endif %}
-<div class="grid stats" style="margin-bottom:6px">
-  <div class="card stat"><div class="l">Do zapłaty</div><div class="v"><a href="/naleznosci?q={{ (c.nip or c.name)|urlencode }}">{{ owed.total|money }} zł</a></div><div class="muted">{{ owed.count }} faktur</div></div>
-  <div class="card stat"><div class="l">Po terminie</div><div class="v"{% if owed.overdue_total > 0 %} style="color:var(--danger)"{% endif %}>{{ owed.overdue_total|money }} zł</div><div class="muted">{{ owed.overdue_count }} faktur</div></div>
-  <div class="card stat"><div class="l">Sprzedaż razem (brutto)</div><div class="v">{{ sales_total|money }} zł</div></div>
+<div class="kstats">
+  <a class="kstat" href="/naleznosci?q={{ (c.nip or c.name)|urlencode }}"><span class="l">Do zapłaty</span><b>{{ owed.total|money }} zł</b><span class="muted">{{ owed.count }} fakt.</span></a>
+  <a class="kstat" href="/naleznosci?filtr=po-terminie&amp;q={{ (c.nip or c.name)|urlencode }}"><span class="l">Po terminie</span><b{% if owed.overdue_total > 0 %} style="color:var(--danger)"{% endif %}>{{ owed.overdue_total|money }} zł</b><span class="muted">{{ owed.overdue_count }} fakt.</span></a>
+  <span class="kstat"><span class="l">Sprzedaż razem</span><b>{{ sales_total|money }} zł</b></span>
 </div>
 <div class="row" style="gap:4px;margin-bottom:8px">
   {% for anchor, label, n in [('os', 'Oś czasu', 0), ('notatki', 'Notatki', c.note_rows|length), ('faktury', 'Faktury', invoices|length), ('wz', 'WZ/PZ', deliveries|length), ('oferty', 'Oferty', offers|length), ('zamowienia', 'Zamówienia', orders|length), ('umowy', 'Umowy', contracts|length), ('zadania', 'Zadania', task_rows|length), ('sprzet', 'Sprzęt', equipment|length), ('koszty', 'Koszty', purchases|length), ('rozmowy', 'Rozmowy', calls|length), ('maile', 'Maile', mail_count), ('sms', 'SMS', sms_rows|length), ('pliki', 'Pliki', files|length + contract_files|length + mail_files|length), ('osoby', 'Osoby', c.contacts|length), ('historia', 'Historia', history|length)] %}
