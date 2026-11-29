@@ -16,6 +16,7 @@
 .tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);transition:left .15s}
 .tg.on{background:var(--ok)}
 .tg.on::after{left:19px}
+.op-users td,.op-users th{font-size:13px;vertical-align:top}
 .op-reset{border:0;background:none;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;padding:0}
 </style>
 <h1>Panel Sygnavo</h1>
@@ -54,6 +55,29 @@
     </div>
   {% endfor %}
   </div>
+  <h3 style="margin:12px 0 6px">Użytkownicy</h3>
+  {% if temp_password and temp_password.org == o.id %}
+  <div class="flash warn" style="font-weight:400">Hasło tymczasowe dla <b>{{ temp_password.login }}</b>: <code style="font-size:15px;user-select:all">{{ temp_password.password }}</code><br>Pokazujemy je tylko raz. Przekaż je tej osobie bezpiecznie (telefon, SMS). Przy logowaniu ustawi własne.</div>
+  {% endif %}
+  <div class="tbl-wrap"><table class="op-users">
+  <thead><tr><th>Login</th><th>Rola</th><th>2FA</th><th>Ostatnio</th><th>Przywróć dostęp (sytuacje wyjątkowe)</th></tr></thead>
+  <tbody>
+  {% for u in r.people %}
+  <tr{% if not u.active %} class="muted"{% endif %}>
+    <td>{{ u.login }}{% if u.recovery_email %}<br><small class="muted">zapasowy: {{ u.recovery_email }}</small>{% endif %}{% if u.locked_until %}<br><small style="color:var(--danger)">zablokowane</small>{% endif %}</td>
+    <td>{{ u.role }}</td>
+    <td>{{ 'tak' if u.totp_secret_enc else 'nie' }}</td>
+    <td class="muted">{{ u.last_login_at.strftime('%Y-%m-%d') if u.last_login_at else '–' }}</td>
+    <td><form method="post" action="/operator/{{ o.id }}/uzytkownik/{{ u.id }}/dostep" class="row" style="gap:4px;flex-wrap:wrap">
+      <select name="action" style="max-width:190px"><option value="link">Wyślij link do zmiany hasła</option><option value="haslo">Ustaw hasło tymczasowe</option>{% if u.totp_secret_enc %}<option value="2fa">Wyłącz 2FA</option>{% endif %}</select>
+      <input name="reason" placeholder="powód (np. telefon od klienta)" minlength="5" maxlength="300" required style="max-width:200px">
+      <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Twój kod 2FA" maxlength="7" required style="max-width:110px">
+      <button class="btn">Wykonaj</button>
+    </form></td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  <p class="muted" style="font-size:12px;margin:4px 0 0">Wymaga Twojego kodu 2FA i powodu. Wpis trafia do dziennika Sygnavo i dziennika klienta, a osoba dostaje e-mail. Obecnych haseł nikt nie widzi.</p>
   {% if r.betas %}<h3 style="margin:12px 0 6px">Funkcje próbne</h3>
   <div class="op-mods">
   {% for m in r.betas %}

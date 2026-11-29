@@ -129,3 +129,58 @@ def test_plan_editor_changes_plan_contents(client):
     _login(c2, "obcy", "obce-haslo-123")
     assert c2.get("/operator/plany").status_code == 404
     assert c2.post("/operator/plany/nowy", data={"name": "X"}).status_code == 404
+
+
+def test_operator_restores_client_access(client):
+    """Sytuacja wyjatkowa: obsluga Sygnavo przywraca dostep osobie z firmy klienta (z 2FA operatora i powodem)."""
+    import re
+
+    from app import password as pw
+    from app import recovery, secretbox, totp
+    from app.db import SessionLocal
+    from app.models import User
+
+    with SessionLocal() as db:
+        _second_org(db)
+        oid = _orgs(db)[1].id
+        obcy = db.scalar(sa.select(User).where(User.login == "obcy"))
+        obcy.email, obcy.totp_secret_enc, obcy.recovery_codes = "obcy@obca.pl", secretbox.seal(totp.new_secret()), '["x"]'
+        uid = obcy.id
+        db.commit()
+    url = f"/operator/{oid}/uzytkownik/{uid}/dostep"
+    # bez 2FA operatora: nic sie nie dzieje
+    client.post(url, data={"action": "haslo", "reason": "telefon od klienta", "code": "123456"})
+    with SessionLocal() as db:
+        assert pw._verify_hash("obce-haslo-123", db.get(User, uid).password_hash)
+    secret = totp.new_secret()
+    with SessionLocal() as db:
+        admin = db.scalar(sa.select(User).where(User.login == "admin"))
+        admin.totp_secret_enc = secretbox.seal(secret)
+        db.commit()
+    # zly kod albo brak powodu: bez zmian
+    client.post(url, data={"action": "haslo", "reason": "telefon od klienta", "code": "000000"})
+    client.post(url, data={"action": "haslo", "reason": "x", "code": totp.now_code(secret)})
+    with SessionLocal() as db:
+        assert pw._verify_hash("obce-haslo-123", db.get(User, uid).password_hash)
+    # haslo tymczasowe: pokazane raz, wymuszona zmiana, e-mail do osoby, wpis u klienta
+    page = client.post(url, data={"action": "haslo", "reason": "telefon od klienta", "code": totp.now_code(secret)}).text
+    temp = re.search(r'user-select:all">([A-Za-z0-9]{16})<', page).group(1)
+    assert temp not in client.get("/operator").text
+    with SessionLocal() as db:
+        u = db.get(User, uid)
+        assert pw._verify_hash(temp, u.password_hash) and u.must_change_password
+        assert "hasło tymczasowe" in u.account_notice
+    client.post(url, data={"action": "2fa", "reason": "zgubiony telefon", "code": totp.now_code(secret)})
+    client.post(url, data={"action": "link", "reason": "prośba mailowa", "code": totp.now_code(secret)})
+    with SessionLocal() as db:
+        u = db.get(User, uid)
+        assert u.totp_secret_enc == "" and u.recovery_codes == "" and u.reset_mail_pending
+        assert recovery.notice_mail(u)[1].count("obsługa Sygnavo") == 2
+    c2 = TestClient(client.app)
+    r = _login(c2, "obcy", temp)
+    assert r.status_code == 303 and r.headers["location"] == "/konto"  # bez 2FA, wymuszona zmiana hasla
+    c2.post("/konto/haslo", data={"old": temp, "new": "nowe-haslo-obcego", "repeat": "nowe-haslo-obcego"})
+    log = c2.get("/dziennik").text
+    assert "obsługa Sygnavo" in log and "telefon od klienta" in log
+    # klient nie moze uzyc tej akcji
+    assert c2.post(url, data={"action": "haslo", "reason": "telefon od klienta", "code": "1"}).status_code in (303, 404)

@@ -206,3 +206,15 @@ def test_emergency_command(client, capsys):
         assert pw._verify_hash(new, u.password_hash) and u.must_change_password
         assert u.totp_secret_enc == "" and u.recovery_codes == "" and u.locked_until is None
     assert konto_awaryjne.main(["haslo", "nikt@nigdzie.pl"]) == 1
+
+
+def test_firm_owner_sends_link_and_user_gets_notice(client):
+    from app.db import SessionLocal
+    from app.models import User
+
+    uid = _user(login="piotr@firma.pl")
+    client.post(f"/ustawienia/uzytkownicy/{uid}/link")
+    client.post(f"/ustawienia/uzytkownicy/{uid}/haslo", data={"password": "tymczasowe-123"})
+    with SessionLocal() as db:
+        u = db.get(User, uid)
+        assert u.reset_mail_pending and "Nadano nowe hasło" in u.account_notice
