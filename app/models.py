@@ -787,11 +787,13 @@ class MailMessage(Base):
         Index("ix_mail_contractor", "contractor_id"),
         Index("ix_mail_invoice", "invoice_id"),
         Index("ix_mail_msgid", "account_id", "message_id"),
+        Index("ix_mail_send_at", "direction", "send_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("mail_accounts.id", ondelete="CASCADE"))
-    direction: Mapped[str] = mapped_column(String(3), default="in")  # in / out / drf (robocza, tylko w Sygnavo)
+    # in / out / drf (robocza, tylko w Sygnavo) / sch (zaplanowana: wyjdzie o send_at, tylko w Sygnavo)
+    direction: Mapped[str] = mapped_column(String(3), default="in")
     # Folder w Sygnavo: "" (Odebrane/Wyslane), "archiwum", "spam" (przeniesiony tez do spamu na serwerze).
     box: Mapped[str] = mapped_column(String(10), default="", server_default="")
     folder: Mapped[str] = mapped_column(String(200), default="")
@@ -809,6 +811,11 @@ class MailMessage(Base):
     seen: Mapped[bool] = mapped_column(default=False)
     # Przeczytany w Sygnavo, a na serwerze poczty jeszcze nie: zadanie poczty ustawi \Seen przez IMAP.
     seen_push: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    # Zaplanowana wysylka: termin w czasie polskim (bez strefy), stan "" (czeka) / "sending" / "error".
+    send_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    send_state: Mapped[str] = mapped_column(String(10), default="", server_default="")
+    send_error: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    send_meta: Mapped[str] = mapped_column(Text, default="", server_default="")  # JSON: marka, oferta, zamowienie
     contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL"), nullable=True)
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())

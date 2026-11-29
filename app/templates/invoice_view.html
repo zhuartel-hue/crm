@@ -27,6 +27,7 @@
   {% if inv.kind == 'vat' %}<a class="btn" href="/umowy/nowa?faktura={{ inv.id }}">Powtarzaj cyklicznie</a>{% endif %}
   {% if inv.kind in NEW_KINDS %}<form method="post" action="/faktury/{{ inv.id }}/kopiuj"><button class="btn">Kopiuj jako nową</button></form>{% endif %}
 </div>
+{% with sk="invoice", sid=inv.id %}{% include "_scheduled_note.html" %}{% endwith %}
 <div class="grid">
   <div class="card"><div class="muted">Nabywca</div><b>{{ klink(inv.contractor_id, inv.buyer_name) }}</b>{% if inv.buyer_nip %}<br>NIP {{ inv.buyer_nip }}{% endif %}<br><span style="white-space:pre-line">{{ inv.buyer_address }}</span>{% if inv.buyer_country and inv.buyer_country != 'PL' %}<br>{{ country_name(inv.buyer_country) }}{% endif %}</div>
   <div class="card">Wystawiona {{ inv.issue_date|date }}, sprzedaż {{ inv.sale_date|date }}<br>{{ inv.payment_label }}{% if inv.due_date %}, termin {{ inv.due_date|date }}{% endif %}

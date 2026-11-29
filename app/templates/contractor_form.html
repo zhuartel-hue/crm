@@ -137,7 +137,7 @@
   <input name="subject" placeholder="Temat" style="margin-top:6px" aria-label="Temat">
   <textarea name="body" rows="6" placeholder="Treść" style="margin-top:6px" aria-label="Treść"></textarea>
   <div class="row" style="margin-top:6px"><input type="file" name="files" multiple style="max-width:340px" aria-label="Załączniki"><span class="spacer"></span>
-    <a class="btn small" href="/poczta/nowa?kontrahent={{ c.id }}&amp;wroc=/kontrahenci/{{ c.id }}">Pełny edytor / szablony</a><button class="btn small primary">Wyślij</button></div>
+    <a class="btn small" href="/poczta/nowa?kontrahent={{ c.id }}&amp;wroc=/kontrahenci/{{ c.id }}">Pełny edytor / szablony</a>{% with sd='', st='', sched_open=false %}{% include "_mail_schedule.html" %}{% endwith %}<button class="btn small primary" name="action" value="send">Wyślij</button></div>
 </form></details>
 {% else %}<p class="muted">Aby pisać z karty, dodaj skrzynkę w <a href="/ustawienia/poczta">Ustawieniach poczty</a>.</p>{% endif %}
 {% if mails %}{% set wroc = "/kontrahenci/%d" % c.id %}{% include "_mail_items.html" %}{% if mail_count > mails|length %}<p class="muted"><a href="/kontrahenci/{{ c.id }}/maile">Pokaż wszystkie {{ mail_count }} wiadomości →</a></p>{% endif %}

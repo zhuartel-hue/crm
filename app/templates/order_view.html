@@ -20,6 +20,7 @@
   <form method="post" action="/zamowienia/{{ z.id }}/usun" onsubmit="return confirm('Usunąć zamówienie {{ z.display_number }}? Tego nie da się cofnąć.')"><button class="btn danger">Usuń</button></form>
   {% else %}<button class="btn" disabled title="Z zamówienia jest faktura albo WZ, więc zostaje w historii. Możesz zmienić jego status.">Usuń</button>{% endif %}
 </div>
+{% with sk="order", sid=z.id %}{% include "_scheduled_note.html" %}{% endwith %}
 <div class="grid">
   <div class="card"><div class="muted">{{ 'Klient' if z.direction == 'sale' else 'Dostawca' }}</div><b>{{ klink(z.contractor_id, z.recipient_name) }}</b><br><span style="white-space:pre-line">{{ z.recipient_address }}</span>{% if z.recipient_country and z.recipient_country != 'PL' %}<br>{{ country_name(z.recipient_country) }}{% endif %}
     {% if z.contact_person %}<br>{{ z.contact_person }}{% endif %}{% if z.phone %}<br><a href="tel:{{ z.phone }}">{{ z.phone }}</a>{% endif %}{% if z.email %}<br>{{ z.email }}{% endif %}

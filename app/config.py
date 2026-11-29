@@ -30,6 +30,8 @@ INTEGRATIONS_SYNC_MINUTES = int(os.environ.get("INTEGRATIONS_SYNC_MINUTES", "10"
 # Skrzynka, z ktorej wychodza maile systemowe (link do zmiany hasla). To zwykla skrzynka podlaczona
 # w Poczcie dowolnej firmy z tym adresem; bez niej linki nie wychodza (zostaje komenda awaryjna).
 SYSTEM_MAIL_FROM = os.environ.get("SYSTEM_MAIL_FROM", "info@sygnavo.com").strip().lower()
+# Co ile sekund sprawdzac zaplanowane maile (folder Zaplanowane); mail wychodzi najpozniej tyle po terminie.
+MAIL_SCHEDULED_SECONDS = int(os.environ.get("MAIL_SCHEDULED_SECONDS", "30"))
 ACCOUNT_MAIL_SECONDS = int(os.environ.get("ACCOUNT_MAIL_SECONDS", "20"))
 PUSH_SEND_SECONDS = int(os.environ.get("PUSH_SEND_SECONDS", "60"))
 

@@ -12,6 +12,7 @@ os.environ["BANK_SYNC_HOURS"] = "0"
 os.environ["INTEGRATIONS_SYNC_MINUTES"] = "0"
 os.environ["PUSH_SEND_SECONDS"] = "0"
 os.environ["ACCOUNT_MAIL_SECONDS"] = "0"
+os.environ["MAIL_SCHEDULED_SECONDS"] = "0"
 os.environ["REJESTRY_WYLACZONE"] = "1"
 sys.path.insert(0, str(Path(__file__).parent.parent))
 

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Nowa wiadomość{% endblock %}
 {% block content %}
-<h1>Nowa wiadomość</h1>
+<h1>{{ 'Zaplanowana wiadomość' if draft.scheduled else 'Nowa wiadomość' }}</h1>
+{% if draft.scheduled %}<div class="sched-note">🕓 Zaplanowana na <b>{{ draft.scheduled }}</b> (czas polski). Po zmianach kliknij „Zaplanuj”, żeby zapisać, albo „Wyślij”, żeby wysłać od razu.</div>{% endif %}
 {% if not accounts %}
 <div class="card">Brak aktywnej skrzynki dla {{ company.short_name }}. <a href="/ustawienia/poczta">Dodaj skrzynkę →</a></div>
 {% else %}
@@ -28,13 +29,15 @@
   {% if order is defined and order %}<div style="grid-column:1/-1" class="row"><label style="margin:0"><input type="checkbox" name="attach_order" value="1" checked style="width:auto"> Załącz PDF: zamówienie {{ order.display_number }}</label>
     <label style="margin:0"><input type="checkbox" name="order_prices" value="1" {{ 'checked' if order.direction != 'purchase' }} style="width:auto"> z cenami</label></div>{% endif %}
   {% if offer %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_offer" value="1" checked style="width:auto"> Załącz PDF: oferta {{ offer.display_number }}</label></div>{% endif %}
+  {% for a in kept %}<div style="grid-column:1/-1"><label style="margin:0"><input type="checkbox" name="keep_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ (a.size / 1024)|round|int }} kB)</span></label></div>{% endfor %}
 </div>
 <div class="compose-bar">
   <label class="btn" for="c-files">📎 Załączniki</label><input type="file" name="files" id="c-files" multiple hidden>
   <span class="muted" id="c-files-list"></span>
   <span class="spacer"></span>
   <button class="btn" name="action" value="draft" formnovalidate>Zapisz roboczą</button>
-  <button class="btn primary">Wyślij</button>
+  {% with sd=draft.send_date, st=draft.send_time, sched_open=sched_open %}{% include "_mail_schedule.html" %}{% endwith %}
+  <button class="btn primary" name="action" value="send">Wyślij</button>
 </div>
 </form>
 {% endif %}

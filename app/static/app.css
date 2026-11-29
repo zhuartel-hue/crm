@@ -495,3 +495,27 @@ th.n .sort-link{flex-direction:row-reverse}
 .signup .plan input{position:absolute;opacity:0}.signup .plan .price{font-size:12px;color:var(--muted)}
 .signup .consent label{color:var(--text);font-size:13px}
 @media (max-width:700px){.signup .row2{grid-template-columns:1fr}}
+/* Poczta: "Zaplanuj" (data i godzina wysylki), wspolny panel dla wszystkich formularzy wysylki */
+.sched{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center}
+.sched[hidden]{display:none}
+.sched-scrim{position:absolute;inset:0;background:rgba(15,23,42,.35)}
+.sched-box{position:relative;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;width:min(380px,calc(100vw - 24px));box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.sched-h{font-weight:650;font-size:16px;margin-bottom:8px}
+.sched-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sched .chip{border:1px solid var(--line);border-radius:4px;padding:4px 9px;font:inherit;font-size:13.5px;font-weight:550;background:var(--card);color:var(--text);cursor:pointer}
+.sched .chip:hover{background:var(--line2)}
+.sched .chip.on{border-color:var(--accent);background:var(--accent-weak);color:var(--accent)}
+.sched-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sched-grid label{margin-bottom:3px}
+.sched-tz{font-size:12.5px;margin:6px 0 10px;overflow-wrap:anywhere}
+.sched-bar{display:flex;align-items:center;gap:6px}
+.sched-note{background:var(--warn-weak);color:var(--warn);border-radius:5px;padding:7px 10px;margin-bottom:8px;font-size:14px}
+.sched-note.err{background:var(--danger-weak);color:var(--danger)}
+.badge.sch{background:var(--warn-weak);color:var(--warn)}
+@media (max-width:700px){
+  .sched{align-items:flex-end}
+  .sched-box{width:100%;border-radius:10px 10px 0 0;border:0;padding:12px 12px calc(16px + env(safe-area-inset-bottom))}
+}
+.mlist.sch .mrow{grid-template-columns:minmax(120px,210px) 1fr auto auto}
+.mlist.sch .mrow .mdate{overflow:visible}
+@media (max-width:700px){.mlist.sch .mrow{grid-template-columns:1fr auto}}

@@ -40,6 +40,7 @@ from .bank import connect as bank_connect
 from .bank import enablebanking
 from .mail import service as mail
 from .mail.service import MailError
+from .mail import schedule as mail_schedule
 from .bank.mt940 import MT940Error
 from .ksef import ENVIRONMENTS as KSEF_ENVS
 from .ksef import qr as ksef_qr
@@ -156,6 +157,9 @@ templates.env.globals["ksef_status_label"] = ksef.status_label
 templates.env.globals["pomoc_ai"] = assistant.ai_enabled
 import jinja2 as _jinja2  # noqa: E402
 
+templates.env.globals["sched_presets"] = mail_schedule.presets
+templates.env.globals["sched_default"] = mail_schedule.default_when
+templates.env.globals["sched_label"] = mail_schedule.label
 templates.env.globals["sth"] = _jinja2.pass_context(sorting.th_global)
 
 
@@ -312,6 +316,7 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("item_cols", lambda: doc_items.load(db, ctx["company"].id, request.session.get("user", "")))
     ctx.setdefault("ITEM_COLUMNS", doc_items.COLUMNS)
     ctx.setdefault("brands", lambda: brands_mod.for_company(db, ctx["company"].id))
+    ctx.setdefault("scheduled_mails", lambda kind, did: mail_schedule.for_document(db, ctx["company"].id, kind, did))
     return templates.TemplateResponse(request, name, ctx)
 
 
@@ -2470,13 +2475,15 @@ def _get_message(db: Session, request: Request, mid: int) -> MailMessage:
     return m
 
 
-MAIL_FOLDERS = {"odebrane": "Odebrane", "wyslane": "Wysłane", "robocze": "Robocze", "archiwum": "Archiwum", "spam": "Spam"}
+MAIL_FOLDERS = {"odebrane": "Odebrane", "wyslane": "Wysłane", "zaplanowane": "Zaplanowane", "robocze": "Robocze",
+                "archiwum": "Archiwum", "spam": "Spam"}
 
 
 def _folder_cond(f: str):
     return {
         "odebrane": and_(MailMessage.direction == "in", MailMessage.box == ""),
         "wyslane": and_(MailMessage.direction == "out", MailMessage.box == ""),
+        "zaplanowane": MailMessage.direction == "sch",
         "robocze": MailMessage.direction == "drf",
         "archiwum": MailMessage.box == "archiwum",
         "spam": MailMessage.box == "spam",
@@ -2499,14 +2506,17 @@ def mail_list(request: Request, konto: int = 0, q: str = "", kierunek: str = "",
             like = f"%{q}%"
             stmt = stmt.where(or_(MailMessage.subject.ilike(like), MailMessage.from_addr.ilike(like),
                                   MailMessage.from_name.ilike(like), MailMessage.to_addrs.ilike(like)))
+        order = (MailMessage.send_at, MailMessage.id) if f == "zaplanowane" else \
+            (MailMessage.date.desc(), MailMessage.id.desc())
         rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.data))
-                          .order_by(MailMessage.date.desc(), MailMessage.id.desc()).limit(200)).all()
+                          .order_by(*order).limit(200)).all()
         base = select(func.count()).select_from(MailMessage).where(MailMessage.account_id.in_(ids))
         counts["odebrane"] = db.scalar(base.where(_folder_cond("odebrane"), MailMessage.seen.is_(False)))
         counts["robocze"] = db.scalar(base.where(_folder_cond("robocze")))
+        counts["zaplanowane"] = db.scalar(base.where(_folder_cond("zaplanowane")))
         counts["spam"] = db.scalar(base.where(_folder_cond("spam")))
     resp = render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
-                  FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today())
+                  FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today(), when_label=mail_schedule.label)
     # Po powrocie z wiadomosci (przycisk Wstecz) przegladarka nie moze pokazac starej listy z pamieci:
     # wiadomosc jest juz przeczytana, a licznik mniejszy.
     resp.headers["Cache-Control"] = "no-store"
@@ -2567,11 +2577,19 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0, "account_id": 0,
              "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0}
+    kept = []
     if robocza:
         d = _get_message(db, request, robocza)
-        if d.direction == "drf":
+        if d.direction in ("drf", "sch"):
             draft.update(to=d.to_addrs, cc=d.cc_addrs, subject=d.subject, body=d.body_text, in_reply_to=d.in_reply_to,
                          invoice_id=d.invoice_id or 0, account_id=d.account_id, draft_id=d.id)
+            info = mail_schedule.meta(d)
+            draft.update(brand_id=info.get("brand_id") or "", offer_id=int(info.get("offer_id") or 0),
+                         order_id=int(info.get("order_id") or 0), reminder=info.get("reminder") or "")
+            if d.direction == "sch" and d.send_at:
+                draft.update(send_date=d.send_at.strftime("%Y-%m-%d"), send_time=d.send_at.strftime("%H:%M"),
+                             scheduled=mail_schedule.label(d.send_at, True))
+            kept = [a for a in d.attachments if a.data is not None]
     inv = offer = order = None
     tpl_kind, tpls, tpl = "general", [], None
     if zamowienie:
@@ -2632,8 +2650,18 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         draft["body"] = f"\n\n{when}, {orig.from_name or orig.from_addr} napisał(a):\n{quoted}"
         if orig.invoice_id:
             draft["invoice_id"] = orig.invoice_id
-    return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, inv=inv, offer=offer, tpls=tpls,
-                  tpl=tpl, query=dict(request.query_params), order=order)
+    return _compose(request, db, accounts, draft, inv=inv, offer=offer, tpls=tpls, tpl=tpl,
+                    query=dict(request.query_params), order=order, kept=kept)
+
+
+def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
+    """Ekran nowej wiadomosci; termin "Zaplanuj" domyslnie jutro 8:00 (czas polski)."""
+    if not draft.get("send_date"):
+        when = mail_schedule.default_when()
+        draft["send_date"], draft["send_time"] = when.strftime("%Y-%m-%d"), when.strftime("%H:%M")
+    kw.setdefault("kept", [])
+    return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
+                  sched_label=mail_schedule.label, **kw)
 
 
 @app.post("/poczta/nowa")
@@ -2641,7 +2669,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     company = current_company(request, db)
     form = await request.form()
     accounts = {a.id: a for a in _company_accounts(db, company.id) if a.active}
-    draft = {k: (form.get(k) or "") for k in ("to", "cc", "subject", "body", "in_reply_to", "reminder", "brand_id")}
+    draft = {k: (form.get(k) or "") for k in ("to", "cc", "subject", "body", "in_reply_to", "reminder", "brand_id",
+                                              "send_date", "send_time")}
     draft["account_id"] = int(form.get("account_id") or 0)
     draft["invoice_id"] = int(form.get("invoice_id") or 0)
     draft["offer_id"] = int(form.get("offer_id") or 0)
@@ -2649,22 +2678,41 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     draft["order_id"] = int(form.get("order_id") or 0)
     order = _get_order(db, request, draft["order_id"]) if draft["order_id"] else None
     acc = accounts.get(draft["account_id"])
+    if draft["draft_id"] and db.get(MailMessage, draft["draft_id"]) is None:
+        # Zaplanowany mail wyszedl (albo wersja robocza zostala usunieta), zanim zapisano zmiany.
+        flash(request, "Tej wiadomości już nie ma w Zaplanowanych ani w Roboczych. Jeśli była zaplanowana, "
+                       "została wysłana o czasie: sprawdź folder Wysłane.")
+        return redirect("/poczta?f=wyslane")
     old_draft = _get_message(db, request, draft["draft_id"]) if draft["draft_id"] else None
-    if old_draft is not None and old_draft.direction != "drf":
+    if old_draft is not None and old_draft.direction not in ("drf", "sch"):
         old_draft = None
+    if old_draft is not None and old_draft.direction == "sch" and old_draft.send_state == "sending":
+        flash(request, "Ten mail jest właśnie wysyłany. Sprawdź folder Wysłane.")
+        return redirect("/poczta?f=wyslane")
+    # Zalaczniki zapisane przy wersji roboczej / zaplanowanej: zostaja te zaznaczone w formularzu.
+    keep_ids = {int(x) for x in form.getlist("keep_att") if str(x).isdigit()}
+    kept = [a for a in (old_draft.attachments if old_draft is not None else []) if a.data is not None]
+    if old_draft is not None:
+        for a in list(old_draft.attachments):
+            if a.id not in keep_ids:
+                old_draft.attachments.remove(a)
+        kept = [a for a in kept if a.id in keep_ids]
+    meta = json.dumps({k: v for k, v in {"brand_id": draft["brand_id"], "offer_id": draft["offer_id"],
+                                         "order_id": draft["order_id"], "reminder": draft["reminder"]}.items() if v})
     if form.get("action") == "draft":
         if acc is None:
-            return render(request, db, "mail_compose.html", accounts=list(accounts.values()), draft=draft,
-                          error="Wybierz skrzynkę.")
+            return _compose(request, db, list(accounts.values()), draft, error="Wybierz skrzynkę.", kept=kept)
         d = old_draft or MailMessage(direction="drf", folder="", seen=True)
+        d.direction, d.send_at, d.send_state, d.send_error = "drf", None, "", ""
         d.account_id, d.to_addrs, d.cc_addrs = acc.id, draft["to"][:2000], draft["cc"][:2000]
         d.subject, d.body_text, d.in_reply_to = draft["subject"][:500], draft["body"], draft["in_reply_to"][:300]
         d.from_addr, d.from_name = acc.email, acc.display_name[:200]
         d.invoice_id = draft["invoice_id"] or None
+        d.send_meta = meta
         d.date = dt.datetime.now()
         db.add(d)
         db.commit()
-        flash(request, "Zapisano wersję roboczą (bez załączników z dysku).")
+        flash(request, "Zapisano wersję roboczą (bez nowych załączników z dysku).")
         return redirect("/poczta?f=robocze")
     inv = get_invoice(db, request, draft["invoice_id"]) if draft["invoice_id"] else None
     offer = _get_offer(db, request, draft["offer_id"]) if draft["offer_id"] else None
@@ -2683,12 +2731,49 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
             data = await f.read()
             if data:
                 files.append((f.filename, f.content_type or "application/octet-stream", data))
-    if sum(len(d) for _, _, d in files) > 20 * 1024 * 1024:
-        return render(request, db, "mail_compose.html", accounts=list(accounts.values()), draft=draft, inv=inv,
-                      offer=offer, order=order, error="Załączniki są za duże (razem ponad 20 MB).")
+    ctx = dict(inv=inv, offer=offer, order=order, kept=kept)
+    if sum(len(d) for _, _, d in files) + sum(len(a.data) for a in kept) > 20 * 1024 * 1024:
+        return _compose(request, db, list(accounts.values()), draft,
+                        error="Załączniki są za duże (razem ponad 20 MB).", **ctx)
+    if form.get("action") == "schedule":
+        try:
+            if acc is None:
+                raise MailError("Wybierz skrzynkę, z której wysłać.")
+            when = mail_schedule.parse(draft["send_date"], draft["send_time"])
+            if not mail._valid_list(draft["to"]):
+                raise MailError("Podaj adres odbiorcy.")
+            mail._valid_list(draft["cc"])
+        except (MailError, ValueError) as e:
+            db.rollback()
+            return _compose(request, db, list(accounts.values()), draft, error=str(e), sched_open=True, **ctx)
+        m = old_draft or MailMessage(folder="", seen=True)
+        m.direction, m.send_at, m.send_state, m.send_error = "sch", when, "", ""
+        m.account_id, m.to_addrs, m.cc_addrs = acc.id, draft["to"][:2000], draft["cc"][:2000]
+        m.subject, m.body_text, m.in_reply_to = draft["subject"][:500], draft["body"], draft["in_reply_to"][:300]
+        m.from_addr, m.from_name = acc.email, acc.display_name[:200]
+        m.invoice_id = inv.id if inv else None
+        m.send_meta = meta
+        m.date = dt.datetime.now()
+        for name, ctype, data in files:
+            m.attachments.append(MailAttachment(filename=name[:300], content_type=(ctype or "")[:100],
+                                                size=len(data), data=data))
+        db.add(m)
+        db.flush()
+        audit(db, web_actor(request), "mail.schedule",
+              f"E-mail z {acc.email} do {draft['to']} zaplanowany na {mail_schedule.label(when, True)}: "
+              f"{draft['subject'][:120]}", company_id=company.id, entity="mail", entity_id=m.id)
+        db.commit()
+        flash(request, f"Zaplanowano wysyłkę do {draft['to']} na {mail_schedule.label(when, True)} (czas polski), "
+                       f"ze skrzynki {acc.email}. Mail czeka w Poczta → Zaplanowane.")
+        back = form.get("back") or ""
+        if back.startswith("/kontrahenci/"):
+            return redirect(back)
+        return redirect(f"/faktury/{inv.id}" if inv else f"/oferty/{offer.id}" if offer
+                        else f"/zamowienia/{order.id}" if order else "/poczta?f=zaplanowane")
     try:
         if acc is None:
             raise MailError("Wybierz skrzynkę, z której wysłać.")
+        files += [(a.filename, a.content_type, a.data) for a in kept]
         msg = mail.send(db, acc, draft["to"], draft["subject"], draft["body"], cc=draft["cc"], attachments=files,
                         in_reply_to=draft["in_reply_to"], invoice_id=inv.id if inv else None,
                         brand=brands_mod.own(db, company.id, draft["brand_id"]))
@@ -2706,8 +2791,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         db.commit()
     except MailError as e:
         db.rollback()
-        return render(request, db, "mail_compose.html", accounts=list(accounts.values()), draft=draft, inv=inv,
-                      offer=offer, order=order, error=str(e))
+        return _compose(request, db, list(accounts.values()), draft, error=str(e), **ctx)
     flash(request, f"Wysłano {'przypomnienie ' if inv is not None and draft['reminder'] == '1' else ''}do {draft['to']}.")
     back = form.get("back") or ""
     if back.startswith("/kontrahenci/"):
@@ -2715,11 +2799,83 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     return redirect(f"/faktury/{inv.id}" if inv else f"/oferty/{offer.id}" if offer else "/poczta?kierunek=out")
 
 
+def _scheduled(db: Session, request: Request, mid: int) -> MailMessage | None:
+    """Zaplanowany mail tej firmy albo None (juz wyslany lub anulowany; komunikat ustawiony)."""
+    m = _get_message(db, request, mid)
+    if m.direction != "sch":
+        flash(request, "Tego maila nie ma już w Zaplanowanych (mógł zostać wysłany albo anulowany).")
+        return None
+    return m
+
+
+@app.post("/poczta/{mid}/wyslij-teraz")
+def mail_send_now(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _scheduled(db, request, mid)
+    if m is None:
+        return redirect("/poczta?f=zaplanowane")
+    to = m.to_addrs
+    m.send_state, m.send_error = "sending", ""
+    db.commit()
+    try:
+        mail_schedule.deliver(db, m, web_actor(request))
+        db.commit()
+    except MailError as e:
+        db.rollback()
+        m = db.get(MailMessage, mid)
+        m.send_state, m.send_error = "error", str(e)[:500]
+        db.commit()
+        flash(request, f"Nie wysłano: {e}")
+        return redirect(f"/poczta/{mid}")
+    flash(request, f"Wysłano do {to}.")
+    return redirect("/poczta?f=wyslane")
+
+
+@app.post("/poczta/{mid}/termin")
+async def mail_reschedule(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _scheduled(db, request, mid)
+    if m is None:
+        return redirect("/poczta?f=zaplanowane")
+    form = await request.form()
+    if m.send_state == "sending":
+        flash(request, "Ten mail jest właśnie wysyłany. Sprawdź folder Wysłane.")
+        return redirect(f"/poczta/{mid}")
+    try:
+        when = mail_schedule.parse(form.get("send_date") or "", form.get("send_time") or "")
+    except ValueError as e:
+        flash(request, str(e))
+        return redirect(f"/poczta/{mid}?termin=1")
+    m.send_at, m.send_state, m.send_error = when, "", ""
+    audit(db, web_actor(request), "mail.schedule", f"Nowy termin wysyłki do {m.to_addrs}: {mail_schedule.label(when, True)}",
+          company_id=m.account.company_id, entity="mail", entity_id=m.id)
+    db.commit()
+    flash(request, f"Nowy termin: {mail_schedule.label(when, True)} (czas polski).")
+    return redirect("/poczta?f=zaplanowane")
+
+
+@app.post("/poczta/{mid}/anuluj-wysylke")
+def mail_unschedule(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _scheduled(db, request, mid)
+    if m is None:
+        return redirect("/poczta?f=zaplanowane")
+    if m.send_state == "sending":
+        flash(request, "Ten mail jest właśnie wysyłany. Sprawdź folder Wysłane.")
+        return redirect(f"/poczta/{mid}")
+    m.direction, m.send_at, m.send_state, m.send_error = "drf", None, "", ""
+    audit(db, web_actor(request), "mail.unschedule", f"Anulowano zaplanowaną wysyłkę do {m.to_addrs}: {m.subject[:120]}",
+          company_id=m.account.company_id, entity="mail", entity_id=m.id)
+    db.commit()
+    flash(request, "Anulowano wysyłkę. Mail jest w Roboczych.")
+    return redirect("/poczta?f=robocze")
+
+
 @app.get("/poczta/{mid}", response_class=HTMLResponse)
 def mail_view(mid: int, request: Request, db: Session = Depends(get_db)):
     m = _get_message(db, request, mid)
     if m.direction == "drf":
         return redirect(f"/poczta/nowa?robocza={m.id}")
+    if m.direction == "sch":
+        return render(request, db, "mail_scheduled.html", m=m, when=mail_schedule.label(m.send_at, True),
+                      presets=mail_schedule.presets(), open_sheet=request.query_params.get("termin") == "1")
     if not m.seen:
         mail.mark_seen(m)
         db.commit()

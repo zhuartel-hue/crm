@@ -33,6 +33,11 @@ def _mail(db):
     mail.sync_all(db)
 
 
+def _mail_scheduled(db):
+    from .mail import schedule
+    schedule.run_due(db)
+
+
 def _recurring(db):
     from . import recurring
     recurring.run_due(db)
@@ -74,6 +79,7 @@ def all_jobs() -> list[Job]:
         Job("integrations-sync", config.INTEGRATIONS_SYNC_MINUTES * 60, 180, _integrations),
         Job("account-mail", config.ACCOUNT_MAIL_SECONDS, 5, _account_mail),
         Job("push-send", config.PUSH_SEND_SECONDS, 30, _push),
+        Job("mail-scheduled", config.MAIL_SCHEDULED_SECONDS, 15, _mail_scheduled),
     ]
 
 

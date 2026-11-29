@@ -18,16 +18,16 @@
 <nav class="mfolders" aria-label="Foldery">
   {% for k, label in FOLDERS.items() %}<a href="/poczta?f={{ k }}{{ '&konto=%d' % konto if konto }}" class="{{ 'on' if folder == k }}">{{ label }}{% if counts.get(k) %}<b>{{ counts[k] }}</b>{% endif %}</a>{% endfor %}
 </nav>
-<div class="card mlist">
+<div class="card mlist{{ ' sch' if folder == 'zaplanowane' }}">
 {% for m in rows %}
 {% set who = (m.to_addrs.split(',')[0] if m.direction != 'in' else (m.from_name or m.from_addr)) %}
 <a class="mrow {{ 'unread' if not m.seen and m.direction == 'in' }}" href="/poczta/{{ m.id }}">
-  <span class="mwho">{% if m.direction == 'out' %}<span class="muted">do:</span> {% elif m.direction == 'drf' %}<span class="badge warn">robocza</span> {% endif %}{{ who or '(brak)' }}</span>
+  <span class="mwho">{% if m.direction == 'out' %}<span class="muted">do:</span> {% elif m.direction == 'drf' %}<span class="badge warn">robocza</span> {% elif m.direction == 'sch' %}<span class="muted">do:</span> {% endif %}{{ who or '(brak)' }}</span>
   <span class="msub"><span class="mt">{{ m.subject or '(bez tematu)' }}</span><span class="ms"> – {{ m.snippet }}</span></span>
   <span class="mtags">{% if m.attachments %}📎{% endif %}{% if m.invoice %}<span class="badge">{{ m.invoice.number }}</span>{% endif %}{% if m.contractor %}<span class="badge" title="{{ m.contractor.name }}">{{ klink(m.contractor_id, m.contractor.name[:18], inner=True) }}</span>{% endif %}</span>
-  <span class="mdate">{% if m.date %}{{ m.date.strftime('%H:%M') if m.date.date() == today else m.date.strftime('%d.%m') }}{% endif %}</span>
+  <span class="mdate">{% if m.direction == 'sch' %}<span class="badge {{ 'due' if m.send_state == 'error' else 'sch' }}" title="{{ m.send_error if m.send_state == 'error' else 'Wyjdzie ' ~ when_label(m.send_at, True) }}">{{ '⚠ nie wysłano' if m.send_state == 'error' else '🕓 ' ~ when_label(m.send_at) }}</span>{% elif m.date %}{{ m.date.strftime('%H:%M') if m.date.date() == today else m.date.strftime('%d.%m') }}{% endif %}</span>
 </a>
-{% else %}<div class="muted" style="padding:14px">{% if folder == 'odebrane' %}Brak wiadomości. Kliknij ↻, żeby pobrać pocztę.{% else %}Pusto.{% endif %}</div>{% endfor %}
+{% else %}<div class="muted" style="padding:14px">{% if folder == 'odebrane' %}Brak wiadomości. Kliknij ↻, żeby pobrać pocztę.{% elif folder == 'zaplanowane' %}Brak zaplanowanych wiadomości. Napisz maila i kliknij „🕓 Zaplanuj” obok „Wyślij”.{% else %}Pusto.{% endif %}</div>{% endfor %}
 </div>
 </div>
 {% endif %}
