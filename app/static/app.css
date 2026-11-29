@@ -312,3 +312,11 @@ table.cols-fixed td,table.cols-fixed th{overflow:hidden;text-overflow:ellipsis}
 input.hl{border-color:var(--ok);background:var(--ok-weak)}
 /* Podpowiedzi produktow w pozycjach (productpicker.js) */
 .pp-list button{display:flex;gap:8px;justify-content:space-between;align-items:baseline}.pp-price{font-size:12px;white-space:nowrap}
+/* Telefon: glowny przycisk formularza (Zapisz, Wystaw...) po prawej, pod kciukiem; Anuluj/Wroc po jego lewej.
+   Pola daty i godziny w Safari nie wychodza poza karte. */
+@media (max-width:900px){
+  form .row:has(>.btn.primary:not(.small)),form p:has(>.btn.primary:not(.small)){display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+  form .row>.btn.primary:not(.small),form p>.btn.primary:not(.small){order:9;padding:9px 20px;font-size:15px}
+  main{padding-bottom:calc(140px + env(safe-area-inset-bottom))!important}
+  input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:36px;text-align:left;display:block}
+}
