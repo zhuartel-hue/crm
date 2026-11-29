@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import calc
-from .models import Company, Delivery, EmailTemplate, Invoice, Offer
+from .models import Company, Delivery, EmailTemplate, Invoice, Offer, Order
 
 PLACEHOLDERS = {
     "firma": "nazwa Twojej firmy",
@@ -43,6 +43,9 @@ DEFAULTS = [
     ("offer", "Wysyłka oferty", "Oferta {numer} – {firma}",
      "Dzień dobry,\n\nw załączniku przesyłam ofertę {numer} na kwotę {kwota} zł brutto.\n"
      "Oferta jest ważna do {termin}. Chętnie odpowiem na pytania.\n\nPozdrawiam\n{firma}"),
+    ("order", "Zamówienie do dostawcy", "Zamówienie {numer} – {firma}",
+     "Dzień dobry,\n\nw załączniku przesyłam zamówienie {numer}.\nProszę o potwierdzenie przyjęcia zamówienia "
+     "i terminu realizacji.\n\nPozdrawiam\n{firma}"),
     ("recurring", "Faktura cykliczna", "{rodzaj} {numer} – {firma}",
      "Dzień dobry,\n\nw załączniku przesyłam {rodzaj} {numer} za bieżący okres na kwotę {kwota} zł brutto.\n"
      "Termin płatności: {termin}, konto: {konto}.\n\nPozdrawiam\n{firma}"),
@@ -75,7 +78,7 @@ def default_for(db: Session, company: Company, kind: str) -> EmailTemplate | Non
 
 
 def context(company: Company, inv: Invoice | None = None, delivery: Delivery | None = None,
-            offer: Offer | None = None) -> dict:
+            offer: Offer | None = None, order: Order | None = None) -> dict:
     ctx = {"firma": company.name, "konto": company.bank_account or "", "nabywca": "", "numer": "", "rodzaj": "",
            "data_wystawienia": "", "kwota": "", "do_zaplaty": "", "termin": "", "dni_po_terminie": "0",
            "logo": LOGO_MARK}
@@ -92,6 +95,10 @@ def context(company: Company, inv: Invoice | None = None, delivery: Delivery | N
         ctx.update(nabywca=offer.recipient_name, numer=offer.display_number, rodzaj="oferta",
                    data_wystawienia=f"{offer.issue_date:%d.%m.%Y}", kwota=calc.format_money(offer.total_gross),
                    termin=f"{offer.valid_until:%d.%m.%Y}" if offer.valid_until else "")
+    if order is not None:
+        ctx.update(nabywca=order.recipient_name, numer=order.display_number, rodzaj="zamówienie",
+                   data_wystawienia=f"{order.issue_date:%d.%m.%Y}", kwota=calc.format_money(order.total_gross),
+                   termin=f"{order.due_date:%d.%m.%Y}" if order.due_date else "")
     return ctx
 
 

@@ -1134,7 +1134,8 @@ class PurchaseFile(Base):
 
 
 TEMPLATE_KINDS = {"invoice": "Wysyłka faktury", "reminder": "Przypomnienie o płatności", "wz": "Wysyłka WZ",
-                  "offer": "Wysyłka oferty", "recurring": "Faktura cykliczna", "general": "Ogólny"}
+                  "offer": "Wysyłka oferty", "order": "Zamówienie do dostawcy", "recurring": "Faktura cykliczna",
+                  "general": "Ogólny"}
 
 
 class EmailTemplate(Base):

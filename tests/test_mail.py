@@ -384,3 +384,23 @@ def test_folders_archive_drafts(client, fake_mail):
     with SessionLocal() as db:
         assert db.query(MailMessage).filter_by(direction="drf").count() == 0
     assert "Szkic oferty" in client.get("/poczta?f=wyslane").text
+
+
+def test_order_to_supplier_without_prices(client, fake_mail):
+    from test_orders import _order
+
+    acc_id = _account(client)
+    zid = _order(client, direction="purchase", title="Kamery od dostawcy")
+    assert client.get(f"/zamowienia/{zid}").text.count("Wyślij do dostawcy") >= 1
+    r = client.get(f"/zamowienia/{zid}/pdf?ceny=0")
+    assert r.status_code == 200 and r.content[:4] == b"%PDF"
+    form = client.get(f"/poczta/nowa?zamowienie={zid}").text
+    assert "Zamówienie do dostawcy" in form and 'name="order_id"' in form
+    assert 'name="order_prices" value="1" checked' not in form
+    r = client.post("/poczta/nowa", data={"account_id": str(acc_id), "to": "dostawca@test.pl", "cc": "",
+                                          "subject": "Zamówienie", "body": "Prosimy o potwierdzenie.",
+                                          "in_reply_to": "", "invoice_id": "", "order_id": str(zid),
+                                          "attach_order": "1"}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    att = list(FakeSmtp.sent[-1].iter_attachments())
+    assert att[0].get_filename().endswith("-bez-cen.pdf") and att[0].get_content()[:4] == b"%PDF"

@@ -144,3 +144,22 @@ def due_soon(db: Session, company_id: int, days: int = 3, limit: int = 8) -> lis
     return list(db.scalars(select(Order).where(Order.company_id == company_id, Order.status.in_(open_keys),
                                                Order.due_date.is_not(None), Order.due_date <= limit_date)
                            .order_by(Order.due_date).limit(limit)))
+
+
+def render_html(o: Order, prices: bool = True) -> str:
+    from .pdf import _env, logo_uri
+
+    return _env.get_template("order_pdf.html").render(o=o, prices=prices, logo_uri=logo_uri(o.company))
+
+
+def render_pdf(o: Order, prices: bool = True) -> bytes:
+    """PDF zamowienia; bez cen (prices=False) do wysylki dostawcy."""
+    from weasyprint import HTML
+
+    from .pdf import HERE
+
+    return HTML(string=render_html(o, prices), base_url=str(HERE)).write_pdf()
+
+
+def pdf_name(o: Order, prices: bool = True) -> str:
+    return "zamowienie-" + (o.number or str(o.id)).replace("/", "-") + ("" if prices else "-bez-cen") + ".pdf"

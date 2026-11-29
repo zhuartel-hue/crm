@@ -433,6 +433,7 @@ th.n .sort-link{flex-direction:row-reverse}
 .co-logo.sm{max-height:28px;max-width:150px;padding:2px 5px}
 /* Strona logowania: logo Sygnavo */
 .login-logo{display:block;width:220px;max-width:80%;height:auto;margin:4px auto 6px}
+.login-logo-link{display:block}
 .login-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(circle at 15% 20%,#2563eb 0,transparent 45%),radial-gradient(circle at 85% 30%,#7c3aed 0,transparent 45%),radial-gradient(circle at 60% 90%,#db2777 0,transparent 50%),#0b1a33}
 .login-bg i{position:absolute;width:120px;height:120px;border-radius:30px;opacity:.18}
 .login .card{box-shadow:0 30px 80px rgba(0,0,0,.45);border:0;border-radius:16px;padding:28px}
