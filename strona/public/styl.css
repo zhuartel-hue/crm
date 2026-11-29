@@ -222,3 +222,10 @@ background:radial-gradient(60% 80% at 10% 10%,#3b82f6 0%,transparent 60%),radial
 .hero{background:linear-gradient(180deg,rgba(23,18,66,0) 0,rgba(23,18,66,0) 52vw,#2a145f 78vw,#1e1b4b 100%),url(/img/hero-runway-tel.webp) center top/100% auto no-repeat,#1e1b4b;padding-top:78vw}
 .hero-grid{min-height:0;grid-template-columns:1fr}.stage{display:none}.hero .trust{justify-content:center}}
 @media (min-width:600px) and (max-width:900px){.hero{background-size:auto,640px auto,auto;padding-top:520px}}
+/* warianty zdjecia w naglowku */
+.hero.v2{background:linear-gradient(90deg,rgba(23,18,66,.97) 0%,rgba(49,22,110,.9) 32%,rgba(76,29,149,.35) 55%,rgba(76,29,149,0) 70%),url(/img/hero-magazyn.webp) right center/cover no-repeat,#1e1b4b}
+.hero.v3{background:linear-gradient(90deg,rgba(23,18,66,.97) 0%,rgba(49,22,110,.9) 32%,rgba(76,29,149,.35) 55%,rgba(76,29,149,0) 70%),url(/img/hero-salon.webp) right center/cover no-repeat,#1e1b4b}
+@media (max-width:900px){
+.hero.v2{background:linear-gradient(180deg,rgba(23,18,66,0) 0,rgba(23,18,66,0) 52vw,#2a145f 78vw,#1e1b4b 100%),url(/img/hero-magazyn-tel.webp) center top/100% auto no-repeat,#1e1b4b}
+.hero.v3{background:linear-gradient(180deg,rgba(23,18,66,0) 0,rgba(23,18,66,0) 52vw,#2a145f 78vw,#1e1b4b 100%),url(/img/hero-salon-tel.webp) center top/100% auto no-repeat,#1e1b4b}}
+@media (min-width:600px) and (max-width:900px){.hero.v2,.hero.v3{background-size:auto,640px auto,auto}}
