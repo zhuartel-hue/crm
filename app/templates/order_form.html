@@ -15,10 +15,10 @@
   <div><label>Nr zamówienia klienta (opcjonalnie)</label><input name="customer_ref" value="{{ z.customer_ref }}" placeholder="np. PO/123/2026"></div>
   <div style="grid-column:1/-1"><label>Kontrahent z bazy</label><select name="contractor_id" id="contractor">
     <option value="">—</option>
-    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-email="{{ (c.email or '').split(',')[0]|trim }}" data-phone="{{ c.phone }}" {{ 'selected' if c.id == z.contractor_id }}>{{ c.name }}</option>{% endfor %}
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" data-email="{{ (c.email or '').split(',')[0]|trim }}" data-phone="{{ c.phone }}" {{ 'selected' if c.id == z.contractor_id }}>{{ c.name }}</option>{% endfor %}
   </select></div>
   <div style="grid-column:1/-1"><label>Klient / dostawca</label><input name="recipient_name" id="recipient_name" data-client="contractor" value="{{ z.recipient_name }}" required></div>
-  {{ address_fields("recipient_address", z.recipient_address, "Adres dostawy") }}
+  {{ address_fields("recipient_address", z.recipient_address, "Adres dostawy", "recipient_country", z.recipient_country) }}
   <div><label>Osoba kontaktowa</label><input name="contact_person" value="{{ z.contact_person }}"></div>
   <div><label>Telefon</label><input name="phone" id="order_phone" value="{{ z.phone }}" inputmode="tel"></div>
   <div><label>E-mail</label><input name="email" id="order_email" value="{{ z.email }}" inputmode="email"></div>

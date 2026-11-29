@@ -15,13 +15,20 @@
     out.street = lines[0] || ''; out.city = lines.slice(1).join(', ');
     return out;
   }
-  function fill(name, a) {
+  function fill(name, a, country) {
     if (typeof a === 'string') a = split(a);
     ['street', 'postal', 'city'].forEach((k) => {
       const el = document.getElementById(name + '_' + k);
       if (el) el.value = (a && a[k]) || '';
     });
-    const box = document.querySelector('[data-addr="' + name + '"] .addr-warn');
+    const wrap = document.querySelector('[data-addr="' + name + '"]');
+    const cf = wrap && wrap.dataset.countryField ? document.getElementById(wrap.dataset.countryField) : null;
+    const cc = String(country || (a && a.country) || 'PL').toUpperCase();
+    if (cf) {
+      if (![...cf.options].some((o) => o.value === cc)) cf.add(new Option(cc, cc));
+      cf.value = cc;
+    }
+    const box = wrap && wrap.querySelector('.addr-warn');
     if (box) box.remove();
   }
   document.addEventListener('input', (e) => {

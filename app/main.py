@@ -29,6 +29,7 @@ from . import users as users_mod
 from . import sms as sms_mod
 from . import api, auth, calc, config, firmao_import, mail_templates, mcp_server, migrate, nip_lookup, numbering, offers, password, payments, pdf, recurring, secretbox, wz
 from . import address as addr
+from . import countries
 from . import products as prod
 from . import tasks as tasks_mod
 from .bank import service as bank
@@ -121,6 +122,8 @@ templates.env.globals["wz_payment"] = wz.payment_state
 templates.env.globals["CUSTOMER_TYPES"] = CUSTOMER_TYPES
 templates.env.globals["TEST_PANEL"] = config.TEST_PANEL
 templates.env.globals["split_address"] = addr.split
+templates.env.globals["COUNTRIES"] = countries.COUNTRIES
+templates.env.globals["country_name"] = countries.name
 
 
 def _klink(contractor_id, name, cls: str = "klink"):
@@ -602,8 +605,8 @@ def _form_context(db: Session, company: Company) -> dict:
     cars = db.scalars(select(Car).where(Car.company_id == company.id).order_by(Car.id.desc())).all()
     contractors_json = json.dumps(
         {
-            c.id: dict(name=c.name, nip=c.nip, street=c.street, postal=c.postal_code, city=c.city,
-                       email=c.email, phone=c.phone)
+            c.id: dict(name=c.name, nip=c.nip, street=c.street, postal=c.postal_code, city=c.city, country=c.country or "PL",
+                       email=c.email, invoice_email=c.invoice_email, phone=c.phone)
             for c in contractors
         },
         ensure_ascii=False,
@@ -640,7 +643,7 @@ def invoice_new(request: Request, rodzaj: str = "vat", auto: int | None = None, 
     buyer = _own(db, request, Contractor, kontrahent) if kontrahent else None
     if buyer is not None:
         inv.contractor_id, inv.buyer_name, inv.buyer_nip = buyer.id, buyer.name, buyer.nip
-        inv.buyer_address = "\n".join(buyer.address_lines)
+        inv.buyer_address, inv.buyer_country = "\n".join(buyer.address_lines), countries.norm(buyer.country)
     car = db.get(Car, auto) if auto else None
     if car and car.company_id == company.id:
         inv.car_id = car.id
@@ -681,6 +684,8 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     inv.buyer_name = form.get("buyer_name", "").strip()
     inv.buyer_nip = form.get("buyer_nip", "").replace("-", "").replace(" ", "").strip()
     inv.buyer_address = addr.from_form(form, "buyer_address")
+    if "buyer_country" in form:
+        inv.buyer_country = countries.norm(form.get("buyer_country"))
     if inv.kind == "correction":
         inv.correction_reason = form.get("correction_reason", "").strip()
     if inv.kind == "advance":
@@ -692,12 +697,14 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     own = db.get(Contractor, int(cid)) if cid.isdigit() else None
     inv.contractor_id = own.id if own is not None and own.company_id == inv.company_id else None
     email = (form.get("buyer_email") or "").strip()[:200]
+    invoice_email = (form.get("buyer_invoice_email") or "").strip()[:300]
     phone = (form.get("buyer_phone") or "").strip()[:40]
     if inv.contractor_id is None and form.get("save_contractor") == "1" and inv.buyer_name:
         street, postal, city, _ = addr.split(inv.buyer_address)
         c = Contractor(
             company_id=inv.company_id, name=inv.buyer_name, nip=inv.buyer_nip, is_company=bool(inv.buyer_nip),
             street=street[:200], postal_code=postal[:10], city=city[:100], email=email, phone=phone,
+            invoice_email=invoice_email, country=inv.buyer_country or "PL",
         )
         db.add(c)
         db.flush()
@@ -708,6 +715,8 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
             own.email = email
         if "buyer_phone" in form and phone != (own.phone or ""):
             own.phone = phone
+        if "buyer_invoice_email" in form and invoice_email != (own.invoice_email or ""):
+            own.invoice_email = invoice_email
 
     car_id = form.get("car_id") or ""
     inv.car_id = int(car_id) if car_id.isdigit() else None
@@ -969,7 +978,7 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
         company_id=src.company_id, kind=src.kind, advance_gross=src.advance_gross, correction_reason="", issue_date=today, sale_date=today,
         issue_place=src.issue_place, due_date=today + dt.timedelta(days=src.company.default_payment_days),
         payment_method=src.payment_method, prices_gross=src.prices_gross, contractor_id=src.contractor_id,
-        buyer_name=src.buyer_name, buyer_nip=src.buyer_nip, buyer_address=src.buyer_address, notes=src.notes,
+        buyer_name=src.buyer_name, buyer_nip=src.buyer_nip, buyer_address=src.buyer_address, buyer_country=src.buyer_country, notes=src.notes,
         paid=Decimal("0"),
     )
     inv.items = [
@@ -1070,7 +1079,7 @@ def contractor_list(request: Request, q: str = "", widok: str = "", db: Session 
                   widok=widok, CUSTOMER_TYPES=CUSTOMER_TYPES, today=dt.date.today())
 
 
-CONTRACTOR_FIELDS = ["name", "nip", "pesel", "street", "postal_code", "city", "country", "email", "phone", "website",
+CONTRACTOR_FIELDS = ["name", "nip", "pesel", "street", "postal_code", "city", "country", "email", "invoice_email", "phone", "website",
                      "notes", "regon", "krs", "bank_account", "corr_address"]
 
 
@@ -1151,7 +1160,7 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
     mail_files = [(m, a) for m in mails for a in m.attachments]
     accounts = [a for a in _company_accounts(db, company_id) if a.active]
     phones = [x for x in [c.phone] + [p.phone for p in c.contacts] if x]
-    emails = [x for x in [c.email] + [p.email for p in c.contacts] if x]
+    emails = [x for x in [c.email, c.invoice_email] + [p.email for p in c.contacts] if x]
     reg = nip_lookup.cached(db, c.nip)
     if c.is_company and (reg.row is None or reg.checked_at and dt.datetime.now() - reg.checked_at > nip_lookup.CARD_REFRESH_AGE):
         _contractor_registry(db, c)
@@ -1210,7 +1219,7 @@ def _contractor_mail_stmt(db: Session, c: Contractor, company_id: int, contact: 
 
     accounts = select(MailAccount.id).where(MailAccount.company_id == company_id)
     emails = _emails_of(contact.email) if contact else \
-        _emails_of(c.email) + [e for p in c.contacts for e in _emails_of(p.email)]
+        _emails_of(c.email) + _emails_of(c.invoice_email) + [e for p in c.contacts for e in _emails_of(p.email)]
     conds = [MailMessage.from_addr.ilike(e) for e in emails]
     conds += [f.ilike(f"%{e}%") for e in emails for f in (MailMessage.to_addrs, MailMessage.cc_addrs)]
     if contact is None:
@@ -2206,7 +2215,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     if faktura:
         inv = get_invoice(db, request, faktura)
         draft["invoice_id"] = inv.id
-        draft["to"] = draft["to"] or (inv.contractor.email.split(",")[0].strip() if inv.contractor and inv.contractor.email else "")
+        draft["to"] = draft["to"] or (inv.contractor.invoice_to if inv.contractor else "")
         tpl_kind = "invoice"
         if przypomnienie and inv.status == "issued" and inv.to_pay > 0:
             tpl_kind = "reminder"
@@ -2507,6 +2516,7 @@ def wz_new(request: Request, faktura: int = 0, rodzaj: str = "wz", kontrahent: i
         c = _own(db, request, Contractor, kontrahent) if kontrahent else None
         if c is not None:
             d.contractor_id, d.recipient_name, d.recipient_address = c.id, c.name, "\n".join(c.address_lines)
+            d.recipient_country = countries.norm(c.country)
     return _wz_form(request, db, d)
 
 
@@ -2514,6 +2524,8 @@ async def _wz_save(request: Request, db: Session, d: Delivery):
     form = await request.form()
     d.recipient_name = (form.get("recipient_name") or "").strip()[:300]
     d.recipient_address = addr.from_form(form, "recipient_address")
+    if "recipient_country" in form:
+        d.recipient_country = countries.norm(form.get("recipient_country"))
     d.notes = (form.get("notes") or "").strip()
     if d.id is None and form.get("kind") in DELIVERY_KINDS:
         d.kind = form.get("kind")
@@ -2745,19 +2757,29 @@ def _get_equipment(db: Session, request: Request, eid: int) -> Equipment:
     return e
 
 
-@app.get("/sprzet", response_class=HTMLResponse)
-def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: str = "", db: Session = Depends(get_db)):
-    company = current_company(request, db)
+EQUIPMENT_VAT = ("23", "8", "5", "0", "zw", "np")
+
+
+def _equipment_filter(company_id: int, q: str, widok: str, kategoria: str, kontrahent: int, od: str, do: str):
+    """Warunki listy sprzetu; ta sama lista, suma wartosci i eksport CSV (zestawienie dla klienta)."""
     today = dt.date.today()
-    cond = [Equipment.company_id == company.id]
-    stmt = select(Equipment).outerjoin(Contractor, Equipment.contractor_id == Contractor.id)
+    cond = [Equipment.company_id == company_id]
     if q:
         like = f"%{q.strip()}%"
         cond.append(or_(Equipment.name.ilike(like), Equipment.serial_no.ilike(like), Equipment.inventory_no.ilike(like),
                         Equipment.barcode.ilike(like), Equipment.location.ilike(like), Contractor.name.ilike(like),
-                        Contractor.nip.ilike(like)))
+                        Contractor.nip.ilike(like), Equipment.supplier.ilike(like)))
     if kategoria:
         cond.append(Equipment.category == kategoria)
+    if kontrahent:
+        cond.append(Equipment.contractor_id == kontrahent)
+    for value, op_ in ((od, "ge"), (do, "le")):
+        try:
+            d = dt.date.fromisoformat(value) if value else None
+        except ValueError:
+            d = None
+        if d:
+            cond.append(Equipment.purchase_date >= d if op_ == "ge" else Equipment.purchase_date <= d)
     if widok == "gwarancje":
         cond += [Equipment.active, Equipment.warranty_until.is_not(None),
                  Equipment.warranty_until <= today + dt.timedelta(days=60)]
@@ -2766,16 +2788,51 @@ def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: st
                  Equipment.next_service <= today + dt.timedelta(days=30)]
     elif widok == "wycofane":
         cond.append(Equipment.active.is_(False))
-    else:
+    elif widok != "wszystkie":
         cond.append(Equipment.active)
     order = Equipment.next_service if widok == "przeglady" else (
         Equipment.warranty_until if widok == "gwarancje" else Equipment.name)
-    rows = db.scalars(stmt.where(*cond).order_by(order, Equipment.id).limit(500)).all()
+    stmt = select(Equipment).outerjoin(Contractor, Equipment.contractor_id == Contractor.id).where(*cond)
+    return stmt.order_by(order, Equipment.id)
+
+
+def _equipment_totals(rows) -> dict:
+    net = gross = Decimal("0")
+    priced = 0
+    for e in rows:
+        if e.value_net is not None:
+            priced += 1
+            net += e.value_net
+            gross += e.value_gross or 0
+    return {"count": len(rows), "priced": priced, "net": net, "gross": gross}
+
+
+@app.get("/sprzet", response_class=HTMLResponse)
+def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: str = "", kontrahent: int = 0,
+                   od: str = "", do: str = "", db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    every = db.scalars(_equipment_filter(company.id, q, widok, kategoria, kontrahent, od, do)).all()
     categories = [c for c in db.scalars(select(Equipment.category).where(Equipment.company_id == company.id,
                                                                           Equipment.category != "").distinct()
                                         .order_by(Equipment.category))]
-    return render(request, db, "equipment_list.html", rows=rows, q=q, widok=widok, kategoria=kategoria,
-                  categories=categories, today=today)
+    clients = db.execute(select(Contractor.id, Contractor.name).join(Equipment, Equipment.contractor_id == Contractor.id)
+                         .where(Equipment.company_id == company.id).distinct().order_by(Contractor.name)).all()
+    from urllib.parse import urlencode
+    params = urlencode({k: v for k, v in (("q", q), ("widok", widok), ("kategoria", kategoria),
+                                          ("kontrahent", kontrahent or ""), ("od", od), ("do", do)) if v})
+    return render(request, db, "equipment_list.html", rows=every[:500], q=q, widok=widok, kategoria=kategoria,
+                  kontrahent=kontrahent, od=od, do=do, clients=clients, totals=_equipment_totals(every),
+                  csv_url="/sprzet/csv" + (f"?{params}" if params else ""), categories=categories,
+                  today=dt.date.today())
+
+
+@app.get("/sprzet/csv")
+def equipment_csv(request: Request, q: str = "", widok: str = "", kategoria: str = "", kontrahent: int = 0,
+                  od: str = "", do: str = "", db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    rows = db.scalars(_equipment_filter(company.id, q, widok, kategoria, kontrahent, od, do)).all()
+    return Response(reports.equipment_csv(rows), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="sprzet-{dt.date.today().isoformat()}.csv"'})
 
 
 def _equipment_form(request: Request, db: Session, e: Equipment, error: str | None = None):
@@ -2808,6 +2865,26 @@ def equipment_new(request: Request, kontrahent: int = 0, db: Session = Depends(g
     return _equipment_form(request, db, e)
 
 
+def _equipment_value(e: Equipment, form) -> None:
+    """Wartosc zakupu: netto albo brutto plus stawka VAT; druga kwota liczona. `price_from` mowi, co wpisano ostatnio."""
+    rate = form.get("vat_rate") or "23"
+    e.vat_rate = rate if rate in EQUIPMENT_VAT else "23"
+    net = calc.parse_decimal(form.get("price") or "", None)
+    gross = calc.parse_decimal(form.get("price_gross") or "", None)
+    if (net is not None and net < 0) or (gross is not None and gross < 0):
+        raise ValueError("ujemna kwota")
+    from_gross = gross is not None and (net is None or form.get("price_from") == "gross")
+    pct = calc.rate_percent(e.vat_rate)
+    if from_gross:
+        e.price_gross = calc.money(gross)
+        e.price = calc.money(gross * 100 / (100 + pct))
+    elif net is not None:
+        e.price = calc.money(net)
+        e.price_gross = calc.money(net * (100 + pct) / 100)
+    else:
+        e.price = e.price_gross = None
+
+
 async def _equipment_save(request: Request, db: Session, e: Equipment):
     form = await request.form()
     for f, n in EQUIPMENT_TEXT.items():
@@ -2827,7 +2904,7 @@ async def _equipment_save(request: Request, db: Session, e: Equipment):
     try:
         for f in EQUIPMENT_DATES:
             setattr(e, f, dt.date.fromisoformat(form[f]) if form.get(f) else None)
-        e.price = calc.parse_decimal(form.get("price") or "", None)
+        _equipment_value(e, form)
         e.warranty_remind_days = max(0, int(form.get("warranty_remind_days") or 30))
         e.service_interval_months = max(0, min(60, int(form.get("service_interval_months") or 0)))
     except ValueError:
@@ -3199,7 +3276,7 @@ def offer_new(request: Request, kontrahent: int = 0, kopia: int = 0, wzor: int =
         c = _own(db, request, Contractor, kontrahent) if kontrahent else None
         if c is not None:
             o.contractor_id, o.recipient_name = c.id, c.name
-            o.recipient_address = "\n".join(c.address_lines)
+            o.recipient_address, o.recipient_country = "\n".join(c.address_lines), countries.norm(c.country)
             o.email = (c.email or "").split(",")[0].strip()
     return _offer_form(request, db, o)
 
@@ -3242,6 +3319,8 @@ async def _offer_save(request: Request, db: Session, o: Offer):
     o.heading = (form.get("heading") or "").strip()[:300]
     o.recipient_name = (form.get("recipient_name") or "").strip()[:300]
     o.recipient_address = addr.from_form(form, "recipient_address")
+    if "recipient_country" in form:
+        o.recipient_country = countries.norm(form.get("recipient_country"))
     o.contact_person = (form.get("contact_person") or "").strip()[:200]
     o.email = (form.get("email") or "").strip()[:200]
     o.notes = (form.get("notes") or "").strip()
@@ -3465,7 +3544,7 @@ def order_new(request: Request, kontrahent: int = 0, kopia: int = 0, oferta: int
         c = _own(db, request, Contractor, kontrahent) if kontrahent else None
         if c is not None:
             z.contractor_id, z.recipient_name = c.id, c.name
-            z.recipient_address = "\n".join(c.address_lines)
+            z.recipient_address, z.recipient_country = "\n".join(c.address_lines), countries.norm(c.country)
             z.email = (c.email or "").split(",")[0].strip()
             z.phone = (c.phone or "")[:40]
     return _order_form(request, db, z)
@@ -3477,6 +3556,8 @@ async def _order_save(request: Request, db: Session, z: Order):
                  ("customer_ref", 100)):
         setattr(z, f, (form.get(f) or "").strip()[:n])
     z.recipient_address = addr.from_form(form, "recipient_address")
+    if "recipient_country" in form:
+        z.recipient_country = countries.norm(form.get("recipient_country"))
     z.notes = (form.get("notes") or "").strip()
     z.internal_notes = (form.get("internal_notes") or "").strip()
     z.prices_gross = form.get("prices_gross") == "1"
@@ -4328,7 +4409,8 @@ def recurring_new(request: Request, faktura: int = 0, kontrahent: int = 0, db: S
     c = _own(db, request, Contractor, kontrahent) if kontrahent and not faktura else None
     if c is not None:
         r.contractor_id, r.buyer_name, r.buyer_nip = c.id, c.name, c.nip
-        r.buyer_address, r.email_to = "\n".join(c.address_lines), (c.email or "").split(",")[0].strip()
+        r.buyer_address, r.email_to = "\n".join(c.address_lines), c.invoice_to
+        r.buyer_country = countries.norm(c.country)
     return _recurring_form(request, db, r)
 
 
@@ -4345,6 +4427,8 @@ async def _recurring_save(request: Request, db: Session, r: RecurringInvoice):
     r.contractor_id = c.id if c else None
     r.buyer_name = (form.get("recipient_name") or (c.name if c else "")).strip()[:300]
     r.buyer_address = addr.from_form(form, "recipient_address")
+    if "recipient_country" in form:
+        r.buyer_country = countries.norm(form.get("recipient_country"))
     r.buyer_nip = (c.nip if c else (form.get("buyer_nip") or "")).replace("-", "").replace(" ", "")[:20]
     r.prices_gross = form.get("prices_gross") == "1"
     r.payment_method = form.get("payment_method") or "transfer"

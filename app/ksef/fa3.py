@@ -84,11 +84,14 @@ def _address(parent, tag, lines: list[str], country: str = "PL"):
 
 def _buyer_id(parent, inv):
     nip = re.sub(r"[\s-]", "", inv.buyer_nip or "")
-    country = (inv.contractor.country if inv.contractor is not None else "PL") or "PL"
+    # Kraj nabywcy z faktury (kopia z chwili wystawienia); stare faktury bez niego: z karty kontrahenta.
+    country = (getattr(inv, "buyer_country", None) or (inv.contractor.country if inv.contractor is not None else "")
+               or "PL").upper()
     di = _sub(parent, "DaneIdentyfikacyjne")
     if re.fullmatch(r"\d{10}", nip):
         _sub(di, "NIP", nip)
-    elif re.fullmatch(r"[A-Z]{2}[0-9A-Z+*]{2,13}", nip) and nip[:2] in EU:
+    elif re.fullmatch(r"[A-Z]{2}[0-9A-Z+*]{2,13}", nip) and nip[:2] in EU and \
+            (country in ("PL", nip[:2]) or (country, nip[:2]) == ("GR", "EL")):
         _sub(di, "KodUE", nip[:2])
         _sub(di, "NrVatUE", nip[2:])
     elif nip:
