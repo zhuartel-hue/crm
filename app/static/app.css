@@ -336,5 +336,6 @@ a.kstat:hover{background:var(--line2);color:var(--text)}
 .kcard.tabbed .kpane>h2:first-child,.kcard.tabbed .kpane>.row:first-child h2{margin-top:4px}
 /* Adres w trzech polach: ulica | kod | miejscowosc; na telefonie ulica w osobnym wierszu */
 .addr-grid{display:grid;gap:10px 14px;grid-template-columns:minmax(0,2fr) 110px minmax(0,1.3fr)}
+.addr-grid.with-country{grid-template-columns:minmax(0,2fr) 110px minmax(0,1.3fr) minmax(120px,.9fr)}
 .addr-warn{font-size:12px;margin-top:4px;color:#b45309}
-@media (max-width:700px){.addr-grid{grid-template-columns:110px minmax(0,1fr)}.addr-street{grid-column:1/-1}}
+@media (max-width:700px){.addr-grid,.addr-grid.with-country{grid-template-columns:110px minmax(0,1fr)}.addr-street,.addr-country{grid-column:1/-1}}

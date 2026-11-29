@@ -105,6 +105,8 @@ class Contractor(Base):
     city: Mapped[str] = mapped_column(String(100), default="")
     country: Mapped[str] = mapped_column(String(2), default="PL")
     email: Mapped[str] = mapped_column(String(200), default="")
+    # Osobny adres na faktury (np. ksiegowosc@...). Pusty = faktury ida na e-mail kontaktowy.
+    invoice_email: Mapped[str] = mapped_column(String(300), default="", server_default="")
     phone: Mapped[str] = mapped_column(String(40), default="")
     notes: Mapped[str] = mapped_column(Text, default="")
     website: Mapped[str] = mapped_column(String(200), default="")
@@ -127,6 +129,15 @@ class Contractor(Base):
     @property
     def address_lines(self) -> list[str]:
         return [x for x in (self.street, f"{self.postal_code} {self.city}".strip()) if x]
+
+    @property
+    def invoice_to(self) -> str:
+        """Adres, na ktory wysylamy faktury: e-mail do faktur, a gdy go nie ma, kontaktowy (pierwszy z listy)."""
+        for raw in (self.invoice_email, self.email):
+            first = (raw or "").replace(";", ",").split(",")[0].strip()
+            if first:
+                return first
+        return ""
 
     @property
     def customer_type_label(self) -> str:
@@ -285,6 +296,7 @@ class Invoice(Base):
     buyer_name: Mapped[str] = mapped_column(String(300), default="")
     buyer_nip: Mapped[str] = mapped_column(String(20), default="")
     buyer_address: Mapped[str] = mapped_column(Text, default="")
+    buyer_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
 
     car_id: Mapped[int | None] = mapped_column(ForeignKey("cars.id"), nullable=True)
     notes: Mapped[str] = mapped_column(Text, default="")
@@ -801,6 +813,7 @@ class Delivery(Base):
     total_gross: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
     recipient_name: Mapped[str] = mapped_column(String(300), default="")
     recipient_address: Mapped[str] = mapped_column(Text, default="")
+    recipient_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
     notes: Mapped[str] = mapped_column(Text, default="")
     signed_by: Mapped[str] = mapped_column(String(200), default="")
@@ -875,6 +888,7 @@ class Offer(Base):
     contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL"), nullable=True)
     recipient_name: Mapped[str] = mapped_column(String(300), default="")
     recipient_address: Mapped[str] = mapped_column(Text, default="")
+    recipient_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
     contact_person: Mapped[str] = mapped_column(String(200), default="")
     email: Mapped[str] = mapped_column(String(200), default="")
     prices_gross: Mapped[bool] = mapped_column(default=False)
@@ -1118,6 +1132,7 @@ class RecurringInvoice(Base):
     buyer_name: Mapped[str] = mapped_column(String(300), default="")
     buyer_nip: Mapped[str] = mapped_column(String(20), default="")
     buyer_address: Mapped[str] = mapped_column(Text, default="")
+    buyer_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
     items_json: Mapped[str] = mapped_column(Text, default="[]")
     prices_gross: Mapped[bool] = mapped_column(default=False)
     payment_method: Mapped[str] = mapped_column(String(15), default="transfer")
@@ -1382,6 +1397,7 @@ class Order(Base):
     contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL"), nullable=True)
     recipient_name: Mapped[str] = mapped_column(String(300), default="")
     recipient_address: Mapped[str] = mapped_column(Text, default="")
+    recipient_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
     contact_person: Mapped[str] = mapped_column(String(200), default="")
     email: Mapped[str] = mapped_column(String(200), default="")
     phone: Mapped[str] = mapped_column(String(40), default="")

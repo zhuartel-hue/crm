@@ -109,3 +109,19 @@ def test_address_report_lists_unsplittable(client, capsys):
     address_report.main()
     out = capsys.readouterr().out
     assert "Długa 1 | Warszawa" in out and "RAZEM: 2 adresow, do sprawdzenia 1" in out
+
+
+def test_country_field_on_invoice_and_contractor(client):
+    form = client.get("/faktury/nowa").text
+    assert 'name="buyer_country"' in form and '<option value="PL" selected>Polska</option>' in form
+    iid = _invoice(client, buyer_country="de")
+    from app.db import SessionLocal
+    from app.models import Contractor, Invoice
+    with SessionLocal() as db:
+        inv = db.get(Invoice, iid)
+        assert inv.buyer_country == "DE" and db.get(Contractor, inv.contractor_id).country == "DE"
+    page = client.get(f"/faktury/{iid}").text
+    assert "Niemcy" in page
+    assert client.get(f"/faktury/{iid}/pdf").status_code == 200
+    for url in ("/wz/nowa", "/oferty/nowa", "/zamowienia/nowe", "/umowy/nowa"):
+        assert 'name="recipient_country"' in client.get(url).text, url

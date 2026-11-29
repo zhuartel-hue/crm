@@ -7,7 +7,7 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from . import address, calc, numbering
+from . import address, calc, countries, numbering
 from .models import (
     CAR_STATUSES,
     INVOICE_KINDS,
@@ -86,7 +86,7 @@ def resolve_company(db: Session, ref) -> Company:
 
 def contractor_dict(c: Contractor) -> dict:
     return dict(id=c.id, name=c.name, nip=c.nip, is_company=c.is_company, street=c.street,
-                postal_code=c.postal_code, city=c.city, email=c.email, phone=c.phone)
+                postal_code=c.postal_code, city=c.city, email=c.email, invoice_email=c.invoice_email, phone=c.phone)
 
 
 def search_contractors(db: Session, company, query: str = "", limit: int = 20) -> list[dict]:
@@ -108,6 +108,7 @@ def create_contractor(db: Session, actor: str, data: dict) -> dict:
         company_id=company.id, name=name, nip=nip, is_company=bool(data.get("is_company", bool(nip))),
         street=(data.get("street") or "").strip(), postal_code=(data.get("postal_code") or "").strip(),
         city=(data.get("city") or "").strip(), email=(data.get("email") or "").strip(),
+        invoice_email=(data.get("invoice_email") or "").strip()[:300],
         phone=(data.get("phone") or "").strip(), notes=(data.get("notes") or "").strip(),
     )
     db.add(c)
@@ -194,7 +195,8 @@ def invoice_dict(inv: Invoice, base_url: str = "", with_items: bool = True) -> d
         id=inv.id, company=inv.company.short_name, kind=inv.kind, kind_label=inv.kind_label, status=inv.status,
         number=inv.number, issue_date=inv.issue_date.isoformat(), sale_date=inv.sale_date.isoformat(),
         due_date=inv.due_date.isoformat() if inv.due_date else None, payment_method=inv.payment_method,
-        buyer=dict(contractor_id=inv.contractor_id, name=inv.buyer_name, nip=inv.buyer_nip, address=inv.buyer_address),
+        buyer=dict(contractor_id=inv.contractor_id, name=inv.buyer_name, nip=inv.buyer_nip, address=inv.buyer_address,
+                   country=inv.buyer_country),
         car_id=inv.car_id, total_net=_money(inv.total_net), total_vat=_money(inv.total_vat),
         total_gross=_money(inv.total_gross), paid=_money(inv.paid), to_pay=_money(inv.to_pay), notes=inv.notes,
     )
@@ -334,6 +336,7 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
             raise ServiceError(f"Nie ma kontrahenta o id {buyer['contractor_id']}.")
         inv.contractor_id = c.id
         inv.buyer_name, inv.buyer_nip, inv.buyer_address = c.name, c.nip, "\n".join(c.address_lines)
+        inv.buyer_country = countries.norm(c.country)
     else:
         inv.buyer_name = (buyer.get("name") or "").strip()
         inv.buyer_nip = (buyer.get("nip") or "").replace("-", "").replace(" ", "")
@@ -342,12 +345,13 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
                                              buyer.get("city") or "")
         else:
             inv.buyer_address = (buyer.get("address") or "").strip()
+        inv.buyer_country = countries.norm(buyer.get("country"))
         if not inv.buyer_name:
             raise ServiceError("Podaj nabywcę: contractor_id albo name (i ewentualnie nip, address).")
         if buyer.get("save_as_contractor"):
             street, postal, city, _ = address.split(inv.buyer_address)
             c = Contractor(company_id=company.id, name=inv.buyer_name, nip=inv.buyer_nip, is_company=bool(inv.buyer_nip),
-                           street=street[:200], postal_code=postal[:10], city=city[:100])
+                           street=street[:200], postal_code=postal[:10], city=city[:100], country=inv.buyer_country)
             db.add(c)
             db.flush()
             inv.contractor_id = c.id
@@ -394,7 +398,7 @@ def _derived_draft(src: Invoice, kind: str) -> Invoice:
         issue_place=src.issue_place, payment_method=src.payment_method,
         due_date=today + dt.timedelta(days=src.company.default_payment_days), prices_gross=src.prices_gross,
         contractor_id=src.contractor_id, buyer_name=src.buyer_name, buyer_nip=src.buyer_nip,
-        buyer_address=src.buyer_address, car_id=src.car_id, notes="", paid=Decimal("0"), correction_reason="",
+        buyer_address=src.buyer_address, buyer_country=src.buyer_country, car_id=src.car_id, notes="", paid=Decimal("0"), correction_reason="",
         exemption_basis=src.exemption_basis or "", split_payment=bool(src.split_payment),
     )
     inv.company = src.company

@@ -13,10 +13,10 @@
   <div><label>Szansa (%)</label><input name="probability" inputmode="numeric" value="{{ o.probability if o.probability is not none else '' }}" placeholder="np. 50"></div>
   <div style="grid-column:1/-1"><label>Kontrahent z bazy</label><select name="contractor_id" id="contractor">
     <option value="">—</option>
-    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-email="{{ (c.email or '').split(',')[0]|trim }}" {{ 'selected' if c.id == o.contractor_id }}>{{ c.name }}</option>{% endfor %}
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" data-email="{{ (c.email or '').split(',')[0]|trim }}" {{ 'selected' if c.id == o.contractor_id }}>{{ c.name }}</option>{% endfor %}
   </select></div>
   <div style="grid-column:1/-1"><label>Klient</label><input name="recipient_name" id="recipient_name" value="{{ o.recipient_name }}" required></div>
-  {{ address_fields("recipient_address", o.recipient_address, "Adres klienta") }}
+  {{ address_fields("recipient_address", o.recipient_address, "Adres klienta", "recipient_country", o.recipient_country) }}
   <div><label>Osoba kontaktowa</label><input name="contact_person" value="{{ o.contact_person }}"></div>
   <div><label>E-mail do wysyłki</label><input name="email" id="offer_email" value="{{ o.email }}" inputmode="email"></div>
 </div>

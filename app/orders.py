@@ -53,7 +53,7 @@ def set_status(o: Order, status: str) -> None:
 def from_offer(o: Offer, actor: str = "") -> Order:
     """Nowe zamowienie z pozycji oferty (oferta zostaje, dostaje status 'zamówiona')."""
     z = new(o.company_id, actor)
-    for f in ("contractor_id", "recipient_name", "recipient_address", "contact_person", "email", "prices_gross"):
+    for f in ("contractor_id", "recipient_name", "recipient_address", "recipient_country", "contact_person", "email", "prices_gross"):
         setattr(z, f, getattr(o, f))
     z.title = o.title or (o.heading or "")
     z.offer_id = o.id
@@ -87,7 +87,7 @@ def to_invoice(db: Session, actor: str, o: Order) -> Invoice:
             row["product_id"] = it.product_id
         items.append(row)
     buyer = {"contractor_id": o.contractor_id} if o.contractor_id else \
-        {"name": o.recipient_name, "address": o.recipient_address}
+        {"name": o.recipient_name, "address": o.recipient_address, "country": o.recipient_country}
     try:
         inv = create_invoice_draft(db, actor, dict(company=o.company_id, kind="vat", buyer=buyer, items=items,
                                                    prices_gross=bool(o.prices_gross),
@@ -107,7 +107,7 @@ def to_wz(db: Session, o: Order) -> Delivery:
     kind = "wz" if o.direction == "sale" else "pz"
     d = Delivery(company_id=o.company_id, kind=kind, status="draft", issue_date=dt.date.today(),
                  contractor_id=o.contractor_id, recipient_name=o.recipient_name,
-                 recipient_address=o.recipient_address, notes=f"Do zamówienia {o.number}", signed_by="",
+                 recipient_address=o.recipient_address, recipient_country=o.recipient_country, notes=f"Do zamówienia {o.number}", signed_by="",
                  prices_gross=o.prices_gross)
     for it in o.items:
         d.items.append(DeliveryItem(position=it.position, product_id=it.product_id, code=it.code, name=it.name,
@@ -126,7 +126,7 @@ def duplicate(o: Order, actor: str = "") -> Order:
     c = new(o.company_id, actor)
     if o.due_date:
         c.due_date = c.issue_date + (o.due_date - o.issue_date)
-    for f in ("direction", "title", "contractor_id", "recipient_name", "recipient_address", "contact_person", "email",
+    for f in ("direction", "title", "contractor_id", "recipient_name", "recipient_address", "recipient_country", "contact_person", "email",
               "phone", "prices_gross", "notes"):
         setattr(c, f, getattr(o, f))
     for it in o.items:

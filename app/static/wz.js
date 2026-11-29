@@ -59,6 +59,6 @@
     const o = sel.selectedOptions[0];
     if (!o || !o.value) return;
     document.getElementById('recipient_name').value = o.dataset.name || '';
-    window.sygAddr.fill('recipient_address', o.dataset.address || '');
+    window.sygAddr.fill('recipient_address', o.dataset.address || '', o.dataset.country);
   });
 })();
