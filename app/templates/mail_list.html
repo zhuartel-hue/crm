@@ -2,34 +2,33 @@
 {% block title %}Poczta{% endblock %}
 {% block content %}
 {% include "_mail_tabs.html" %}
-{% if not accounts %}<div class="row"><h1>Poczta · {{ company.short_name }}</h1></div>{% endif %}
 {% if not accounts %}
+<div class="row"><h1>Poczta · {{ company.short_name }}</h1></div>
 <div class="card">Nie ma jeszcze skrzynki dla {{ company.short_name }}. <a href="/ustawienia/poczta">Dodaj skrzynkę →</a></div>
 {% else %}
-<form class="row" style="margin-bottom:6px" method="get"><h1 style="margin:0 6px 0 0">Poczta · {{ company.short_name }}</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
-  <select name="konto" style="max-width:240px" onchange="this.form.submit()" aria-label="Skrzynka"><option value="0">Wszystkie skrzynki</option>
-    {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == konto }}>{{ a.email }}</option>{% endfor %}</select>
-  <select name="kierunek" style="max-width:160px" onchange="this.form.submit()" aria-label="Kierunek">
-    <option value="">odebrane i wysłane</option>
-    <option value="in" {{ 'selected' if kierunek == 'in' }}>odebrane</option>
-    <option value="out" {{ 'selected' if kierunek == 'out' }}>wysłane</option></select>
-  <input name="q" value="{{ q }}" type="search" placeholder="Temat albo nadawca" style="max-width:240px" aria-label="Szukaj">
-  <span class="spacer"></span><button class="btn small" formaction="/poczta/odswiez" formmethod="post">Odśwież</button>
-  <a class="btn primary small" href="/poczta/nowa">+ Nowa wiadomość</a>
+<form class="row mbar" method="get"><input type="hidden" name="f" value="{{ folder }}"><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
+  <a class="btn primary" href="/poczta/nowa">+ Nowa wiadomość</a>
+  <input name="q" value="{{ q }}" type="search" placeholder="Szukaj: temat albo nadawca" aria-label="Szukaj" class="mbar-q">
+  {% if accounts|length > 1 %}<select name="konto" onchange="this.form.submit()" aria-label="Skrzynka" class="mbar-acc"><option value="0">Wszystkie skrzynki</option>
+    {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == konto }}>{{ a.email }}</option>{% endfor %}</select>{% endif %}
+  <button class="iconbtn" formaction="/poczta/odswiez" formmethod="post" title="Pobierz nową pocztę" aria-label="Pobierz nową pocztę">{{ icon('refresh') }}</button>
 </form>
 {% for a in accounts %}{% if a.last_error %}<div class="error">{{ a.email }}: {{ a.last_error }}</div>{% endif %}{% endfor %}
-<div class="card tbl"><table>
-<tr><th>Data</th><th>{{ 'Do' if kierunek == 'out' else 'Od / do' }}</th><th>Temat</th></tr>
+<div class="mbox">
+<nav class="mfolders" aria-label="Foldery">
+  {% for k, label in FOLDERS.items() %}<a href="/poczta?f={{ k }}{{ '&konto=%d' % konto if konto }}" class="{{ 'on' if folder == k }}">{{ label }}{% if counts.get(k) %}<b>{{ counts[k] }}</b>{% endif %}</a>{% endfor %}
+</nav>
+<div class="card mlist">
 {% for m in rows %}
-<tr style="{{ '' if m.seen else 'font-weight:600' }}">
-<td style="white-space:nowrap">{{ m.date.strftime('%d.%m %H:%M') if m.date }}</td>
-<td>{% if m.direction == 'out' %}<span class="muted">do</span> {{ m.to_addrs[:60] }}{% else %}{{ m.from_name or m.from_addr }}{% endif %}
-  {% if m.contractor %}<br>{{ klink(m.contractor_id, m.contractor.name) }}{% endif %}</td>
-<td><a href="/poczta/{{ m.id }}">{{ m.subject or '(bez tematu)' }}</a>{% if m.attachments %} 📎{% endif %}
-  {% if m.invoice %} <span class="badge">{{ m.invoice.number }}</span>{% endif %}
-  <br><span class="muted">{{ m.snippet }}</span></td>
-</tr>
-{% else %}<tr><td colspan="3" class="muted">Brak wiadomości. Kliknij „Odśwież”.</td></tr>{% endfor %}
-</table></div>
+{% set who = (m.to_addrs.split(',')[0] if m.direction != 'in' else (m.from_name or m.from_addr)) %}
+<a class="mrow {{ 'unread' if not m.seen and m.direction == 'in' }}" href="/poczta/{{ m.id }}">
+  <span class="mwho">{% if m.direction == 'out' %}<span class="muted">do:</span> {% elif m.direction == 'drf' %}<span class="badge warn">robocza</span> {% endif %}{{ who or '(brak)' }}</span>
+  <span class="msub"><span class="mt">{{ m.subject or '(bez tematu)' }}</span><span class="ms"> – {{ m.snippet }}</span></span>
+  <span class="mtags">{% if m.attachments %}📎{% endif %}{% if m.invoice %}<span class="badge">{{ m.invoice.number }}</span>{% endif %}{% if m.contractor %}<span class="badge" title="{{ m.contractor.name }}">{{ m.contractor.name[:18] }}</span>{% endif %}</span>
+  <span class="mdate">{% if m.date %}{{ m.date.strftime('%H:%M') if m.date.date() == today else m.date.strftime('%d.%m') }}{% endif %}</span>
+</a>
+{% else %}<div class="muted" style="padding:14px">{% if folder == 'odebrane' %}Brak wiadomości. Kliknij ↻, żeby pobrać pocztę.{% else %}Pusto.{% endif %}</div>{% endfor %}
+</div>
+</div>
 {% endif %}
 {% endblock %}

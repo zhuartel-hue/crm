@@ -18,6 +18,14 @@ w **Poczta** i na kartach kontrahentów. Każda skrzynka należy do jednej firmy
 Dla Gmaila potrzebne jest „hasło aplikacji” z ustawień konta Google. Serwery: imap.gmail.com port 993,
 smtp.gmail.com port 465.
 
+## Foldery poczty
+W **Poczta → Wiadomości** po lewej (na telefonie u góry) są foldery: **Odebrane**, **Wysłane**, **Robocze**,
+**Archiwum** i **Spam**. Lista pokazuje jeden mail w wierszu: nadawca, temat z początkiem treści i godzina
+(starsze: data). Nieprzeczytane są pogrubione, a liczba przy Odebranych to nieprzeczytane.
+- **Archiwizuj** przy mailu przenosi go do Archiwum w Sygnavo (na serwerze poczty nic się nie zmienia); **Przywróć z archiwum** cofa.
+- **Zapisz roboczą** w nowej wiadomości zapisuje ją w Robocze (bez załączników z dysku); po wysłaniu robocza znika.
+- **Spam** przenosi mail do folderu Spam (w Sygnavo i na serwerze). **To nie spam** przywraca go do Odebranych w Sygnavo.
+
 ## Szablony maili
 Wszystkie szablony są w **Poczta → Szablony** (zakładki u góry: Wiadomości, Szablony, Skrzynki). Rodzaje: ogólny mail,
 wysyłka faktury, przypomnienie o płatności, WZ, oferta i **faktura cykliczna** (automatyczny mail z umowy).
@@ -43,6 +51,12 @@ info@pierwsza-domena.pl), alias może być osobną skrzynką w Sygnavo:
 W skrzynce aliasu są tylko maile wysłane na alias (oraz wysłane z aliasu), a odpowiedzi idą z aliasu.
 Skrzynka główna pomija maile, które trafiły tylko na alias, więc każdy mail jest w jednym miejscu
 (mail wysłany na oba adresy widać w obu). Skrzynka główna i alias mogą należeć do różnych firm tej samej organizacji.
+
+## Spam i blokowanie nadawców
+- Sygnavo pobiera tylko **Odebrane** i **Wysłane**. Filtr spamu dostawcy poczty (np. Gmaila) działa więc przed Sygnavo.
+- Przycisk **Spam** przy mailu przenosi go do folderu spamu na serwerze poczty (Gmail uczy się na tym filtra) i usuwa z Sygnavo.
+- **Blokuj nadawcę** lub **Blokuj domenę**: kolejne maile od tego adresu albo z tej domeny nie są pobierane,
+  a dotychczasowe znikają z Sygnavo (na serwerze poczty zostają). Listę blokad i **Odblokuj** znajdziesz w Poczta → Skrzynki.
 
 ## Dobrze wiedzieć
 - Sygnavo pobiera pocztę co kilka minut i niczego nie usuwa ani nie zmienia na serwerze poczty.

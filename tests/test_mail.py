@@ -302,3 +302,85 @@ def test_alias_mailbox_is_separate(client, fake_mail):
         sent = service.send(db, alias, "ola@y.test", "Odpowiedz", "tresc")
         assert sent is not None and sent.account_id == alias.id
     assert "info@alias.test" in FakeSmtp.sent[-1]["From"]
+
+
+def test_spam_moves_on_server_and_block_sender(client, fake_mail, monkeypatch):
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import MailAccount, MailBlock, MailMessage
+
+    moved = []
+
+    class SpamImap(FakeImap):
+        def list(self):
+            return "OK", [b'(\\HasNoChildren) "/" "INBOX"', b'(\\HasNoChildren \\Sent) "/" "[Gmail]/Sent Mail"',
+                          b'(\\HasNoChildren \\Junk) "/" "[Gmail]/Spam"']
+
+        def uid(self, cmd, *args):
+            if cmd == "MOVE":
+                moved.append((self.cur, args))
+                return "OK", []
+            return super().uid(cmd, *args)
+
+    monkeypatch.setattr(service, "imap_factory", SpamImap)
+    _account(client)
+    SpamImap.folders = {"INBOX": {
+        1: _raw(1, "Spamer <promo@spam.test>", "biuro@margot.test", "Wygrałeś!", "kliknij"),
+        2: _raw(2, "Inny <inny@spam.test>", "biuro@margot.test", "Też spam", "x"),
+        3: _raw(3, "Jan <jan@ok.test>", "biuro@margot.test", "Normalny", "dzień dobry")}, "[Gmail]/Sent Mail": {}}
+    with SessionLocal() as db:
+        service.sync_account(db, db.query(MailAccount).one())
+        db.commit()
+        mid = db.query(MailMessage).filter_by(subject="Wygrałeś!").one().id
+        mid2 = db.query(MailMessage).filter_by(subject="Też spam").one().id
+    assert "Spam" in client.get(f"/poczta/{mid}").text
+    client.post(f"/poczta/{mid}/spam")
+    assert moved == [("INBOX", ("1", '"[Gmail]/Spam"'))]
+    client.post(f"/poczta/{mid2}/blokuj", data={"domena": "1"})
+    with SessionLocal() as db:
+        assert [m.subject for m in db.query(MailMessage)] == ["Normalny"]
+        assert [b.pattern for b in db.query(MailBlock)] == ["@spam.test"]
+        acc = db.query(MailAccount).one()
+        acc.sync_state = "{}"
+        service.sync_account(db, acc)
+        db.commit()
+        assert sorted(m.subject for m in db.query(MailMessage)) == ["Normalny"]
+        bid = db.query(MailBlock).one().id
+    assert "@spam.test" in client.get("/ustawienia/poczta").text
+    client.post(f"/ustawienia/poczta/blokady/{bid}/usun")
+    client.post("/firma/2")
+    assert client.post(f"/poczta/{mid2}/spam").status_code == 404
+
+
+def test_folders_archive_drafts(client, fake_mail):
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import MailAccount, MailMessage
+    acc_id = _account(client)
+    fake_mail.folders["INBOX"] = {1: _raw(1, "Jan <jan@ok.test>", "biuro@margot.test", "Pytanie", "treść")}
+    with SessionLocal() as db:
+        service.sync_account(db, db.get(MailAccount, acc_id))
+        db.commit()
+        mid = db.query(MailMessage).one().id
+    page = client.get("/poczta").text
+    for f in ("Odebrane", "Wysłane", "Robocze", "Archiwum", "Spam"):
+        assert f in page
+    assert "Pytanie" in page and "mrow" in page
+    client.post(f"/poczta/{mid}/archiwum")
+    assert "Pytanie" not in client.get("/poczta").text and "Pytanie" in client.get("/poczta?f=archiwum").text
+    client.post(f"/poczta/{mid}/archiwum")
+    assert "Pytanie" in client.get("/poczta").text
+    r = client.post("/poczta/nowa", data={"account_id": str(acc_id), "to": "", "cc": "", "subject": "Szkic oferty",
+                                          "body": "do dokończenia", "in_reply_to": "", "invoice_id": "", "action": "draft"},
+                    follow_redirects=False)
+    assert r.status_code == 303 and not FakeSmtp.sent
+    assert "Szkic oferty" in client.get("/poczta?f=robocze").text
+    with SessionLocal() as db:
+        did = db.query(MailMessage).filter_by(direction="drf").one().id
+    assert "do dokończenia" in client.get(f"/poczta/nowa?robocza={did}").text
+    client.post("/poczta/nowa", data={"account_id": str(acc_id), "to": "k@test.pl", "cc": "", "subject": "Szkic oferty",
+                                      "body": "gotowe", "in_reply_to": "", "invoice_id": "", "draft_id": str(did)})
+    assert FakeSmtp.sent
+    with SessionLocal() as db:
+        assert db.query(MailMessage).filter_by(direction="drf").count() == 0
+    assert "Szkic oferty" in client.get("/poczta?f=wyslane").text
