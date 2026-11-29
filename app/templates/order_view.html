@@ -14,7 +14,8 @@
   {% if not z.delivery_id %}<form method="post" action="/zamowienia/{{ z.id }}/wz"><button class="btn">{{ 'WZ' if z.direction == 'sale' else 'PZ' }} z zamówienia</button></form>{% endif %}
   {% if z.direction == 'sale' %}<a class="btn" href="/zamowienia/{{ z.id }}/paczka">Nadaj paczkę</a>{% endif %}
   <a class="btn" href="/zamowienia/nowe?kopia={{ z.id }}">Kopiuj jako nowe</a>
-  {% if z.email %}<a class="btn" href="/poczta/nowa?do={{ z.email|urlencode }}">Napisz maila</a>{% endif %}
+  <a class="btn primary" href="/poczta/nowa?zamowienie={{ z.id }}">{{ 'Wyślij do dostawcy' if z.direction == 'purchase' else 'Wyślij mailem' }}</a>
+  <span class="btn-group"><a class="btn" href="/zamowienia/{{ z.id }}/pdf" target="_blank">PDF</a><a class="btn" href="/zamowienia/{{ z.id }}/pdf?ceny=0" target="_blank">PDF bez cen</a></span>
   {% if not z.invoice_id and not z.delivery_id %}
   <form method="post" action="/zamowienia/{{ z.id }}/usun" onsubmit="return confirm('Usunąć zamówienie {{ z.display_number }}? Tego nie da się cofnąć.')"><button class="btn danger">Usuń</button></form>
   {% else %}<button class="btn" disabled title="Z zamówienia jest faktura albo WZ, więc zostaje w historii. Możesz zmienić jego status.">Usuń</button>{% endif %}

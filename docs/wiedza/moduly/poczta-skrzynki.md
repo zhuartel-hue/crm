@@ -28,7 +28,7 @@ W **Poczta → Wiadomości** po lewej (na telefonie u góry) są foldery: **Odeb
 
 ## Szablony maili
 Wszystkie szablony są w **Poczta → Szablony** (zakładki u góry: Wiadomości, Szablony, Skrzynki). Rodzaje: ogólny mail,
-wysyłka faktury, przypomnienie o płatności, WZ, oferta i **faktura cykliczna** (automatyczny mail z umowy).
+wysyłka faktury, przypomnienie o płatności, WZ, oferta, **zamówienie do dostawcy** i **faktura cykliczna** (automatyczny mail z umowy).
 - Gwiazdka ★ oznacza szablon domyślny danego rodzaju; kliknij ☆ przy innym, żeby był domyślny.
 - Domyślny szablon faktury cyklicznej wysyła się sam; w umowie (pole „Szablon maila”) możesz wybrać inny.
 - Szablon może mieć **markę**: jej logo wstawi się w miejscu {logo}, gdy dokument nie ma własnej marki.

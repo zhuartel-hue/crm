@@ -2517,18 +2517,24 @@ def mail_refresh(request: Request, db: Session = Depends(get_db)):
 @app.get("/poczta/nowa", response_class=HTMLResponse)
 def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrahent: int = 0, do: str = "",
                  przypomnienie: int = 0, szablon: int = 0, oferta: int = 0, kontakt: int = 0, robocza: int = 0,
-                 db: Session = Depends(get_db)):
+                 zamowienie: int = 0, db: Session = Depends(get_db)):
     company = current_company(request, db)
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0, "account_id": 0,
-             "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0}
+             "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0}
     if robocza:
         d = _get_message(db, request, robocza)
         if d.direction == "drf":
             draft.update(to=d.to_addrs, cc=d.cc_addrs, subject=d.subject, body=d.body_text, in_reply_to=d.in_reply_to,
                          invoice_id=d.invoice_id or 0, account_id=d.account_id, draft_id=d.id)
-    inv = offer = None
+    inv = offer = order = None
     tpl_kind, tpls, tpl = "general", [], None
+    if zamowienie:
+        order = _get_order(db, request, zamowienie)
+        draft["order_id"] = order.id
+        draft["to"] = draft["to"] or order.email.split(",")[0].strip() or \
+            (order.contractor.email.split(",")[0].strip() if order.contractor and order.contractor.email else "")
+        tpl_kind = "order" if order.direction == "purchase" else "general"
     if faktura:
         inv = get_invoice(db, request, faktura)
         draft["invoice_id"] = inv.id
@@ -2545,14 +2551,14 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         draft["to"] = draft["to"] or offer.email.split(",")[0].strip() or \
             (offer.contractor.email.split(",")[0].strip() if offer.contractor and offer.contractor.email else "")
         tpl_kind = "offer"
-    if faktura or szablon or oferta:
+    if faktura or szablon or oferta or zamowienie:
         mail_templates.ensure_defaults(db, company)
         tpls = db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id)
                           .order_by(EmailTemplate.kind, EmailTemplate.is_default.desc(), EmailTemplate.name)).all()
         tpl = next((t for t in tpls if t.id == szablon), None) or mail_templates.default_for(db, company, tpl_kind)
         db.commit()
         if tpl is not None:
-            ctx = mail_templates.context(company, inv, offer=offer)
+            ctx = mail_templates.context(company, inv, offer=offer, order=order)
             draft["subject"] = mail_templates.render(tpl.subject, ctx)
             draft["body"] = mail_templates.render(tpl.body, ctx)
             draft["brand_id"] = draft["brand_id"] or tpl.brand_id or ""
@@ -2577,7 +2583,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         if orig.invoice_id:
             draft["invoice_id"] = orig.invoice_id
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, inv=inv, offer=offer, tpls=tpls,
-                  tpl=tpl, query=dict(request.query_params))
+                  tpl=tpl, query=dict(request.query_params), order=order)
 
 
 @app.post("/poczta/nowa")
@@ -2590,6 +2596,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     draft["invoice_id"] = int(form.get("invoice_id") or 0)
     draft["offer_id"] = int(form.get("offer_id") or 0)
     draft["draft_id"] = int(form.get("draft_id") or 0)
+    draft["order_id"] = int(form.get("order_id") or 0)
+    order = _get_order(db, request, draft["order_id"]) if draft["order_id"] else None
     acc = accounts.get(draft["account_id"])
     old_draft = _get_message(db, request, draft["draft_id"]) if draft["draft_id"] else None
     if old_draft is not None and old_draft.direction != "drf":
@@ -2614,6 +2622,9 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     if offer is not None and form.get("attach_offer") == "1":
         files.append(((offer.number or f"oferta-{offer.id}").replace("/", "-") + ".pdf", "application/pdf",
                       offers.render_pdf(offer)))
+    if order is not None and form.get("attach_order") == "1":
+        with_prices = form.get("order_prices") == "1"
+        files.append((orders.pdf_name(order, with_prices), "application/pdf", orders.render_pdf(order, with_prices)))
     if inv is not None and form.get("attach_invoice") == "1":
         name = (inv.number or f"szkic-{inv.id}").replace("/", "-") + ".pdf"
         files.append((name, "application/pdf", pdf.render_invoice(inv)))
@@ -2624,7 +2635,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
                 files.append((f.filename, f.content_type or "application/octet-stream", data))
     if sum(len(d) for _, _, d in files) > 20 * 1024 * 1024:
         return render(request, db, "mail_compose.html", accounts=list(accounts.values()), draft=draft, inv=inv,
-                      offer=offer, error="Załączniki są za duże (razem ponad 20 MB).")
+                      offer=offer, order=order, error="Załączniki są za duże (razem ponad 20 MB).")
     try:
         if acc is None:
             raise MailError("Wybierz skrzynkę, z której wysłać.")
@@ -2637,13 +2648,16 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
             offers.mark_sent(offer)
         if old_draft is not None:
             db.delete(old_draft)
+        if order is not None:
+            audit(db, web_actor(request), "order.mail", f"Zamówienie {order.display_number} wysłane do {draft['to']}",
+                  company_id=company.id, entity="order", entity_id=order.id)
         audit(db, web_actor(request), "mail.send", f"E-mail z {acc.email} do {draft['to']}: {draft['subject'][:120]}",
               company_id=company.id, entity="invoice" if inv else "mail", entity_id=inv.id if inv else (msg.id if msg else None))
         db.commit()
     except MailError as e:
         db.rollback()
         return render(request, db, "mail_compose.html", accounts=list(accounts.values()), draft=draft, inv=inv,
-                      offer=offer, error=str(e))
+                      offer=offer, order=order, error=str(e))
     flash(request, f"Wysłano {'przypomnienie ' if inv is not None and draft['reminder'] == '1' else ''}do {draft['to']}.")
     back = form.get("back") or ""
     if back.startswith("/kontrahenci/"):
@@ -4057,6 +4071,14 @@ async def _order_save(request: Request, db: Session, z: Order):
 @app.post("/zamowienia/nowe")
 async def order_create(request: Request, db: Session = Depends(get_db)):
     return await _order_save(request, db, orders.new(current_company(request, db).id, web_actor(request)))
+
+
+@app.get("/zamowienia/{zid}/pdf")
+def order_pdf(zid: int, request: Request, ceny: int = 1, pobierz: int = 0, db: Session = Depends(get_db)):
+    z = _get_order(db, request, zid)
+    name = orders.pdf_name(z, bool(ceny))
+    return Response(orders.render_pdf(z, bool(ceny)), media_type="application/pdf",
+                    headers={"Content-Disposition": f'{"attachment" if pobierz else "inline"}; filename="{name}"'})
 
 
 @app.get("/zamowienia/{zid}", response_class=HTMLResponse)
