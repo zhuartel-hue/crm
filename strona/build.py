@@ -78,6 +78,7 @@ LAYOUT = """<!doctype html>
    <a href="/#funkcje">Funkcje</a>
    <a href="/cennik">Cennik</a>
    <a href="/pomoc">Centrum pomocy</a>
+   <a href="/narzedzia/kalkulator-vat">Kalkulator VAT</a>
    <a href="{LOGIN}">Zaloguj się</a>
   </div>
   <div>
@@ -331,6 +332,9 @@ def main():
     legal("03-umowa-powierzenia.md", "umowa-powierzenia")
     for p in PODSTRONY:
         podstrona(p)
+    page("narzedzia/kalkulator-vat", "Kalkulator VAT netto brutto i VAT marża online · Sygnavo",
+         "Darmowy kalkulator VAT: brutto z netto, netto z brutto, VAT w procedurze marży i kwota słownie do faktury.",
+         fill((ROOT / "src" / "kalkulator-vat.html").read_text(encoding="utf-8")))
     huby()
     pomoc()
     mapa()
