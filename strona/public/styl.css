@@ -229,3 +229,20 @@ background:radial-gradient(60% 80% at 10% 10%,#3b82f6 0%,transparent 60%),radial
 .hero.v2{background:linear-gradient(180deg,rgba(23,18,66,0) 0,rgba(23,18,66,0) 52vw,#2a145f 78vw,#1e1b4b 100%),url(/img/hero-magazyn-tel.webp) center top/100% auto no-repeat,#1e1b4b}
 .hero.v3{background:linear-gradient(180deg,rgba(23,18,66,0) 0,rgba(23,18,66,0) 52vw,#2a145f 78vw,#1e1b4b 100%),url(/img/hero-salon-tel.webp) center top/100% auto no-repeat,#1e1b4b}}
 @media (min-width:600px) and (max-width:900px){.hero.v2,.hero.v3{background-size:auto,640px auto,auto}}
+/* hero v5: zdjecia zmieniaja sie same (3 x 6 s) */
+.hero.slides-on{background:#1e1b4b}
+.slides,.shade{position:absolute;inset:0;pointer-events:none}
+.slides{z-index:-3}.shade{z-index:-2;background:linear-gradient(90deg,rgba(23,18,66,.97) 0%,rgba(49,22,110,.9) 32%,rgba(76,29,149,.35) 55%,rgba(76,29,149,0) 70%)}
+.slides i{position:absolute;inset:0;background:right center/cover no-repeat;opacity:0;animation:slide 18s infinite}
+.slides .s1{background-image:url(/img/hero-salon.webp);animation-delay:0s}
+.slides .s2{background-image:url(/img/hero-runway.webp);animation-delay:6s}
+.slides .s3{background-image:url(/img/hero-magazyn.webp);animation-delay:12s}
+@keyframes slide{0%{opacity:0;transform:scale(1.04)}6%{opacity:1}33%{opacity:1}40%{opacity:0;transform:scale(1)}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.slides i{animation:none}.slides .s1{opacity:1}}
+@media (max-width:900px){
+.hero.slides-on{background:#1e1b4b}
+.slides{bottom:auto;height:min(78vw,640px)}
+.slides i{background-position:center top;background-size:100% auto}
+.slides .s1{background-image:url(/img/hero-salon-tel.webp)}.slides .s2{background-image:url(/img/hero-runway-tel.webp)}.slides .s3{background-image:url(/img/hero-magazyn-tel.webp)}
+.shade{background:linear-gradient(180deg,rgba(23,18,66,0) 0,rgba(23,18,66,0) 52vw,#2a145f 78vw,#1e1b4b 100%)}}
+@media (min-width:600px) and (max-width:900px){.slides{left:50%;width:640px;margin-left:-320px}.shade{background:linear-gradient(180deg,rgba(23,18,66,0) 0,rgba(23,18,66,0) 400px,#2a145f 560px,#1e1b4b 100%)}}

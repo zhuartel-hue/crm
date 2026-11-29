@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Plany · Panel Sygnavo{% endblock %}
+{% block content %}
+<style>
+.pl-wrap{overflow-x:auto}
+.pl{border-collapse:collapse;width:100%;font-size:14px}
+.pl th,.pl td{padding:5px 6px;border-bottom:1px solid var(--line2);text-align:center;vertical-align:middle}
+.pl th:first-child,.pl td:first-child{text-align:left;position:sticky;left:0;background:var(--card);min-width:150px}
+.pl thead th{vertical-align:bottom}
+.pl input[type=text]{width:100%;min-width:78px;padding:4px 6px;font-size:13px}
+.pl input[type=checkbox]{width:18px;height:18px;cursor:pointer}
+.pl .used{font-size:12px;color:var(--muted);font-weight:400}
+.pl .del{border:0;background:none;color:var(--danger);font:inherit;font-size:12px;cursor:pointer;padding:0}
+</style>
+<p class="muted" style="margin:0"><a href="/operator">← Panel Sygnavo</a></p>
+<h1>Plany</h1>
+<p class="muted">Zaznacz, które moduły ma każdy plan. Zmiana od razu obejmuje wszystkie firmy na tym planie (poza modułami, które firmie ustawiłeś ręcznie). Faktury, KSeF, kontrahenci, produkty i Start są w każdym planie. Plan „Wewnętrzny” (Margot, ARI) ma zawsze wszystko.</p>
+{% if error %}<p class="card" style="border-color:var(--danger);color:var(--danger)">{{ error }}</p>{% endif %}
+
+<div class="card pl-wrap">
+<form method="post" action="/operator/plany" id="plany"></form>
+<table class="pl">
+<thead>
+<tr><th>Plan</th>{% for p in plans %}<th><input type="text" form="plany" name="name_{{ p.key }}" value="{{ p.name }}" aria-label="Nazwa planu"></th>{% endfor %}</tr>
+<tr><th>Cena za użytkownika / mies.</th>{% for p in plans %}<th><input type="text" form="plany" name="price_{{ p.key }}" value="{{ p.price }}" aria-label="Cena {{ p.name }}"></th>{% endfor %}</tr>
+<tr><th class="used">Firmy na planie</th>{% for p in plans %}<th class="used">{{ used.get(p.key, 0) }}{% if not used.get(p.key) %} · <form method="post" action="/operator/plany/{{ p.key }}/usun" style="display:inline;margin:0"><button class="del" title="Usuń plan {{ p.name }}">usuń</button></form>{% endif %}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for k, m in modules.items() %}
+<tr><td>{{ m.label }}</td>{% for p in plans %}<td><input type="checkbox" form="plany" name="mod_{{ p.key }}" value="{{ k }}" {{ 'checked' if k in p.modules }} aria-label="{{ m.label }} w planie {{ p.name }}"></td>{% endfor %}</tr>
+{% endfor %}
+<tr><td><b>Moduły w planie</b></td>{% for p in plans %}<td><b>{{ p.modules|length }}</b></td>{% endfor %}</tr>
+</tbody>
+</table>
+<p style="margin:10px 0 0"><button class="btn primary" form="plany">Zapisz plany</button></p>
+</div>
+
+<form method="post" action="/operator/plany/nowy" class="card">
+<h2 style="margin-top:0">Nowy plan</h2>
+<div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap">
+  <div><label>Nazwa</label><input name="name" required maxlength="40" placeholder="np. Komis"></div>
+  <div><label>Cena za użytkownika / mies.</label><input name="price" maxlength="30" placeholder="np. 99 zł"></div>
+  <div><label>Moduły na start jak w planie</label><select name="kopiuj"><option value="">żadne</option>{% for p in plans %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}</select></div>
+  <button class="btn">Dodaj plan</button>
+</div>
+</form>
+{% endblock %}
