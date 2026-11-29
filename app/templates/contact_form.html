@@ -8,7 +8,7 @@
 <div class="grid">
   <div><label>Imię</label><input name="first_name" value="{{ osoba.first_name or '' }}"></div>
   <div><label>Nazwisko</label><input name="last_name" value="{{ osoba.last_name or '' }}"></div>
-  <div style="grid-column:1/-1"><label>Firma</label><select name="contractor_id"><option value="">—</option>
+  <div style="grid-column:1/-1"><label>Firma{% if osoba.contractor_id and osoba.contractor %} · {{ klink(osoba.contractor_id, osoba.contractor.name) }}{% endif %}</label><select name="contractor_id"><option value="">—</option>
     {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" {{ 'selected' if c.id == osoba.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
   <div><label>Stanowisko</label><input name="position" value="{{ osoba.position or '' }}"></div>
   <div><label>E-mail</label><input name="email" type="email" value="{{ osoba.email or '' }}"></div>
@@ -21,5 +21,12 @@
 {% if osoba.id and osoba.phone %}<a class="btn" href="tel:{{ osoba.phone }}">Zadzwoń</a>{% endif %}
 <a class="btn" href="{{ '/kontrahenci/%d' % osoba.contractor_id if osoba.contractor_id else '/kontakty' }}">Anuluj</a></div>
 </form>
+{% if osoba.id %}
+<div class="row" style="margin-top:14px"><h2 id="maile" style="margin:0">Maile z tą osobą{% if mail_count %} ({{ mail_count }}){% endif %}</h2><span class="spacer"></span>
+{% if osoba.contractor_id and osoba.email %}<a class="btn small" href="/kontrahenci/{{ osoba.contractor_id }}/maile?osoba={{ osoba.id }}">Cała historia</a>{% endif %}</div>
+{% if mails %}{% set wroc = "/kontakty/%d" % osoba.id %}{% include "_mail_items.html" %}
+{% elif not osoba.email %}<p class="muted">Dodaj adres e-mail, aby widzieć maile z tą osobą.</p>
+{% else %}<p class="muted">Brak wiadomości z adresu {{ osoba.email }} w podłączonych skrzynkach.</p>{% endif %}
+{% endif %}
 {% if osoba.id %}<form method="post" action="/kontakty/{{ osoba.id }}/usun" onsubmit="return confirm('Usunąć tę osobę?')" style="margin-top:12px"><button class="btn danger">Usuń osobę</button></form>{% endif %}
 {% endblock %}

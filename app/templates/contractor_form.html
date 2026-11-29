@@ -140,19 +140,7 @@
     <a class="btn small" href="/poczta/nowa?kontrahent={{ c.id }}&amp;wroc=/kontrahenci/{{ c.id }}">Pełny edytor / szablony</a><button class="btn small primary">Wyślij</button></div>
 </form></details>
 {% else %}<p class="muted">Aby pisać z karty, dodaj skrzynkę w <a href="/ustawienia/poczta">Ustawieniach poczty</a>.</p>{% endif %}
-{% if mails %}<div class="card tbl" style="padding:0 6px">{% for mm in mails %}
-<details style="border-bottom:1px solid var(--line2);padding:5px 0"><summary style="cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;{{ '' if mm.seen or mm.direction == 'out' else 'font-weight:600' }}">
-  <span class="muted" style="white-space:nowrap">{{ mm.date.strftime('%d.%m.%Y %H:%M') if mm.date }}</span>
-  <span class="badge {{ 'm' if mm.direction == 'out' }}">{{ 'wysłany' if mm.direction == 'out' else 'odebrany' }}</span>
-  <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ mm.subject or '(bez tematu)' }}{% if mm.attachments %} 📎{{ mm.attachments|length }}{% endif %}</span>
-  <span class="hide-sm muted" style="white-space:nowrap">{% if mm.direction == 'out' %}do {{ mm.to_addrs[:40] }}{% else %}{{ mm.from_name or mm.from_addr }}{% endif %}</span></summary>
-  <div style="padding:6px 0 4px">
-    <div class="muted" style="font-size:13px">Od: {{ mm.from_name }} &lt;{{ mm.from_addr }}&gt; · Do: {{ mm.to_addrs }}{% if mm.cc_addrs %} · DW: {{ mm.cc_addrs }}{% endif %}</div>
-    <div style="white-space:pre-wrap;margin:6px 0;max-height:320px;overflow:auto">{{ (mm.body_text or '')[:4000] }}</div>
-    {% if mm.attachments %}<div class="row" style="gap:6px">{% for a in mm.attachments %}{% if a.size and a.size < 25*1024*1024 %}<a class="btn small" href="/poczta/zalacznik/{{ a.id }}">📎 {{ a.filename or 'załącznik' }} <span class="muted">({{ (a.size / 1024)|round|int }} kB)</span></a>{% else %}<span class="badge">📎 {{ a.filename }}</span>{% endif %}{% endfor %}</div>{% endif %}
-    <div class="row" style="margin-top:6px"><a class="btn small primary" href="/poczta/nowa?odpowiedz={{ mm.id }}&amp;wroc=/kontrahenci/{{ c.id }}">Odpowiedz</a><a class="btn small" href="/poczta/{{ mm.id }}">Otwórz</a></div>
-  </div></details>{% endfor %}</div>
-{% if mail_count > mails|length %}<p class="muted"><a href="/kontrahenci/{{ c.id }}/maile">Pokaż wszystkie {{ mail_count }} wiadomości →</a></p>{% endif %}
+{% if mails %}{% set wroc = "/kontrahenci/%d" % c.id %}{% include "_mail_items.html" %}{% if mail_count > mails|length %}<p class="muted"><a href="/kontrahenci/{{ c.id }}/maile">Pokaż wszystkie {{ mail_count }} wiadomości →</a></p>{% endif %}
 {% else %}<p class="muted">Brak wiadomości z adresów tego kontrahenta.</p>{% endif %}
 <div class="row"><h2 id="sms">SMS</h2></div>
 <form method="post" action="/kontrahenci/{{ c.id }}/sms" class="card">

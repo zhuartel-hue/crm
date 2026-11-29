@@ -1281,6 +1281,12 @@ def _contractor_timeline(c, invoices, deliveries, offers_, orders_, mails, calls
     return [dict(at=e[0], kind=e[1], text=e[2], href=e[3], who=e[4]) for e in ev[:60]]
 
 
+PUBLIC_MAIL_DOMAINS = {"gmail.com", "googlemail.com", "wp.pl", "o2.pl", "onet.pl", "onet.eu", "op.pl", "poczta.onet.pl",
+                       "interia.pl", "interia.eu", "poczta.fm", "tlen.pl", "gazeta.pl", "vp.pl", "go2.pl", "autograf.pl",
+                       "buziaczek.pl", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "icloud.com",
+                       "me.com", "mac.com", "proton.me", "protonmail.com", "gmx.com", "gmx.de", "aol.com"}
+
+
 def _contractor_mail_stmt(db: Session, c: Contractor, company_id: int, contact: Contact | None = None):
     """Maile z firma (adresy kontrahenta i jego osob) albo tylko z jedna osoba kontaktowa, w skrzynkach tej firmy."""
     from .mail.service import _emails_of
@@ -1292,6 +1298,10 @@ def _contractor_mail_stmt(db: Session, c: Contractor, company_id: int, contact: 
     conds += [f.ilike(f"%{e}%") for e in emails for f in (MailMessage.to_addrs, MailMessage.cc_addrs)]
     if contact is None:
         conds.append(MailMessage.contractor_id == c.id)
+        # Cala firma: tez inni ludzie z jej domeny (np. ktos@zremb.pl), ale nie z darmowych poczt.
+        for d in sorted({e.rsplit("@", 1)[1] for e in emails} - PUBLIC_MAIL_DOMAINS):
+            conds.append(MailMessage.from_addr.ilike(f"%@{d}"))
+            conds += [f.ilike(f"%@{d}%") for f in (MailMessage.to_addrs, MailMessage.cc_addrs)]
     if not conds:
         return None
     return select(MailMessage).where(MailMessage.account_id.in_(accounts), or_(*conds))
@@ -2873,8 +2883,17 @@ def contact_list(request: Request, q: str = "", db: Session = Depends(get_db)):
 
 
 def _contact_form(request: Request, db: Session, p: Contact, error: str | None = None):
-    contractors = _contractors(db, current_company(request, db).id)
-    return render(request, db, "contact_form.html", osoba=p, contractors=contractors, error=error)
+    company_id = current_company(request, db).id
+    contractors = _contractors(db, company_id)
+    mails, mail_count = [], 0
+    if p.id and p.email:
+        stmt = _contractor_mail_stmt(db, p.contractor, company_id, p)
+        if stmt is not None:
+            mails = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.data))
+                               .order_by(MailMessage.date.desc().nulls_last()).limit(25)).all()
+            mail_count = db.scalar(select(func.count()).select_from(stmt.subquery()))
+    return render(request, db, "contact_form.html", osoba=p, contractors=contractors, error=error,
+                  mails=mails, mail_count=mail_count)
 
 
 @app.get("/kontakty/nowy", response_class=HTMLResponse)

@@ -50,7 +50,16 @@ zamówienia, zadania, koszty i zmiany z dziennika. Kliknięcie wpisu otwiera dok
 - Lista ostatnich 25 maili. Kliknięcie rozwija treść, pokazuje załączniki do pobrania i przycisk **Odpowiedz**.
   Wszystkie wiadomości są pod **Cała historia**.
 - Maile pojawiają się, gdy firma ma podłączoną skrzynkę (Ustawienia → Poczta). Program łączy je z kontrahentem po
-  adresach e-mail kontrahenta i jego osób kontaktowych.
+  adresach e-mail kontrahenta i jego osób kontaktowych, a także po domenie firmy (np. każdy adres @zremb.pl).
+  Darmowe poczty (gmail.com, wp.pl, onet.pl i podobne) nie łączą się po domenie, tylko po pełnym adresie.
+- Zakładka Maile na karcie kontrahenta pokazuje maile z całą firmą. Maile z jedną osobą są na stronie tej
+  osoby (Osoby → kliknij osobę): sekcja **Maile z tą osobą** pod jej danymi.
+
+## Osoba kontaktowa
+- Kliknięcie osoby (lista Osoby kontaktowe albo sekcja Osoby na karcie) otwiera jej dane do edycji.
+- Nazwa firmy przy polu **Firma** jest linkiem do karty kontrahenta.
+- Pod danymi: **Maile z tą osobą**, tylko wiadomości z jej adresu i do niego, z podglądem, załącznikami
+  i przyciskiem **Odpowiedz**.
 
 ## SMS
 Sekcja **SMS**: numer (podpowiedzi z telefonów kontrahenta i osób), treść do 640 znaków, **Wyślij SMS**. Każdy SMS
