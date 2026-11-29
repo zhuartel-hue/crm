@@ -9,6 +9,7 @@ from sqlalchemy import true as sa_true
 from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from . import calc
 from .db import Base
 
 Money = Numeric(14, 2)
@@ -1239,7 +1240,9 @@ class Equipment(Base):
     location: Mapped[str] = mapped_column(String(300), default="")
     purchase_date: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
     install_date: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
-    price: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    price: Mapped[Decimal | None] = mapped_column(Money, nullable=True)  # wartosc zakupu netto
+    price_gross: Mapped[Decimal | None] = mapped_column(Money, nullable=True)  # wartosc zakupu brutto
+    vat_rate: Mapped[str] = mapped_column(String(3), default="23", server_default="23")
     warranty_until: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
     warranty_remind_days: Mapped[int] = mapped_column(Integer, default=30)
     service_interval_months: Mapped[int] = mapped_column(Integer, default=0)  # 0 = bez przegladow okresowych
@@ -1254,6 +1257,24 @@ class Equipment(Base):
     product: Mapped["Product | None"] = relationship()
     services: Mapped[list["ServiceEntry"]] = relationship(back_populates="equipment", cascade="all, delete-orphan",
                                                           order_by="ServiceEntry.date.desc(), ServiceEntry.id.desc()")
+
+    @property
+    def value_net(self) -> Decimal | None:
+        if self.price is not None:
+            return self.price
+        if self.price_gross is None:
+            return None
+        pct = calc.rate_percent(self.vat_rate or "23")
+        return calc.money(self.price_gross * 100 / (100 + pct))
+
+    @property
+    def value_gross(self) -> Decimal | None:
+        """Brutto wpisane albo wyliczone z netto i stawki (np. sprzet z Firmao, gdzie jest tylko jedna cena)."""
+        if self.price_gross is not None:
+            return self.price_gross
+        if self.price is None:
+            return None
+        return calc.money(self.price * (100 + calc.rate_percent(self.vat_rate or "23")) / 100)
 
     def warranty_state(self, today: dt.date | None = None) -> str:
         """'' (brak), 'ok', 'soon' (konczy sie w okresie przypomnienia), 'over'."""

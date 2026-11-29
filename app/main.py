@@ -2704,19 +2704,29 @@ def _get_equipment(db: Session, request: Request, eid: int) -> Equipment:
     return e
 
 
-@app.get("/sprzet", response_class=HTMLResponse)
-def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: str = "", db: Session = Depends(get_db)):
-    company = current_company(request, db)
+EQUIPMENT_VAT = ("23", "8", "5", "0", "zw", "np")
+
+
+def _equipment_filter(company_id: int, q: str, widok: str, kategoria: str, kontrahent: int, od: str, do: str):
+    """Warunki listy sprzetu; ta sama lista, suma wartosci i eksport CSV (zestawienie dla klienta)."""
     today = dt.date.today()
-    cond = [Equipment.company_id == company.id]
-    stmt = select(Equipment).outerjoin(Contractor, Equipment.contractor_id == Contractor.id)
+    cond = [Equipment.company_id == company_id]
     if q:
         like = f"%{q.strip()}%"
         cond.append(or_(Equipment.name.ilike(like), Equipment.serial_no.ilike(like), Equipment.inventory_no.ilike(like),
                         Equipment.barcode.ilike(like), Equipment.location.ilike(like), Contractor.name.ilike(like),
-                        Contractor.nip.ilike(like)))
+                        Contractor.nip.ilike(like), Equipment.supplier.ilike(like)))
     if kategoria:
         cond.append(Equipment.category == kategoria)
+    if kontrahent:
+        cond.append(Equipment.contractor_id == kontrahent)
+    for value, op_ in ((od, "ge"), (do, "le")):
+        try:
+            d = dt.date.fromisoformat(value) if value else None
+        except ValueError:
+            d = None
+        if d:
+            cond.append(Equipment.purchase_date >= d if op_ == "ge" else Equipment.purchase_date <= d)
     if widok == "gwarancje":
         cond += [Equipment.active, Equipment.warranty_until.is_not(None),
                  Equipment.warranty_until <= today + dt.timedelta(days=60)]
@@ -2725,16 +2735,51 @@ def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: st
                  Equipment.next_service <= today + dt.timedelta(days=30)]
     elif widok == "wycofane":
         cond.append(Equipment.active.is_(False))
-    else:
+    elif widok != "wszystkie":
         cond.append(Equipment.active)
     order = Equipment.next_service if widok == "przeglady" else (
         Equipment.warranty_until if widok == "gwarancje" else Equipment.name)
-    rows = db.scalars(stmt.where(*cond).order_by(order, Equipment.id).limit(500)).all()
+    stmt = select(Equipment).outerjoin(Contractor, Equipment.contractor_id == Contractor.id).where(*cond)
+    return stmt.order_by(order, Equipment.id)
+
+
+def _equipment_totals(rows) -> dict:
+    net = gross = Decimal("0")
+    priced = 0
+    for e in rows:
+        if e.value_net is not None:
+            priced += 1
+            net += e.value_net
+            gross += e.value_gross or 0
+    return {"count": len(rows), "priced": priced, "net": net, "gross": gross}
+
+
+@app.get("/sprzet", response_class=HTMLResponse)
+def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: str = "", kontrahent: int = 0,
+                   od: str = "", do: str = "", db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    every = db.scalars(_equipment_filter(company.id, q, widok, kategoria, kontrahent, od, do)).all()
     categories = [c for c in db.scalars(select(Equipment.category).where(Equipment.company_id == company.id,
                                                                           Equipment.category != "").distinct()
                                         .order_by(Equipment.category))]
-    return render(request, db, "equipment_list.html", rows=rows, q=q, widok=widok, kategoria=kategoria,
-                  categories=categories, today=today)
+    clients = db.execute(select(Contractor.id, Contractor.name).join(Equipment, Equipment.contractor_id == Contractor.id)
+                         .where(Equipment.company_id == company.id).distinct().order_by(Contractor.name)).all()
+    from urllib.parse import urlencode
+    params = urlencode({k: v for k, v in (("q", q), ("widok", widok), ("kategoria", kategoria),
+                                          ("kontrahent", kontrahent or ""), ("od", od), ("do", do)) if v})
+    return render(request, db, "equipment_list.html", rows=every[:500], q=q, widok=widok, kategoria=kategoria,
+                  kontrahent=kontrahent, od=od, do=do, clients=clients, totals=_equipment_totals(every),
+                  csv_url="/sprzet/csv" + (f"?{params}" if params else ""), categories=categories,
+                  today=dt.date.today())
+
+
+@app.get("/sprzet/csv")
+def equipment_csv(request: Request, q: str = "", widok: str = "", kategoria: str = "", kontrahent: int = 0,
+                  od: str = "", do: str = "", db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    rows = db.scalars(_equipment_filter(company.id, q, widok, kategoria, kontrahent, od, do)).all()
+    return Response(reports.equipment_csv(rows), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="sprzet-{dt.date.today().isoformat()}.csv"'})
 
 
 def _equipment_form(request: Request, db: Session, e: Equipment, error: str | None = None):
@@ -2767,6 +2812,26 @@ def equipment_new(request: Request, kontrahent: int = 0, db: Session = Depends(g
     return _equipment_form(request, db, e)
 
 
+def _equipment_value(e: Equipment, form) -> None:
+    """Wartosc zakupu: netto albo brutto plus stawka VAT; druga kwota liczona. `price_from` mowi, co wpisano ostatnio."""
+    rate = form.get("vat_rate") or "23"
+    e.vat_rate = rate if rate in EQUIPMENT_VAT else "23"
+    net = calc.parse_decimal(form.get("price") or "", None)
+    gross = calc.parse_decimal(form.get("price_gross") or "", None)
+    if (net is not None and net < 0) or (gross is not None and gross < 0):
+        raise ValueError("ujemna kwota")
+    from_gross = gross is not None and (net is None or form.get("price_from") == "gross")
+    pct = calc.rate_percent(e.vat_rate)
+    if from_gross:
+        e.price_gross = calc.money(gross)
+        e.price = calc.money(gross * 100 / (100 + pct))
+    elif net is not None:
+        e.price = calc.money(net)
+        e.price_gross = calc.money(net * (100 + pct) / 100)
+    else:
+        e.price = e.price_gross = None
+
+
 async def _equipment_save(request: Request, db: Session, e: Equipment):
     form = await request.form()
     for f, n in EQUIPMENT_TEXT.items():
@@ -2786,7 +2851,7 @@ async def _equipment_save(request: Request, db: Session, e: Equipment):
     try:
         for f in EQUIPMENT_DATES:
             setattr(e, f, dt.date.fromisoformat(form[f]) if form.get(f) else None)
-        e.price = calc.parse_decimal(form.get("price") or "", None)
+        _equipment_value(e, form)
         e.warranty_remind_days = max(0, int(form.get("warranty_remind_days") or 30))
         e.service_interval_months = max(0, min(60, int(form.get("service_interval_months") or 0)))
     except ValueError:
