@@ -405,6 +405,18 @@ def report_spam(db: Session, m: MailMessage) -> str:
     return note
 
 
+def _firmao_twin(db: Session, acc: MailAccount, direction: str, sender: str, subject: str,
+                 date: dt.datetime | None) -> MailMessage | None:
+    """Mail przeniesiony z Firmao (folder "firmao", app/firmao_mails.py) o tym samym nadawcy, temacie i czasie."""
+    if date is None:
+        return None
+    window = dt.timedelta(minutes=3)
+    return db.scalar(select(MailMessage).where(
+        MailMessage.account_id == acc.id, MailMessage.folder == "firmao", MailMessage.message_id == "",
+        MailMessage.direction == direction, MailMessage.from_addr == sender, MailMessage.subject == subject,
+        MailMessage.date.between(date - window, date + window)).limit(1))
+
+
 def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | None, direction: str,
           seen: bool = False, aliases: set[str] | None = None, keep_data: bool = True) -> MailMessage | None:
     msg, text, html_body, atts, date = _parse(raw)
@@ -423,6 +435,21 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
     to = _hdr(msg, "To")
     cc = _hdr(msg, "Cc")
     subject = _hdr(msg, "Subject")[:500]
+    twin = _firmao_twin(db, acc, direction, frm[0][1] if frm else "", subject, date)
+    if twin is not None:
+        # Ta sama wiadomosc jest juz z historii Firmao: uzupelnij ja (tresc, zalaczniki), zamiast dublowac.
+        twin.message_id = msgid
+        twin.in_reply_to = _hdr(msg, "In-Reply-To").strip()[:300]
+        twin.to_addrs, twin.cc_addrs = to or twin.to_addrs, cc or twin.cc_addrs
+        if text:
+            twin.body_text = text
+        if html_body:
+            twin.body_html = html_body
+        if not twin.attachments:
+            for name, ctype, size, data in atts:
+                twin.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size,
+                                                       data=data))
+        return twin
     if direction == "in":
         people = [a for _, a in frm]
     else:
