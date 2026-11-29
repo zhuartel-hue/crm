@@ -232,13 +232,13 @@ background:radial-gradient(60% 80% at 10% 10%,#3b82f6 0%,transparent 60%),radial
 /* hero v5: zdjecia zmieniaja sie same (3 x 6 s) */
 .hero.slides-on{background:#1e1b4b}
 .slides,.shade{position:absolute;inset:0;pointer-events:none}
-.slides{z-index:-3}.shade{z-index:-2;background:linear-gradient(90deg,rgba(23,18,66,.97) 0%,rgba(49,22,110,.9) 32%,rgba(76,29,149,.35) 55%,rgba(76,29,149,0) 70%)}
-.slides i{position:absolute;inset:0;background:right center/cover no-repeat;opacity:0;animation:slide 18s infinite}
-.slides .s1{background-image:url(/img/hero-salon.webp);animation-delay:0s}
-.slides .s2{background-image:url(/img/hero-runway.webp);animation-delay:6s}
-.slides .s3{background-image:url(/img/hero-magazyn.webp);animation-delay:12s}
-@keyframes slide{0%{opacity:0;transform:scale(1.04)}6%{opacity:1}33%{opacity:1}40%{opacity:0;transform:scale(1)}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.slides i{animation:none}.slides .s1{opacity:1}}
+.slides{z-index:-3}.shade{z-index:-2;background:linear-gradient(90deg,rgba(23,18,66,.92) 0%,rgba(49,22,110,.78) 30%,rgba(76,29,149,.2) 52%,rgba(76,29,149,0) 64%)}
+.slides i{position:absolute;inset:0;background:right center/cover no-repeat;opacity:0;transform:scale(1.04);transition:opacity 1.2s ease,transform 7s ease-out}
+.slides i.on{opacity:1;transform:scale(1)}
+.slides .s1{background-image:url(/img/hero-salon.webp)}
+.slides .s2{background-image:url(/img/hero-runway.webp)}
+.slides .s3{background-image:url(/img/hero-magazyn.webp)}
+@media (prefers-reduced-motion:reduce){.slides i{transform:none;transition:opacity 1s}}
 @media (max-width:900px){
 .hero.slides-on{background:#1e1b4b}
 .slides{bottom:auto;height:min(78vw,640px)}

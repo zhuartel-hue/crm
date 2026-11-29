@@ -88,7 +88,7 @@ LAYOUT = """<!doctype html>
 
 
 def page(path, title, desc, body, index=True):
-    ver = "5"
+    ver = "6"
     robots = "" if index else '<meta name="robots" content="noindex">\n'
     out = LAYOUT
     for k, v in dict(title=html.escape(title), desc=html.escape(desc), robots=robots,
