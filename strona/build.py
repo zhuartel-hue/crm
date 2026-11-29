@@ -23,6 +23,10 @@ LOGIN = APP + "/login"
 TRIAL = "mailto:info@margotsystem.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87"
 SITE = "https://sygnavo.com"
 
+# Piksel Meta (Facebook/Instagram). Pusty = strona nie laduje niczego od Meta i nie pokazuje banera cookies.
+# Piksel laduje sie dopiero po zgodzie odwiedzajacego (RODO/ePrivacy). Zgoda pamietana w localStorage.
+META_PIXEL_ID = ""
+
 FIRMA = ("ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · "
          "NIP 5552144076 · KRS 0001179031")
 
@@ -101,16 +105,35 @@ LAYOUT = """<!doctype html>
    <a href="/regulamin">Regulamin</a>
    <a href="/polityka-prywatnosci">Polityka prywatności</a>
    <a href="/umowa-powierzenia">Umowa powierzenia (RODO)</a>
-  </div>
+{COOKIES_LINK}  </div>
  </div>
 </footer>
-<script>document.querySelectorAll('.top nav a').forEach(a=>a.addEventListener('click',()=>document.getElementById('top').classList.remove('open')))</script>
+{PIXEL}<script>document.querySelectorAll('.top nav a').forEach(a=>a.addEventListener('click',()=>document.getElementById('top').classList.remove('open')))</script>
 </body>
 </html>
 """
 
 
 ZROBIONE = []  # adresy stron do mapy strony (sitemap.xml)
+
+
+PIXEL_HTML = """<div id="zgoda" hidden style="position:fixed;left:12px;right:12px;bottom:12px;z-index:50;max-width:560px;margin:0 auto;background:#fff;color:#111;border:1px solid #d6dbe1;border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.15);font-size:14px;line-height:1.45">
+ Używamy plików cookie Meta (Facebook, Instagram), żeby mierzyć skuteczność naszych reklam. Możesz się nie zgodzić, strona działa tak samo. <a href="/polityka-prywatnosci">Polityka prywatności</a>
+ <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm ink" data-z="1">Akceptuję</button><button class="btn sm" data-z="0">Tylko niezbędne</button></div>
+</div>
+<script>(function(){var ID="__ID__",K="sygnavo-zgoda",b=document.getElementById("zgoda");
+function px(){if(window.fbq)return;!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");fbq("init",ID);fbq("track","PageView");}
+var z=null;try{z=localStorage.getItem(K)}catch(e){}
+if(z==="1")px();else if(z===null)b.hidden=false;
+b.addEventListener("click",function(e){var v=e.target.getAttribute("data-z");if(v===null)return;try{localStorage.setItem(K,v)}catch(e){}b.hidden=true;if(v==="1")px();});
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a");if(!a||!window.fbq)return;var h=a.getAttribute("href")||"";
+if(h.indexOf("mailto:")===0||h.indexOf("/rejestracja")>=0)fbq("track","Lead");else if(h.indexOf("/login")>=0)fbq("trackCustom","Logowanie");});
+window.sygnavoZgoda=function(){try{localStorage.removeItem(K)}catch(e){}b.hidden=false;};})();</script>
+"""
+
+
+def pixel_html() -> str:
+    return PIXEL_HTML.replace("__ID__", META_PIXEL_ID) if META_PIXEL_ID.isdigit() else ""
 
 
 def ld_json(*objs):
@@ -147,7 +170,9 @@ def page(path, title, desc, body, index=True, ld=""):
     for k, v in dict(title=html.escape(title), desc=html.escape(desc), robots=robots,
                      path=path, body=body, ver=ver, SITE=SITE, LOGIN=LOGIN,
                      TRIAL=html.escape(TRIAL), FIRMA=FIRMA, ld=ld, FUNKCJE=kol("funkcje", "przejscie"),
-                     INTEGRACJE=kol("integracje"), BRANZE=kol("branze")).items():
+                     INTEGRACJE=kol("integracje"), BRANZE=kol("branze"), PIXEL=pixel_html(),
+                     COOKIES_LINK=('   <a href="#" onclick="sygnavoZgoda();return false">Ustawienia cookies</a>\n'
+                                   if pixel_html() else "")).items():
         out = out.replace("{" + k + "}", v)
     target = OUT / (path or "index.html")
     target.parent.mkdir(parents=True, exist_ok=True)

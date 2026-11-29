@@ -16,6 +16,14 @@
 </div>
 {% endif %}
 
+{% if i.kind == 'meta_leads' %}
+<div class="card row" style="gap:8px;flex-wrap:wrap;align-items:center">
+  <span class="muted">Ostatnie pobranie: {{ i.last_sync.strftime('%d.%m.%Y %H:%M') if i.last_sync else 'jeszcze nie' }} · formularzy: {{ s.forms or 0 }} · zgłoszeń: {{ stats.leads or 0 }}</span>
+  <span class="spacer"></span>
+  {% if i.state in ('active', 'error') %}<form method="post" action="/ustawienia/integracje/{{ i.id }}/pobierz"><button class="btn small primary">Pobierz teraz</button></form>{% endif %}
+</div>
+{% endif %}
+
 <form method="post" action="/ustawienia/integracje/{{ i.id }}/klucze" class="card" autocomplete="off">
 {% if i.kind == 'shopify' %}
 <h2 style="margin-top:0">Klucze sklepu</h2>
@@ -55,6 +63,27 @@
     <div class="copy"><code id="cp-redirect">{{ redirect_url }}</code><button type="button" class="btn small" onclick="navigator.clipboard.writeText(document.getElementById('cp-redirect').textContent)">Kopiuj</button></div></li>
   <li>Skopiuj <b>Client ID</b> i <b>Client Secret</b> tutaj, kliknij Zapisz, potem „Połącz z Allegro”.</li>
 </ol></details>
+
+{% elif i.kind == 'meta_leads' %}
+<h2 style="margin-top:0">Strona na Facebooku</h2>
+<p class="muted" style="margin-top:0">Ktoś wypełnia formularz w Twojej reklamie na Facebooku albo Instagramie, a Sygnavo co kilka minut zakłada go jako kontrahenta (albo dopisuje do istniejącego, po e-mailu lub telefonie), dodaje notatkę z odpowiedziami, ustawia „kontakt dziś” i wysyła powiadomienie.</p>
+<div class="grid">
+  <div><label>ID strony na Facebooku</label><input name="page_id" value="{{ s.page_id or '' }}" inputmode="numeric" placeholder="np. 61550000000000" required></div>
+  <div><label>Token strony {% if masked.page_token %}<span class="muted">(zapisany {{ masked.page_token }})</span>{% endif %}</label><input name="page_token" type="password" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.page_token }}" {{ '' if masked.page_token else 'required' }}></div>
+  <div><label>Przy pierwszym pobraniu: zgłoszenia z ostatnich dni (do 90)</label><input name="first_days" inputmode="numeric" value="{{ s.first_days or 30 }}"></div>
+</div>
+<p><button class="btn primary">Zapisz i sprawdź połączenie</button></p>
+<details {{ 'open' if not masked.page_token }}><summary><b>Jak zdobyć token (10 minut, raz)</b></summary>
+<ol style="line-height:1.7">
+  <li>Wejdź na <a href="https://business.facebook.com/settings" target="_blank" rel="noopener">business.facebook.com/settings</a> (Meta Business, konto firmy, do której należy strona).</li>
+  <li><b>Użytkownicy → Użytkownicy systemowi → Dodaj</b>, nazwa <b>Sygnavo</b>, rola: pracownik.</li>
+  <li><b>Przypisz zasoby</b> → Strony → Twoja strona → włącz <b>Zarządzanie stroną</b> (albo przynajmniej leady).</li>
+  <li><b>Wygeneruj token</b> → wybierz aplikację Sygnavo, ważność: <b>nigdy</b>, uprawnienia: <code>leads_retrieval</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_metadata</code>, <code>pages_manage_ads</code>.</li>
+  <li>Skopiuj token tutaj. ID strony jest na stronie: <b>Informacje → Przejrzystość strony</b> albo w adresie strony.</li>
+  <li>W <a href="https://www.facebook.com/business/help/1440176552713521" target="_blank" rel="noopener">ustawieniach dostępu do leadów</a> strony (Narzędzia biznesowe → Dostęp do leadów) upewnij się, że użytkownik systemowy Sygnavo ma dostęp.</li>
+</ol>
+<p class="muted">Sygnavo tylko odczytuje zgłoszenia. Nie publikuje postów, nie odpisuje klientom i nie zmienia reklam. Token jest zaszyfrowany. Formularze z reklam na Instagramie też przyjdą, bo należą do tej samej strony.</p>
+</details>
 
 {% elif i.kind == 'apaczka' %}
 <h2 style="margin-top:0">Klucze Apaczki</h2>
