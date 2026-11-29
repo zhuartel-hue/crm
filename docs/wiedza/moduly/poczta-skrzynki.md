@@ -1,0 +1,47 @@
+# Skrzynki pocztowe
+Aktualizacja: 2026-11-29
+
+## Do czego służy
+Podłączona skrzynka pozwala wysyłać faktury, oferty i maile z adresu firmy, a odebrane maile pokazują się
+w **Poczta** i na kartach kontrahentów. Każda skrzynka należy do jednej firmy.
+
+## Jak podłączyć skrzynkę (krok po kroku)
+1. Menu **System → Ustawienia**, przycisk **Skrzynki pocztowe** na górze strony.
+   ![Ustawienia](../zrzuty/ustawienia-poczta.png)
+2. W sekcji **Nowa skrzynka** wpisz **Adres e-mail**, **Nazwa nadawcy**, **Login** (zwykle adres e-mail) i **Hasło**.
+3. Wpisz **Serwer IMAP** i **Port IMAP (SSL)**, **Serwer SMTP**, **Port SMTP** i **Szyfrowanie SMTP**
+   (SSL/TLS zwykle port 465, STARTTLS zwykle 587). Te dane podaje dostawca poczty.
+4. Opcjonalnie **Podpis**. Kliknij **Zapisz skrzynkę**, potem **Test** przy skrzynce na liście.
+   ![Nowa skrzynka](../zrzuty/poczta-skrzynka.png)
+
+## Gmail
+Dla Gmaila potrzebne jest „hasło aplikacji” z ustawień konta Google. Serwery: imap.gmail.com port 993,
+smtp.gmail.com port 465.
+
+## Stopka maila i logo
+- Pole **Stopka maila** przy skrzynce dopisuje się pod każdym mailem z tej skrzynki.
+- Logo nie dochodzi do maili samo. Wpisz znacznik **{logo}** w stopce albo w szablonie maila (Szablony),
+  a w tym miejscu pojawi się logo. W treści pisanego maila ten sam znacznik wygląda tak: **[logo firmy]**.
+- Które logo: wybrana przy wysyłce **marka**, inaczej marka skrzynki (pole „Marka” przy skrzynce), inaczej logo firmy
+  z Ustawień. Marka faktury lub oferty podpowiada się sama przy wysyłce.
+
+## Alias jako osobna skrzynka (Google Workspace)
+Gdy firma ma drugą domenę jako alias na tym samym koncie Google (np. info@druga-domena.pl przychodzi do
+info@pierwsza-domena.pl), alias może być osobną skrzynką w Sygnavo:
+1. W Gmailu dodaj alias w **Ustawienia → Konta → Wyślij pocztę jako** (inaczej Gmail podmieni nadawcę).
+2. W Sygnavo dodaj nową skrzynkę: **Adres e-mail** = alias, **Login** = główny adres konta, **Hasło** = to samo
+   hasło aplikacji, serwery Gmaila jak wyżej.
+3. Na liście skrzynek alias ma plakietkę „alias konta …”.
+
+W skrzynce aliasu są tylko maile wysłane na alias (oraz wysłane z aliasu), a odpowiedzi idą z aliasu.
+Skrzynka główna pomija maile, które trafiły tylko na alias, więc każdy mail jest w jednym miejscu
+(mail wysłany na oba adresy widać w obu). Skrzynka główna i alias mogą należeć do różnych firm tej samej organizacji.
+
+## Dobrze wiedzieć
+- Sygnavo pobiera pocztę co kilka minut i niczego nie usuwa ani nie zmienia na serwerze poczty.
+- Hasło jest zapisane w postaci zaszyfrowanej.
+- **Usuń** odłącza skrzynkę od Sygnavo; poczta na serwerze zostaje.
+
+## Co zrobić, gdy coś nie działa
+Przy skrzynce na liście widać ostatni błąd. Najczęściej: złe hasło (w Gmailu zwykłe hasło nie działa, potrzebne
+hasło aplikacji), zły serwer albo port.

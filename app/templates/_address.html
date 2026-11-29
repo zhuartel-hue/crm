@@ -1,0 +1,18 @@
+{# Adres w czterech polach: ulica, kod, miejscowosc, kraj. Serwer sklada adres w tekst "ulica\nkod miasto"
+   (app/address.py: from_form), kraj idzie do osobnej kolumny (kod ISO, jak KSeF KodKraju). #}
+{% macro address_fields(name, value, title="Adres", country_field="", country="PL") %}
+{% set a = split_address(value) %}
+<div class="addr" data-addr="{{ name }}" data-country-field="{{ country_field }}" style="grid-column:1/-1">
+  <div class="addr-grid{{ ' with-country' if country_field }}">
+    <div class="addr-street"><label for="{{ name }}_street">{{ title }}: ulica i numer</label><input name="{{ name }}__street" id="{{ name }}_street" value="{{ a[0] }}" autocomplete="off"></div>
+    <div class="addr-postal"><label for="{{ name }}_postal">Kod pocztowy</label><input name="{{ name }}__postal" id="{{ name }}_postal" value="{{ a[1] }}" placeholder="00-000" maxlength="10" inputmode="numeric" data-postal autocomplete="off"></div>
+    <div class="addr-city"><label for="{{ name }}_city">Miejscowość</label><input name="{{ name }}__city" id="{{ name }}_city" value="{{ a[2] }}" autocomplete="off"></div>
+    {% if country_field %}{% set cc = (country or 'PL')|upper %}
+    <div class="addr-country"><label for="{{ country_field }}">Kraj</label><select name="{{ country_field }}" id="{{ country_field }}">
+      {% for k, v in COUNTRIES.items() %}<option value="{{ k }}" {{ 'selected' if k == cc }}>{{ v }}</option>{% endfor %}
+      {% if cc not in COUNTRIES %}<option value="{{ cc }}" selected>{{ cc }}</option>{% endif %}
+    </select></div>{% endif %}
+  </div>
+  {% if not a[3] %}<div class="muted addr-warn">Sprawdź adres. Był zapisany w jednym polu: „{{ value|replace('\n', ', ') }}”</div>{% endif %}
+</div>
+{% endmacro %}
