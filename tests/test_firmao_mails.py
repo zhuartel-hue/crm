@@ -9,7 +9,7 @@ MAILS = [
      "htmlContent": "<div><p>Dzień dobry, w załączniku oferta.</p></div>"},
     {"id": 2, "box": "INBOX", "mailAccount": {"id": 2, "label": "ipkam"}, "sender": "Jan <jan@klient.test>",
      "senderLabel": "Jan", "to": ["info@ipkam.test"], "subject": "Re: Oferta", "sentDate": "2026-11-26T08:00:00Z",
-     "read": False, "content": "Dziękuję, akceptuję."},
+     "read": False, "contentMarkdown": "Dziękuję, akceptuję."},
     {"id": 3, "box": "DRAFTS", "mailAccount": {"id": 2}, "sender": "info@ipkam.test", "subject": "szkic"},
     {"id": 4, "box": "INBOX", "mailAccount": {"id": 2}, "sender": "promo@spam.test", "to": ["info@ipkam.test"],
      "subject": "Wygrałeś", "sentDate": "2026-11-27T08:00:00Z", "tags": [{"id": 1, "label": "Spam"}]},
