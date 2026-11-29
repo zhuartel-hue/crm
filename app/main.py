@@ -7,7 +7,7 @@ import json
 import logging
 import os
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
@@ -2505,8 +2505,12 @@ def mail_list(request: Request, konto: int = 0, q: str = "", kierunek: str = "",
         counts["odebrane"] = db.scalar(base.where(_folder_cond("odebrane"), MailMessage.seen.is_(False)))
         counts["robocze"] = db.scalar(base.where(_folder_cond("robocze")))
         counts["spam"] = db.scalar(base.where(_folder_cond("spam")))
-    return render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
+    resp = render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
                   FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today())
+    # Po powrocie z wiadomosci (przycisk Wstecz) przegladarka nie moze pokazac starej listy z pamieci:
+    # wiadomosc jest juz przeczytana, a licznik mniejszy.
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.post("/poczta/{mid}/archiwum")
@@ -2514,7 +2518,7 @@ def mail_archive(mid: int, request: Request, db: Session = Depends(get_db)):
     m = _get_message(db, request, mid)
     back = "wyslane" if m.direction == "out" else "odebrane"
     m.box = "" if m.box == "archiwum" else "archiwum"
-    m.seen = True
+    mail.mark_seen(m)
     db.commit()
     flash(request, "Przeniesiono do archiwum." if m.box else "Przywrócono z archiwum.")
     return redirect(f"/poczta?f={back if m.box else 'archiwum'}")
@@ -2717,9 +2721,26 @@ def mail_view(mid: int, request: Request, db: Session = Depends(get_db)):
     if m.direction == "drf":
         return redirect(f"/poczta/nowa?robocza={m.id}")
     if not m.seen:
-        m.seen = True
+        mail.mark_seen(m)
         db.commit()
-    return render(request, db, "mail_view.html", m=m)
+    # Powrot do listy, z ktorej przyszlismy (folder, skrzynka, wyszukiwanie); inaczej do folderu wiadomosci.
+    ref = urlsplit(request.headers.get("referer") or "")
+    if ref.path == "/poczta" and (not ref.netloc or ref.netloc == request.url.netloc):
+        back = "/poczta" + (f"?{ref.query}" if ref.query else "")
+    else:
+        back = "/poczta?f=" + ("spam" if m.box == "spam" else "archiwum" if m.box == "archiwum"
+                               else "wyslane" if m.direction == "out" else "odebrane")
+    return render(request, db, "mail_view.html", m=m, back=back)
+
+
+@app.post("/poczta/{mid}/przeczytany")
+def mail_mark_read(mid: int, request: Request, db: Session = Depends(get_db)):
+    """Rozwiniecie maila na liscie (np. na karcie kontrahenta) oznacza go jako przeczytany."""
+    m = _get_message(db, request, mid)
+    if not m.seen:
+        mail.mark_seen(m)
+        db.commit()
+    return Response(status_code=204)
 
 
 @app.get("/poczta/{mid}/html")

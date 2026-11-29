@@ -441,3 +441,95 @@ def test_old_history_backfilled_from_all_mail(client, fake_mail, monkeypatch):
         aid = att.id
     r = client.get(f"/poczta/zalacznik/{aid}")
     assert r.status_code == 200 and r.content == b"%PDF-old"
+
+
+def test_read_state_list_counter_and_server(client, fake_mail, monkeypatch):
+    """Otwarcie maila: lista bez pogrubienia, licznik Odebranych mniejszy, \\Seen na serwerze przy pobraniu;
+    przeczytany w innym programie staje sie przeczytany w Sygnavo; powrot do listy, z ktorej przyszlismy."""
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import MailAccount, MailMessage
+
+    stored = []
+
+    class FlagImap(FakeImap):
+        unseen = set()
+
+        def uid(self, cmd, *args):
+            msgs = self.folders.get(self.cur, {})
+            if cmd == "FETCH":
+                u = int(args[0])
+                fl = b"" if u in self.unseen else b"\\Seen"
+                return "OK", [(f"{u} (UID {u} FLAGS (".encode() + fl + b") BODY[] {1}", msgs[u]), b")"]
+            if cmd == "SEARCH" and args[-1] == "UNSEEN":
+                return "OK", [" ".join(str(u) for u in sorted(self.unseen) if u in msgs).encode()]
+            if cmd == "STORE":
+                stored.append((self.cur, args))
+                for u in args[0].split(","):
+                    self.unseen.discard(int(u))
+                return "OK", []
+            return super().uid(cmd, *args)
+
+    monkeypatch.setattr(service, "imap_factory", FlagImap)
+    acc_id = _account(client)
+    fake_mail.folders["INBOX"] = {
+        1: _raw(1, "Jan <jan@ok.test>", "biuro@margot.test", "Pierwszy", "a"),
+        2: _raw(2, "Ewa <ewa@ok.test>", "biuro@margot.test", "Drugi", "b"),
+        3: _raw(3, "Ola <ola@ok.test>", "biuro@margot.test", "Trzeci", "c")}
+    FlagImap.unseen = {1, 2, 3}
+
+    def sync():
+        with SessionLocal() as db:
+            service.sync_account(db, db.get(MailAccount, acc_id))
+            db.commit()
+
+    sync()
+    with SessionLocal() as db:
+        ids = {m.subject: m.id for m in db.query(MailMessage)}
+    page = client.get("/poczta")
+    assert page.headers["cache-control"] == "no-store" and "pageshow" in page.text
+    assert page.text.count('class="mrow unread"') == 3 and "Odebrane<b>3</b>" in page.text
+
+    view = client.get(f"/poczta/{ids['Pierwszy']}", headers={"referer": "http://testserver/poczta?f=odebrane&q=Pierw"}).text
+    assert 'href="/poczta?f=odebrane&amp;q=Pierw">← Wróć do listy' in view
+    page = client.get("/poczta").text
+    assert page.count('class="mrow unread"') == 2 and "Odebrane<b>2</b>" in page
+    with SessionLocal() as db:
+        m = db.get(MailMessage, ids["Pierwszy"])
+        assert m.seen and m.seen_push
+    # Bez strony listy w naglowku: powrot do folderu wiadomosci.
+    assert 'href="/poczta?f=odebrane">← Wróć do listy' in client.get(f"/poczta/{ids['Pierwszy']}").text
+
+    # Rozwiniecie na karcie kontrahenta / liscie (POST w tle).
+    assert client.post(f"/poczta/{ids['Drugi']}/przeczytany").status_code == 204
+
+    # Mail Trzeci przeczytany w Gmailu na telefonie.
+    FlagImap.unseen.discard(3)
+    sync()
+    assert stored == [("INBOX", ("1,2", "+FLAGS", "(\\Seen)"))]
+    assert FlagImap.unseen == set()
+    with SessionLocal() as db:
+        assert all(m.seen and not m.seen_push for m in db.query(MailMessage))
+    page = client.get("/poczta").text
+    assert "unread" not in page.split('<div class="card mlist">')[1] and "Odebrane<b>" not in page
+    # Kolejne pobranie nic juz nie oznacza na serwerze.
+    sync()
+    assert len(stored) == 1
+    # Cudza firma nie oznaczy maila.
+    client.post("/firma/2")
+    assert client.post(f"/poczta/{ids['Drugi']}/przeczytany").status_code == 404
+
+
+def test_mail_view_without_invoice_field(client, fake_mail):
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import MailAccount, MailMessage
+    acc_id = _account(client)
+    fake_mail.folders["INBOX"] = {1: _raw(1, "Instagram <no-reply@ig.test>", "biuro@margot.test", "Kod", "123")}
+    with SessionLocal() as db:
+        service.sync_account(db, db.get(MailAccount, acc_id))
+        db.commit()
+        mid = db.query(MailMessage).one().id
+    view = client.get(f"/poczta/{mid}").text
+    # Wlasciciel 2026-11-29: bez pola "numer faktury / Przypisz" w podgladzie maila (powiazanie automatyczne zostaje).
+    assert "numer faktury" not in view and "Przypisz" not in view and "/przypisz" not in view

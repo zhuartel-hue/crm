@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ m.subject or 'Wiadomość' }}{% endblock %}
 {% block content %}
+<div class="row" style="margin-bottom:4px"><a class="btn" href="{{ back }}">← Wróć do listy</a></div>
 <div class="row"><h1>{{ m.subject or '(bez tematu)' }}</h1></div>
 <div class="row" style="margin-bottom:12px">
   <a class="btn primary" href="/poczta/nowa?odpowiedz={{ m.id }}">Odpowiedz</a>
-  <a class="btn" href="/poczta?f={{ 'spam' if m.box == 'spam' else ('archiwum' if m.box == 'archiwum' else ('wyslane' if m.direction == 'out' else 'odebrane')) }}">← Poczta</a>
   {% if m.box != 'spam' %}<form method="post" action="/poczta/{{ m.id }}/archiwum" style="margin:0"><button class="btn">{{ 'Przywróć z archiwum' if m.box == 'archiwum' else 'Archiwizuj' }}</button></form>{% endif %}
   {% if m.box == 'spam' %}<form method="post" action="/poczta/{{ m.id }}/nie-spam" style="margin:0"><button class="btn">To nie spam</button></form>{% endif %}
   {% if m.direction == 'in' and m.box != 'spam' %}<span class="spacer"></span>
@@ -16,11 +16,7 @@
   <b>{{ m.from_name or m.from_addr }}</b> &lt;{{ m.from_addr }}&gt;<br>
   <span class="muted">do {{ m.to_addrs }}{% if m.cc_addrs %}, dw {{ m.cc_addrs }}{% endif %} · {{ m.date.strftime('%d.%m.%Y %H:%M') if m.date }} · skrzynka {{ m.account.email }}</span>
   {% if m.contractor %}<br>Kontrahent: {{ klink(m.contractor_id, m.contractor.name) }}{% endif %}
-  <form method="post" action="/poczta/{{ m.id }}/przypisz" class="row" style="gap:4px;margin-top:6px">
-    Faktura: {% if m.invoice %}<a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number }}</a>{% endif %}
-    <input name="invoice" placeholder="numer faktury" value="" style="max-width:160px">
-    <button class="btn small">{{ 'Zmień' if m.invoice else 'Przypisz' }}</button>
-  </form>
+  {% if m.invoice %}<br>Faktura: <a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number }}</a>{% endif %}
 </div>
 {% if m.attachments %}<div class="card"><div class="muted">Załączniki</div>
 {% for a in m.attachments %}{% if a.data is not none %}<a href="/poczta/zalacznik/{{ a.id }}">{{ a.filename }}</a>{% else %}{{ a.filename }} <span class="muted">(za duży, otwórz w poczcie)</span>{% endif %}

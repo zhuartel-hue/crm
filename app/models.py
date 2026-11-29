@@ -807,6 +807,8 @@ class MailMessage(Base):
     body_text: Mapped[str] = mapped_column(Text, default="")
     body_html: Mapped[str] = mapped_column(Text, default="")
     seen: Mapped[bool] = mapped_column(default=False)
+    # Przeczytany w Sygnavo, a na serwerze poczty jeszcze nie: zadanie poczty ustawi \Seen przez IMAP.
+    seen_push: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
     contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL"), nullable=True)
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())

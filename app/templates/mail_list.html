@@ -31,4 +31,8 @@
 </div>
 </div>
 {% endif %}
+<script>
+// Powrot przyciskiem Wstecz (telefon, Safari) potrafi pokazac liste z pamieci przegladarki, sprzed otwarcia maila.
+window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+</script>
 {% endblock %}

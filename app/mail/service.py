@@ -540,6 +540,9 @@ def sync_account(db: Session, acc: MailAccount) -> int:
                 total += _sync_folder(db, acc, m, sent, "out", state)
             total += _backfill(db, acc, m, sent, state)
             acc.sync_state = json.dumps(state)
+            db.flush()
+            push_seen(db, acc, m)
+            pull_seen(db, acc, m)
         finally:
             try:
                 m.logout()
@@ -550,6 +553,61 @@ def sync_account(db: Session, acc: MailAccount) -> int:
         acc.last_error = str(e)[:500]
     acc.last_sync = _utcnow()
     return total
+
+
+def mark_seen(m: MailMessage) -> None:
+    """Przeczytany w Sygnavo. Mail z serwera poczty (ma folder IMAP i UID) czeka na oznaczenie \\Seen
+    w skrzynce; zrobi to zadanie poczty przy najblizszym pobraniu (push_seen), bez czekania w zapytaniu."""
+    if m.seen:
+        return
+    m.seen = True
+    if m.direction == "in" and m.uid and m.folder and m.folder != "firmao" and m.account.active:
+        m.seen_push = True
+
+
+def push_seen(db: Session, acc: MailAccount, im) -> int:
+    """Ustawia \\Seen na serwerze dla maili przeczytanych w Sygnavo. Zwraca liczbe oznaczonych."""
+    pending = list(db.scalars(select(MailMessage).where(MailMessage.account_id == acc.id,
+                                                       MailMessage.seen_push.is_(True))))
+    done = 0
+    by_folder: dict[str, list[MailMessage]] = {}
+    for m in pending:
+        by_folder.setdefault(m.folder, []).append(m)
+    for folder, msgs in by_folder.items():
+        typ, _ = im.select(_quote(folder))
+        if typ != "OK":
+            continue  # folderu juz nie ma na serwerze: sprobujemy przy nastepnym pobraniu
+        for i in range(0, len(msgs), 200):
+            part = msgs[i:i + 200]
+            typ, _ = im.uid("STORE", ",".join(str(m.uid) for m in part), "+FLAGS", "(\\Seen)")
+            if typ == "OK":
+                for m in part:
+                    m.seen_push = False
+                done += len(part)
+    return done
+
+
+def pull_seen(db: Session, acc: MailAccount, im, folder: str = "INBOX") -> int:
+    """Maile przeczytane w innym programie (np. Gmail na telefonie) oznacza jako przeczytane w Sygnavo.
+    Tylko w jedna strone: przeczytanego w Sygnavo nie cofamy na nieprzeczytany."""
+    unread = list(db.scalars(select(MailMessage).where(
+        MailMessage.account_id == acc.id, MailMessage.folder == folder, MailMessage.direction == "in",
+        MailMessage.seen.is_(False), MailMessage.uid.is_not(None))))
+    if not unread:
+        return 0
+    typ, _ = im.select(_quote(folder), readonly=True)
+    if typ != "OK":
+        return 0
+    typ, data = im.uid("SEARCH", None, "UNSEEN")
+    if typ != "OK":
+        return 0
+    server_unseen = {int(x) for x in (data[0].split() if data and data[0] else [])}
+    n = 0
+    for m in unread:
+        if m.uid not in server_unseen:
+            m.seen = True
+            n += 1
+    return n
 
 
 def _own_addresses(db: Session, acc: MailAccount) -> set[str]:
