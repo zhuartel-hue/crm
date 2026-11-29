@@ -11,6 +11,11 @@ Faktura VAT, proforma i zaliczkowa. Korektę i fakturę końcową robisz z istni
 3. **Nabywca**: zacznij pisać nazwę w **Kontrahent z bazy (szukaj)** albo wpisz **NIP** i kliknij **Pobierz po NIP**:
    nazwa i adres uzupełnią się z GUS i białej listy VAT (zob. [Dane firmy po NIP](gus-biala-lista.md)). Dla osoby prywatnej zostaw NIP pusty.
    Zaznaczone **zapisz jako nowego kontrahenta** doda nabywcę do bazy.
+   Adres wpisujesz w trzech polach: **ulica i numer**, **kod pocztowy** (myślnik dopisuje się sam, np. 89600 → 89-600)
+   i **miejscowość**. Na fakturze i w KSeF adres drukuje się jak zwykle w dwóch liniach.
+   Obok są **E-mail** i **Telefon** nabywcy. Zapisują się na karcie kontrahenta, więc zmiana na fakturze poprawia też kartę.
+   Gdy stary dokument miał adres w jednym polu bez kodu pocztowego, program rozdziela go sam i pokazuje pod polami
+   **Sprawdź adres** z dawnym zapisem.
 4. **Pozycje**: wpisz nazwę (podpowiadają się produkty), ilość, jednostkę, cenę i VAT. Kolejna pozycja:
    **+ Pozycja**. **ceny brutto** przełącza wpisywanie cen netto/brutto.
 5. Kliknij **Wystaw fakturę**: faktura dostaje numer. **Zapisz szkic** zapisuje bez numeru, do dokończenia później.

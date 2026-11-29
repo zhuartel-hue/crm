@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Użytkownicy</h1>
 <p class="muted">Każda osoba loguje się swoim adresem e-mail i hasłem. Rola decyduje, co widzi w programie. Wszyscy użytkownicy widzą firmy tej organizacji.</p>
-{% if error %}<p class="card" style="border-color:#c0392b;color:#c0392b">{{ error }}</p>{% endif %}
+{% if error %}<p class="card" style="border-color:var(--danger);color:var(--danger)">{{ error }}</p>{% endif %}
 <div class="card">
 <table class="tbl">
 <thead><tr><th>Login</th><th>Imię i nazwisko</th><th>E-mail (do logowania)</th><th>Rola</th><th>Aktywny</th><th>Ostatnie logowanie</th><th></th></tr></thead>

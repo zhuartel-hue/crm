@@ -139,8 +139,9 @@ def contractor_for(db: Session, emails: list[str], company_id: int) -> Contracto
     wanted = {e.lower() for e in emails}
     if not wanted:
         return None
-    for c in db.scalars(select(Contractor).where(Contractor.company_id == company_id, Contractor.email != "")):
-        if wanted & set(_emails_of(c.email)):
+    for c in db.scalars(select(Contractor).where(Contractor.company_id == company_id,
+                                                 (Contractor.email != "") | (Contractor.invoice_email != ""))):
+        if wanted & set(_emails_of(c.email) + _emails_of(c.invoice_email)):
             return c
     # Adres osoby kontaktowej tez wskazuje jej firme.
     for p in db.scalars(select(Contact).where(Contact.company_id == company_id, Contact.email != "", Contact.contractor_id.is_not(None))):

@@ -83,7 +83,7 @@ def to_invoice(db: Session, actor: str, o: Offer) -> Invoice:
             row["product_id"] = it.product_id
         items.append(row)
     buyer = {"contractor_id": o.contractor_id} if o.contractor_id else \
-        {"name": o.recipient_name, "address": o.recipient_address}
+        {"name": o.recipient_name, "address": o.recipient_address, "country": o.recipient_country}
     try:
         inv = create_invoice_draft(db, actor, dict(company=o.company_id, kind="vat", buyer=buyer, items=items,
                                                    prices_gross=bool(o.prices_gross),
@@ -102,7 +102,7 @@ def to_wz(db: Session, o: Offer) -> Delivery:
         raise ValueError("Z tej oferty jest już WZ.")
     d = Delivery(company_id=o.company_id, kind="wz", status="draft", issue_date=dt.date.today(),
                  contractor_id=o.contractor_id, recipient_name=o.recipient_name,
-                 recipient_address=o.recipient_address, notes=f"Do oferty {o.number}", signed_by="",
+                 recipient_address=o.recipient_address, recipient_country=o.recipient_country, notes=f"Do oferty {o.number}", signed_by="",
                  prices_gross=o.prices_gross)
     for it in o.items:
         d.items.append(DeliveryItem(position=it.position, product_id=it.product_id, code=it.code, name=it.name,
@@ -122,7 +122,7 @@ def duplicate(o: Offer, actor: str = "") -> Offer:
     c = new(o.company_id, actor)
     if o.valid_until:
         c.valid_until = c.issue_date + (o.valid_until - o.issue_date)
-    for f in ("title", "heading", "contractor_id", "recipient_name", "recipient_address", "contact_person", "email",
+    for f in ("title", "heading", "contractor_id", "recipient_name", "recipient_address", "recipient_country", "contact_person", "email",
               "prices_gross", "notes", "probability"):
         setattr(c, f, getattr(o, f))
     for it in o.items:

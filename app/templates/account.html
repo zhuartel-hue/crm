@@ -2,6 +2,20 @@
 {% block title %}Konto{% endblock %}
 {% block content %}
 <h1>Konto</h1>
+<form method="post" action="/konto/motyw" class="card" id="motyw" style="max-width:640px">
+  <h2 style="margin-top:0">Motyw kolorystyczny</h2>
+  <p class="muted" style="margin-top:0">Tylko dla Ciebie. Inni użytkownicy wybierają swój. Faktury i PDF zawsze drukują się na biało.</p>
+  <div class="theme-pick">
+  {% for key, t in THEMES.items() %}
+    <label class="theme-opt{% if key == theme %} on{% endif %}">
+      <input type="radio" name="theme" value="{{ key }}"{% if key == theme %} checked{% endif %} onchange="this.form.submit()">
+      <span class="theme-sw" style="background:{{ t[2][0] }}">{% if key == 'auto' %}<i style="background:{{ t[2][1] }}"></i>{% endif %}<b style="background:{% if key == 'auto' %}#fff{% else %}{{ t[2][1] }}{% endif %}"><em style="background:{{ t[2][2] }}"></em><s style="background:{{ t[2][3] }}"></s></b></span>
+      <span><b>{{ t[0] }}</b><small class="muted">{{ t[1] }}</small></span>
+    </label>
+  {% endfor %}
+  </div>
+  <noscript><button class="btn primary" style="margin-top:8px">Zapisz motyw</button></noscript>
+</form>
 <form method="post" action="/konto/haslo" class="card" style="max-width:420px">
   <h2 style="margin-top:0">Zmiana hasła</h2>
   <p class="muted">Login: <b>{{ request.session.get('user') }}</b></p>

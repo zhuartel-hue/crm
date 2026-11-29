@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_doc_items.html" import inline_items with context %}
 {% block title %}Zamówienie {{ z.display_number }}{% endblock %}
 {% block content %}
 <div class="row"><h1>Zamówienie {{ z.display_number }}</h1>
@@ -19,7 +20,7 @@
   {% else %}<button class="btn" disabled title="Z zamówienia jest faktura albo WZ, więc zostaje w historii. Możesz zmienić jego status.">Usuń</button>{% endif %}
 </div>
 <div class="grid">
-  <div class="card"><div class="muted">{{ 'Klient' if z.direction == 'sale' else 'Dostawca' }}</div><b>{{ klink(z.contractor_id, z.recipient_name) }}</b><br><span style="white-space:pre-line">{{ z.recipient_address }}</span>
+  <div class="card"><div class="muted">{{ 'Klient' if z.direction == 'sale' else 'Dostawca' }}</div><b>{{ klink(z.contractor_id, z.recipient_name) }}</b><br><span style="white-space:pre-line">{{ z.recipient_address }}</span>{% if z.recipient_country and z.recipient_country != 'PL' %}<br>{{ country_name(z.recipient_country) }}{% endif %}
     {% if z.contact_person %}<br>{{ z.contact_person }}{% endif %}{% if z.phone %}<br><a href="tel:{{ z.phone }}">{{ z.phone }}</a>{% endif %}{% if z.email %}<br>{{ z.email }}{% endif %}
     {% if z.contractor_id %}<br><a href="/kontrahenci/{{ z.contractor_id }}">Karta kontrahenta</a>{% endif %}</div>
   <div class="card">{% if z.title %}<b>{{ z.title }}</b><br>{% endif %}
@@ -51,13 +52,11 @@
   {% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if z.status == k }}>{{ v }}</option>{% endfor %}</select></div>
   <a class="muted" style="font-size:13px" href="/ustawienia/statusy-zamowien">Edytuj listę statusów</a>
 </form>
-<div class="card tbl"><table>
-<tr><th>Lp.</th><th>Pozycja</th><th class="n">Ilość</th><th>Jedn.</th><th class="n">Cena {{ 'brutto' if z.prices_gross else 'netto' }}</th><th class="n hide-sm">VAT</th><th class="n">Brutto</th></tr>
-{% for it in z.items %}<tr><td>{{ it.position }}</td><td>{{ it.name }}{% if it.code %}<br><span class="muted">{{ it.code }}</span>{% endif %}</td>
-<td class="n">{{ it.quantity|qty }}</td><td>{{ it.unit }}</td><td class="n">{{ it.unit_price|money if it.unit_price is not none else '—' }}</td>
-<td class="n hide-sm">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.gross|money }}</td></tr>{% endfor %}
-<tr><td colspan="4"></td><td class="n" colspan="2">Netto {{ z.total_net|money }} · VAT {{ z.total_vat|money }}</td><td class="n"><b>{{ z.total_gross|money }} zł</b></td></tr>
-</table></div>
+{{ inline_items("/zamowienia/%d/pozycje" % z.id, z.items, z.prices_gross) }}
 {% if z.notes %}<div class="card"><div class="muted">Uwagi</div><span style="white-space:pre-line">{{ z.notes }}</span></div>{% endif %}
 {% if z.internal_notes %}<div class="card"><div class="muted">Notatka wewnętrzna</div><span style="white-space:pre-line">{{ z.internal_notes }}</span></div>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>const PRODUCTS = {{ products_json|safe }};</script>
+<script src="/static/docitems.js?v=1"></script>
 {% endblock %}

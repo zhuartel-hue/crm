@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_address.html" import address_fields %}
 {% block title %}{{ r.name or 'Nowa umowa' }}{% endblock %}
 {% block content %}
 <div class="row"><h1>{{ r.name if r.id else 'Nowa umowa' }}</h1>
@@ -20,10 +21,10 @@
     <div><label>Obowiązuje do</label><input type="date" name="end_date" value="{{ r.end_date.isoformat() if r.end_date }}">
       <div class="muted" style="font-size:12px">Puste = bezterminowo: faktury idą, dopóki nie zakończysz umowy.</div></div>
     <div><label>Kontrahent z bazy</label><select name="contractor_id" id="contractor"><option value="">— wpisz ręcznie —</option>
-      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-email="{{ (c.email or '').split(',')[0] }}" {{ 'selected' if c.id == r.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" data-email="{{ c.invoice_to }}" {{ 'selected' if c.id == r.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
     <div><label>NIP</label><input name="buyer_nip" value="{{ r.buyer_nip }}" inputmode="numeric"></div>
-    <div style="grid-column:1/-1"><label>Nabywca</label><input name="recipient_name" id="recipient_name" value="{{ r.buyer_name }}"></div>
-    <div style="grid-column:1/-1"><label>Adres</label><textarea name="recipient_address" id="recipient_address" rows="2">{{ r.buyer_address }}</textarea></div>
+    <div style="grid-column:1/-1"><label>Nabywca</label><input name="recipient_name" id="recipient_name" data-client="contractor" value="{{ r.buyer_name }}"></div>
+    {{ address_fields("recipient_address", r.buyer_address, "Adres", "recipient_country", r.buyer_country) }}
     <div style="grid-column:1/-1"><label>Adnotacje do umowy (tylko w programie)</label><textarea name="contract_notes" rows="2" placeholder="np. warunki, zakres serwisu, aneksy">{{ r.contract_notes or '' }}</textarea></div>
   </div>
 </div>
@@ -43,7 +44,8 @@
     {% for k, v in MODES.items() %}<label class="choice"><input type="radio" name="mode" value="{{ k }}" {{ 'checked' if r.mode == k }}> {{ v[:1]|upper }}{{ v[1:] }}</label>{% endfor %}
   </div>
   <div class="grid" id="send-opts" style="margin-top:12px">
-    <div><label>E-mail klienta</label><input name="email_to" id="email_to" value="{{ r.email_to }}" inputmode="email"></div>
+    <div><label>Wyślij fakturę na e-mail</label><input name="email_to" id="email_to" value="{{ r.email_to }}" inputmode="email">
+      <div class="muted" style="font-size:12px">Podpowiada się e-mail do faktur z karty klienta. Możesz wpisać inny tylko dla tej umowy.</div></div>
     <div><label>Wysyłaj z adresu</label><select name="mail_account_id"><option value="">pierwsza skrzynka firmy</option>
       {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == r.mail_account_id }}>{{ a.email }}</option>{% endfor %}</select></div>
     <div style="grid-column:1/-1"><label>Szablon maila</label><select name="template_id" id="tpl">
@@ -114,11 +116,13 @@
 {% endblock %}
 {% block scripts %}
 <script>const PRODUCTS = {{ products_json|safe }};</script>
-<script src="/static/wz.js"></script>
+<script src="/static/wz.js?v=2"></script>
 <script>
 (function () {
   const sel = document.getElementById('contractor'), mail = document.getElementById('email_to');
-  sel.addEventListener('change', () => { const o = sel.selectedOptions[0]; if (o && o.dataset.email && !mail.value) mail.value = o.dataset.email; });
+  // E-mail do faktur z karty klienta; adres wpisany recznie zostaje, chyba ze byl podpowiedzia poprzedniego klienta.
+  let auto = mail.value;
+  sel.addEventListener('change', () => { const o = sel.selectedOptions[0]; if (o && o.dataset.email && (!mail.value || mail.value === auto)) { mail.value = o.dataset.email; auto = mail.value; } });
   const opts = document.getElementById('send-opts');
   const upd = () => { const m = document.querySelector('[name=mode]:checked'); opts.style.display = m && m.value === 'send' ? '' : 'none'; };
   document.querySelectorAll('[name=mode]').forEach((x) => x.addEventListener('change', upd)); upd();
