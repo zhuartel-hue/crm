@@ -5,9 +5,14 @@ Strony glowna i cennik sa w src/*.html (sam srodek strony), dokumenty prawne
 w prawne/*.md (Markdown, zamieniany przez pandoc). Uruchom: python3 build.py
 """
 import html
+import json
 import pathlib
 import re
 import subprocess
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent / "src"))
+from podstrony import PODSTRONY  # noqa: E402
 
 ROOT = pathlib.Path(__file__).parent
 OUT = ROOT / "public"
@@ -34,19 +39,21 @@ LAYOUT = """<!doctype html>
 <meta property="og:image" content="{SITE}/img/start-komputer.webp">
 <meta property="og:locale" content="pl_PL">
 <meta name="theme-color" content="#0b0d12">
-<link rel="icon" href="/img/icon-192.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/styl.css?v={ver}">
+{ld}
 </head>
 <body>
 <header class="top" id="top">
  <div class="wrap">
-  <a class="logo" href="/"><i>S</i>Sygnavo</a>
+  <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
   <nav>
    <a href="/#funkcje">Funkcje</a>
    <a href="/#cennik">Cennik</a>
    <a href="/#bezpieczenstwo">Bezpieczeństwo</a>
-   <a href="/#pytania">Pytania</a>
+   <a href="/pomoc">Pomoc</a>
    <a href="{LOGIN}">Zaloguj się</a>
   </nav>
   <div class="act">
@@ -62,7 +69,7 @@ LAYOUT = """<!doctype html>
 <footer>
  <div class="wrap cols">
   <div>
-   <a class="logo" href="/"><i>S</i>Sygnavo</a>
+   <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
    <p>Cała firma w jednym miejscu.</p>
    <p style="margin-top:10px">{FIRMA}</p>
   </div>
@@ -70,7 +77,12 @@ LAYOUT = """<!doctype html>
    <h4>Program</h4>
    <a href="/#funkcje">Funkcje</a>
    <a href="/cennik">Cennik</a>
+   <a href="/pomoc">Centrum pomocy</a>
    <a href="{LOGIN}">Zaloguj się</a>
+  </div>
+  <div>
+   <h4>Funkcje</h4>
+{FUNKCJE}
   </div>
   <div>
    <h4>Dokumenty</h4>
@@ -86,15 +98,45 @@ LAYOUT = """<!doctype html>
 """
 
 
-def page(path, title, desc, body, index=True):
-    ver = "4"
+ZROBIONE = []  # adresy stron do mapy strony (sitemap.xml)
+
+
+def ld_json(*objs):
+    return "".join('<script type="application/ld+json">' + json.dumps(o, ensure_ascii=False) + "</script>\n"
+                   for o in objs)
+
+
+def faq_ld(pytania):
+    return {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in pytania]}
+
+
+ORG_LD = {"@context": "https://schema.org", "@type": "Organization", "name": "Sygnavo", "url": SITE,
+          "logo": SITE + "/img/icon-512.png",
+          "legalName": "ARI ERDMANN WORLDS sp. z o.o.", "taxID": "5552144076",
+          "address": {"@type": "PostalAddress", "streetAddress": "ul. Prochowa 5", "postalCode": "89-600",
+                      "addressLocality": "Chojnice", "addressCountry": "PL"}}
+APP_LD = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sygnavo",
+          "applicationCategory": "BusinessApplication", "operatingSystem": "Web, iOS, Android",
+          "url": SITE, "inLanguage": "pl",
+          "description": "Faktury z KSeF, klienci, oferty, magazyn i sklep internetowy w jednym programie.",
+          "offers": [{"@type": "Offer", "name": n, "price": c, "priceCurrency": "PLN"} for n, c in
+                     [("Start", "0"), ("Faktury", "19"), ("Firma", "79"), ("Handel", "129"), ("Biznes", "179")]]}
+
+
+def page(path, title, desc, body, index=True, ld=""):
+    ver = "7"
     robots = "" if index else '<meta name="robots" content="noindex">\n'
+    if index:
+        ZROBIONE.append(path)
+    funkcje = "\n".join(f'   <a href="/{p["slug"]}">{p["menu"]}</a>' for p in PODSTRONY)
     out = LAYOUT
     for k, v in dict(title=html.escape(title), desc=html.escape(desc), robots=robots,
                      path=path, body=body, ver=ver, SITE=SITE, LOGIN=LOGIN,
-                     TRIAL=html.escape(TRIAL), FIRMA=FIRMA).items():
+                     TRIAL=html.escape(TRIAL), FIRMA=FIRMA, ld=ld, FUNKCJE=funkcje).items():
         out = out.replace("{" + k + "}", v)
     target = OUT / (path or "index.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
     if path and not path.endswith(".html"):
         target = OUT / (path + ".html")
     target.write_text(out, encoding="utf-8")
@@ -129,17 +171,134 @@ def legal(md_name, path):
     page(path, meta["title"] + " · Sygnavo", meta["title"], body, index=False)
 
 
+def podstrona(p):
+    sekcje = []
+    for i, (h, txt, punkty) in enumerate(p["sekcje"]):
+        lista = "".join(f"<li>{x}</li>" for x in punkty)
+        lista = f"<ul>{lista}</ul>" if lista else ""
+        tint = ' class="tint-blue"' if i % 2 else ""
+        sekcje.append(f'<section{tint}><div class="wrap"><div class="head txt"><h2>{h}</h2><p>{txt}</p>{lista}'
+                      f'</div></div></section>')
+    faq = "".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in p["pytania"])
+    inne = "".join(f'<a class="btn ghost-d" href="/{x["slug"]}">{x["menu"]}</a>' for x in PODSTRONY if x is not p)
+    body = f"""<main class="sub {p['kolor']}">
+<section class="sub-hero"><div class="wrap"><div class="head">
+ <div class="eyebrow">{p['eyebrow']}</div>
+ <h1>{p['h1']}</h1>
+ <p>{p['lead']}</p>
+ <div class="cta"><a class="btn lime" href="{{TRIAL}}">Wypróbuj za darmo</a><a class="btn ghost" href="/cennik">Zobacz cennik</a></div>
+</div></div></section>
+{''.join(sekcje)}
+<section class="tint-pink"><div class="wrap"><div class="head"><h2>Częste pytania</h2></div><div class="faq">{faq}</div></div></section>
+<section><div class="wrap"><div class="head"><h2>Zobacz też</h2></div><div class="more">{inne}</div>
+<div class="final" style="margin-top:32px"><h2>Cała firma w jednym miejscu</h2><p>Zacznij za 0 zł. Pełna wersja przez 30 dni, bez karty.</p><a class="btn" href="{{TRIAL}}">Wypróbuj za darmo</a></div></div></section>
+</main>"""
+    crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Sygnavo", "item": SITE + "/"},
+        {"@type": "ListItem", "position": 2, "name": p["menu"], "item": f"{SITE}/{p['slug']}"}]}
+    page(p["slug"], p["title"], p["desc"], fill(body), ld=ld_json(faq_ld(p["pytania"]), crumbs))
+
+
+WIEDZA = ROOT.parent / "docs" / "wiedza"
+POMOC_POMIN = {"strona-sygnavo-com", "claude-wysyla-maile", "dlaczego-stare-polaczenia-bez-numerow"}
+
+
+def _md_strony(katalog):
+    out = []
+    for f in sorted((WIEDZA / katalog).glob("*.md")):
+        txt = f.read_text(encoding="utf-8")
+        if f.stem in POMOC_POMIN or "Dla klientów: nie" in "\n".join(txt.splitlines()[:4]):
+            continue
+        tytul = txt.splitlines()[0].lstrip("# ").strip()
+        out.append((f.stem, tytul, txt))
+    return out
+
+
+def _pomoc_html(txt, katalog):
+    linie = txt.splitlines()[1:]
+    data = ""
+    while linie and (not linie[0].strip() or "Aktualizacja" in linie[0] or linie[0].startswith("Moduł:")):
+        m = re.search(r"Aktualizacja: (\d{4}-\d\d-\d\d)", linie[0])
+        data = data or (m.group(1) if m else "")
+        linie = linie[1:]
+    frag = subprocess.run(["pandoc", "-f", "markdown", "-t", "html5", "--shift-heading-level-by=0"],
+                          input="\n".join(linie), capture_output=True, text=True, check=True).stdout
+    frag = re.sub(r'src="(?:\.\./zrzuty|img)/([\w-]+)\.png"', r'src="/pomoc/img/\1.webp" loading="lazy"', frag)
+    frag = re.sub(r'href="(?:\.\./moduly/)?([\w-]+)\.md(#[\w-]+)?"', r'href="/pomoc/\1\2"', frag)
+    frag = re.sub(r'href="\.\./faq/([\w-]+)\.md"', r'href="/pomoc/pytania/\1"', frag)
+    frag = re.sub(r"<table", '<div class="tbl"><table', frag).replace("</table>", "</table></div>")
+    frag = re.sub(r"<figcaption.*?</figcaption>", "", frag)
+    return frag, data
+
+
+def pomoc():
+    (OUT / "pomoc" / "img").mkdir(parents=True, exist_ok=True)
+    for png in list((WIEDZA / "zrzuty").glob("*.png")) + list((WIEDZA / "moduly" / "img").glob("*.png")):
+        cel = OUT / "pomoc" / "img" / (png.stem + ".webp")
+        if not cel.exists() or cel.stat().st_mtime < png.stat().st_mtime:
+            subprocess.run(["convert", str(png), "-resize", "1400x>", "-quality", "82", str(cel)], check=True)
+    moduly, faq = _md_strony("moduly"), _md_strony("faq")
+    znane = {s for s, _, _ in moduly}
+    for katalog, lista, prefix in (("moduly", moduly, "pomoc/"), ("faq", faq, "pomoc/pytania/")):
+        for slug, tytul, txt in lista:
+            frag, data = _pomoc_html(txt, katalog)
+            # linki do instrukcji, ktorych nie publikujemy, zamieniamy na zwykly tekst
+            frag = re.sub(r'<a href="/pomoc/([\w-]+)">(.*?)</a>',
+                          lambda m: m.group(0) if m.group(1) in znane else m.group(2), frag)
+            opis = re.sub(r"<[^>]+>", "", re.search(r"<p>(.*?)</p>", frag, re.S).group(1))[:155].strip()
+            body = f"""<article class="doc pomoc">
+ <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
+ <h1>{html.escape(tytul)}</h1>
+ <p class="sub">{'Aktualizacja: ' + data if data else ''}</p>
+ {frag}
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@margotsystem.com">Napisz do nas</a></div>
+</article>"""
+            crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": SITE + "/pomoc"},
+                {"@type": "ListItem", "position": 2, "name": tytul, "item": f"{SITE}/{prefix}{slug}"}]}
+            page(prefix + slug, tytul + " · Pomoc Sygnavo", opis or tytul, body, ld=ld_json(crumbs))
+    karty = "".join(f'<a class="f" href="/pomoc/{s}"><h3>{html.escape(t)}</h3></a>' for s, t, _ in moduly)
+    pyt = "".join(f'<li><a href="/pomoc/pytania/{s}">{html.escape(t)}</a></li>' for s, t, _ in faq)
+    body = f"""<main class="sub k1">
+<section class="sub-hero"><div class="wrap"><div class="head">
+ <div class="eyebrow">Centrum pomocy</div><h1>Jak to zrobić w Sygnavo?</h1>
+ <p>Instrukcje krok po kroku, ze zrzutami ekranu. Te same odpowiedzi zna asystent w okienku Pomoc w programie.</p>
+</div></div></section>
+<section><div class="wrap"><div class="head"><h2>Instrukcje</h2></div><div class="grid pomoc-grid">{karty}</div></div></section>
+<section class="tint-blue"><div class="wrap"><div class="head"><h2>Częste pytania</h2></div><ul class="pyt">{pyt}</ul></div></section>
+</main>"""
+    page("pomoc", "Centrum pomocy · Sygnavo", "Instrukcje Sygnavo krok po kroku: faktury, KSeF, koszty, kontrahenci, "
+         "magazyn, zamówienia, raporty i ustawienia.", body)
+
+
+def mapa():
+    adresy = "".join(f"<url><loc>{SITE}/{a}</loc></url>" for a in ZROBIONE)
+    (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/'
+                                    f'schemas/sitemap/0.9">{adresy}</urlset>\n', encoding="utf-8")
+    (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8")
+    print("zapisano sitemap.xml i robots.txt,", len(ZROBIONE), "adresow")
+
+
+FAQ_GLOWNA = re.findall(r"<details><summary>(.*?)</summary><p>(.*?)</p></details>",
+                        (ROOT / "src" / "index.html").read_text(encoding="utf-8"))
+
+
 def main():
     page("", "Sygnavo · Cała firma w jednym miejscu",
          "Faktury z KSeF, klienci, oferty, magazyn i sklep internetowy w jednym prostym programie. "
          "Na komputerze i w telefonie. Start za 0 zł.",
-         fill((ROOT / "src" / "index.html").read_text(encoding="utf-8")))
+         fill((ROOT / "src" / "index.html").read_text(encoding="utf-8")),
+         ld=ld_json(ORG_LD, APP_LD, faq_ld(FAQ_GLOWNA)))
     page("cennik", "Cennik · Sygnavo",
          "Cennik Sygnavo: Start 0 zł, Faktury 19 zł, Firma 79 zł, Handel 129 zł, Biznes 179 zł za osobę miesięcznie.",
          fill((ROOT / "src" / "cennik.html").read_text(encoding="utf-8")))
     legal("01-regulamin.md", "regulamin")
     legal("02-polityka-prywatnosci.md", "polityka-prywatnosci")
     legal("03-umowa-powierzenia.md", "umowa-powierzenia")
+    for p in PODSTRONY:
+        podstrona(p)
+    pomoc()
+    mapa()
 
 
 if __name__ == "__main__":
