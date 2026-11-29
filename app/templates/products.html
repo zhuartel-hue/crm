@@ -1,17 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Produkty{% endblock %}
 {% block content %}
-<form class="row" style="margin-bottom:6px" method="get"><h1 style="margin:0 6px 0 0">Produkty</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
+<form class="row" style="margin-bottom:6px" method="get">{% if przypisz %}<input type="hidden" name="przypisz" value="{{ przypisz }}">{% endif %}<h1 style="margin:0 6px 0 0">Produkty</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
   <input name="q" value="{{ q }}" type="search" placeholder="Kod, nazwa albo EAN" style="max-width:260px" aria-label="Szukaj">
   <a class="btn small {{ 'primary' if pokaz != 'wszystkie' }}" href="/produkty?q={{ q|urlencode }}">aktywne</a>
   <a class="btn small {{ 'primary' if pokaz == 'wszystkie' }}" href="/produkty?pokaz=wszystkie&q={{ q|urlencode }}">wszystkie</a>
   <span class="spacer"></span><a class="btn primary small" href="/produkty/nowy">+ Produkt</a>
 </form>
+{% if przypisz %}<div class="card" style="padding:8px 10px">Kod <b>{{ przypisz }}</b> nie ma jeszcze produktu. Wyszukaj produkt i kliknij <b>Przypisz kod</b> albo <a href="/produkty/nowy?ean={{ przypisz|urlencode }}">dodaj nowy produkt z tym kodem</a>.</div>{% endif %}
 <div class="card tbl"><table>
 <tr><th>Produkt</th><th class="n">Netto</th><th class="n">VAT</th><th class="n hide-sm">Brutto</th><th class="hide-sm">Dostawca</th><th class="n">Stan</th></tr>
 {% for pr in products %}
 <tr>
-<td><a href="/produkty/{{ pr.id }}">{{ pr.name }}</a>{% if not pr.active %} <span class="badge">nieaktywny</span>{% endif %}
+<td><a href="/produkty/{{ pr.id }}">{{ pr.name }}</a>{% if przypisz and not pr.ean %} <a class="btn small" href="/produkty/{{ pr.id }}?ean={{ przypisz|urlencode }}">Przypisz kod</a>{% endif %}{% if not pr.active %} <span class="badge">nieaktywny</span>{% endif %}
   <br><span class="muted">{{ pr.code }}{% if pr.ean %} · EAN {{ pr.ean }}{% endif %}</span></td>
 <td class="n">{{ pr.price_net|money if pr.price_net is not none }}</td>
 <td class="n">{{ pr.vat_rate }}{{ '%' if pr.vat_rate.isdigit() }}</td>

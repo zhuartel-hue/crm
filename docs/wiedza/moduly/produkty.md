@@ -11,7 +11,7 @@ uzupełniają się same. Towary mają stan magazynowy.
 2. Wpisz **Kod** (opcjonalnie), **Nazwa (na fakturze)**, **Jednostka**, **VAT** i **Cena netto** albo **Cena brutto**
    (druga policzy się sama).
 3. Dla usługi zaznacz **Usługa (bez stanu magazynowego, np. dojazd, robocizna)**.
-4. Opcjonalnie **EAN**, **Opis** i zdjęcia. Zapisz.
+4. Opcjonalnie **EAN (kod kreskowy)** (można zeskanować czytnikiem, zobacz [Czytnik kodów](czytnik-kodow.md)), **Opis** i zdjęcia. Zapisz.
 
 ## Najczęstsze pytania
 - Produkt nie podpowiada się na fakturze: sprawdź, czy ma zaznaczone **Aktywny (widoczny na fakturze)**.
