@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nowe hasło · Sygnavo</title><link rel="stylesheet" href="/static/app.css"></head>
+<body><main class="login"><div class="card">
+<h1>Sygnavo</h1>
+{% if ok %}
+<p class="muted">Nowe hasło dla <b>{{ login }}</b> (min. 10 znaków).</p>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="post" action="/login/haslo/{{ token }}">
+<input type="hidden" name="username" value="{{ login }}" autocomplete="username">
+<p><label>Nowe hasło</label><input type="password" name="new" autocomplete="new-password" minlength="10" required autofocus></p>
+<p><label>Powtórz nowe hasło</label><input type="password" name="repeat" autocomplete="new-password" minlength="10" required></p>
+<button class="btn primary" style="width:100%">Ustaw hasło</button>
+</form>
+{% else %}
+<p>Ten link już nie działa: został użyty albo minęło 30 minut.</p>
+<p><a class="btn primary" href="/login/haslo">Wyślij nowy link</a></p>
+{% endif %}
+<p style="margin-top:12px"><a href="/login">Wróć do logowania</a></p>
+</div></main></body></html>

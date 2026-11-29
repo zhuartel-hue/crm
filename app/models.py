@@ -1623,6 +1623,14 @@ class User(Base):
     must_change_password: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
     # Weryfikacja dwuetapowa (TOTP): sekret zaszyfrowany secretboxem; pusty = wylaczona.
     totp_secret_enc: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # Odzyskiwanie dostepu (app/recovery.py): kody zapasowe 2FA (JSON ze skrotami, nigdy jawne kody),
+    # zapasowy e-mail i jednorazowy link "Nie pamietam hasla" (tylko nonce; sam link liczymy z SECRET_KEY).
+    recovery_email: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    recovery_codes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    reset_nonce: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    reset_expires: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    reset_requested_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    reset_mail_pending: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
     failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     locked_until: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     last_login_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)

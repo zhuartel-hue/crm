@@ -355,9 +355,11 @@ def login_code(request: Request, code: str = Form(""), db: Session = Depends(get
     if user is None or not user.active or not fresh or (user.locked_until and user.locked_until > now()):
         request.session.clear()
         return RedirectResponse("/login", status_code=303)
-    from . import totp
+    from . import recovery, totp
 
-    if not totp.verify(_secret(user), code):
+    backup = recovery.looks_like_backup_code(code)
+    ok = recovery.use_code(user, code) if backup else totp.verify(_secret(user), code)
+    if not ok:
         user.failed_logins = (user.failed_logins or 0) + 1
         if user.failed_logins >= MAX_FAILED:
             user.locked_until, user.failed_logins = now() + LOCK_TIME, 0
@@ -368,10 +370,18 @@ def login_code(request: Request, code: str = Form(""), db: Session = Depends(get
         return templates.TemplateResponse(request, "login_code.html", {"error": "Zły kod. Spróbuj ponownie."},
                                           status_code=401)
     user.failed_logins, user.last_login_at = 0, now()
+    if backup:
+        audit(db, f"www ({user.login})", "user.2fa_backup",
+              f"Logowanie kodem zapasowym, zostało {recovery.codes_left(user)}")
     db.commit()
     nxt = request.session.get("next")
     request.session.clear()
     start_session(request, user)
+    if backup:
+        left = recovery.codes_left(user)
+        request.session["flash"] = (f"Zalogowano kodem zapasowym. Zostało kodów: {left}. "
+                                    "Jeśli zgubiłeś telefon, wyłącz i włącz ponownie weryfikację dwuetapową w Konto.")
+        return RedirectResponse("/konto#2fa", status_code=303)
     if user.must_change_password:
         request.session["must_change"] = True
         return RedirectResponse("/konto", status_code=303)
@@ -383,7 +393,10 @@ def account_context(request: Request, db: Session) -> dict:
     from . import totp
 
     user = db.get(User, request.session.get("user_id") or 0)
-    ctx = {"me": user, "has_2fa": bool(user and has_2fa(user)), "totp_qr": None, "totp_secret": None}
+    from . import recovery
+
+    ctx = {"me": user, "has_2fa": bool(user and has_2fa(user)), "totp_qr": None, "totp_secret": None,
+           "codes_left": recovery.codes_left(user) if user else 0, "new_codes": None, "codes_txt": ""}
     pending = request.session.get("totp_pending")
     if user is not None and pending and not has_2fa(user):
         ctx["totp_qr"] = totp.qr_svg(totp.uri(pending, user.login))
@@ -394,7 +407,7 @@ def account_context(request: Request, db: Session) -> dict:
 def _account_page(request: Request, db: Session, **extra):
     from .main import render
 
-    return render(request, db, "account.html", **account_context(request, db), **extra)
+    return render(request, db, "account.html", **{**account_context(request, db), **extra})
 
 
 @router.post("/konto/2fa/start")
@@ -415,12 +428,49 @@ def two_fa_enable(request: Request, code: str = Form(""), db: Session = Depends(
         return RedirectResponse("/konto", status_code=303)
     if not totp.verify(pending, code):
         return _account_page(request, db, error_2fa="Kod się nie zgadza. Sprawdź, czy zegar w telefonie jest dobrze ustawiony.")
+    from . import recovery
+
     user.totp_secret_enc = secretbox.seal(pending)
     request.session.pop("totp_pending", None)
+    codes = recovery.new_codes(user)
     audit(db, f"www ({user.login})", "user.2fa", "Włączono weryfikację dwuetapową")
     db.commit()
-    request.session["flash"] = "Weryfikacja dwuetapowa włączona. Od teraz przy logowaniu podasz też kod z telefonu."
-    return RedirectResponse("/konto", status_code=303)
+    # Kody pokazujemy tylko w tej odpowiedzi (nie w sesji i nie w bazie).
+    request.session["flash"] = "Weryfikacja dwuetapowa włączona. Zapisz kody zapasowe poniżej."
+    return _account_page(request, db, new_codes=codes, codes_txt=recovery.codes_txt(user, codes))
+
+
+@router.post("/konto/2fa/kody")
+def two_fa_new_codes(request: Request, code: str = Form(""), db: Session = Depends(get_db)):
+    """Nowy komplet kodow zapasowych (stare przestaja dzialac). Wymaga kodu z telefonu."""
+    from . import recovery, totp
+
+    user = db.get(User, request.session.get("user_id") or 0)
+    if user is None or not has_2fa(user):
+        return RedirectResponse("/konto", status_code=303)
+    if not totp.verify(_secret(user), code):
+        return _account_page(request, db, error_2fa="Zły kod z telefonu. Kody zapasowe bez zmian.")
+    codes = recovery.new_codes(user)
+    audit(db, f"www ({user.login})", "user.2fa", "Utworzono nowe kody zapasowe")
+    db.commit()
+    request.session["flash"] = "Nowe kody zapasowe gotowe. Poprzednie już nie działają."
+    return _account_page(request, db, new_codes=codes, codes_txt=recovery.codes_txt(user, codes))
+
+
+@router.post("/konto/email-zapasowy")
+def recovery_email(request: Request, email: str = Form(""), db: Session = Depends(get_db)):
+    user = db.get(User, request.session.get("user_id") or 0)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    email = email.strip().lower()
+    if email and (not EMAIL_RE.match(email) or len(email) > 200):
+        return _account_page(request, db, error_recovery="Podaj poprawny adres e-mail.")
+    user.recovery_email = email
+    audit(db, f"www ({user.login})", "user.recovery_email",
+          "Ustawiono zapasowy e-mail" if email else "Usunięto zapasowy e-mail")
+    db.commit()
+    request.session["flash"] = "Zapisano zapasowy e-mail." if email else "Usunięto zapasowy e-mail."
+    return RedirectResponse("/konto#odzyskiwanie", status_code=303)
 
 
 @router.post("/konto/2fa/wylacz")
@@ -432,7 +482,7 @@ def two_fa_disable(request: Request, code: str = Form(""), db: Session = Depends
         return RedirectResponse("/konto", status_code=303)
     if not totp.verify(_secret(user), code):
         return _account_page(request, db, error_2fa="Zły kod. Weryfikacja dwuetapowa nadal jest włączona.")
-    user.totp_secret_enc = ""
+    user.totp_secret_enc, user.recovery_codes = "", ""
     audit(db, f"www ({user.login})", "user.2fa", "Wyłączono weryfikację dwuetapową")
     db.commit()
     request.session["flash"] = "Weryfikacja dwuetapowa wyłączona."
@@ -444,7 +494,7 @@ def users_reset_2fa(user_id: int, request: Request, db: Session = Depends(get_db
     """Zgubiony telefon: wlasciciel wylacza 2FA tej osobie, ona wlacza ja ponownie na nowym telefonie."""
     owner = _owner(request, db)
     u = _member(db, owner, user_id)
-    u.totp_secret_enc = ""
+    u.totp_secret_enc, u.recovery_codes = "", ""
     audit(db, f"www ({owner.login})", "user.2fa", f"Wyłączono weryfikację dwuetapową użytkownikowi {u.login}")
     db.commit()
     request.session["flash"] = f"Weryfikacja dwuetapowa dla {u.login} wyłączona."

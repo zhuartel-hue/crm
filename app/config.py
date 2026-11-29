@@ -27,6 +27,10 @@ BANK_SYNC_HOURS = float(os.environ.get("BANK_SYNC_HOURS", "6"))
 # Zamowienia ze sklepu i Allegro oraz statusy przesylek co tyle minut (0 = tylko przyciskiem).
 INTEGRATIONS_SYNC_MINUTES = int(os.environ.get("INTEGRATIONS_SYNC_MINUTES", "10"))
 # Powiadomienia push: co ile sekund zadanie w tle wysyla kolejke (0 = wylaczone).
+# Skrzynka, z ktorej wychodza maile systemowe (link do zmiany hasla). To zwykla skrzynka podlaczona
+# w Poczcie dowolnej firmy z tym adresem; bez niej linki nie wychodza (zostaje komenda awaryjna).
+SYSTEM_MAIL_FROM = os.environ.get("SYSTEM_MAIL_FROM", "info@sygnavo.com").strip().lower()
+ACCOUNT_MAIL_SECONDS = int(os.environ.get("ACCOUNT_MAIL_SECONDS", "20"))
 PUSH_SEND_SECONDS = int(os.environ.get("PUSH_SEND_SECONDS", "60"))
 
 # Panel testowy (test.sygnavo.com): kopia danych, ale ZERO kontaktu ze swiatem - bez wysylki maili, bez
