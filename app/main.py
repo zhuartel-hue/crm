@@ -22,7 +22,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import dashboard as dash
 from . import offer_statuses as ost
-from . import calls, orders, reports, start_panel
+from . import calls, orders, reports, start_panel, themes
 from . import assistant, features, jobs, tenancy
 from . import users as users_mod
 from . import sms as sms_mod
@@ -118,6 +118,7 @@ templates.env.globals["ksef_can_send"] = ksef.can_send
 templates.env.globals["wz_payment"] = wz.payment_state
 templates.env.globals["CUSTOMER_TYPES"] = CUSTOMER_TYPES
 templates.env.globals["TEST_PANEL"] = config.TEST_PANEL
+templates.env.globals["THEMES"] = themes.THEMES
 
 
 def _klink(contractor_id, name, cls: str = "klink"):
@@ -264,6 +265,7 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
     ctx["feature"] = lambda key: features.enabled(org, key)
     ctx["flash"] = request.session.pop("flash", None)
+    ctx.setdefault("theme", themes.for_request(request, db))
     return templates.TemplateResponse(request, name, ctx)
 
 
@@ -313,6 +315,22 @@ def password_check(db: Session, login: str, pw: str) -> bool:
 @app.get("/konto", response_class=HTMLResponse)
 def account(request: Request, db: Session = Depends(get_db)):
     return render(request, db, "account.html", **users_mod.account_context(request, db))
+
+
+@app.post("/konto/motyw")
+def account_theme(request: Request, theme: str = Form(""), db: Session = Depends(get_db)):
+    uid = request.session.get("user_id")
+    if not uid:
+        return redirect("/login")
+    try:
+        themes.save(db, uid, theme)
+    except ValueError as e:
+        flash(request, str(e))
+        return redirect("/konto#motyw")
+    db.commit()
+    request.session["theme"] = theme
+    flash(request, f"Ustawiono motyw: {themes.THEMES[theme][0]}.")
+    return redirect("/konto#motyw")
 
 
 @app.post("/konto/haslo")
