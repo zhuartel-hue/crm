@@ -72,3 +72,26 @@ def test_start_reject_cost_and_isolation(client):
 def test_empty_start(client):
     page = _page(client)
     assert "Nic nie czeka" in page and "Wszystko w porządku" in page and "0,00" in page
+
+
+def test_new_sections_are_tiles_you_can_hide(client):
+    import json
+
+    from app import dashboard as dash
+    from app.db import SessionLocal
+    from app.models import AppSetting
+
+    grid = lambda: _page(client).split('id="dash-hidden"')[0]  # noqa: E731
+    assert 'data-k="sales_day"' in grid() and 'data-k="waiting"' in grid()
+    # schowane w "Dostosuj" zostaja schowane
+    client.post("/start/uklad", json={"items": [{"k": "tasks", "w": 2, "h": 3}]})
+    page = _page(client)
+    assert 'data-k="sales_day"' not in page.split('id="dash-hidden"')[0]
+    assert '<option value="sales_day">Sprzedaż dnia z wykresem</option>' in page
+    # uklad zapisany przed nowym Startem (zwykla lista) dostaje nowe kafelki na gorze
+    with SessionLocal() as db:
+        row = db.get(AppSetting, dash._key(1, "admin"))
+        row.value = json.dumps([{"k": "tasks", "w": 2, "h": 3}])
+        db.commit()
+    g = grid()
+    assert g.index('data-k="sales_day"') < g.index('data-k="waiting"') < g.index('data-k="tasks"')

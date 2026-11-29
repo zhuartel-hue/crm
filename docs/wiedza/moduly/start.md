@@ -2,14 +2,15 @@
 Aktualizacja: 2026-11-29
 
 ## Do czego służy
-Pierwsza strona po zalogowaniu. Na górze widać, ile firma dziś sprzedała i co czeka na decyzję.
-Niżej są kafelki (zadania, ostatnie faktury, maile, WZ i inne), które każdy ustawia po swojemu przyciskiem **Dostosuj**.
+Pierwsza strona po zalogowaniu. Widać na niej, ile firma dziś sprzedała i co czeka na decyzję, a do tego
+zadania, ostatnie faktury, maile, WZ i inne. Każda część to kafelek: każdy sam decyduje, co ma na Starcie
+(przycisk **Dostosuj**).
 Wszystko dotyczy firmy wybranej w przełączniku na górze menu.
 
 ![Start: sprzedaż dnia i sprawy do załatwienia](../zrzuty/start-pulpit.png)
 
 ## Sprzedaż dnia (duża liczba i wykres)
-- Przełącznik **Dziś / 7 dni / 30 dni** w prawym górnym rogu zmienia okres.
+- Przełącznik **Dziś / 7 dni / 30 dni** w nagłówku kafelka zmienia okres.
 - Duża liczba to suma brutto wystawionych faktur w okresie (bez proform i szkiców), wg daty wystawienia.
 - Obok jest porównanie: **Dziś** z tym samym dniem tygodnia tydzień temu, **7 dni** i **30 dni** z poprzednim
   takim samym okresem. Zielony znaczek to wzrost, czerwony spadek.
@@ -33,10 +34,14 @@ Lista spraw, które potrzebują Twojej decyzji (po 3 najstarsze z każdego rodza
 - **Zamówienie** (nowe zamówienie od klienta): **Potwierdź** zmienia status na „potwierdzone”.
 - **Po terminie** (nieopłacona faktura): **Przypomnij** otwiera gotowy szkic maila z przypomnieniem.
   Nic nie wysyła się samo, mail wysyłasz dopiero po sprawdzeniu.
-- **Otwórz** przy każdej sprawie przechodzi do jej karty.
+- Kliknięcie w nazwę sprawy otwiera jej kartę.
 - Skróty na komputerze: **Enter** wykonuje pierwszą akcję pierwszej sprawy, **Esc** odrzuca pierwszy koszt.
 - Linki nad listą (Koszty, Zamówienia, Po terminie) prowadzą do pełnych list.
 
-## Kafelki niżej
-**Dostosuj** pozwala przestawiać, powiększać, chować i dodawać kafelki. Układ jest zapisany osobno dla każdej
-osoby i każdej firmy. **Przywróć domyślny** wraca do ustawień startowych.
+## Co ma być na Starcie (Dostosuj)
+1. Kliknij **Dostosuj** w prawym górnym rogu.
+2. Przeciągnij kafelek za ⠿, żeby zmienić kolejność. **↔** zmienia szerokość, **↕** wysokość, **✕** chowa kafelek.
+3. **+ Dodaj kafelek…** przywraca schowany kafelek (np. „Sprzedaż dnia z wykresem” albo „Czeka na Ciebie”).
+4. Kliknij **Zapisz układ**.
+Układ jest zapisany osobno dla każdej osoby i każdej firmy. **Przywróć domyślny** wraca do ustawień startowych.
+Osoby, które ułożyły Start wcześniej, dostały nowe kafelki na górze swojego układu i mogą je schować.
