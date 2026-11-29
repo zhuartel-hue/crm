@@ -1158,6 +1158,28 @@ def contractor_new(request: Request, db: Session = Depends(get_db)):
     return render(request, db, "contractor_form.html", c=Contractor(is_company=True, country="PL"))
 
 
+@app.get("/kontrahenci/po-nip")
+def contractor_by_nip(request: Request, nip: str = "", pomin: int = 0, db: Session = Depends(get_db)):
+    """Podpowiedzi kontrahentow po cyfrach NIP (pole NIP w formularzach dziala jak pole nazwy).
+    Myslniki, spacje i prefiks PL sa pomijane; wystarcza 3 cyfry."""
+    digits = re.sub(r"\D", "", nip)
+    if len(digits) < 3:
+        return JSONResponse([])
+    rows = db.execute(select(Contractor.id, Contractor.name, Contractor.nip, Contractor.city, Contractor.street,
+                             Contractor.postal_code, Contractor.bank_account)
+                      .where(Contractor.company_id == current_company(request, db).id, Contractor.nip != "")
+                      .order_by(Contractor.name)).all()
+    out = []
+    for r in rows:
+        if r.id == pomin or digits not in re.sub(r"\D", "", r.nip or ""):
+            continue
+        out.append({"id": r.id, "name": r.name, "nip": r.nip, "city": r.city or "", "street": r.street or "",
+                    "postal_code": r.postal_code or "", "bank_account": r.bank_account or ""})
+        if len(out) >= 12:
+            break
+    return JSONResponse(out)
+
+
 @app.get("/kontrahenci/{cid}", response_class=HTMLResponse)
 def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
     c = _own(db, request, Contractor, cid)

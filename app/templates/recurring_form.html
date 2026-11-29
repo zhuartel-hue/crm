@@ -21,8 +21,8 @@
     <div><label>Obowiązuje do</label><input type="date" name="end_date" value="{{ r.end_date.isoformat() if r.end_date }}">
       <div class="muted" style="font-size:12px">Puste = bezterminowo: faktury idą, dopóki nie zakończysz umowy.</div></div>
     <div><label>Kontrahent z bazy</label><select name="contractor_id" id="contractor"><option value="">— wpisz ręcznie —</option>
-      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" data-email="{{ c.invoice_to }}" {{ 'selected' if c.id == r.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
-    <div><label>NIP</label><input name="buyer_nip" value="{{ r.buyer_nip }}" inputmode="numeric"></div>
+      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-nip="{{ c.nip }}" data-city="{{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" data-email="{{ c.invoice_to }}" {{ 'selected' if c.id == r.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div><label>NIP</label><input name="buyer_nip" id="buyer_nip" data-client-nip="contractor" value="{{ r.buyer_nip }}" inputmode="numeric"></div>
     <div style="grid-column:1/-1"><label>Nabywca</label><input name="recipient_name" id="recipient_name" data-client="contractor" value="{{ r.buyer_name }}"></div>
     {{ address_fields("recipient_address", r.buyer_address, "Adres", "recipient_country", r.buyer_country) }}
     <div style="grid-column:1/-1"><label>Adnotacje do umowy (tylko w programie)</label><textarea name="contract_notes" rows="2" placeholder="np. warunki, zakres serwisu, aneksy">{{ r.contract_notes or '' }}</textarea></div>
@@ -130,7 +130,7 @@
 {% endblock %}
 {% block scripts %}
 <script>const PRODUCTS = {{ products_json|safe }};</script>
-<script src="/static/wz.js?v=2"></script>
+<script src="/static/wz.js?v=3"></script>
 <script>
 (function () {
   const sel = document.getElementById('contractor'), mail = document.getElementById('email_to');

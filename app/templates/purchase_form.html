@@ -7,7 +7,7 @@
 <form method="post" action="/koszty/nowa" enctype="multipart/form-data" class="card">
 <div class="grid" style="gap:8px">
   <div><label for="p_number">Numer faktury</label><input id="p_number" name="invoice_number" value="{{ v.invoice_number }}" required></div>
-  <div><label for="p_nip">NIP sprzedawcy</label><div class="row" style="flex-wrap:nowrap"><input id="p_nip" name="seller_nip" value="{{ v.seller_nip }}" inputmode="numeric">
+  <div><label for="p_nip">NIP sprzedawcy</label><div class="row" style="flex-wrap:nowrap"><input id="p_nip" name="seller_nip" data-client-nip-remote='{"fill":{"name":"p_name","account":"p_acc"}}' value="{{ v.seller_nip }}" inputmode="numeric">
     <button type="button" class="btn small" data-nip-lookup='{"nip":"p_nip","name":"p_name","info":"p_nip_info","auto":true}'>Pobierz</button></div>
     <div class="muted" id="p_nip_info" style="font-size:12px"></div></div>
   <div style="grid-column:1/-1"><label for="p_name">Sprzedawca</label><input id="p_name" name="seller_name" value="{{ v.seller_name }}" required></div>
@@ -32,4 +32,4 @@
 })();
 </script>
 {% endblock %}
-{% block scripts %}<script src="/static/nip.js?v=2"></script>{% endblock %}
+{% block scripts %}<script src="/static/nip.js?v=4"></script>{% endblock %}
