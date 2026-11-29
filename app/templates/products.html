@@ -8,8 +8,8 @@
   <span class="spacer"></span><a class="btn primary small" href="/produkty/nowy">+ Produkt</a>
 </form>
 {% if przypisz %}<div class="card" style="padding:8px 10px">Kod <b>{{ przypisz }}</b> nie ma jeszcze produktu. Wyszukaj produkt i kliknij <b>Przypisz kod</b> albo <a href="/produkty/nowy?ean={{ przypisz|urlencode }}">dodaj nowy produkt z tym kodem</a>.</div>{% endif %}
-<div class="card tbl"><table>
-<tr><th>Produkt</th><th class="n">Netto</th><th class="n">VAT</th><th class="n hide-sm">Brutto</th><th class="hide-sm">Dostawca</th><th class="n">Stan</th></tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
+<tr>{{ sth('produkt', 'Produkt') }}{{ sth('netto', 'Netto', 'n') }}<th class="n">VAT</th><th class="n hide-sm">Brutto</th><th class="hide-sm">Dostawca</th>{{ sth('stan', 'Stan', 'n') }}</tr>
 {% for pr in products %}
 <tr>
 <td><a href="/produkty/{{ pr.id }}">{{ pr.name }}</a>{% if przypisz and not pr.ean %} <a class="btn small" href="/produkty/{{ pr.id }}?ean={{ przypisz|urlencode }}">Przypisz kod</a>{% endif %}{% if not pr.active %} <span class="badge">nieaktywny</span>{% endif %}

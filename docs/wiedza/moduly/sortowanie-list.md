@@ -1,0 +1,27 @@
+# Sortowanie list (kliknij nagłówek kolumny)
+Aktualizacja: 2026-11-29 · wersja: (ten commit)
+
+## Do czego służy
+Każdą listę (Faktury, Należności, Koszty, WZ, Oferty, Zamówienia, Umowy, Kontrahenci, Kontakty, Produkty, Auta,
+Sprzęt, Połączenia) możesz ułożyć według wybranej kolumny, np. od najnowszej do najstarszej daty albo od
+najwyższej kwoty.
+
+![Lista faktur ułożona po terminie](../zrzuty/lista-sortowanie.png)
+
+## Jak użyć (krok po kroku)
+1. Kliknij nazwę kolumny w nagłówku tabeli, np. **Termin**. Przy nazwie pojawi się strzałka.
+2. ▼ znaczy od największej (najnowsza data, najwyższa kwota), ▲ od najmniejszej (najstarsza data, A–Z).
+3. Kliknij tę samą kolumnę jeszcze raz, aby odwrócić kolejność.
+4. Na telefonie nad tabelą jest pole **Sortuj**: wybierz z listy kolumnę i kierunek.
+
+Program pamięta Twój wybór osobno dla każdej listy. Po powrocie do listy zobaczysz ją ułożoną tak samo.
+Sortowanie działa razem z wyszukiwarką i filtrami (miesiąc, rodzaj, status).
+
+## Najczęstsze pytania
+**Jak wrócić do kolejności domyślnej?** Kliknij kolumnę z datą (np. Data) albo wybierz ją w polu Sortuj.
+Domyślnie faktury, WZ, oferty i zamówienia są od najnowszych, a należności od najpilniejszego terminu.
+
+**Czy sortowanie widzą inni użytkownicy?** Nie. Każdy użytkownik ma własne ustawienie.
+
+**Dla programistów i API:** kolejność to parametr adresu `sort`, np. `/faktury?sort=-termin`
+(minus = malejąco). Ten sam zapis będzie w publicznym API.

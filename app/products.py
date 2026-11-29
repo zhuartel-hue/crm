@@ -79,14 +79,14 @@ def set_main_photo(product: Product, photo_id: int) -> None:
 
 
 def search(db: Session, company_id: int, query: str = "", active_only: bool = False,
-           limit: int | None = None) -> list[Product]:
+           limit: int | None = None, order: list | None = None) -> list[Product]:
     stmt = select(Product).where(Product.company_id == company_id)
     if active_only:
         stmt = stmt.where(Product.active.is_(True))
     for word in (query or "").split():
         like = f"%{word}%"
         stmt = stmt.where(or_(Product.code.ilike(like), Product.name.ilike(like), Product.ean.ilike(like)))
-    stmt = stmt.order_by(Product.active.desc(), Product.code, Product.name)
+    stmt = stmt.order_by(Product.active.desc(), *(order or (Product.code, Product.name)))
     if limit:
         stmt = stmt.limit(limit)
     return list(db.scalars(stmt).all())

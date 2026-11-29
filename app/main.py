@@ -41,6 +41,8 @@ from .ksef import service as ksef
 from .ksef import incoming as ksef_incoming
 from .ksef import purchases
 from . import services
+from . import sorting
+from .sorting import col as scol, text as stext
 from .services import ServiceError, audit, car_item_name
 from .db import SessionLocal, get_db
 from .models import (
@@ -133,6 +135,9 @@ templates.env.globals["INVOICE_TEMPLATES"] = INVOICE_TEMPLATES
 templates.env.globals["OFFER_PDF_TEMPLATES"] = OFFER_PDF_TEMPLATES
 templates.env.globals["ksef_status_label"] = ksef.status_label
 templates.env.globals["pomoc_ai"] = assistant.ai_enabled
+import jinja2 as _jinja2  # noqa: E402
+
+templates.env.globals["sth"] = _jinja2.pass_context(sorting.th_global)
 
 
 @asynccontextmanager
@@ -500,6 +505,16 @@ async def dashboard_layout_save(request: Request, db: Session = Depends(get_db))
 
 LIST_LIMIT = 200
 
+INVOICE_SORT = {
+    "numer": scol("Numer", Invoice.issue_date, Invoice.seq, desc=True),
+    "data": scol("Data", Invoice.issue_date, desc=True),
+    "nabywca": scol("Nabywca", stext(Invoice.buyer_name)),
+    "termin": scol("Termin", Invoice.due_date, desc=True),
+    "netto": scol("Netto", Invoice.total_net, desc=True),
+    "vat": scol("VAT", Invoice.total_vat, desc=True),
+    "brutto": scol("Brutto", Invoice.total_gross, desc=True),
+}
+
 
 @app.get("/faktury", response_class=HTMLResponse)
 def invoice_list(request: Request, rodzaj: str = "", miesiac: str = "", q: str = "", ksef_f: str = Query("", alias="ksef"),
@@ -525,13 +540,14 @@ def invoice_list(request: Request, rodzaj: str = "", miesiac: str = "", q: str =
     count = db.scalar(select(func.count()).select_from(Invoice).where(*cond)) or 0
     total = db.scalar(select(func.coalesce(func.sum(Invoice.total_gross), 0)).where(
         *cond, Invoice.status == "issued", Invoice.kind != "proforma")) or Decimal("0")
-    stmt = select(Invoice).where(*cond).order_by(Invoice.issue_date.desc(), Invoice.id.desc())
+    sorter = sorting.resolve(request, db, "faktury", INVOICE_SORT, "-data", Invoice.id)
+    stmt = sorter.apply(select(Invoice).where(*cond))
     if not wszystkie:
         stmt = stmt.limit(LIST_LIMIT)
     invoices = db.scalars(stmt).all()
     return render(request, db, "invoices.html", invoices=invoices, rodzaj=rodzaj, miesiac=miesiac, q=q, total=total,
                   ksef_f=ksef_f, count=count, limited=len(invoices) < count, ksef_select=True,
-                  ksef_on=ksef.enabled(company))
+                  ksef_on=ksef.enabled(company), sorter=sorter)
 
 
 @app.post("/faktury/ksef")
@@ -860,15 +876,25 @@ def invoice_delete_payment(invoice_id: int, payment_id: int, request: Request, d
     return redirect(f"/faktury/{inv.id}")
 
 
+RECEIVABLE_SORT = {
+    "faktura": scol("Data faktury", Invoice.issue_date, Invoice.seq, desc=True),
+    "nabywca": scol("Nabywca", stext(Invoice.buyer_name)),
+    "termin": scol("Termin", Invoice.due_date),
+    "kwota": scol("Do zapłaty", Invoice.total_gross - Invoice.paid, desc=True),
+    "przypomnienia": scol("Przypomnienia", Invoice.last_reminder_at, desc=True),
+}
+
+
 @app.get("/naleznosci", response_class=HTMLResponse)
 def receivables_view(request: Request, filtr: str = "", q: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
     filtr = filtr if filtr in payments.FILTERS else ""
-    rows = payments.receivables(db, company, filtr, q)
+    sorter = sorting.resolve(request, db, "naleznosci", RECEIVABLE_SORT, "termin", Invoice.id)
+    rows = payments.receivables(db, company, filtr, q, order=sorter.order_by())
     everything = rows if not filtr and not q else payments.receivables(db, company)
     return render(request, db, "receivables.html", rows=rows, filtr=filtr, q=q, FILTERS=payments.FILTERS,
                   total=payments.summary(everything), shown=payments.summary(rows), today=dt.date.today(),
-                  has_mail=_company_accounts(db, company.id) != [])
+                  has_mail=_company_accounts(db, company.id) != [], sorter=sorter)
 
 
 @app.post("/faktury/{invoice_id}/usun")
@@ -1005,6 +1031,14 @@ def invoice_ksef_upo(invoice_id: int, request: Request, db: Session = Depends(ge
 # --- kontrahenci ----------------------------------------------------------
 
 
+CONTRACTOR_SORT = {
+    "nazwa": scol("Nazwa", stext(Contractor.name)),
+    "nip": scol("NIP", Contractor.nip),
+    "miasto": scol("Miasto", stext(Contractor.city)),
+    "telefon": scol("Telefon", Contractor.phone),
+}
+
+
 @app.get("/kontrahenci", response_class=HTMLResponse)
 def contractor_list(request: Request, q: str = "", widok: str = "", db: Session = Depends(get_db)):
     stmt = select(Contractor).where(Contractor.company_id == current_company(request, db).id)
@@ -1019,8 +1053,9 @@ def contractor_list(request: Request, q: str = "", widok: str = "", db: Session 
                               Contractor.id.in_(select(Contact.contractor_id).where(or_(
                                   Contact.last_name.ilike(like), Contact.first_name.ilike(like),
                                   Contact.email.ilike(like), Contact.phone.ilike(like))))))
-    return render(request, db, "contractors.html", contractors=db.scalars(stmt.order_by(Contractor.name)).all(), q=q,
-                  widok=widok, CUSTOMER_TYPES=CUSTOMER_TYPES, today=dt.date.today())
+    sorter = sorting.resolve(request, db, "kontrahenci", CONTRACTOR_SORT, "nazwa", Contractor.id)
+    return render(request, db, "contractors.html", contractors=db.scalars(sorter.apply(stmt)).all(), q=q,
+                  widok=widok, CUSTOMER_TYPES=CUSTOMER_TYPES, today=dt.date.today(), sorter=sorter)
 
 
 CONTRACTOR_FIELDS = ["name", "nip", "pesel", "street", "postal_code", "city", "country", "email", "phone", "website",
@@ -1452,13 +1487,24 @@ def contractor_delete(cid: int, request: Request, db: Session = Depends(get_db))
 # --- auta ---------------------------------------------------------------
 
 
+CAR_SORT = {
+    "auto": scol("Auto", stext(Car.make), stext(Car.model)),
+    "vin": scol("VIN", Car.vin),
+    "przebieg": scol("Przebieg", Car.mileage_km, desc=True),
+    "zakup": scol("Zakup", Car.purchase_price, desc=True),
+    "cena": scol("Cena", Car.asking_price, desc=True),
+    "dodane": scol("Ostatnio dodane", Car.id, desc=True),
+}
+
+
 @app.get("/auta", response_class=HTMLResponse)
 def car_list(request: Request, status: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
     stmt = select(Car).where(Car.company_id == company.id)
     if status in CAR_STATUSES:
         stmt = stmt.where(Car.status == status)
-    return render(request, db, "cars.html", cars=db.scalars(stmt.order_by(Car.id.desc())).all(), status=status)
+    sorter = sorting.resolve(request, db, "auta", CAR_SORT, "-dodane", Car.id)
+    return render(request, db, "cars.html", cars=db.scalars(sorter.apply(stmt)).all(), status=status, sorter=sorter)
 
 
 @app.get("/auta/nowe", response_class=HTMLResponse)
@@ -1546,6 +1592,14 @@ def car_delete(car_id: int, request: Request, db: Session = Depends(get_db)):
 # --- produkty -------------------------------------------------------------
 
 
+PRODUCT_SORT = {
+    "produkt": scol("Produkt", stext(Product.code), stext(Product.name)),
+    "nazwa": scol("Nazwa", stext(Product.name)),
+    "netto": scol("Netto", Product.price_net, desc=True),
+    "stan": scol("Stan", Product.stock, desc=True),
+}
+
+
 @app.get("/produkty", response_class=HTMLResponse)
 def product_list(request: Request, q: str = "", pokaz: str = "", przypisz: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
@@ -1554,9 +1608,10 @@ def product_list(request: Request, q: str = "", pokaz: str = "", przypisz: str =
         hit = prod.ean_owner(db, company.id, q)
         if hit is not None:
             return redirect(f"/produkty/{hit.id}")
-    rows = prod.search(db, company.id, q, active_only=pokaz != "wszystkie")
+    sorter = sorting.resolve(request, db, "produkty", PRODUCT_SORT, "produkt", Product.id)
+    rows = prod.search(db, company.id, q, active_only=pokaz != "wszystkie", order=sorter.order_by())
     return render(request, db, "products.html", products=rows, q=q, pokaz=pokaz, przypisz=prod.clean_code(przypisz),
-                  suppliers=_last_suppliers(db, [r.id for r in rows]))
+                  suppliers=_last_suppliers(db, [r.id for r in rows]), sorter=sorter)
 
 
 def _last_suppliers(db: Session, product_ids: list[int]) -> dict[int, str]:
@@ -2407,6 +2462,16 @@ def _wz_form(request: Request, db: Session, d: Delivery, error: str | None = Non
                   contractors=contractors, error=error)
 
 
+WZ_SORT = {
+    "numer": scol("Numer", Delivery.issue_date, Delivery.seq, desc=True),
+    "data": scol("Data", Delivery.issue_date, desc=True),
+    "odbiorca": scol("Odbiorca", stext(Delivery.recipient_name)),
+    "netto": scol("Netto", Delivery.total_net, desc=True),
+    "vat": scol("VAT", Delivery.total_vat, desc=True),
+    "brutto": scol("Brutto", Delivery.total_gross, desc=True),
+}
+
+
 @app.get("/wz", response_class=HTMLResponse)
 def wz_list(request: Request, q: str = "", rodzaj: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
@@ -2418,8 +2483,9 @@ def wz_list(request: Request, q: str = "", rodzaj: str = "", db: Session = Depen
     if q:
         like = f"%{q}%"
         stmt = stmt.where(or_(Delivery.number.ilike(like), Delivery.recipient_name.ilike(like)))
-    rows = db.scalars(stmt.order_by(Delivery.issue_date.desc(), Delivery.id.desc()).limit(200)).all()
-    return render(request, db, "wz_list.html", rows=rows, q=q, rodzaj=rodzaj)
+    sorter = sorting.resolve(request, db, "wz", WZ_SORT, "-data", Delivery.id)
+    rows = db.scalars(sorter.apply(stmt).limit(200)).all()
+    return render(request, db, "wz_list.html", rows=rows, q=q, rodzaj=rodzaj, sorter=sorter)
 
 
 @app.post("/wz/faktura")
@@ -2603,6 +2669,15 @@ def _get_contact(db: Session, pid: int, request: Request) -> Contact:
     return p
 
 
+CONTACT_SORT = {
+    "osoba": scol("Osoba", stext(Contact.last_name), stext(Contact.first_name)),
+    "firma": scol("Firma", stext(Contractor.name)),
+    "stanowisko": scol("Stanowisko", stext(Contact.position)),
+    "telefon": scol("Telefon", Contact.phone),
+    "email": scol("E-mail", stext(Contact.email)),
+}
+
+
 @app.get("/kontakty", response_class=HTMLResponse)
 def contact_list(request: Request, q: str = "", db: Session = Depends(get_db)):
     stmt = (select(Contact).outerjoin(Contractor, Contact.contractor_id == Contractor.id)
@@ -2611,8 +2686,9 @@ def contact_list(request: Request, q: str = "", db: Session = Depends(get_db)):
         like = f"%{q}%"
         stmt = stmt.where(or_(Contact.first_name.ilike(like), Contact.last_name.ilike(like), Contact.email.ilike(like),
                               Contact.phone.ilike(like), Contact.position.ilike(like), Contractor.name.ilike(like)))
-    rows = db.scalars(stmt.order_by(Contact.last_name, Contact.first_name).limit(500)).all()
-    return render(request, db, "contacts.html", rows=rows, q=q)
+    sorter = sorting.resolve(request, db, "kontakty", CONTACT_SORT, "osoba", Contact.id)
+    rows = db.scalars(sorter.apply(stmt).limit(500)).all()
+    return render(request, db, "contacts.html", rows=rows, q=q, sorter=sorter)
 
 
 def _contact_form(request: Request, db: Session, p: Contact, error: str | None = None):
@@ -2683,6 +2759,16 @@ def _get_equipment(db: Session, request: Request, eid: int) -> Equipment:
     return e
 
 
+EQUIPMENT_SORT = {
+    "nazwa": scol("Urządzenie", stext(Equipment.name)),
+    "klient": scol("Klient", stext(Contractor.name)),
+    "seryjny": scol("Nr seryjny", Equipment.serial_no),
+    "lokalizacja": scol("Lokalizacja", stext(Equipment.location)),
+    "gwarancja": scol("Gwarancja", Equipment.warranty_until),
+    "przeglad": scol("Przegląd", Equipment.next_service),
+}
+
+
 @app.get("/sprzet", response_class=HTMLResponse)
 def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
@@ -2706,13 +2792,13 @@ def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: st
         cond.append(Equipment.active.is_(False))
     else:
         cond.append(Equipment.active)
-    order = Equipment.next_service if widok == "przeglady" else (
-        Equipment.warranty_until if widok == "gwarancje" else Equipment.name)
-    rows = db.scalars(stmt.where(*cond).order_by(order, Equipment.id).limit(500)).all()
+    default = "przeglad" if widok == "przeglady" else ("gwarancja" if widok == "gwarancje" else "nazwa")
+    sorter = sorting.resolve(request, db, f"sprzet:{default}", EQUIPMENT_SORT, default, Equipment.id)
+    rows = db.scalars(sorter.apply(stmt.where(*cond)).limit(500)).all()
     categories = [c for c in db.scalars(select(Equipment.category).where(Equipment.company_id == company.id,
                                                                           Equipment.category != "").distinct()
                                         .order_by(Equipment.category))]
-    return render(request, db, "equipment_list.html", rows=rows, q=q, widok=widok, kategoria=kategoria,
+    return render(request, db, "equipment_list.html", sorter=sorter, rows=rows, q=q, widok=widok, kategoria=kategoria,
                   categories=categories, today=today)
 
 
@@ -3105,6 +3191,18 @@ async def offer_statuses_save(what: str, request: Request, db: Session = Depends
     return redirect(f"/ustawienia/{slug}")
 
 
+OFFER_SORT = {
+    "numer": scol("Numer", Offer.issue_date, Offer.seq, desc=True),
+    "tytul": scol("Tytuł", stext(Offer.title)),
+    "data": scol("Data", Offer.issue_date, desc=True),
+    "klient": scol("Klient", stext(Offer.recipient_name)),
+    "wazna": scol("Ważna do", Offer.valid_until, desc=True),
+    "netto": scol("Netto", Offer.total_net, desc=True),
+    "vat": scol("VAT", Offer.total_vat, desc=True),
+    "brutto": scol("Brutto", Offer.total_gross, desc=True),
+}
+
+
 @app.get("/oferty", response_class=HTMLResponse)
 def offer_list(request: Request, q: str = "", status: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
@@ -3117,10 +3215,11 @@ def offer_list(request: Request, q: str = "", status: str = "", db: Session = De
     if q:
         like = f"%{q}%"
         stmt = stmt.where(or_(Offer.number.ilike(like), Offer.recipient_name.ilike(like), Offer.title.ilike(like)))
-    rows = db.scalars(stmt.order_by(Offer.issue_date.desc(), Offer.id.desc()).limit(300)).all()
+    sorter = sorting.resolve(request, db, "oferty", OFFER_SORT, "-data", Offer.id)
+    rows = db.scalars(sorter.apply(stmt).limit(300)).all()
     open_rows = [o for o in rows if o.is_open]
     stats = dict(open_count=len(open_rows), open_gross=sum((o.total_gross for o in open_rows), Decimal("0")))
-    return render(request, db, "offer_list.html", rows=rows, q=q, status=status, STATUSES=ost.visible(db, company.id),
+    return render(request, db, "offer_list.html", sorter=sorter, rows=rows, q=q, status=status, STATUSES=ost.visible(db, company.id),
                   ALL_STATUSES=all_st, stats=stats,
                   offer_templates=offers.templates(db, company.id))
 
@@ -3355,6 +3454,18 @@ def _order_form(request: Request, db: Session, z: Order, error: str | None = Non
                   error=error)
 
 
+ORDER_SORT = {
+    "numer": scol("Numer", Order.issue_date, Order.seq, desc=True),
+    "tytul": scol("Tytuł", stext(Order.title)),
+    "data": scol("Data", Order.issue_date, desc=True),
+    "klient": scol("Klient", stext(Order.recipient_name)),
+    "termin": scol("Termin", Order.due_date, desc=True),
+    "netto": scol("Netto", Order.total_net, desc=True),
+    "vat": scol("VAT", Order.total_vat, desc=True),
+    "brutto": scol("Brutto", Order.total_gross, desc=True),
+}
+
+
 @app.get("/zamowienia", response_class=HTMLResponse)
 def order_list(request: Request, q: str = "", status: str = "", kierunek: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
@@ -3371,11 +3482,12 @@ def order_list(request: Request, q: str = "", status: str = "", kierunek: str = 
         like = f"%{q}%"
         stmt = stmt.where(or_(Order.number.ilike(like), Order.recipient_name.ilike(like), Order.title.ilike(like),
                               Order.customer_ref.ilike(like)))
-    rows = db.scalars(stmt.order_by(Order.issue_date.desc(), Order.id.desc()).limit(300)).all()
+    sorter = sorting.resolve(request, db, "zamowienia", ORDER_SORT, "-data", Order.id)
+    rows = db.scalars(sorter.apply(stmt).limit(300)).all()
     opened = db.scalars(select(Order).where(Order.company_id == company.id, Order.status.in_(open_keys))).all()
     stats = dict(open_count=len(opened), open_gross=sum((z.total_gross for z in opened), Decimal("0")),
                  overdue=sum(1 for z in opened if z.overdue))
-    return render(request, db, "order_list.html", rows=rows, q=q, status=status, kierunek=kierunek,
+    return render(request, db, "order_list.html", sorter=sorter, rows=rows, q=q, status=status, kierunek=kierunek,
                   STATUSES=ost.visible(db, company.id, kind="order"), ALL_STATUSES=all_st, DIRECTIONS=ORDER_DIRECTIONS,
                   stats=stats)
 
@@ -3543,10 +3655,20 @@ def order_delete(zid: int, request: Request, db: Session = Depends(get_db)):
 
 # ---------------------------------------------------------------- polaczenia
 
+CALL_SORT = {
+    "kiedy": scol("Kiedy", PhoneCall.started_at, desc=True),
+    "klient": scol("Klient", stext(Contractor.name)),
+    "numer": scol("Numer", PhoneCall.phone),
+    "czas": scol("Czas", PhoneCall.seconds, desc=True),
+    "kto": scol("Kto", stext(PhoneCall.user_label)),
+}
+
+
 @app.get("/polaczenia", response_class=HTMLResponse)
 def call_list(request: Request, q: str = "", kierunek: str = "", wynik: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
-    stmt = select(PhoneCall).where(PhoneCall.company_id == company.id)
+    stmt = (select(PhoneCall).outerjoin(Contractor, PhoneCall.contractor_id == Contractor.id)
+            .where(PhoneCall.company_id == company.id))
     if kierunek in CALL_DIRECTIONS:
         stmt = stmt.where(PhoneCall.direction == kierunek)
     if wynik in CALL_STATUSES:
@@ -3554,11 +3676,12 @@ def call_list(request: Request, q: str = "", kierunek: str = "", wynik: str = ""
     if q:
         like = f"%{q}%"
         key = calls.digits(q)
-        stmt = stmt.outerjoin(Contractor, PhoneCall.contractor_id == Contractor.id).where(or_(
+        stmt = stmt.where(or_(
             Contractor.name.ilike(like), PhoneCall.note.ilike(like), PhoneCall.user_label.ilike(like),
             *( [PhoneCall.phone.like(f"%{key[-6:]}%")] if len(key) >= 6 else [])))
-    rows = db.scalars(stmt.order_by(PhoneCall.started_at.desc()).limit(300)).all()
-    return render(request, db, "call_list.html", rows=rows, q=q, kierunek=kierunek, wynik=wynik,
+    sorter = sorting.resolve(request, db, "polaczenia", CALL_SORT, "-kiedy", PhoneCall.id)
+    rows = db.scalars(sorter.apply(stmt).limit(300)).all()
+    return render(request, db, "call_list.html", sorter=sorter, rows=rows, q=q, kierunek=kierunek, wynik=wynik,
                   DIRECTIONS=CALL_DIRECTIONS, CALL_DIRECTIONS=CALL_DIRECTIONS, CALL_STATUSES=CALL_STATUSES, contractors=_contractors(db, company.id),
                   now=dt.datetime.now())
 
@@ -3768,6 +3891,16 @@ def _purchase_folder_cond(folder: str):
     return None
 
 
+PURCHASE_SORT = {
+    "data": scol("Data faktury", PurchaseInvoice.issue_date, desc=True),
+    "sprzedawca": scol("Sprzedawca", stext(PurchaseInvoice.seller_name)),
+    "termin": scol("Termin", PurchaseInvoice.due_date, desc=True),
+    "netto": scol("Netto", PurchaseInvoice.net, desc=True),
+    "vat": scol("VAT", PurchaseInvoice.vat, desc=True),
+    "brutto": scol("Brutto", PurchaseInvoice.gross, desc=True),
+}
+
+
 @app.get("/koszty", response_class=HTMLResponse)
 def purchases_list(request: Request, status: str | None = None, q: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
@@ -3781,17 +3914,17 @@ def purchases_list(request: Request, status: str | None = None, q: str = "", db:
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(PurchaseInvoice.invoice_number.ilike(like), PurchaseInvoice.seller_name.ilike(like),
                               PurchaseInvoice.seller_nip.ilike(like), PurchaseInvoice.ksef_number.ilike(like)))
-    order = (PurchaseInvoice.issue_date.asc(), PurchaseInvoice.id.asc()) if folder == "new" else \
-        (PurchaseInvoice.issue_date.desc(), PurchaseInvoice.id.desc())
-    rows = db.scalars(stmt.options(selectinload(PurchaseInvoice.files).defer(PurchaseFile.data))
-                      .order_by(*order).limit(300)).all()
+    sorter = sorting.resolve(request, db, "koszty:nowe" if folder == "new" else "koszty",
+                             PURCHASE_SORT, "data" if folder == "new" else "-data", PurchaseInvoice.id)
+    rows = db.scalars(sorter.apply(stmt.options(selectinload(PurchaseInvoice.files).defer(PurchaseFile.data)))
+                      .limit(300)).all()
     counts = {}
     for key in PURCHASE_FOLDERS:
         c = _purchase_folder_cond(key)
         cstmt = select(func.count()).select_from(PurchaseInvoice).where(PurchaseInvoice.company_id == company.id)
         counts[key] = db.scalar(cstmt.where(c) if c is not None else cstmt)
     unpaid = db.scalars(base.where(_purchase_folder_cond("nieoplacone"))).all()
-    return render(request, db, "purchases.html", rows=rows, folder=folder, q=q, FOLDERS=PURCHASE_FOLDERS,
+    return render(request, db, "purchases.html", sorter=sorter, rows=rows, folder=folder, q=q, FOLDERS=PURCHASE_FOLDERS,
                   counts=counts, unpaid_sum=sum((p.gross for p in unpaid if p.currency == "PLN"), Decimal("0")),
                   ksef_on=ksef.enabled(company), today=dt.date.today())
 
@@ -4189,6 +4322,14 @@ def _get_recurring(db: Session, request: Request, rid: int) -> RecurringInvoice:
     return r
 
 
+RECURRING_SORT = {
+    "umowa": scol("Umowa", stext(RecurringInvoice.name)),
+    "klient": scol("Klient", stext(RecurringInvoice.buyer_name)),
+    "obowiazuje": scol("Obowiązuje", RecurringInvoice.end_date, desc=True),
+    "nastepna": scol("Następna", RecurringInvoice.next_date),
+}
+
+
 @app.get("/umowy", response_class=HTMLResponse)
 def recurring_list(request: Request, q: str = "", status: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
@@ -4205,10 +4346,10 @@ def recurring_list(request: Request, q: str = "", status: str = "", db: Session 
         like = f"%{q}%"
         cond.append(or_(RecurringInvoice.number.ilike(like), RecurringInvoice.name.ilike(like),
                         RecurringInvoice.buyer_name.ilike(like)))
-    rows = db.scalars(base.where(*cond).order_by(RecurringInvoice.active.desc(), RecurringInvoice.next_date,
-                                                 RecurringInvoice.name)).all()
+    sorter = sorting.resolve(request, db, "umowy", RECURRING_SORT, "nastepna", RecurringInvoice.id)
+    rows = db.scalars(base.where(*cond).order_by(RecurringInvoice.active.desc(), *sorter.order_by())).all()
     monthly = sum((recurring.totals(r)["gross"] / r.interval_months for r in every if r.invoicing), Decimal("0"))
-    return render(request, db, "recurring_list.html", rows=rows, totals={r.id: recurring.totals(r) for r in rows},
+    return render(request, db, "recurring_list.html", sorter=sorter, rows=rows, totals={r.id: recurring.totals(r) for r in rows},
                   monthly=calc.money(monthly), active_count=len(every), q=q, status=status,
                   CSTATUSES=ost.visible(db, company.id, kind="contract"))
 

@@ -13,8 +13,8 @@
 
 <p class="muted">Umowa z włączonymi fakturami cyklicznymi sama tworzy fakturę w wyznaczonym dniu (szkic, wystawioną albo wystawioną i wysłaną mailem), z numerem umowy na fakturze.
 Bez daty końca faktury idą, dopóki nie zakończysz umowy.</p>
-<div class="card tbl"><table>
-<tr><th>Umowa</th><th>Status</th><th>Klient</th><th class="hide-sm">Obowiązuje</th><th class="hide-sm">Faktury</th><th>Następna</th><th class="n">Brutto</th></tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
+<tr>{{ sth('umowa', 'Umowa') }}<th>Status</th>{{ sth('klient', 'Klient') }}{{ sth('obowiazuje', 'Obowiązuje', 'hide-sm') }}<th class="hide-sm">Faktury</th>{{ sth('nastepna', 'Następna') }}<th class="n">Brutto</th></tr>
 {% for r in rows %}
 <tr><td><a href="/umowy/{{ r.id }}">{{ r.number or r.name }}</a>{% if r.number and r.name and r.name != 'Umowa ' ~ r.number %}<br><span class="muted" style="font-size:12px">{{ r.name }}</span>{% endif %}
 {% if r.status == 'future' %} <span class="badge" title="{{ r.status_hint }}">{{ r.status_label }}</span>{% endif %}

@@ -11,8 +11,8 @@
 <details {{ 'open' if not rows }}><summary class="btn" style="display:inline-block;margin-bottom:8px">+ Zapisz rozmowę</summary>
 {% include "_call_form.html" %}</details>
 
-<div class="card tbl"><table>
-<tr><th>Kiedy</th><th></th><th>Klient</th><th class="hide-sm">Numer</th><th class="n">Czas</th><th class="hide-sm">Kto</th><th>Notatka</th></tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
+<tr>{{ sth('kiedy', 'Kiedy') }}<th></th>{{ sth('klient', 'Klient') }}{{ sth('numer', 'Numer', 'hide-sm') }}{{ sth('czas', 'Czas', 'n') }}{{ sth('kto', 'Kto', 'hide-sm') }}<th>Notatka</th></tr>
 {% for c in rows %}
 <tr><td style="white-space:nowrap">{{ c.started_at.strftime('%d.%m.%Y %H:%M') }}</td>
 <td style="white-space:nowrap" title="{{ c.direction_label }}, {{ c.status_label }}">{{ '↙' if c.direction == 'in' else ('↗' if c.direction == 'out' else '↔') }} {% if c.status != 'answered' %}<span class="badge {{ 'due' if c.status == 'missed' and c.direction == 'in' else '' }}">{{ c.status_label }}</span>{% endif %}</td>

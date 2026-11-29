@@ -14,8 +14,8 @@
   <button class="btn small primary">Faktura z zaznaczonych WZ</button>
   <span class="muted hide-sm">Zaznacz wystawione WZ jednego odbiorcy. Powstanie jeden szkic faktury, a WZ dostaną link do niej.</span>
 </form>
-<div class="card tbl"><table>
-<tr><th style="width:28px"></th><th>Numer</th><th>Data</th><th>Odbiorca / dostawca</th><th class="n">Netto</th><th class="n">VAT</th><th class="n">Brutto</th><th class="hide-sm">Faktura</th><th>Zapłata</th></tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
+<tr><th style="width:28px"></th>{{ sth('numer', 'Numer') }}{{ sth('data', 'Data') }}{{ sth('odbiorca', 'Odbiorca / dostawca') }}{{ sth('netto', 'Netto', 'n') }}{{ sth('vat', 'VAT', 'n') }}{{ sth('brutto', 'Brutto', 'n') }}<th class="hide-sm">Faktura</th><th>Zapłata</th></tr>
 {% for d in rows %}{% set ps = wz_payment(d) %}
 <tr><td>{% if d.kind == 'wz' and d.status == 'issued' and not d.invoice_id %}<input type="checkbox" name="ids" value="{{ d.id }}" form="wz-inv" aria-label="zaznacz {{ d.number }}">{% endif %}</td>
 <td><a href="/wz/{{ d.id }}">{{ d.display_number }}</a>{% if d.kind == 'pz' %} <span class="badge">PZ</span>{% endif %}{% if d.status == 'draft' %} <span class="badge warn">szkic</span>{% endif %}</td>

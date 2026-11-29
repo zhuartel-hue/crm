@@ -45,7 +45,7 @@ def delete_payment(db: Session, inv: Invoice, payment_id: int) -> InvoicePayment
     return p
 
 
-def receivables(db: Session, company: Company, filtr: str = "", q: str = "") -> list[Invoice]:
+def receivables(db: Session, company: Company, filtr: str = "", q: str = "", order: list | None = None) -> list[Invoice]:
     today = dt.date.today()
     stmt = select(Invoice).where(Invoice.company_id == company.id, Invoice.status == "issued",
                                  Invoice.kind.in_(PAYABLE_KINDS), Invoice.paid < Invoice.total_gross)
@@ -56,6 +56,8 @@ def receivables(db: Session, company: Company, filtr: str = "", q: str = "") -> 
     if q:
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(Invoice.number.ilike(like), Invoice.buyer_name.ilike(like), Invoice.buyer_nip.ilike(like)))
+    if order:
+        return list(db.scalars(stmt.order_by(*order)))
     return list(db.scalars(stmt.order_by(Invoice.due_date.is_(None), Invoice.due_date, Invoice.id)))
 
 
