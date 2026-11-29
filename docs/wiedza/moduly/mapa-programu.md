@@ -2,6 +2,7 @@
 Aktualizacja: 2026-11-27
 
 Menu po lewej (na telefonie: **Więcej** na dolnym pasku). Co widzisz, zależy od roli użytkownika.
+**+** po prawej stronie pozycji menu (Faktury, Oferty, Zamówienia, Koszty, Magazyn WZ, Produkty, Kontrahenci, Zadania i inne) od razu otwiera nowy dokument lub wpis, np. nową fakturę.
 
 - **Start** (`/`): sprzedaż dnia z wykresem (Dziś / 7 dni / 30 dni), alert z przyciskiem i lista „Czeka na Ciebie” (koszty do zatwierdzenia, nowe zamówienia, faktury po terminie); niżej kafelki: zadania, ostatnie faktury, maile, WZ, oferty. **Dostosuj** zmienia układ kafelków. Opis: [start.md](start.md).
 - **Sprzedaż**
