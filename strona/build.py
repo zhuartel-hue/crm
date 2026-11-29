@@ -36,7 +36,10 @@ LAYOUT = """<!doctype html>
 {robots}<link rel="canonical" href="{SITE}/{path}">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
-<meta property="og:image" content="{SITE}/img/og-sygnavo.jpg">
+<meta property="og:image" content="{SITE}/img/og-sygnavo-2.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sygnavo. Cała firma w jednym miejscu.">
 <meta property="og:locale" content="pl_PL">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sygnavo">
