@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import imaplib
 import json
 import logging
 import os
@@ -2690,9 +2691,16 @@ def mail_html(mid: int, request: Request, db: Session = Depends(get_db)):
 @app.get("/poczta/zalacznik/{aid}")
 def mail_attachment(aid: int, request: Request, db: Session = Depends(get_db)):
     a = db.get(MailAttachment, aid)
-    if a is None or a.data is None:
+    if a is None:
         raise HTTPException(404)
     _get_message(db, request, a.message_id)
+    if a.data is None and a.size <= mail.MAX_ATTACHMENT:
+        try:
+            mail.fetch_attachment(db, a)  # stary mail: zalacznik pobieramy z serwera przy pierwszym otwarciu
+        except (mail.MailError, OSError, ValueError, imaplib.IMAP4.error):
+            pass
+    if a.data is None:
+        raise HTTPException(404)
     safe = re.sub(r'[^\w.\- ]', "_", a.filename) or "zalacznik"
     return Response(a.data, media_type="application/octet-stream",
                     headers={"Content-Disposition": f'attachment; filename="{safe}"',

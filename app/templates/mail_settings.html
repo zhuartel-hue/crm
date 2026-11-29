@@ -15,7 +15,7 @@ Hasło jest zapisane w bazie w postaci zaszyfrowanej i nigdzie się nie wyświet
 {% for a in accounts %}<tr>
 <td><b>{{ a.email }}</b>{% if a.username and '@' in a.username and a.username|lower != a.email|lower %} <span class="badge">alias konta {{ a.username }}</span>{% endif %}{% if not a.active %} <span class="badge">wyłączona</span>{% endif %}<br><span class="muted">IMAP {{ a.imap_host }}:{{ a.imap_port }} · SMTP {{ a.smtp_host }}:{{ a.smtp_port }}</span>
 {% if a.last_error %}<br><span class="error" style="display:inline-block">{{ a.last_error }}</span>{% endif %}</td>
-<td>{{ a.last_sync.strftime('%d.%m %H:%M') if a.last_sync else '—' }}</td>
+<td>{{ a.last_sync.strftime('%d.%m %H:%M') if a.last_sync else '—' }}<br><span class="muted">{{ {'done': 'cała historia pobrana', 'running': 'pobieram starszą historię…', 'waiting': 'starsza historia: czeka'}[a.history_status] }}</span></td>
 <td style="white-space:nowrap">
   <form method="post" action="/ustawienia/poczta/{{ a.id }}/test" style="display:inline"><button class="btn small">Test</button></form>
   <a class="btn small" href="/ustawienia/poczta?edytuj={{ a.id }}">Edytuj</a>
