@@ -175,10 +175,28 @@
 {% if orders %}<div class="card tbl"><table>{% for z in orders %}<tr><td><a href="/zamowienia/{{ z.id }}">{{ z.display_number }}</a>{% if z.title %} <span class="muted">{{ z.title }}</span>{% endif %}</td><td>{{ z.issue_date|date }}</td>
 <td>{{ z.due_date|date if z.due_date else '' }}{% if z.overdue %} <span class="badge due">po terminie</span>{% endif %}</td><td class="n">{{ z.total_gross|money }}</td><td><span class="badge {{ z.status_class }}">{{ z.status_label }}</span></td></tr>{% endfor %}</table></div>
 {% else %}<p class="muted">Brak zamówień.</p>{% endif %}
-<div class="row"><h2 id="umowy">Umowy</h2><span class="spacer"></span><a class="btn small" href="/umowy/nowa?kontrahent={{ c.id }}">+ Umowa</a></div>
-{% if contracts %}<div class="card tbl"><table>{% for r in contracts %}<tr><td><a href="/umowy/{{ r.id }}">{{ r.number or r.name }}</a></td>
+<div class="row"><h2 id="umowy">Umowy</h2><span class="spacer"></span><a class="btn small" href="#umowa-pdf" onclick="document.getElementById('umowa-pdf').open=true">+ Umowa PDF</a><a class="btn small" href="/umowy/nowa?kontrahent={{ c.id }}">+ Umowa z fakturami</a></div>
+<details id="umowa-pdf" class="card" style="padding:6px 10px"{{ ' open' if not contracts else '' }}><summary style="cursor:pointer;font-weight:600">Dodaj podpisaną umowę (PDF)</summary>
+<style>#umowa-pdf form.dopis .tylko-nowa{display:none}</style>
+<form method="post" action="/kontrahenci/{{ c.id }}/umowa-pdf" enctype="multipart/form-data" style="margin-top:6px">
+  <div class="row" style="gap:6px;flex-wrap:wrap">
+    <label style="flex:1 1 220px">Plik umowy (PDF, JPG, PNG, do 25 MB)<input type="file" name="file" accept="application/pdf,.pdf,image/jpeg,image/png" required></label>
+    {% if contracts %}<label style="flex:1 1 200px">Do umowy<select name="umowa" onchange="this.form.classList.toggle('dopis', this.value !== '')"><option value="">nowa umowa</option>{% for r in contracts %}<option value="{{ r.id }}">dołącz do: {{ r.number or r.name }}</option>{% endfor %}</select></label>{% endif %}
+    <label style="flex:0 1 150px">Rodzaj<select name="kind">{% for k, v in CONTRACT_FILE_KINDS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">
+    <label style="flex:1 1 140px">Numer umowy<input name="number" maxlength="60" placeholder="np. 12/2026"></label>
+    <label style="flex:2 1 220px">Nazwa (opcjonalnie)<input name="title" maxlength="200" placeholder="np. Umowa serwisowa"></label>
+    <label style="flex:0 1 140px">Data zawarcia<input type="date" name="signed_date"></label>
+    <label class="tylko-nowa" style="flex:0 1 140px">Obowiązuje od<input type="date" name="start_date"></label>
+    <label class="tylko-nowa" style="flex:0 1 140px">Obowiązuje do<input type="date" name="end_date" title="puste = bezterminowo"></label>
+  </div>
+  <div class="row" style="margin-top:6px"><span class="muted" style="font-size:12px">Umowa trafi też do Umowy (bez faktur cyklicznych; można je włączyć później w umowie).</span><span class="spacer"></span><button class="btn small primary">Dodaj umowę</button></div>
+</form></details>
+{% if contracts %}<div class="card tbl"><table>{% for r in contracts %}{% set rf = contract_files|selectattr('recurring_id', 'equalto', r.id)|list %}<tr><td><a href="/umowy/{{ r.id }}">{{ r.number or r.name }}</a>{% if r.active and r.end_date %}{% set left = (r.end_date - today).days %}{% if left < 0 %} <span class="badge due">wygasła</span>{% elif left <= 30 %} <span class="badge due">kończy się za {{ left }} dni</span>{% endif %}{% endif %}{% if r.number and r.name and r.name != 'Umowa ' ~ r.number %}<br><span class="muted" style="font-size:12px">{{ r.name }}</span>{% endif %}</td>
 <td class="hide-sm">{{ r.start_date|date if r.start_date }} – {{ r.end_date|date if r.end_date else 'bezterminowo' }}</td>
-<td>{% if r.invoicing and r.active %}{{ r.interval_label }}, następna {{ r.next_date|date }}{% endif %}</td><td><span class="badge {{ 'm' if r.status == 'active' }}">{{ r.status_label }}</span></td></tr>{% endfor %}</table></div>
+<td>{% if r.invoicing and r.active %}{{ r.interval_label }}, następna {{ r.next_date|date }}{% endif %}</td><td><span class="badge {{ 'm' if r.status == 'active' }}">{{ r.status_label }}</span></td>
+<td style="white-space:nowrap">{% for f in rf[:3] %}<a class="btn small" href="/umowy/{{ r.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener" title="{{ f.title }}">{{ 'PDF' if f.content_type == 'application/pdf' else 'skan' }}{% if f.kind != 'contract' %} {{ f.kind_label }}{% endif %}</a> {% endfor %}{% if rf|length > 3 %}<a class="muted" href="/umowy/{{ r.id }}#pliki">+{{ rf|length - 3 }}</a>{% endif %}</td></tr>{% endfor %}</table></div>
 {% else %}<p class="muted">Brak umów.</p>{% endif %}
 <div class="row"><h2 id="zadania">Zadania</h2><span class="spacer"></span><a class="btn small" href="/zadania/nowe?kontrahent={{ c.id }}">+ Zadanie</a></div>
 {% set rows = task_rows %}{% set back = '/kontrahenci/%d' % c.id %}{% set empty = 'Brak zadań.' %}{% include "_task_rows.html" %}
