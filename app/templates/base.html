@@ -68,7 +68,8 @@
   </div>
   <nav>
   {% for title, links in groups %}
-    {% if title %}<div class="nav-h">{{ title }}</div>{% endif %}
+    {% set ns = namespace(any=can_open is not defined) %}{% for l in links if not ns.any and l[0] and can_open(l[0]) %}{% set ns.any = true %}{% endfor %}
+    {% if title and ns.any %}<div class="nav-h">{{ title }}</div>{% endif %}
     {% for href, label, ic, on in links %}{% if href and can_open is defined and not can_open(href) %}{% elif href and NEW_LINKS.get(href) and (can_open is not defined or can_open(NEW_LINKS[href][0])) %}<div class="nav-i"><a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span></a><a class="nav-plus" href="{{ NEW_LINKS[href][0] }}" title="{{ NEW_LINKS[href][1] }}" aria-label="{{ NEW_LINKS[href][1] }}">+</a></div>
     {%- elif href %}<a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span></a>
     {%- else %}<span class="soon" title="W budowie">{{ icon(ic) }}<span>{{ label }}</span><em>wkrótce</em></span>{% endif %}{% endfor %}

@@ -47,7 +47,7 @@
     <h1>Start</h1><div class="st-date">{{ long_date }} · {{ now.strftime('%H:%M') }}</div></div>
   <span class="spacer"></span>
   <button type="button" class="btn small" id="dash-edit">Dostosuj</button>
-  <a class="btn small" href="/wz/nowa">+ WZ</a>
+  {% if can_open('/wz') %}<a class="btn small" href="/wz/nowa">+ WZ</a>{% endif %}
   <a class="btn small st-ink" href="/faktury/nowa">+ Faktura</a>
 </div>
 {% for w in bank_warnings %}<div class="flash warn"><a href="/bank/polaczenie">{{ w }}</a></div>{% endfor %}

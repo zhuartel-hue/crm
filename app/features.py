@@ -40,7 +40,7 @@ FEATURES: dict[str, Feature] = {
     "dwuetapowe_wymuszone": Feature("Wymuszona weryfikacja dwuetapowa dla właściciela i księgowości", "beta"),
     "asystent_ai": Feature("Asystent AI (okienko Pomoc ze zrzutami ekranu)", "beta"),
     "czytnik_kodow": Feature("Czytnik kodów kreskowych na fakturze, WZ, zamówieniu i ofercie", "beta"),
-    "powiadomienia": Feature("Powiadomienia push na telefon i komputer (app/notify.py)", "all"),
+    "powiadomienia": Feature("Powiadomienia push na telefon i komputer", "all"),
 }
 
 
