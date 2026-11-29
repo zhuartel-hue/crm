@@ -405,16 +405,25 @@ def report_spam(db: Session, m: MailMessage) -> str:
     return note
 
 
+def _subject_key(s: str) -> str:
+    return " ".join((s or "").split()).lower()
+
+
 def _firmao_twin(db: Session, acc: MailAccount, direction: str, sender: str, subject: str,
                  date: dt.datetime | None) -> MailMessage | None:
-    """Mail przeniesiony z Firmao (folder "firmao", app/firmao_mails.py) o tym samym nadawcy, temacie i czasie."""
+    """Mail przeniesiony z Firmao (folder "firmao", app/firmao_mails.py) o tym samym nadawcy, temacie i czasie.
+    Temat porownujemy bez wielkosci liter i nadmiarowych spacji (Firmao i naglowek IMAP roznia sie zawijaniem)."""
     if date is None:
         return None
     window = dt.timedelta(minutes=3)
-    return db.scalar(select(MailMessage).where(
-        MailMessage.account_id == acc.id, MailMessage.folder == "firmao", MailMessage.message_id == "",
-        MailMessage.direction == direction, MailMessage.from_addr == sender, MailMessage.subject == subject,
-        MailMessage.date.between(date - window, date + window)).limit(1))
+    key = _subject_key(subject)
+    for m in db.scalars(select(MailMessage).where(
+            MailMessage.account_id == acc.id, MailMessage.folder == "firmao", MailMessage.message_id == "",
+            MailMessage.direction == direction, MailMessage.from_addr == sender,
+            MailMessage.date.between(date - window, date + window)).order_by(MailMessage.id)):
+        if _subject_key(m.subject) == key:
+            return m
+    return None
 
 
 def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | None, direction: str,
