@@ -44,7 +44,7 @@
 <h2>Ruchy magazynowe</h2>
 <div class="card tbl"><table>
 <tr><th>Data</th><th>Dokument / opis</th><th class="n">Ilość</th></tr>
-{% for m in moves %}<tr><td>{{ m.date|date }}</td><td>{% if m.delivery %}<a href="/wz/{{ m.delivery_id }}">{{ m.delivery.display_number }}</a> · {{ m.delivery.recipient_name }}{% else %}{{ m.note }}{% endif %}</td>
+{% for m in moves %}<tr><td>{{ m.date|date }}</td><td>{% if m.delivery %}<a href="/wz/{{ m.delivery_id }}">{{ m.delivery.display_number }}</a> · {{ klink(m.delivery.contractor_id, m.delivery.recipient_name) }}{% else %}{{ m.note }}{% endif %}</td>
 <td class="n">{{ '+' if m.quantity > 0 }}{{ m.quantity|qty }}</td></tr>{% endfor %}
 </table></div>
 {% endif %}

@@ -133,9 +133,15 @@ templates.env.globals["COUNTRIES"] = countries.COUNTRIES
 templates.env.globals["country_name"] = countries.name
 
 
-def _klink(contractor_id, name, cls: str = "klink"):
-    """Nazwa kontrahenta jako wyrazny link do jego karty (gdy jest w bazie), inaczej sam tekst."""
+def _klink(contractor_id, name, cls: str = "klink", inner: bool = False):
+    """Nazwa kontrahenta jako wyrazny link do jego karty (gdy jest w bazie), inaczej sam tekst.
+
+    inner=True: wewnatrz innego linku (wiersz kafelka, wiersz poczty), gdzie <a> w <a> jest niedozwolone,
+    zwraca <span data-href>, ktory obsluguje skrypt w base.html."""
     from markupsafe import Markup, escape
+    if contractor_id and inner:
+        return Markup('<span class="{}" role="link" tabindex="0" data-href="/kontrahenci/{}">{}</span>').format(
+            cls, int(contractor_id), name or "kontrahent")
     if contractor_id:
         return Markup('<a class="{}" href="/kontrahenci/{}">{}</a>').format(cls, int(contractor_id), name or "kontrahent")
     return escape(name or "")

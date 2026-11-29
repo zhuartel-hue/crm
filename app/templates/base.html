@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=32">
+<link rel="stylesheet" href="/static/app.css?v=33">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -130,6 +130,15 @@
   document.getElementById('tab-menu').addEventListener('click', (e) => { e.preventDefault(); toggle(true); });
   scrim.addEventListener('click', () => toggle(false));
   document.getElementById('reload-btn').addEventListener('click', () => location.reload());
+  // Nazwa kontrahenta wewnatrz innego linku (klink inner=True): klik otwiera karte kontrahenta, nie wiersz.
+  const kgo = (e) => {
+    const k = e.target.closest('.klink[data-href]');
+    if (!k || (e.type === 'keydown' && e.key !== 'Enter')) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.metaKey || e.ctrlKey) window.open(k.dataset.href, '_blank'); else location.href = k.dataset.href;
+  };
+  document.addEventListener('click', kgo, true);
+  document.addEventListener('keydown', kgo, true);
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(() => {}); }
 })();
 </script>
