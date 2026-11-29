@@ -39,6 +39,6 @@ Gdy firma sprzedaje pod kilkoma markami, w **Ustawienia → Marki** dodaj każd�
 - Usunięcie marki przywraca na jej dokumentach logo firmy.
 
 ## Logo firmy w programie
-Logo firmy z sekcji **Wygląd faktury** widać też w menu programu pod przełącznikiem firm (na telefonie przy nazwie firmy).
-Znak Sygnavo zostaje w rogu menu, na stronie logowania i na ikonie aplikacji.
+Po zalogowaniu w lewym górnym rogu menu (na telefonie na górnym pasku) jest logo Twojej firmy z sekcji **Wygląd faktury**,
+a bez logo nazwa firmy. Logo Sygnavo jest tylko na stronie logowania i na ikonie aplikacji.
 
