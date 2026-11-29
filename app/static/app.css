@@ -331,3 +331,6 @@ input.hl{border-color:var(--ok);background:var(--ok-weak)}
 .kstat{display:inline-flex;align-items:baseline;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--text);font-size:13px;white-space:nowrap}
 a.kstat:hover{background:var(--line2);color:var(--text)}
 .kstat .l{color:var(--muted)}.kstat b{font-variant-numeric:tabular-nums;font-weight:650}
+/* Karta kontrahenta: zakladki */
+.ktabs .btn.on{background:var(--text);border-color:var(--text);color:var(--card)}
+.kcard.tabbed .kpane>h2:first-child,.kcard.tabbed .kpane>.row:first-child h2{margin-top:4px}

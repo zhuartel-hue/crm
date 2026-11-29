@@ -21,7 +21,7 @@
   <a class="kstat" href="/naleznosci?filtr=po-terminie&amp;q={{ (c.nip or c.name)|urlencode }}"><span class="l">Po terminie</span><b{% if owed.overdue_total > 0 %} style="color:var(--danger)"{% endif %}>{{ owed.overdue_total|money }} zł</b><span class="muted">{{ owed.overdue_count }} fakt.</span></a>
   <span class="kstat"><span class="l">Sprzedaż razem</span><b>{{ sales_total|money }} zł</b></span>
 </div>
-<div class="row" style="gap:4px;margin-bottom:8px">
+<div class="row ktabs" id="ktabs" style="gap:4px;margin-bottom:8px">
   {% for anchor, label, n in [('os', 'Oś czasu', 0), ('notatki', 'Notatki', c.note_rows|length), ('faktury', 'Faktury', invoices|length), ('wz', 'WZ/PZ', deliveries|length), ('oferty', 'Oferty', offers|length), ('zamowienia', 'Zamówienia', orders|length), ('umowy', 'Umowy', contracts|length), ('zadania', 'Zadania', task_rows|length), ('sprzet', 'Sprzęt', equipment|length), ('koszty', 'Koszty', purchases|length), ('rozmowy', 'Rozmowy', calls|length), ('maile', 'Maile', mail_count), ('sms', 'SMS', sms_rows|length), ('pliki', 'Pliki', files|length + contract_files|length + mail_files|length), ('osoby', 'Osoby', c.contacts|length), ('historia', 'Historia', history|length)] %}
   <a class="btn small" href="#{{ anchor }}">{{ label }}{% if n %} ({{ n }}{{ '+' if anchor == 'faktury' and n >= 100 }}){% endif %}</a>{% endfor %}
   <a class="btn small" href="#dane">Dane</a>
@@ -57,7 +57,7 @@
 </form>
 {% if c.id %}</details>{% endif %}
 {% if c.id and not (invoices|selectattr('status', 'equalto', 'issued')|list) %}
-<form method="post" action="/kontrahenci/{{ c.id }}/usun" onsubmit="return confirm('Usunąć tego kontrahenta?')" style="margin-top:12px"><button class="btn danger">Usuń kontrahenta</button></form>{% endif %}
+<form class="kdel" method="post" action="/kontrahenci/{{ c.id }}/usun" onsubmit="return confirm('Usunąć tego kontrahenta?')" style="margin-top:12px"><button class="btn danger">Usuń kontrahenta</button></form>{% endif %}
 {% if c.id %}<div class="kcard">
 <div class="row"><h2 id="os">Oś czasu</h2><span class="muted">wszystko, co działo się z kontrahentem, od najnowszych</span></div>
 {% if timeline %}<div class="card tbl"><table>{% for e in timeline[:15] %}<tr><td style="white-space:nowrap;width:1%">{{ e.at.strftime('%d.%m.%Y') }}</td><td style="white-space:nowrap;width:1%"><span class="badge">{{ e.kind }}</span></td>
@@ -218,4 +218,4 @@
 {% else %}<p class="muted">Brak wpisów.</p>{% endif %}
 </div>{% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/nip.js?v=2"></script>{% endblock %}
+{% block scripts %}<script src="/static/nip.js?v=2"></script><script src="/static/ktabs.js?v=2"></script>{% endblock %}
