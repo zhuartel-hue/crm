@@ -125,7 +125,7 @@ ORG_LD = {"@context": "https://schema.org", "@type": "Organization", "name": "Sy
           "address": {"@type": "PostalAddress", "streetAddress": "ul. Prochowa 5", "postalCode": "89-600",
                       "addressLocality": "Chojnice", "addressCountry": "PL"}}
 APP_LD = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sygnavo",
-          "applicationCategory": "BusinessApplication", "operatingSystem": "Web, iOS, Android",
+          "applicationCategory": "BusinessApplication", "operatingSystem": "Web",
           "url": SITE, "inLanguage": "pl",
           "description": "Faktury z KSeF, klienci, oferty, magazyn i sklep internetowy w jednym programie.",
           "offers": [{"@type": "Offer", "name": n, "price": c, "priceCurrency": "PLN"} for n, c in
@@ -133,7 +133,7 @@ APP_LD = {"@context": "https://schema.org", "@type": "SoftwareApplication", "nam
 
 
 def page(path, title, desc, body, index=True, ld=""):
-    ver = "7"
+    ver = "8"
     robots = "" if index else '<meta name="robots" content="noindex">\n'
     if index:
         ZROBIONE.append(path)

@@ -137,7 +137,7 @@ PODSTRONY = [
             ("Czy mogę zrobić WZ z zamówienia?",
              "Tak. Z zamówienia od klienta robisz WZ, a z zamówienia do dostawcy PZ."),
             ("W którym planie jest magazyn?",
-             "Magazyn, WZ i czytnik kodów są od planu Firma (79 zł za osobę miesięcznie). Wiele magazynów jest w planie Handel."),
+             "Magazyn, WZ i czytnik kodów są od planu Firma (79 zł za osobę miesięcznie). Wiele magazynów (w trakcie realizacji) będzie w planie Handel."),
         ],
     ),
     dict(
@@ -294,7 +294,7 @@ PODSTRONY += [
        [("Cały dzień sklepu", "Rano widzisz nowe zamówienia na pulpicie Start, z zamówienia robisz fakturę "
          "i WZ, a paczkę nadajesz u kuriera jednym kliknięciem.", []),
         ("Magazyn", "Produkty łączą się z ofertami po kodzie. Czytnik kodów w telefonie przyspiesza pakowanie.", [])],
-       [("Który plan wybrać?", "Plan Handel: Shopify, Allegro, kurierzy i wiele magazynów.")], "branze"),
+       [("Który plan wybrać?", "Plan Handel: Shopify, Allegro i kurierzy. Wiele magazynów jest w trakcie realizacji.")], "branze"),
     _s("branze/hurtownia", "Hurtownia i dystrybucja", "Program dla hurtowni: WZ, faktura z kilku WZ, KSeF · Sygnavo",
        "Wydania WZ, faktura zbiorcza z kilku WZ, zamówienia z terminem, czytnik kodów i należności klientów "
        "w jednym programie dla hurtowni.",
