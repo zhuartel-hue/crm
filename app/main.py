@@ -1219,7 +1219,7 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
         _contractor_registry(db, c)
         reg = nip_lookup.cached(db, c.nip)
     return render(request, db, "contractor_form.html", c=c, invoices=invoices, mails=mails, offers=offer_rows,
-                  reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files,
+                  reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files, CONTRACT_FILE_KINDS=CONTRACT_FILE_KINDS,
                   mail_files=mail_files, timeline=timeline, accounts=accounts, phones=phones,
                   emails=emails, CUSTOMER_TYPES=CUSTOMER_TYPES, sms_ready=sms_mod.provider_configured(None),
                   orders=order_rows, calls=call_rows, CALL_DIRECTIONS=CALL_DIRECTIONS,
@@ -1428,6 +1428,80 @@ def contractor_file_delete(cid: int, fid: int, request: Request, db: Session = D
     db.commit()
     flash(request, "Plik usunięty.")
     return redirect(f"/kontrahenci/{cid}#pliki")
+
+
+_CONTRACT_MAGIC = ((b"%PDF", "application/pdf"), (b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG", "image/png"))
+
+
+@app.post("/kontrahenci/{cid}/umowa-pdf")
+async def contractor_contract_pdf(cid: int, request: Request, db: Session = Depends(get_db)):
+    """Podpisana umowa (PDF albo zdjecie) prosto z karty kontrahenta: nowa umowa bez faktur
+    albo dodatkowy dokument (aneks, wypowiedzenie) do istniejacej umowy tego kontrahenta."""
+    c = _own(db, request, Contractor, cid)
+    if c is None:
+        raise HTTPException(404)
+    form = await request.form()
+    back = f"/kontrahenci/{c.id}#umowy"
+    f = form.get("file")
+    raw = await f.read() if getattr(f, "filename", None) else b""
+    ctype = next((t for magic, t in _CONTRACT_MAGIC if raw.startswith(magic)), None)
+    if not raw:
+        flash(request, "Wybierz plik umowy (PDF).")
+        return redirect(back)
+    if len(raw) > CONTRACT_FILE_MAX:
+        flash(request, "Plik jest za duży (najwyżej 25 MB).")
+        return redirect(back)
+    if ctype is None:
+        flash(request, "To nie jest PDF ani zdjęcie (JPG, PNG). Zapisz umowę jako PDF i dodaj ponownie.")
+        return redirect(back)
+    name = os.path.basename(f.filename.replace("\\", "/"))[:200] or "umowa.pdf"
+    kind = form.get("kind") if form.get("kind") in CONTRACT_FILE_KINDS else "contract"
+
+    def day(key):
+        try:
+            return dt.date.fromisoformat(form.get(key) or "") if form.get(key) else None
+        except ValueError:
+            return None
+
+    signed, start, end = day("signed_date"), day("start_date"), day("end_date")
+    number = (form.get("number") or "").strip()[:60]
+    title = (form.get("title") or "").strip()[:200]
+    rid = form.get("umowa") or ""
+    if rid.isdigit():
+        r = db.get(RecurringInvoice, int(rid))
+        if r is None or r.company_id != c.company_id or r.contractor_id != c.id:
+            raise HTTPException(404)
+        is_new = False
+    else:
+        today = dt.date.today()
+        r = RecurringInvoice(company_id=c.company_id, contractor_id=c.id, buyer_name=c.name[:300], buyer_nip=c.nip or "",
+                             buyer_address="\n".join(c.address_lines), buyer_country=countries.norm(c.country),
+                             email_to=(c.invoice_to or "")[:300], name=title or (f"Umowa {number}" if number else
+                                                                                   f"Umowa z {c.name}")[:200],
+                             number=number, signed_date=signed, start_date=start or signed, end_date=end,
+                             invoicing=False, active=True, mode="draft", interval_months=1, day_of_month=1,
+                             due_days=14, next_date=start or signed or today, items_json="[]", last_error="",
+                             contract_status="active")
+        if end and end < today:
+            r.contract_status = "expired"
+        try:
+            recurring.validate(r)
+        except ValueError as e:
+            flash(request, str(e))
+            return redirect(back)
+        db.add(r)
+        db.flush()
+        is_new = True
+    db.add(ContractFile(company_id=c.company_id, recurring_id=r.id, kind=kind,
+                        title=title or (f"Umowa {number}" if number and kind == "contract" else name)[:200],
+                        doc_date=signed, filename=name, content_type=ctype, size=len(raw), data=raw,
+                        added_by=str(request.session.get("user", ""))[:60]))
+    audit(db, web_actor(request), "recurring.file_add",
+          f"{'Nowa umowa' if is_new else 'Umowa'} „{r.name}” ({c.name}): dodano plik {name} ({CONTRACT_FILE_KINDS[kind]})",
+          company_id=c.company_id, entity="recurring", entity_id=r.id)
+    db.commit()
+    flash(request, f"Dodano umowę „{r.name}” z plikiem." if is_new else f"Dodano plik do umowy „{r.name}”.")
+    return redirect(back)
 
 
 @app.post("/kontrahenci/{cid}/sms")

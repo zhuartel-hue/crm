@@ -23,3 +23,8 @@ Na liście umów kolumna „Faktury” pokazuje „nie wystawia faktur”, gdy u
 Po prawej stronie umowy, w sekcji **Dokumenty umowy**, dodajesz skany: umowę, aneksy, wypowiedzenie, protokół.
 Każdy plik ma rodzaj, datę dokumentu i opis. Możesz dodać kilka plików naraz albo zdjęcie z telefonu (PDF, JPG, PNG,
 Word, do 25 MB). Pliki są w bazie, więc wchodzą do kopii zapasowej. Widzi je tylko firma, do której należy umowa.
+
+## 4. Umowa PDF prosto z karty kontrahenta
+Na karcie kontrahenta, w zakładce **Umowy**, przycisk **+ Umowa PDF** tworzy umowę bez faktur z podpisanym plikiem
+(numer, data zawarcia, od, do) albo dołącza aneks do istniejącej umowy. Opis: [kontrahenci.md](kontrahenci.md).
+Przypomnienie push 30 i 7 dni przed końcem umowy: [powiadomienia.md](powiadomienia.md).

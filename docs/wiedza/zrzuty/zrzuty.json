@@ -1,6 +1,6 @@
 {
  "generated": "2026-11-29",
- "commit": "77b4792",
+ "commit": "0598823",
  "screens": [
   {
    "id": "start-pulpit",
@@ -247,6 +247,27 @@
     }
    ],
    "image": "kontrahent-notatki.png"
+  },
+  {
+   "id": "kontrahent-umowa-pdf",
+   "title": "Karta kontrahenta: podpisana umowa PDF",
+   "page": "/kontrahenci/1#umowy",
+   "steps": [
+    {
+     "css": "#umowa-pdf input[name=file]",
+     "label": "wybierz plik umowy (PDF albo zdjęcie, do 25 MB)"
+    },
+    {
+     "css": "#umowa-pdf input[name=number]",
+     "label": "numer, data zawarcia i okres umowy (od, do)"
+    },
+    {
+     "css": "#umowa-pdf button",
+     "text": "Dodaj umowę",
+     "label": "Dodaj umowę: umowa trafia też do modułu Umowy"
+    }
+   ],
+   "image": "kontrahent-umowa-pdf.png"
   },
   {
    "id": "kontrahent-gus",

@@ -7,6 +7,7 @@ Sygnavo samo daje znać, gdy dzieje się coś ważnego, nawet gdy program jest z
 - **Nowe zamówienie ze sklepu**: zamówienie z Shopify, Allegro lub innego podłączonego sklepu,
 - **Wpłata od klienta**: wpłata z banku dopasowana do faktury (kwota, numer faktury, ile zostało),
 - **Faktura po terminie**: raz dziennie rano, gdy fakturom wczoraj minął termin płatności.
+- **Umowa się kończy**: rano, 30 dni i 7 dni przed datą końca trwającej umowy.
 
 Stuknięcie powiadomienia otwiera od razu właściwe miejsce w Sygnavo (Koszty, Zamówienia, fakturę, Należności).
 Każda osoba sama wybiera, co chce dostawać, osobno dla każdej firmy. Powiadomienia widzi tylko ten,

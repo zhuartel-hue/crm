@@ -57,6 +57,21 @@ Sekcja **SMS**: numer (podpowiedzi z telefonów kontrahenta i osób), treść do
 trafia do historii kontrahenta i na oś czasu. Dopóki bramka SMS (np. SMSAPI) nie jest podłączona, SMS ma status
 „czeka na bramkę SMS” i nie wychodzi do odbiorcy. Po podłączeniu bramki oczekujące SMS-y zostaną wysłane.
 
+## Umowa PDF z karty kontrahenta
+W zakładce **Umowy** kliknij **+ Umowa PDF** (albo rozwiń „Dodaj podpisaną umowę (PDF)”). Wybierz plik (PDF, JPG, PNG,
+do 25 MB), wpisz numer, datę zawarcia i okres (od, do; puste „do” = bezterminowo) i kliknij **Dodaj umowę**.
+Program tworzy umowę w module Umowy, bez faktur cyklicznych (włączysz je później w umowie, jeśli trzeba), i podpina
+plik. Na liście umów przy kontrahencie jest przycisk **PDF**, który otwiera podgląd.
+
+Gdy kontrahent ma już umowę, w polu **Do umowy** wybierz ją i rodzaj dokumentu (aneks, wypowiedzenie, protokół):
+plik dołączy się do tej umowy zamiast tworzyć nową.
+
+Umowa z datą końca dostaje plakietkę „kończy się za N dni” (30 dni przed końcem) albo „wygasła”. Jeśli masz
+włączone powiadomienia, przychodzi też przypomnienie 30 i 7 dni przed końcem umowy.
+
+Przyjmowane są tylko prawdziwe pliki PDF i zdjęcia (program sprawdza zawartość, nie tylko nazwę). Pliki są
+w bazie danych firmy, więc wchodzą do kopii zapasowej i widzi je tylko ta firma.
+
 ## Pliki
 Sekcja **Pliki**: dodajesz skany, zdjęcia i dokumenty (kilka naraz, do 25 MB każdy, z opcjonalnym opisem). W tej samej
 liście widać też skany umów tego kontrahenta i załączniki z jego maili. PDF i zdjęcia otwierają się w przeglądarce,
