@@ -202,6 +202,9 @@ app.include_router(auth.router)
 app.include_router(users_mod.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
+from . import notify  # noqa: E402
+
+app.include_router(notify.router)
 from .integrations import web as integrations_web  # noqa: E402
 
 app.include_router(integrations_web.router)
@@ -3657,11 +3660,9 @@ async def firmao_import_run(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/sw.js")
 def service_worker():
-    # Minimalny service worker: pozwala zainstalowac Sygnavo jako aplikacje; niczego nie zapisuje offline
-    # (dane firmy nie zostaja w pamieci telefonu).
-    js = "self.addEventListener('install', e => self.skipWaiting());\n" \
-         "self.addEventListener('activate', e => self.clients.claim());\n" \
-         "self.addEventListener('fetch', () => {});\n"
+    # Service worker: pozwala zainstalowac Sygnavo jako aplikacje i odbiera powiadomienia push; niczego nie
+    # zapisuje offline (dane firmy nie zostaja w pamieci telefonu). Kod w app/static/sw.js.
+    js = (HERE / "static" / "sw.js").read_text(encoding="utf-8")
     return Response(js, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
 
 

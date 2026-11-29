@@ -100,6 +100,10 @@ SCREENS = [
                {"css": "a.btn", "text": "PDF", "label": "PDF (albo Drukuj / Excel obok)"}]},
     {"id": "bank-polaczenie", "title": "Bank: podłączenie konta", "page": "/bank",
      "steps": [{"css": "a.btn", "text": "bank", "label": "Połącz z bankiem"}]},
+    {"id": "powiadomienia-wlacz", "title": "Powiadomienia: włączenie na urządzeniu i wybór", "page": "/konto/powiadomienia",
+     "steps": [{"css": "#push-on", "label": "Włącz powiadomienia na tym urządzeniu (potem Zezwól w okienku)"},
+               {"css": "input[type=checkbox]", "label": "zaznacz, które powiadomienia chcesz, osobno dla każdej firmy"},
+               {"css": "button", "text": "Zapisz", "label": "Zapisz"}]},
 ]
 
 

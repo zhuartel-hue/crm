@@ -45,7 +45,8 @@
               ('/dostep', 'Claude', 'spark', p.startswith('/dostep')),
               ('/dziennik', 'Dziennik zmian', 'log', p.startswith('/dziennik')),
               ('/ustawienia/uzytkownicy', 'Użytkownicy', 'user', p.startswith('/ustawienia/uzytkownicy')),
-              ('/konto', 'Konto', 'user', p.startswith('/konto'))]),
+              ('/konto/powiadomienia', 'Powiadomienia', 'bell', p.startswith('/konto/powiadomienia')),
+              ('/konto', 'Konto', 'user', p.startswith('/konto') and not p.startswith('/konto/powiadomienia'))]),
 ] %}
 <div class="app">
 <aside class="side" id="side">
