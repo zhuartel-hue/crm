@@ -70,6 +70,7 @@ from .models import (
     MailAttachment,
     MailBlock,
     MailMessage,
+    mail_visible,
     OFFER_STATUSES,
     Offer,
     OfferTemplate,
@@ -419,7 +420,7 @@ def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_d
     deliveries = db.scalars(select(Delivery).where(Delivery.company_id == company.id)
                             .order_by(Delivery.issue_date.desc(), Delivery.id.desc()).limit(8)).all()
     mails = db.scalars(select(MailMessage).join(MailAccount, MailMessage.account_id == MailAccount.id)
-                       .where(MailAccount.company_id == company.id, MailMessage.direction == "in")
+                       .where(MailAccount.company_id == company.id, MailMessage.direction == "in", MailMessage.box == "")
                        .order_by(MailMessage.date.desc()).limit(8)).all()
     cars_on_lot = db.scalars(
         select(Car).where(Car.company_id == company.id, Car.status != "sold").order_by(Car.id.desc())
@@ -860,7 +861,7 @@ def invoice_view(invoice_id: int, request: Request, db: Session = Depends(get_db
     bank_payments = db.scalars(select(BankTransaction).where(BankTransaction.invoice_id == inv.id)
                                .order_by(BankTransaction.booking_date)).all()
     deliveries = db.scalars(select(Delivery).where(Delivery.invoice_id == inv.id).order_by(Delivery.id)).all()
-    mails = db.scalars(select(MailMessage).where(MailMessage.invoice_id == inv.id)
+    mails = db.scalars(select(MailMessage).where(MailMessage.invoice_id == inv.id, mail_visible())
                        .order_by(MailMessage.date.desc()).limit(20)).all()
     return render(request, db, "invoice_view.html", inv=inv, summary=calc.invoice_summary(inv), derived=corrections,
                   today_iso=dt.date.today().isoformat(),
@@ -1307,7 +1308,7 @@ def _contractor_mail_stmt(db: Session, c: Contractor, company_id: int, contact: 
             conds += [f.ilike(f"%@{d}%") for f in (MailMessage.to_addrs, MailMessage.cc_addrs)]
     if not conds:
         return None
-    return select(MailMessage).where(MailMessage.account_id.in_(accounts), or_(*conds))
+    return select(MailMessage).where(MailMessage.account_id.in_(accounts), mail_visible(), or_(*conds))
 
 
 @app.get("/kontrahenci/{cid}/maile", response_class=HTMLResponse)
@@ -2428,22 +2429,75 @@ def _get_message(db: Session, request: Request, mid: int) -> MailMessage:
     return m
 
 
+MAIL_FOLDERS = {"odebrane": "Odebrane", "wyslane": "Wysłane", "robocze": "Robocze", "archiwum": "Archiwum", "spam": "Spam"}
+
+
+def _folder_cond(f: str):
+    return {
+        "odebrane": and_(MailMessage.direction == "in", MailMessage.box == ""),
+        "wyslane": and_(MailMessage.direction == "out", MailMessage.box == ""),
+        "robocze": MailMessage.direction == "drf",
+        "archiwum": MailMessage.box == "archiwum",
+        "spam": MailMessage.box == "spam",
+    }[f]
+
+
 @app.get("/poczta", response_class=HTMLResponse)
-def mail_list(request: Request, konto: int = 0, q: str = "", kierunek: str = "", db: Session = Depends(get_db)):
+def mail_list(request: Request, konto: int = 0, q: str = "", kierunek: str = "", f: str = "odebrane",
+              db: Session = Depends(get_db)):
     company = current_company(request, db)
     accounts = _company_accounts(db, company.id)
+    if kierunek == "out" and f == "odebrane":
+        f = "wyslane"
+    f = f if f in MAIL_FOLDERS else "odebrane"
     ids = [a.id for a in accounts if not konto or a.id == konto]
-    rows = []
+    rows, counts = [], {}
     if ids:
-        stmt = select(MailMessage).where(MailMessage.account_id.in_(ids))
-        if kierunek in ("in", "out"):
-            stmt = stmt.where(MailMessage.direction == kierunek)
+        stmt = select(MailMessage).where(MailMessage.account_id.in_(ids), _folder_cond(f))
         if q:
             like = f"%{q}%"
             stmt = stmt.where(or_(MailMessage.subject.ilike(like), MailMessage.from_addr.ilike(like),
                                   MailMessage.from_name.ilike(like), MailMessage.to_addrs.ilike(like)))
-        rows = db.scalars(stmt.order_by(MailMessage.date.desc(), MailMessage.id.desc()).limit(150)).all()
-    return render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, kierunek=kierunek)
+        rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.data))
+                          .order_by(MailMessage.date.desc(), MailMessage.id.desc()).limit(200)).all()
+        base = select(func.count()).select_from(MailMessage).where(MailMessage.account_id.in_(ids))
+        counts["odebrane"] = db.scalar(base.where(_folder_cond("odebrane"), MailMessage.seen.is_(False)))
+        counts["robocze"] = db.scalar(base.where(_folder_cond("robocze")))
+        counts["spam"] = db.scalar(base.where(_folder_cond("spam")))
+    return render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
+                  FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today())
+
+
+@app.post("/poczta/{mid}/archiwum")
+def mail_archive(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _get_message(db, request, mid)
+    back = "wyslane" if m.direction == "out" else "odebrane"
+    m.box = "" if m.box == "archiwum" else "archiwum"
+    m.seen = True
+    db.commit()
+    flash(request, "Przeniesiono do archiwum." if m.box else "Przywrócono z archiwum.")
+    return redirect(f"/poczta?f={back if m.box else 'archiwum'}")
+
+
+@app.post("/poczta/{mid}/nie-spam")
+def mail_not_spam(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _get_message(db, request, mid)
+    m.box = ""
+    db.commit()
+    flash(request, "Przywrócono do Odebranych w Sygnavo. Na serwerze poczty mail został w spamie; "
+                   "jeśli chcesz, oznacz go tam jako „To nie spam”.")
+    return redirect("/poczta?f=spam")
+
+
+@app.post("/poczta/robocze/{mid}/usun")
+def mail_draft_delete(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _get_message(db, request, mid)
+    if m.direction != "drf":
+        raise HTTPException(404)
+    db.delete(m)
+    db.commit()
+    flash(request, "Usunięto wersję roboczą.")
+    return redirect("/poczta?f=robocze")
 
 
 @app.post("/poczta/odswiez")
@@ -2462,12 +2516,17 @@ def mail_refresh(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/poczta/nowa", response_class=HTMLResponse)
 def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrahent: int = 0, do: str = "",
-                 przypomnienie: int = 0, szablon: int = 0, oferta: int = 0, kontakt: int = 0,
+                 przypomnienie: int = 0, szablon: int = 0, oferta: int = 0, kontakt: int = 0, robocza: int = 0,
                  db: Session = Depends(get_db)):
     company = current_company(request, db)
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0, "account_id": 0,
-             "reminder": "", "offer_id": 0, "brand_id": ""}
+             "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0}
+    if robocza:
+        d = _get_message(db, request, robocza)
+        if d.direction == "drf":
+            draft.update(to=d.to_addrs, cc=d.cc_addrs, subject=d.subject, body=d.body_text, in_reply_to=d.in_reply_to,
+                         invoice_id=d.invoice_id or 0, account_id=d.account_id, draft_id=d.id)
     inv = offer = None
     tpl_kind, tpls, tpl = "general", [], None
     if faktura:
@@ -2530,7 +2589,25 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     draft["account_id"] = int(form.get("account_id") or 0)
     draft["invoice_id"] = int(form.get("invoice_id") or 0)
     draft["offer_id"] = int(form.get("offer_id") or 0)
+    draft["draft_id"] = int(form.get("draft_id") or 0)
     acc = accounts.get(draft["account_id"])
+    old_draft = _get_message(db, request, draft["draft_id"]) if draft["draft_id"] else None
+    if old_draft is not None and old_draft.direction != "drf":
+        old_draft = None
+    if form.get("action") == "draft":
+        if acc is None:
+            return render(request, db, "mail_compose.html", accounts=list(accounts.values()), draft=draft,
+                          error="Wybierz skrzynkę.")
+        d = old_draft or MailMessage(direction="drf", folder="", seen=True)
+        d.account_id, d.to_addrs, d.cc_addrs = acc.id, draft["to"][:2000], draft["cc"][:2000]
+        d.subject, d.body_text, d.in_reply_to = draft["subject"][:500], draft["body"], draft["in_reply_to"][:300]
+        d.from_addr, d.from_name = acc.email, acc.display_name[:200]
+        d.invoice_id = draft["invoice_id"] or None
+        d.date = dt.datetime.now()
+        db.add(d)
+        db.commit()
+        flash(request, "Zapisano wersję roboczą (bez załączników z dysku).")
+        return redirect("/poczta?f=robocze")
     inv = get_invoice(db, request, draft["invoice_id"]) if draft["invoice_id"] else None
     offer = _get_offer(db, request, draft["offer_id"]) if draft["offer_id"] else None
     files = []
@@ -2558,6 +2635,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
             payments.record_reminder(inv)
         if offer is not None:
             offers.mark_sent(offer)
+        if old_draft is not None:
+            db.delete(old_draft)
         audit(db, web_actor(request), "mail.send", f"E-mail z {acc.email} do {draft['to']}: {draft['subject'][:120]}",
               company_id=company.id, entity="invoice" if inv else "mail", entity_id=inv.id if inv else (msg.id if msg else None))
         db.commit()
@@ -2575,6 +2654,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
 @app.get("/poczta/{mid}", response_class=HTMLResponse)
 def mail_view(mid: int, request: Request, db: Session = Depends(get_db)):
     m = _get_message(db, request, mid)
+    if m.direction == "drf":
+        return redirect(f"/poczta/nowa?robocza={m.id}")
     if not m.seen:
         m.seen = True
         db.commit()

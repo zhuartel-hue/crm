@@ -11,6 +11,7 @@
 <input type="hidden" name="invoice_id" value="{{ draft.invoice_id or '' }}">
 <input type="hidden" name="offer_id" value="{{ draft.offer_id or '' }}">
 <input type="hidden" name="reminder" value="{{ draft.reminder or '' }}">
+<input type="hidden" name="draft_id" value="{{ draft.draft_id or '' }}">
 <div class="grid">
   {% if tpls %}<div style="grid-column:1/-1"><label>Szablon (<a href="/szablony">zarządzaj</a>)</label>
     <select id="tpl-pick">{% for t in tpls %}<option value="{{ t.id }}" {{ 'selected' if tpl and t.id == tpl.id }}>{{ t.kind_label }} · {{ t.name }}</option>{% endfor %}</select></div>{% endif %}
@@ -29,6 +30,7 @@
   <label class="btn" for="c-files">📎 Załączniki</label><input type="file" name="files" id="c-files" multiple hidden>
   <span class="muted" id="c-files-list"></span>
   <span class="spacer"></span>
+  <button class="btn" name="action" value="draft" formnovalidate>Zapisz roboczą</button>
   <button class="btn primary">Wyślij</button>
 </div>
 </form>

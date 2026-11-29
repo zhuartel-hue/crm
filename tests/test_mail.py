@@ -350,3 +350,37 @@ def test_spam_moves_on_server_and_block_sender(client, fake_mail, monkeypatch):
     client.post(f"/ustawienia/poczta/blokady/{bid}/usun")
     client.post("/firma/2")
     assert client.post(f"/poczta/{mid2}/spam").status_code == 404
+
+
+def test_folders_archive_drafts(client, fake_mail):
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import MailAccount, MailMessage
+    acc_id = _account(client)
+    fake_mail.folders["INBOX"] = {1: _raw(1, "Jan <jan@ok.test>", "biuro@margot.test", "Pytanie", "treść")}
+    with SessionLocal() as db:
+        service.sync_account(db, db.get(MailAccount, acc_id))
+        db.commit()
+        mid = db.query(MailMessage).one().id
+    page = client.get("/poczta").text
+    for f in ("Odebrane", "Wysłane", "Robocze", "Archiwum", "Spam"):
+        assert f in page
+    assert "Pytanie" in page and "mrow" in page
+    client.post(f"/poczta/{mid}/archiwum")
+    assert "Pytanie" not in client.get("/poczta").text and "Pytanie" in client.get("/poczta?f=archiwum").text
+    client.post(f"/poczta/{mid}/archiwum")
+    assert "Pytanie" in client.get("/poczta").text
+    r = client.post("/poczta/nowa", data={"account_id": str(acc_id), "to": "", "cc": "", "subject": "Szkic oferty",
+                                          "body": "do dokończenia", "in_reply_to": "", "invoice_id": "", "action": "draft"},
+                    follow_redirects=False)
+    assert r.status_code == 303 and not FakeSmtp.sent
+    assert "Szkic oferty" in client.get("/poczta?f=robocze").text
+    with SessionLocal() as db:
+        did = db.query(MailMessage).filter_by(direction="drf").one().id
+    assert "do dokończenia" in client.get(f"/poczta/nowa?robocza={did}").text
+    client.post("/poczta/nowa", data={"account_id": str(acc_id), "to": "k@test.pl", "cc": "", "subject": "Szkic oferty",
+                                      "body": "gotowe", "in_reply_to": "", "invoice_id": "", "draft_id": str(did)})
+    assert FakeSmtp.sent
+    with SessionLocal() as db:
+        assert db.query(MailMessage).filter_by(direction="drf").count() == 0
+    assert "Szkic oferty" in client.get("/poczta?f=wyslane").text

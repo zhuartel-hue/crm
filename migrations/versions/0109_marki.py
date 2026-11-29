@@ -1,4 +1,5 @@
-"""Marki firmy (nazwa + logo) do wyboru na dokumentach i w mailach; lista zablokowanych nadawcow poczty.
+"""Marki firmy (nazwa + logo) do wyboru na dokumentach i w mailach; lista zablokowanych nadawcow poczty; folder
+wiadomosci w Sygnavo (mail_messages.box: archiwum/spam).
 
 Nowa tabela company_brands i kolumny brand_id (NULL = logo firmy, jak dotad) w invoices, offers,
 recurring_invoices, mail_accounts i email_templates. Tylko dodawanie; migracja odwracalna.
@@ -36,6 +37,8 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
     )
     op.create_index("ix_mail_blocks_company_id", "mail_blocks", ["company_id"])
+    with op.batch_alter_table("mail_messages") as b:
+        b.add_column(sa.Column("box", sa.String(10), nullable=False, server_default=""))
     for table in TABLES:
         with op.batch_alter_table(table) as b:
             b.add_column(sa.Column("brand_id", sa.Integer, nullable=True))
@@ -47,6 +50,8 @@ def downgrade() -> None:
         with op.batch_alter_table(table) as b:
             b.drop_constraint(f"fk_{table}_brand", type_="foreignkey")
             b.drop_column("brand_id")
+    with op.batch_alter_table("mail_messages") as b:
+        b.drop_column("box")
     op.drop_index("ix_mail_blocks_company_id", "mail_blocks")
     op.drop_table("mail_blocks")
     op.drop_index("ix_company_brands_company_id", "company_brands")

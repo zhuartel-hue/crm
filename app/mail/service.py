@@ -362,7 +362,7 @@ def is_blocked(db: Session, company_id: int, addr: str) -> bool:
 
 
 def report_spam(db: Session, m: MailMessage) -> str:
-    """Przenosi wiadomosc do folderu spamu na serwerze (Gmail uczy sie filtra) i usuwa ja z Sygnavo."""
+    """Przenosi wiadomosc do folderu spamu na serwerze (Gmail uczy sie filtra); w Sygnavo trafia do folderu Spam."""
     acc = m.account
     note = ""
     if m.direction == "in" and m.uid and m.folder:
@@ -371,7 +371,7 @@ def report_spam(db: Session, m: MailMessage) -> str:
             try:
                 target = spam_folder(im)
                 if not target:
-                    note = "Na serwerze nie znalazłem folderu spamu; usunąłem tylko z Sygnavo."
+                    note = "Na serwerze nie znalazłem folderu spamu; przeniosłem tylko w Sygnavo."
                 else:
                     typ, _ = im.select(_quote(m.folder))
                     if typ != "OK":
@@ -382,15 +382,16 @@ def report_spam(db: Session, m: MailMessage) -> str:
                         if typ == "OK":
                             im.uid("STORE", str(m.uid), "+FLAGS", "(\\Deleted)")
                     note = f"Przeniesiono do folderu {target} na serwerze." if typ == "OK" else \
-                        "Serwer nie przyjął przeniesienia do spamu; usunąłem tylko z Sygnavo."
+                        "Serwer nie przyjął przeniesienia do spamu; przeniosłem tylko w Sygnavo."
             finally:
                 try:
                     im.logout()
                 except Exception:  # noqa: BLE001
                     pass
         except (MailError, imaplib.IMAP4.error, OSError) as e:
-            note = f"Nie udało się połączyć z serwerem ({e}); usunąłem tylko z Sygnavo."
-    db.delete(m)
+            note = f"Nie udało się połączyć z serwerem ({e}); przeniosłem tylko w Sygnavo."
+    m.box = "spam"
+    m.seen = True
     return note
 
 

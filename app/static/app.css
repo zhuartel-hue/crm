@@ -439,3 +439,31 @@ th.n .sort-link{flex-direction:row-reverse}
 .compose-bar .spacer{flex:1}
 .compose-bar .btn{min-width:130px;justify-content:center;text-align:center;margin:0}
 #c-files-list{font-size:13px;overflow:hidden;text-overflow:ellipsis;max-width:50%}
+
+/* Poczta: foldery po lewej, lista jak w Gmailu (jeden wiersz na wiadomosc) */
+.mbar{gap:8px;margin-bottom:8px;flex-wrap:nowrap}
+.mbar .mbar-q{flex:1;min-width:120px;max-width:480px}
+.mbar .mbar-acc{max-width:220px}
+.mbox{display:grid;grid-template-columns:170px 1fr;gap:10px;align-items:start}
+.mfolders{display:flex;flex-direction:column;gap:2px}
+.mfolders a{display:flex;justify-content:space-between;padding:6px 10px;border-radius:5px;color:var(--text)}
+.mfolders a:hover{background:var(--line2)}
+.mfolders a.on{background:var(--line2);font-weight:650}
+.mfolders a b{font-weight:650;font-size:12px;color:var(--muted)}
+.mlist{padding:0;overflow:hidden}
+.mrow{display:grid;grid-template-columns:minmax(120px,210px) 1fr auto 52px;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line2);color:var(--text);font-size:14px}
+.mrow:last-child{border-bottom:0}
+.mrow:hover{background:var(--line2);color:var(--text)}
+.mrow>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .ms{color:var(--muted)}
+.mrow .mdate{text-align:right;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.mrow .mtags{display:flex;gap:4px;align-items:center}
+.mrow.unread .mwho,.mrow.unread .mt,.mrow.unread .mdate{font-weight:650;color:var(--text)}
+@media (max-width:700px){
+  .mbox{grid-template-columns:1fr}
+  .mfolders{flex-direction:row;overflow-x:auto;gap:4px}
+  .mfolders a{white-space:nowrap;border:1px solid var(--line);gap:6px}
+  .mrow{grid-template-columns:1fr auto;grid-template-areas:"who date" "sub sub";gap:2px 8px;padding:8px 10px}
+  .mrow .mwho{grid-area:who}.mrow .mdate{grid-area:date}.mrow .msub{grid-area:sub}.mrow .mtags{display:none}
+  .mbar .mbar-acc{display:none}
+}

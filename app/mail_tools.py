@@ -12,7 +12,7 @@ from . import pdf
 from . import services as svc
 from .mail import service as mail
 from .mail.service import MailError
-from .models import Invoice, MailAccount, MailMessage
+from .models import Invoice, MailAccount, MailMessage, mail_visible
 
 MAX_BODY = 20000
 
@@ -45,7 +45,7 @@ def search_mails(db: Session, company, query: str = "", contractor_id: int | Non
     ids = [a.id for a in _accounts(db, company)]
     if not ids:
         return []
-    q = select(MailMessage).where(MailMessage.account_id.in_(ids))
+    q = select(MailMessage).where(MailMessage.account_id.in_(ids), mail_visible())
     if contractor_id:
         q = q.where(MailMessage.contractor_id == int(contractor_id))
     for word in (query or "").split():
