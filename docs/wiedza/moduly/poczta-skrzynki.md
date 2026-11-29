@@ -44,6 +44,12 @@ W skrzynce aliasu są tylko maile wysłane na alias (oraz wysłane z aliasu), a 
 Skrzynka główna pomija maile, które trafiły tylko na alias, więc każdy mail jest w jednym miejscu
 (mail wysłany na oba adresy widać w obu). Skrzynka główna i alias mogą należeć do różnych firm tej samej organizacji.
 
+## Spam i blokowanie nadawców
+- Sygnavo pobiera tylko **Odebrane** i **Wysłane**. Filtr spamu dostawcy poczty (np. Gmaila) działa więc przed Sygnavo.
+- Przycisk **Spam** przy mailu przenosi go do folderu spamu na serwerze poczty (Gmail uczy się na tym filtra) i usuwa z Sygnavo.
+- **Blokuj nadawcę** lub **Blokuj domenę**: kolejne maile od tego adresu albo z tej domeny nie są pobierane,
+  a dotychczasowe znikają z Sygnavo (na serwerze poczty zostają). Listę blokad i **Odblokuj** znajdziesz w Poczta → Skrzynki.
+
 ## Dobrze wiedzieć
 - Sygnavo pobiera pocztę co kilka minut i niczego nie usuwa ani nie zmienia na serwerze poczty.
 - Hasło jest zapisane w postaci zaszyfrowanej.

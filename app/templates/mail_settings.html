@@ -1,5 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Poczta – ustawienia{% endblock %}
+{% block title %}Poczta – ustawienia{% if blocks is defined and blocks %}<div class="card" id="blokady"><h2 style="margin-top:0">Zablokowani nadawcy</h2>
+<p class="muted">Maili od tych adresów i domen Sygnavo nie pobiera. Na serwerze poczty niczego to nie zmienia.</p>
+<div class="tbl"><table>{% for b in blocks %}<tr><td>{{ b.pattern }}</td><td class="muted">{{ b.created_at.strftime('%d.%m.%Y') if b.created_at }}</td>
+<td class="n"><form method="post" action="/ustawienia/poczta/blokady/{{ b.id }}/usun" style="margin:0"><button class="btn small">Odblokuj</button></form></td></tr>{% endfor %}</table></div></div>{% endif %}
+{% endblock %}
 {% block content %}
 {% include "_mail_tabs.html" %}
 <h1>Skrzynki pocztowe · {{ company.short_name }}</h1>
@@ -41,4 +45,8 @@ Hasło jest zapisane w bazie w postaci zaszyfrowanej i nigdzie się nie wyświet
 </div>
 <p><button class="btn primary">Zapisz skrzynkę</button>{% if acc.id %} <a class="btn" href="/ustawienia/poczta">Anuluj</a>{% endif %}</p>
 </form>
+{% if blocks is defined and blocks %}<div class="card" id="blokady"><h2 style="margin-top:0">Zablokowani nadawcy</h2>
+<p class="muted">Maili od tych adresów i domen Sygnavo nie pobiera. Na serwerze poczty niczego to nie zmienia.</p>
+<div class="tbl"><table>{% for b in blocks %}<tr><td>{{ b.pattern }}</td><td class="muted">{{ b.created_at.strftime('%d.%m.%Y') if b.created_at }}</td>
+<td class="n"><form method="post" action="/ustawienia/poczta/blokady/{{ b.id }}/usun" style="margin:0"><button class="btn small">Odblokuj</button></form></td></tr>{% endfor %}</table></div></div>{% endif %}
 {% endblock %}

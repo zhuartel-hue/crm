@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 
 from .. import brands, config, secretbox
 from ..mail_templates import LOGO_MARK
-from ..models import Company, Contact, Contractor, Invoice, MailAccount, MailAttachment, MailMessage
+from ..models import Company, Contact, Contractor, Invoice, MailAccount, MailAttachment, MailBlock, MailMessage
 
 from zoneinfo import ZoneInfo
 
@@ -197,7 +197,18 @@ def connect_imap(acc: MailAccount):
         raise MailError(f"IMAP {acc.imap_host}: {e}") from e
 
 
+SPAM_NAMES = ("[Gmail]/Spam", "Spam", "Junk", "INBOX.Spam", "INBOX.Junk", "Junk E-mail", "Junk Email")
+
+
 def sent_folder(m) -> str | None:
+    return _special_folder(m, "\\sent", SENT_NAMES)
+
+
+def spam_folder(m) -> str | None:
+    return _special_folder(m, "\\junk", SPAM_NAMES)
+
+
+def _special_folder(m, flag: str, fallback: tuple[str, ...]) -> str | None:
     typ, data = m.list()
     if typ != "OK":
         return None
@@ -211,10 +222,10 @@ def sent_folder(m) -> str | None:
         if name.startswith('"') and name.endswith('"'):
             name = name[1:-1].replace('\\"', '"').replace("\\\\", "\\")
         name = _imap_utf7_decode(name)
-        if "\\sent" in mm.group("flags").lower():
+        if flag in mm.group("flags").lower():
             return name
         names.append(name)
-    for cand in SENT_NAMES:
+    for cand in fallback:
         for n in names:
             if n.lower() == cand.lower():
                 return n
@@ -331,11 +342,67 @@ def belongs_to(db: Session, acc: MailAccount, msg, direction: str, aliases: set[
     return own in _header_addrs(msg, ("To", "Cc"))
 
 
+def block_pattern(value: str) -> str:
+    """Adres (jan@x.pl) albo cala domena (@x.pl) do listy blokad; pusty napis, gdy niepoprawny."""
+    v = (value or "").strip().lower()
+    if re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", v) or re.fullmatch(r"@[^@\s<>]+\.[^@\s<>]+", v):
+        return v[:200]
+    if re.fullmatch(r"[^@\s<>]+\.[^@\s<>]+", v):
+        return "@" + v[:199]
+    return ""
+
+
+def is_blocked(db: Session, company_id: int, addr: str) -> bool:
+    a = (addr or "").strip().lower()
+    if "@" not in a:
+        return False
+    pats = {a, "@" + a.split("@", 1)[1]}
+    return db.scalar(select(MailBlock.id).where(MailBlock.company_id == company_id, MailBlock.pattern.in_(pats))
+                     .limit(1)) is not None
+
+
+def report_spam(db: Session, m: MailMessage) -> str:
+    """Przenosi wiadomosc do folderu spamu na serwerze (Gmail uczy sie filtra) i usuwa ja z Sygnavo."""
+    acc = m.account
+    note = ""
+    if m.direction == "in" and m.uid and m.folder:
+        try:
+            im = connect_imap(acc)
+            try:
+                target = spam_folder(im)
+                if not target:
+                    note = "Na serwerze nie znalazłem folderu spamu; usunąłem tylko z Sygnavo."
+                else:
+                    typ, _ = im.select(_quote(m.folder))
+                    if typ != "OK":
+                        raise MailError(f"nie mogę otworzyć folderu {m.folder}")
+                    typ, _ = im.uid("MOVE", str(m.uid), _quote(target))
+                    if typ != "OK":
+                        typ, _ = im.uid("COPY", str(m.uid), _quote(target))
+                        if typ == "OK":
+                            im.uid("STORE", str(m.uid), "+FLAGS", "(\\Deleted)")
+                    note = f"Przeniesiono do folderu {target} na serwerze." if typ == "OK" else \
+                        "Serwer nie przyjął przeniesienia do spamu; usunąłem tylko z Sygnavo."
+            finally:
+                try:
+                    im.logout()
+                except Exception:  # noqa: BLE001
+                    pass
+        except (MailError, imaplib.IMAP4.error, OSError) as e:
+            note = f"Nie udało się połączyć z serwerem ({e}); usunąłem tylko z Sygnavo."
+    db.delete(m)
+    return note
+
+
 def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | None, direction: str,
           seen: bool = False, aliases: set[str] | None = None) -> MailMessage | None:
     msg, text, html_body, atts, date = _parse(raw)
     if not belongs_to(db, acc, msg, direction, aliases):
         return None
+    if direction == "in":
+        frm0 = addresses(_hdr(msg, "From"))
+        if frm0 and is_blocked(db, acc.company_id, frm0[0][1]):
+            return None
     msgid = _hdr(msg, "Message-ID").strip()[:300]
     if msgid and db.scalar(select(MailMessage.id).where(MailMessage.account_id == acc.id,
                                                        MailMessage.message_id == msgid,

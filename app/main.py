@@ -68,6 +68,7 @@ from .models import (
     BankTransaction,
     MailAccount,
     MailAttachment,
+    MailBlock,
     MailMessage,
     OFFER_STATUSES,
     Offer,
@@ -2603,6 +2604,57 @@ def mail_attachment(aid: int, request: Request, db: Session = Depends(get_db)):
                              "Content-Security-Policy": "sandbox"})
 
 
+@app.post("/poczta/{mid}/spam")
+def mail_spam(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _get_message(db, request, mid)
+    company_id, sender = m.account.company_id, m.from_addr
+    note = mail.report_spam(db, m)
+    audit(db, web_actor(request), "mail.spam", f"Spam od {sender}", company_id=company_id)
+    db.commit()
+    flash(request, "Oznaczono jako spam. " + note)
+    return redirect("/poczta")
+
+
+@app.post("/poczta/{mid}/blokuj")
+async def mail_block(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _get_message(db, request, mid)
+    form = await request.form()
+    addr = (m.from_addr or "").lower()
+    pattern = mail.block_pattern("@" + addr.split("@", 1)[1] if form.get("domena") == "1" and "@" in addr else addr)
+    if not pattern:
+        flash(request, "Ta wiadomość nie ma poprawnego adresu nadawcy.")
+        return redirect(f"/poczta/{mid}")
+    company_id = m.account.company_id
+    if not mail.is_blocked(db, company_id, addr):
+        db.add(MailBlock(company_id=company_id, pattern=pattern))
+    accs = select(MailAccount.id).where(MailAccount.company_id == company_id)
+    olds = db.scalars(select(MailMessage).where(MailMessage.account_id.in_(accs), MailMessage.direction == "in")).all()
+    n = 0
+    for old in olds:
+        a = (old.from_addr or "").lower()
+        if a == pattern or (pattern.startswith("@") and a.endswith(pattern)):
+            db.delete(old)
+            n += 1
+    audit(db, web_actor(request), "mail.block", f"Zablokowano nadawcę {pattern}", company_id=company_id)
+    db.commit()
+    flash(request, f"Zablokowano {pattern}. Usunięto z Sygnavo {n} wiadomości od tego nadawcy (na serwerze poczty zostają). "
+                   "Odblokujesz w Poczta → Skrzynki.")
+    return redirect("/poczta")
+
+
+@app.post("/ustawienia/poczta/blokady/{bid}/usun")
+def mail_unblock(bid: int, request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    b = db.get(MailBlock, bid)
+    if b is None or b.company_id != company.id:
+        raise HTTPException(404)
+    audit(db, web_actor(request), "mail.block", f"Odblokowano {b.pattern}", company_id=company.id)
+    db.delete(b)
+    db.commit()
+    flash(request, f"Odblokowano {b.pattern}. Nowe maile od tego nadawcy znów będą się pobierać.")
+    return redirect("/ustawienia/poczta#blokady")
+
+
 @app.post("/poczta/{mid}/przypisz")
 async def mail_assign(mid: int, request: Request, db: Session = Depends(get_db)):
     m = _get_message(db, request, mid)
@@ -2632,7 +2684,8 @@ def mail_settings(request: Request, edytuj: int = 0, db: Session = Depends(get_d
     acc = next((a for a in accounts if a.id == edytuj), None) or MailAccount(
         email="", display_name=company.name, imap_host="", imap_port=993, smtp_host="", smtp_port=465,
         smtp_security="ssl", username="", signature="", active=True)
-    return render(request, db, "mail_settings.html", accounts=accounts, acc=acc)
+    blocks = db.scalars(select(MailBlock).where(MailBlock.company_id == company.id).order_by(MailBlock.pattern)).all()
+    return render(request, db, "mail_settings.html", accounts=accounts, acc=acc, blocks=blocks)
 
 
 @app.post("/ustawienia/poczta")

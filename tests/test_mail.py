@@ -302,3 +302,51 @@ def test_alias_mailbox_is_separate(client, fake_mail):
         sent = service.send(db, alias, "ola@y.test", "Odpowiedz", "tresc")
         assert sent is not None and sent.account_id == alias.id
     assert "info@alias.test" in FakeSmtp.sent[-1]["From"]
+
+
+def test_spam_moves_on_server_and_block_sender(client, fake_mail, monkeypatch):
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import MailAccount, MailBlock, MailMessage
+
+    moved = []
+
+    class SpamImap(FakeImap):
+        def list(self):
+            return "OK", [b'(\\HasNoChildren) "/" "INBOX"', b'(\\HasNoChildren \\Sent) "/" "[Gmail]/Sent Mail"',
+                          b'(\\HasNoChildren \\Junk) "/" "[Gmail]/Spam"']
+
+        def uid(self, cmd, *args):
+            if cmd == "MOVE":
+                moved.append((self.cur, args))
+                return "OK", []
+            return super().uid(cmd, *args)
+
+    monkeypatch.setattr(service, "imap_factory", SpamImap)
+    _account(client)
+    SpamImap.folders = {"INBOX": {
+        1: _raw(1, "Spamer <promo@spam.test>", "biuro@margot.test", "Wygrałeś!", "kliknij"),
+        2: _raw(2, "Inny <inny@spam.test>", "biuro@margot.test", "Też spam", "x"),
+        3: _raw(3, "Jan <jan@ok.test>", "biuro@margot.test", "Normalny", "dzień dobry")}, "[Gmail]/Sent Mail": {}}
+    with SessionLocal() as db:
+        service.sync_account(db, db.query(MailAccount).one())
+        db.commit()
+        mid = db.query(MailMessage).filter_by(subject="Wygrałeś!").one().id
+        mid2 = db.query(MailMessage).filter_by(subject="Też spam").one().id
+    assert "Spam" in client.get(f"/poczta/{mid}").text
+    client.post(f"/poczta/{mid}/spam")
+    assert moved == [("INBOX", ("1", '"[Gmail]/Spam"'))]
+    client.post(f"/poczta/{mid2}/blokuj", data={"domena": "1"})
+    with SessionLocal() as db:
+        assert [m.subject for m in db.query(MailMessage)] == ["Normalny"]
+        assert [b.pattern for b in db.query(MailBlock)] == ["@spam.test"]
+        acc = db.query(MailAccount).one()
+        acc.sync_state = "{}"
+        service.sync_account(db, acc)
+        db.commit()
+        assert sorted(m.subject for m in db.query(MailMessage)) == ["Normalny"]
+        bid = db.query(MailBlock).one().id
+    assert "@spam.test" in client.get("/ustawienia/poczta").text
+    client.post(f"/ustawienia/poczta/blokady/{bid}/usun")
+    client.post("/firma/2")
+    assert client.post(f"/poczta/{mid2}/spam").status_code == 404

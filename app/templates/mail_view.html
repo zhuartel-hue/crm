@@ -5,6 +5,10 @@
 <div class="row" style="margin-bottom:12px">
   <a class="btn primary" href="/poczta/nowa?odpowiedz={{ m.id }}">Odpowiedz</a>
   <a class="btn" href="/poczta">← Poczta</a>
+  {% if m.direction == 'in' %}<span class="spacer"></span>
+  <form method="post" action="/poczta/{{ m.id }}/spam" style="margin:0" onsubmit="return confirm('Oznaczyć jako spam? Mail trafi do folderu spamu na serwerze poczty i zniknie z Sygnavo.')"><button class="btn">Spam</button></form>
+  <form method="post" action="/poczta/{{ m.id }}/blokuj" style="margin:0" onsubmit="return confirm('Blokować {{ m.from_addr }}? Kolejne maile od niego nie będą pobierane.')"><button class="btn">Blokuj nadawcę</button></form>
+  <form method="post" action="/poczta/{{ m.id }}/blokuj" style="margin:0" onsubmit="return confirm('Blokować całą domenę nadawcy? Kolejne maile z tej domeny nie będą pobierane.')"><input type="hidden" name="domena" value="1"><button class="btn">Blokuj domenę</button></form>{% endif %}
 </div>
 <div class="card">
   <b>{{ m.from_name or m.from_addr }}</b> &lt;{{ m.from_addr }}&gt;<br>
