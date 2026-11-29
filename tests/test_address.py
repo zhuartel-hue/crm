@@ -10,6 +10,9 @@ def test_split_and_join():
     assert address.split("Prochowa 5\n89 600 Chojnice")[:3] == ("Prochowa 5", "89-600", "Chojnice")
     assert address.split("Hauptstr. 3\n10115 Berlin")[:3] == ("Hauptstr. 3", "10115", "Berlin")
     assert address.split("") == ("", "", "", True)
+    assert address.split("Kartuska 459b/5\n80.298 Gdańsk") == ("Kartuska 459b/5", "80-298", "Gdańsk", True)
+    assert address.split("Bytowska\n89--600 Chojnice")[:3] == ("Bytowska", "89-600", "Chojnice")
+    assert address.split("Charzykowy") == ("", "", "Charzykowy", False)
     # Bez kodu nie zgadujemy po cichu: wynik oznaczony do sprawdzenia.
     assert address.split("Długa 1\nWarszawa") == ("Długa 1", "", "Warszawa", False)
     assert address.join("Prochowa 5", "89 600", "Chojnice") == "Prochowa 5\n89-600 Chojnice"
