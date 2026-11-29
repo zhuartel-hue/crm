@@ -278,3 +278,4 @@ background:radial-gradient(60% 80% at 10% 10%,#3b82f6 0%,transparent 60%),radial
 .kalk .wyn td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .kalk .mini{font-size:14px;color:var(--muted)}
 .kalk .slownie{margin-top:14px;font-weight:600;font-size:17px}
+.blog-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.blog-grid .eyebrow{display:block;margin-bottom:6px}
