@@ -27,7 +27,8 @@ WIDGETS: dict[str, tuple[str, int, int]] = {
     "equipment": ("Przeglądy i gwarancje", 2, 3),
     "cars": ("Auta na placu", 2, 3),
 }
-DEFAULT_ORDER = ["stat_month", "stat_unpaid", "stat_overdue", "stat_ksef", "tasks", "invoices", "mails", "wz",
+# Nieoplacone i Po terminie sa teraz na gorze Startu (liczba dnia, alert, Czeka na Ciebie), wiec nie w domyslnym ukladzie.
+DEFAULT_ORDER = ["stat_month", "stat_ksef", "tasks", "invoices", "mails", "wz",
                  "overdue", "offers", "orders", "equipment"]
 
 

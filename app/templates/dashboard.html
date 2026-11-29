@@ -39,8 +39,16 @@
     {% for c in cars %}<a class="tile-row" href="/auta/{{ c.id }}"><span>{{ c.label }}</span><span class="n">{{ c.asking_price|money }}</span></a>{% else %}<p class="muted">Brak aut na placu.</p>{% endfor %}</div>
 {% endif %}{% endmacro %}
 
-<div class="row"><h1>{{ company.short_name }}</h1><span class="spacer"></span>
-<button type="button" class="btn small" id="dash-edit">Dostosuj</button><a class="btn primary small" href="/faktury/nowa">+ Faktura</a><a class="btn small" href="/wz/nowa">+ WZ</a></div>
+<div class="st-head">
+  <div><div class="st-crumb">{{ company.short_name }} / Start</div>
+    <h1>Start</h1><div class="st-date">{{ long_date }} · {{ now.strftime('%H:%M') }}</div></div>
+  <span class="spacer"></span>
+  <nav class="st-seg" aria-label="Okres">{% for k, (label, _) in PERIODS.items() %}<a href="/?okres={{ k }}" class="{{ 'on' if hero.period == k }}">{{ label }}</a>{% endfor %}</nav>
+  <button type="button" class="btn small" id="dash-edit">Dostosuj</button>
+  <a class="btn small" href="/wz/nowa">+ WZ</a>
+  <a class="btn small st-ink" href="/faktury/nowa">+ Faktura</a>
+</div>
+{% include "_start_top.html" %}
 {% for w in bank_warnings %}<div class="flash warn"><a href="/bank/polaczenie">{{ w }}</a></div>{% endfor %}
 <div id="dash-bar" class="card dash-bar" hidden>
   <b>Układ strony Start</b> <span class="muted">Przeciągnij kafelek za ⠿. Przyciskami ↔ i ↕ zmieniasz szerokość i wysokość, a ✕ chowa kafelek.</span>
@@ -70,4 +78,4 @@
   {{ widget(k) }}
 </div>{% endfor %}</template>
 {% endblock %}
-{% block scripts %}<script src="/static/dashboard.js?v=1"></script>{% endblock %}
+{% block scripts %}<script src="/static/dashboard.js?v=2"></script>{% endblock %}

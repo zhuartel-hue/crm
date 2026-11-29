@@ -3,7 +3,7 @@ Aktualizacja: 2026-11-27
 
 Menu po lewej (na telefonie: **Więcej** na dolnym pasku). Co widzisz, zależy od roli użytkownika.
 
-- **Start** (`/`): pulpit z kafelkami: zadania, ostatnie faktury, maile, WZ, należności, oferty. **Dostosuj** zmienia układ.
+- **Start** (`/`): sprzedaż dnia z wykresem (Dziś / 7 dni / 30 dni), alert z przyciskiem i lista „Czeka na Ciebie” (koszty do zatwierdzenia, nowe zamówienia, faktury po terminie); niżej kafelki: zadania, ostatnie faktury, maile, WZ, oferty. **Dostosuj** zmienia układ kafelków. Opis: [start.md](start.md).
 - **Sprzedaż**
   - **Faktury** (`/faktury`): faktury VAT, proformy, zaliczkowe, korekty. [Wystawianie](faktury-wystawianie.md)
   - **Należności** (`/naleznosci`): kto ile winien i co jest po terminie.

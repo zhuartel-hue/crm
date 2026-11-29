@@ -1,0 +1,64 @@
+{# Gora strony Start: liczba dnia z wykresem kropkowym, alert z akcja i kolejka "Czeka na Ciebie". #}
+{% set h = hero %}
+<div class="st-top">
+<section class="card st-hero">
+  <div class="st-hero-h">
+    <h2>{{ h.title }}</h2>
+    <span class="st-legend"><i class="d"></i>sprzedaż <i class="g"></i>tydzień wcześniej</span>
+    <span class="spacer"></span>
+    <a class="st-link" href="/raporty/sprzedaz">Raport sprzedaży →</a>
+  </div>
+  <div class="st-hero-b">
+    <div class="st-num">
+      <div class="st-big">{{ h.value|money }}<small> zł</small></div>
+      <div class="st-cmp">{% if h.pct is not none %}<span class="st-pct {{ 'up' if h.pct >= 0 else 'down' }}">{{ '+' if h.pct > 0 }}{{ h.pct }}%</span>{% endif %}
+        <span class="muted">{{ h.compare }}{% if h.pct is none %}: {{ h.prev|money }} zł{% endif %}</span></div>
+      <dl class="st-kv">
+        <div><dt>Faktury</dt><dd>{{ h.count }}</dd></div>
+        <div><dt>Średnia faktura</dt><dd>{{ h.avg|money }}</dd></div>
+        <div><dt>Nieopłacone</dt><dd><a href="/naleznosci">{{ stats.unpaid_sum|money }}</a></dd></div>
+        <div><dt>Najlepszy dzień</dt><dd>{% if h.best %}{{ h.best.d.strftime('%d.%m') }}{% else %}–{% endif %}</dd></div>
+      </dl>
+    </div>
+    {% set n = h.cols|length %}{% set W = 420 %}{% set cw = W / n %}{% set rh = 11 %}{% set top = 22 %}{% set base = top + h.dots * rh %}
+    {% set r = [[cw * 0.32, 4.2]|min, 2.2]|max %}
+    <svg class="st-chart" viewBox="0 0 {{ W }} {{ base + 20 }}" role="img"
+         aria-label="Sprzedaż dzień po dniu, {{ n }} dni">
+      {% for c in h.cols %}{% set x = cw * loop.index0 + cw / 2 %}{% set focus = h.period == '30' or loop.index0 >= n - (1 if h.period == 'dzis' else 7) %}
+      <g class="{{ 'f' if focus else 'p' }}"><title>{{ c.d.strftime('%d.%m') }}: {{ c.v|money }} zł ({{ c.n }} fakt.) · tydzień wcześniej {{ c.w|money }} zł</title>
+        <rect x="{{ cw * loop.index0 }}" y="0" width="{{ cw }}" height="{{ base }}" fill="transparent"/>
+        {% for j in range([c.dots, c.ghost]|max) %}<circle cx="{{ x }}" cy="{{ base - rh / 2 - j * rh }}" r="{{ r }}" class="{{ 'd' if j < c.dots else 'g' }}"/>{% endfor %}
+        {% if not c.dots and not c.ghost %}<circle cx="{{ x }}" cy="{{ base - rh / 2 }}" r="1.4" class="z"/>{% endif %}
+        {% if n <= 14 or loop.index0 % 5 == (n - 1) % 5 %}<text x="{{ x }}" y="{{ base + 14 }}" text-anchor="middle">{{ c.d.strftime('%d.%m') }}</text>{% endif %}
+      </g>{% endfor %}
+      {% set xn = W - cw / 2 %}
+      <line x1="{{ xn }}" x2="{{ xn }}" y1="{{ top - 4 }}" y2="{{ base }}" class="now"/>
+      <rect x="{{ xn - 60 }}" y="2" width="60" height="16" rx="3" class="now-b"/>
+      <text x="{{ xn - 30 }}" y="13.5" text-anchor="middle" class="now-t">DZIŚ {{ now.strftime('%H:%M') }}</text>
+    </svg>
+  </div>
+  {% if top_alert %}<div class="st-alert {{ top_alert.level }}">
+    <span class="st-alert-t"><b>{{ top_alert.text }}</b> <span class="muted">{{ top_alert.more }}</span></span>
+    <a class="btn small st-ink" href="{{ top_alert.href }}">{{ top_alert.btn }}</a>
+    {% if top_alert.link %}<a class="btn small" href="{{ top_alert.link_href }}">{{ top_alert.link }} →</a>{% endif %}
+  </div>{% else %}<div class="st-alert ok"><span class="st-alert-t"><b>Wszystko w porządku.</b> <span class="muted">Nic po terminie, koszty sprawdzone.</span></span></div>{% endif %}
+</section>
+
+<section class="card st-queue" id="st-queue">
+  <div class="st-hero-h"><h2>Czeka na Ciebie</h2>{% if waiting.total %}<span class="st-count">{{ waiting.total }}</span>{% endif %}
+    <span class="spacer"></span>
+    <span class="st-chips">{% if waiting.costs %}<a href="/koszty">Koszty {{ waiting.costs }}</a>{% endif %}{% if waiting.orders %}<a href="/zamowienia?status=new">Zamówienia {{ waiting.orders }}</a>{% endif %}{% if waiting.overdue %}<a href="/naleznosci?filtr=po-terminie">Po terminie {{ waiting.overdue }}</a>{% endif %}</span>
+  </div>
+  {% for it in waiting['items'] %}<div class="st-item {{ 'first' if loop.first }}" data-kind="{{ it.kind }}">
+    <div class="st-item-h"><span class="st-tag {{ it.kind }}">{{ it.tag }}</span><span class="spacer"></span><span class="muted st-age">{{ it.age }}</span></div>
+    <a class="st-item-t" href="{{ it.href }}"><b>{{ it.title }}</b><span class="n">{{ it.amount|money }}{{ '' if it.currency == 'PLN' else ' ' ~ it.currency }}</span></a>
+    <div class="muted st-item-s">{{ it.sub }}</div>
+    <div class="st-act">
+    {% if it.kind == 'cost' %}<form method="post" action="/start/koszt/{{ it.id }}"><button class="btn small st-ink" name="action" value="accepted" data-key="ok">Zatwierdź{% if loop.first %} <kbd>↵</kbd>{% endif %}</button><button class="btn small" name="action" value="rejected" data-key="no">Odrzuć{% if loop.first %} <kbd>Esc</kbd>{% endif %}</button></form>
+    {% elif it.kind == 'order' %}<form method="post" action="/start/zamowienie/{{ it.id }}"><button class="btn small st-ink" data-key="ok">Potwierdź{% if loop.first %} <kbd>↵</kbd>{% endif %}</button></form>
+    {% else %}<a class="btn small st-ink" href="/poczta/nowa?faktura={{ it.id }}&amp;przypomnienie=1" data-key="ok" title="Otwiera szkic maila, nic nie wysyła się samo">Przypomnij{% if loop.first %} <kbd>↵</kbd>{% endif %}</a>{% endif %}
+    <a class="btn small" href="{{ it.href }}">Otwórz</a></div>
+  </div>{% else %}<p class="muted st-empty">Nic nie czeka. Wszystko załatwione.</p>{% endfor %}
+  {% if waiting['items'] %}<div class="st-foot">{% if waiting.avg_wait is not none %}średnio czeka {{ waiting.avg_wait }} d · {% endif %}↵ pierwsza akcja{% if waiting['items'][0].kind == 'cost' %} · Esc odrzuć{% endif %}</div>{% endif %}
+</section>
+</div>

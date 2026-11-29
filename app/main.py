@@ -22,7 +22,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import dashboard as dash
 from . import offer_statuses as ost
-from . import calls, orders, reports
+from . import calls, orders, reports, start_panel
 from . import assistant, features, jobs, tenancy
 from . import users as users_mod
 from . import sms as sms_mod
@@ -353,7 +353,7 @@ def switch_company(company_id: int, request: Request, db: Session = Depends(get_
 
 
 @app.get("/", response_class=HTMLResponse)
-def dashboard(request: Request, db: Session = Depends(get_db)):
+def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_db)):
     company = current_company(request, db)
     today = dt.date.today()
     month_start = today.replace(day=1)
@@ -389,13 +389,49 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
     tasks_today = tasks_mod.today_tasks(db, company.id, today, limit=8)
     layout, custom = dash.load(db, company.id, request.session.get("user", ""), has_cars=bool(cars_on_lot))
     shown = {it["k"] for it in layout}
-    return render(request, db, "dashboard.html", company=company, recent=recent, stats=stats, cars=cars_on_lot,
+    bank_warn = bank_connect.warnings(db, company.id)
+    waiting = start_panel.queue(db, company.id, today, ksef_on=stats["ksef_todo"] is not None)
+    return render(request, db, "dashboard.html", company=company, hero=start_panel.hero(db, company.id, okres, today),
+                  waiting=waiting, top_alert=start_panel.alert(waiting, bank_warn), PERIODS=start_panel.PERIODS,
+                  long_date=start_panel.long_date(today), recent=recent, stats=stats, cars=cars_on_lot,
                   equipment_due=equipment_due, tasks_today=tasks_today, now=dt.datetime.now(),
-                  bank_warnings=bank_connect.warnings(db, company.id), overdue=overdue, deliveries=deliveries,
+                  bank_warnings=bank_warn, overdue=overdue, deliveries=deliveries,
                   mails=mails, offers_expiring=offers.expiring(db, company.id), today=today,
                   orders_due=orders.due_soon(db, company.id),
                   layout=layout, custom_layout=custom, WIDGETS=dash.WIDGETS, DASH_COLS=dash.COLS, DASH_MAX_H=dash.MAX_H,
                   hidden=[k for k in dash.WIDGETS if k not in shown])
+
+
+@app.post("/start/koszt/{pid}")
+async def dashboard_cost_decide(pid: int, request: Request, db: Session = Depends(get_db)):
+    """Zatwierdz / odrzuc koszt prosto z kolejki "Czeka na Ciebie" (to samo co na karcie kosztu)."""
+    p = _get_purchase(db, request, pid)
+    action = (await request.form()).get("action") or ""
+    if action not in ("accepted", "rejected"):
+        raise HTTPException(400)
+    p.status = action
+    if action == "accepted":
+        p.verified_at = dt.datetime.now()
+        p.verified_by = str(request.session.get("user", ""))[:60]
+    audit(db, web_actor(request), "purchase.update", f"Koszt {p.invoice_number} od {p.seller_name[:80]}: "
+          f"{p.status_label} (ze Startu)", company_id=p.company_id, entity="purchase", entity_id=p.id)
+    db.commit()
+    flash(request, f"Koszt {p.invoice_number}: " + ("zweryfikowany." if action == "accepted"
+                                                    else "odrzucony (jest w folderze Odrzucone)."))
+    return redirect("/")
+
+
+@app.post("/start/zamowienie/{zid}")
+def dashboard_order_confirm(zid: int, request: Request, db: Session = Depends(get_db)):
+    """Potwierdz nowe zamowienie z kolejki na Start."""
+    z = _get_order(db, request, zid)
+    if z.status == "new":
+        orders.set_status(z, "confirmed")
+        audit(db, web_actor(request), "order.status", f"{z.number}: status {z.status_label} (ze Startu)",
+              company_id=z.company_id, entity="order", entity_id=z.id)
+        db.commit()
+        flash(request, f"Zamówienie {z.display_number} potwierdzone.")
+    return redirect("/")
 
 
 def _cols_key(request: Request, table: str) -> str:
