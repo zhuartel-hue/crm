@@ -4925,7 +4925,7 @@ def recurring_new(request: Request, faktura: int = 0, kontrahent: int = 0, db: S
         r = RecurringInvoice(company_id=company.id, name="", buyer_name="", buyer_nip="", buyer_address="", items_json="[]",
                              prices_gross=False, payment_method="transfer", due_days=company.default_payment_days,
                              interval_months=1, day_of_month=1, next_date=recurring.first_date(dt.date.today(), 1),
-                             mode="send", email_to="", notes="", active=True, last_error="", start_date=dt.date.today())
+                             mode="draft", email_to="", notes="", active=True, last_error="", start_date=dt.date.today())
     r.invoicing, r.number, r.contract_notes = True, "", ""
     c = _own(db, request, Contractor, kontrahent) if kontrahent and not faktura else None
     if c is not None:
