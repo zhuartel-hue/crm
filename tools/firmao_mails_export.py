@@ -7,7 +7,7 @@
 Pobiera /mails z dataFormat=LONG (z trescia), 100 na strone, jeden mail w linii (JSON Lines, gzip).
 --test pobiera jeden mail i wypisuje tylko nazwy jego pol oraz dlugosc tresci (bez danych), zeby sprawdzic,
 w ktorym polu Firmao oddaje tresc. Import w Sygnavo: python -m app.firmao_mails <plik> --firma <NIP>.
-Ok. 18 300 maili = ok. 185 zapytan (limit Firmao: 60 na minute, dziennie 10 000 w Enterprise).
+Ok. 18 300 maili = ok. 370 zapytan (limit Firmao: 60 na minute, dziennie 10 000 w Enterprise).
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--plik", default="~/Documents/AI/firmao-api.txt")
     ap.add_argument("--cel", default="~/Documents/AI/firmao-eksport/maile.jsonl.gz")
-    ap.add_argument("--limit", type=int, default=100)
+    ap.add_argument("--limit", type=int, default=50)  # Firmao przy dataFormat=LONG oddaje najwyzej 50
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
     cred = read_credentials(Path(os.path.expanduser(a.plik)))
@@ -64,7 +64,8 @@ def main() -> None:
             n += len(page)
             total = d.get("totalSize", -1)
             print(f"\rmaile: {n}" + (f" / {total}" if isinstance(total, int) and total >= 0 else ""), end="", flush=True)
-            if len(page) < a.limit or (isinstance(total, int) and total >= 0 and n >= total):
+            # Konczymy na pustej stronie albo po totalSize (Firmao moze oddac mniej niz limit na stronie).
+            if not page or (isinstance(total, int) and total >= 0 and n >= total):
                 break
             start += len(page)
     os.replace(tmp, out)
