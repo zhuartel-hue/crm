@@ -136,3 +136,51 @@ def test_cli_dry_run(client, tmp_path, capsys):
     assert "PROBA" in capsys.readouterr().out
     with SessionLocal() as db:
         assert db.query(MailMessage).count() == 0
+
+
+def test_backfill_fills_bodies_without_duplicates(client, tmp_path, monkeypatch):
+    """Pelna historia z IMAP: maile z Firmao dostaja tresc i zalaczniki, reszta dochodzi, nic sie nie dubluje."""
+    from email.message import EmailMessage
+
+    from app import firmao_mails, mail_backfill, secretbox
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import MailAccount, MailMessage
+    from tests.test_mail import FakeImap
+
+    def raw(frm, to, subj, date, body, att=None):
+        m = EmailMessage()
+        m["From"], m["To"], m["Subject"], m["Date"] = frm, to, subj, date
+        m["Message-ID"] = f"<{abs(hash(subj + date))}@x>"
+        m.set_content(body)
+        if att:
+            m.add_attachment(b"%PDF-1", maintype="application", subtype="pdf", filename=att)
+        return m.as_bytes()
+
+    class Imap(FakeImap):
+        folders = {
+            "INBOX": {5: raw("Jan <jan@klient.test>", "info@ipkam.test", "re:  OFERTA",  # inny zapis tematu
+                             "Thu, 26 Nov 2026 09:01:00 +0100", "Treść z serwera", "umowa.pdf"),
+                      6: raw("nowy@klient.test", "info@ipkam.test", "Starszy mail", "Mon, 02 Mar 2020 10:00:00 +0100",
+                             "Dawno temu")},
+            "INBOX.Sent": {},
+        }
+
+    monkeypatch.setattr(service, "imap_factory", Imap)
+    with SessionLocal() as db:
+        margot, _ = _setup(db)
+        firmao_mails.import_mails(db, _write(tmp_path, MAILS[1:2]), margot, log=lambda *_: None)
+        acc = db.query(MailAccount).one()
+        acc.imap_host, acc.password_enc = "imap.t", secretbox.seal("x")
+        db.commit()
+        out = mail_backfill.backfill(db, acc, log=lambda *_: None)
+        db.commit()
+        assert out["uzupelnione_z_firmao"] == 1 and out["nowe"] == 1
+        assert db.query(MailMessage).count() == 2
+        m = db.query(MailMessage).filter_by(folder="firmao").one()
+        assert "Treść z serwera" in m.body_text and [a.filename for a in m.attachments] == ["umowa.pdf"]
+        assert acc.active is False  # dalej archiwum: nic z niej nie wysylamy
+        # drugie uruchomienie: nic nowego
+        again = mail_backfill.backfill(db, acc, log=lambda *_: None)
+        db.commit()
+        assert again["pobrane"] == 0 and db.query(MailMessage).count() == 2
