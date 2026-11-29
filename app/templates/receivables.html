@@ -8,7 +8,7 @@
 </form>
 <div class="grid">
   <div class="card"><div class="muted">Nieopłacone</div><b style="font-size:1.3em">{{ total.total|money }} zł</b><br>{{ total.count }} faktur</div>
-  <div class="card"><div class="muted">Po terminie</div><b style="font-size:1.3em;color:#b42318">{{ total.overdue_total|money }} zł</b><br>{{ total.overdue_count }} faktur</div>
+  <div class="card"><div class="muted">Po terminie</div><b style="font-size:1.3em;color:var(--danger)">{{ total.overdue_total|money }} zł</b><br>{{ total.overdue_count }} faktur</div>
 </div>
 
 {% if not has_mail %}<p class="muted">Przypomnienia mailem wyślesz po dodaniu skrzynki w <a href="/ustawienia/poczta">Ustawieniach poczty</a>.</p>{% endif %}
@@ -19,7 +19,7 @@
 <td><a href="/faktury/{{ i.id }}">{{ i.display_number }}</a><br><span class="muted">{{ i.issue_date|date }}</span></td>
 <td>{{ klink(i.contractor_id, i.buyer_name) }}{% if i.buyer_nip %}<br><span class="muted">NIP {{ i.buyer_nip }}</span>{% endif %}</td>
 <td style="white-space:nowrap">{{ i.due_date|date if i.due_date else '—' }}
-  {% if i.days_overdue %}<br><span class="badge" style="color:#b42318">{{ i.days_overdue }} dni po terminie</span>
+  {% if i.days_overdue %}<br><span class="badge" style="color:var(--danger)">{{ i.days_overdue }} dni po terminie</span>
   {% elif i.due_date and i.due_date >= today %}<br><span class="muted">za {{ (i.due_date - today).days }} dni</span>{% endif %}</td>
 <td class="n" style="white-space:nowrap"><b>{{ i.to_pay|money }} zł</b>{% if i.paid %}<br><span class="muted">z {{ i.total_gross|money }}</span>{% endif %}</td>
 <td class="hide-sm">{% if i.reminder_count %}{{ i.reminder_count }} · {{ i.last_reminder_at.strftime('%d.%m.%Y') }}{% else %}<span class="muted">—</span>{% endif %}</td>

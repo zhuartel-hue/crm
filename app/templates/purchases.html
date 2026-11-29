@@ -40,7 +40,7 @@
 <tr>
 <td><a href="/koszty/{{ pi.id }}">{{ pi.invoice_number or pi.ksef_number }}</a><br><span class="muted">{{ pi.issue_date|date if pi.issue_date }}{% if pi.invoice_type and pi.invoice_type != 'Vat' %} · {{ pi.invoice_type }}{% endif %}</span></td>
 <td>{{ klink(pi.contractor_id, pi.seller_name) }}<br><span class="muted">{% if pi.seller_nip %}NIP {{ pi.seller_nip }}{% endif %}</span></td>
-<td class="hide-sm">{% if pi.due_date %}{{ pi.due_date|date }}{% if not pi.paid_at and pi.due_date < today and pi.status != 'rejected' %} <span class="badge" style="color:#b42318">po terminie</span>{% endif %}{% else %}—{% endif %}</td>
+<td class="hide-sm">{% if pi.due_date %}{{ pi.due_date|date }}{% if not pi.paid_at and pi.due_date < today and pi.status != 'rejected' %} <span class="badge" style="color:var(--danger)">po terminie</span>{% endif %}{% else %}—{% endif %}</td>
 <td class="n">{{ pi.net|money }}</td><td class="n hide-sm">{{ pi.vat|money }}</td>
 <td class="n" style="white-space:nowrap">{% if pi.wl_status in ('brak', 'nievat') %}<span class="wl-warn" title="{{ 'Konta nie ma na białej liście VAT' if pi.wl_status == 'brak' else 'Sprzedawca nie jest czynnym podatnikiem VAT' }}">⚠</span> {% endif %}{{ pi.gross|money }} {{ 'zł' if pi.currency == 'PLN' else pi.currency }}</td>
 <td><span class="badge {{ 'warn' if pi.status == 'new' else ('ok' if pi.status == 'accepted' else '') }}">{{ pi.status_label }}</span></td>
