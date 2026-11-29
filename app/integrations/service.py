@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Integration, Shipment
+from .. import notify
 from ..services import audit
 from . import allegro, apaczka, shopify
 from .common import IntegrationError, now
@@ -28,6 +29,7 @@ def sync_one(db: Session, integ: Integration, actor: str = "system") -> dict:
         if res.get("new"):
             audit(db, actor, "integration.sync", f"{integ.kind_label}: {res['new']} nowych zamówień",
                   company_id=integ.company_id, entity="integration", entity_id=integ.id)
+            notify.shop_orders(db, integ.company_id, integ.kind_label, int(res["new"]))
         db.commit()
         return res
     except IntegrationError as e:

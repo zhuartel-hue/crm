@@ -1722,3 +1722,59 @@ class NipRegistry(Base):
     wl_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     gus_json: Mapped[str] = mapped_column(Text, default="", server_default="")
     gus_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class PushSubscription(Base):
+    """Urzadzenie (telefon, komputer), na ktore uzytkownik chce dostawac powiadomienia.
+
+    kind="webpush": przegladarka/aplikacja z ekranu poczatkowego (Web Push, VAPID). Przyszla aplikacja
+    mobilna dopisze tu swoje urzadzenia (np. kind="apns"/"fcm") bez zmiany reszty modulu.
+    """
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organisation_id: Mapped[int] = mapped_column(ForeignKey("organisations.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="webpush", server_default="webpush")
+    endpoint: Mapped[str] = mapped_column(String(1000))
+    endpoint_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200), default="")
+    auth: Mapped[str] = mapped_column(String(100), default="")
+    device: Mapped[str] = mapped_column(String(120), default="")  # opis dla uzytkownika, np. "iPhone"
+    failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_ok_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class NotificationPref(Base):
+    """Wybor uzytkownika: czy chce powiadomienie danego rodzaju z danej firmy. Brak wiersza = domyslnie tak."""
+
+    __tablename__ = "notification_prefs"
+    __table_args__ = (UniqueConstraint("user_id", "company_id", "event", name="uq_notification_pref"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    event: Mapped[str] = mapped_column(String(30))
+    enabled: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
+
+
+class Notification(Base):
+    """Powiadomienie firmy (kolejka do wyslania i historia). Wysyla je zadanie w tle (app/notify.py)."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (Index("ix_notifications_unsent", "sent_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    event: Mapped[str] = mapped_column(String(30))
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(String(500), default="")
+    url: Mapped[str] = mapped_column(String(300), default="/")
+    # Chroni przed powtorzeniem tego samego powiadomienia (np. "po terminie" raz dziennie).
+    dedupe_key: Mapped[str | None] = mapped_column(String(120), unique=True, nullable=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)  # tylko do tej osoby
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    delivered: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

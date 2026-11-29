@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Powiadomienia{% endblock %}
+{% block content %}
+<h1>Powiadomienia</h1>
+
+<div class="card" id="push-device" style="max-width:640px">
+  <h2 style="margin-top:0">To urządzenie</h2>
+  <p id="push-state" class="muted">Sprawdzam…</p>
+  <div id="push-ios" style="display:none">
+    <p><b>Na iPhonie i iPadzie</b> powiadomienia działają, gdy Sygnavo jest dodane do ekranu początkowego:</p>
+    <ol style="margin:4px 0 8px 18px;padding:0">
+      <li>Otwórz Sygnavo w Safari.</li>
+      <li>Stuknij <b>Udostępnij</b> (kwadrat ze strzałką w górę).</li>
+      <li>Wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>.</li>
+      <li>Otwórz Sygnavo ikoną z ekranu początkowego, zaloguj się i wróć tutaj (Konto → Powiadomienia).</li>
+    </ol>
+    <p class="muted">Wymagany iOS 16.4 lub nowszy.</p>
+  </div>
+  <div class="row" style="gap:6px">
+    <button class="btn primary" type="button" id="push-on" style="display:none">Włącz powiadomienia na tym urządzeniu</button>
+    <button class="btn" type="button" id="push-off" style="display:none">Wyłącz na tym urządzeniu</button>
+    <form method="post" action="/konto/powiadomienia/test" id="push-test" style="display:none"><button class="btn">Wyślij próbne</button></form>
+  </div>
+</div>
+
+<form method="post" action="/konto/powiadomienia/ustawienia" class="card tbl" style="max-width:640px">
+  <h2 style="margin:6px 4px">Co chcesz dostawać</h2>
+  <p class="muted" style="margin:0 4px 6px">Wybór dotyczy tylko Ciebie i wszystkich Twoich urządzeń. Osobno dla każdej firmy.</p>
+  <table>
+    <thead><tr><th>Powiadomienie</th>{% for c in companies %}<th style="text-align:center">{{ c.short_name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for key, e in events.items() %}
+    <tr><td><b>{{ e.label }}</b><br><span class="muted" style="font-size:13px">{{ e.hint }}</span></td>
+      {% for c in companies %}<td style="text-align:center"><input type="checkbox" name="p_{{ c.id }}_{{ key }}" aria-label="{{ e.label }} – {{ c.short_name }}" {{ 'checked' if chosen.get((c.id, key)) }}></td>{% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="row" style="margin:8px 4px"><button class="btn primary">Zapisz</button></div>
+</form>
+
+{% if st.devices %}
+<div class="card tbl" style="max-width:640px">
+  <h2 style="margin:6px 4px">Twoje urządzenia</h2>
+  <table>
+    {% for d in st.devices %}
+    <tr><td>{{ d.device or 'Urządzenie' }}</td><td class="muted">od {{ d.created_at[:10] if d.created_at }}</td>
+      <td style="text-align:right"><form method="post" action="/konto/powiadomienia/urzadzenie/usun"><input type="hidden" name="id" value="{{ d.id }}"><button class="btn small danger">Usuń</button></form></td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if history %}
+<div class="card tbl" style="max-width:640px">
+  <h2 style="margin:6px 4px">Ostatnie powiadomienia</h2>
+  <table>
+    {% for n in history %}
+    <tr><td class="muted" style="white-space:nowrap">{{ n.created_at.strftime('%d.%m %H:%M') if n.created_at }}</td>
+      <td><a href="{{ n.url }}">{{ n.title }}</a>{% if n.body %}<br><span class="muted" style="font-size:13px">{{ n.body }}</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<script>
+(function () {
+  const KEY = {{ st.public_key | tojson }};
+  const st = document.getElementById('push-state'), on = document.getElementById('push-on'),
+        off = document.getElementById('push-off'), test = document.getElementById('push-test'),
+        ios = document.getElementById('push-ios');
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  function show(el, v) { el.style.display = v ? '' : 'none'; }
+  function keyBytes(b64) {
+    const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64.length % 4) % 4));
+    return Uint8Array.from(s, c => c.charCodeAt(0));
+  }
+  function deviceName() {
+    const ua = navigator.userAgent;
+    const dev = /iPad/.test(ua) || (isIOS && !/iPhone/.test(ua)) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android'
+      : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Komputer';
+    const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+    return dev + (isIOS && standalone ? ' (ekran początkowy)' : br ? ' · ' + br : '');
+  }
+  async function reg() { return navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready); }
+  async function refresh() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      if (isIOS && !standalone) { st.textContent = 'Najpierw dodaj Sygnavo do ekranu początkowego.'; show(ios, true); }
+      else st.textContent = 'Ta przeglądarka nie obsługuje powiadomień.';
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      st.textContent = isIOS ? 'Powiadomienia są zablokowane. Włącz je: Ustawienia iPhone’a → Powiadomienia → Sygnavo.'
+                             : 'Powiadomienia są zablokowane w przeglądarce. Zezwól na nie w ustawieniach strony.';
+      return;
+    }
+    const r = await reg();
+    let sub = await r.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey) {
+      // Klucz serwera sie zmienil: stara subskrypcja nie zadziala, zapisujemy od nowa.
+      const old = new Uint8Array(sub.options.applicationServerKey), cur = keyBytes(KEY);
+      if (old.length !== cur.length || old.some((b, i) => b !== cur[i])) {
+        await sub.unsubscribe();
+        sub = Notification.permission === 'granted'
+          ? await r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: cur}) : null;
+      }
+    }
+    if (sub) {
+      // Zapisujemy ponownie (np. po zmianie konta na tym urzadzeniu).
+      await save(sub);
+      st.textContent = 'Powiadomienia są włączone na tym urządzeniu.';
+    } else {
+      st.textContent = 'Powiadomienia są wyłączone na tym urządzeniu.';
+    }
+    show(on, !sub); show(off, !!sub); show(test, !!sub);
+  }
+  async function save(sub) {
+    const r = await fetch('/konto/powiadomienia/urzadzenie', {method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.assign(sub.toJSON(), {device: deviceName()}))});
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Nie udało się zapisać urządzenia.');
+  }
+  on.addEventListener('click', async () => {
+    on.disabled = true;
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { await refresh(); return; }
+      const r = await reg();
+      const sub = await r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: keyBytes(KEY)});
+      await save(sub);
+      location.reload();
+    } catch (e) { st.textContent = 'Nie udało się włączyć: ' + (e.message || e); }
+    finally { on.disabled = false; }
+  });
+  off.addEventListener('click', async () => {
+    const r = await reg();
+    let sub = await r.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey) {
+      // Klucz serwera sie zmienil: stara subskrypcja nie zadziala, zapisujemy od nowa.
+      const old = new Uint8Array(sub.options.applicationServerKey), cur = keyBytes(KEY);
+      if (old.length !== cur.length || old.some((b, i) => b !== cur[i])) {
+        await sub.unsubscribe();
+        sub = Notification.permission === 'granted'
+          ? await r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: cur}) : null;
+      }
+    }
+    if (sub) {
+      await fetch('/konto/powiadomienia/urzadzenie/usun', {method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({endpoint: sub.endpoint})});
+      await sub.unsubscribe();
+    }
+    location.reload();
+  });
+  refresh().catch(e => { st.textContent = 'Błąd: ' + (e.message || e); });
+})();
+</script>
+{% endblock %}

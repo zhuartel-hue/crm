@@ -1,6 +1,6 @@
 {
  "generated": "2026-11-29",
- "commit": "0bbba4a",
+ "commit": "5c3afe4",
  "screens": [
   {
    "id": "start-pulpit",
@@ -377,6 +377,27 @@
     }
    ],
    "image": "bank-polaczenie.png"
+  },
+  {
+   "id": "powiadomienia-wlacz",
+   "title": "Powiadomienia: włączenie na urządzeniu i wybór",
+   "page": "/konto/powiadomienia",
+   "steps": [
+    {
+     "css": "#push-on",
+     "label": "Włącz powiadomienia na tym urządzeniu (potem Zezwól w okienku)"
+    },
+    {
+     "css": "input[type=checkbox]",
+     "label": "zaznacz, które powiadomienia chcesz, osobno dla każdej firmy"
+    },
+    {
+     "css": "button",
+     "text": "Zapisz",
+     "label": "Zapisz"
+    }
+   ],
+   "image": "powiadomienia-wlacz.png"
   }
  ]
 }

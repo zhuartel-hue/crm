@@ -70,7 +70,13 @@ DO $$ BEGIN
   IF to_regclass('public.integrations') IS NOT NULL THEN
     UPDATE integrations SET secret = '', state = 'off';
   END IF;
+  -- Powiadomienia push: panel testowy nie wysyla na telefony z produkcji; wlasne klucze VAPID.
+  IF to_regclass('public.push_subscriptions') IS NOT NULL THEN
+    DELETE FROM push_subscriptions;
+    UPDATE notifications SET sent_at = now() WHERE sent_at IS NULL;
+  END IF;
 END $$;
+DELETE FROM app_settings WHERE key IN ('vapid_public', 'vapid_private_enc');
 SQL
 
 log "Uruchamiam panel testowy"
