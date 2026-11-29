@@ -127,6 +127,7 @@ templates.env.globals["ksef_can_send"] = ksef.can_send
 templates.env.globals["wz_payment"] = wz.payment_state
 templates.env.globals["CUSTOMER_TYPES"] = CUSTOMER_TYPES
 templates.env.globals["TEST_PANEL"] = config.TEST_PANEL
+templates.env.globals["signup_open"] = lambda: config.SIGNUP_OPEN or config.TEST_PANEL
 templates.env.globals["THEMES"] = themes.THEMES
 templates.env.globals["split_address"] = addr.split
 templates.env.globals["COUNTRIES"] = countries.COUNTRIES
@@ -167,7 +168,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Sygnavo", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
-PUBLIC_PATHS = ("/polityka-prywatnosci", "/regulamin", "/login", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/")
+PUBLIC_PATHS = ("/polityka-prywatnosci", "/regulamin", "/login", "/rejestracja", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/")
 
 
 @app.middleware("http")
@@ -226,6 +227,9 @@ app.include_router(users_mod.router)
 from . import recovery  # noqa: E402
 
 app.include_router(recovery.router)
+from . import signup  # noqa: E402
+
+app.include_router(signup.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
 app.include_router(operator_mod.router)

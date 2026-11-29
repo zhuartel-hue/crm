@@ -188,8 +188,30 @@ def enabled(org: Organisation | None, key: str) -> bool:
     if key in keys:
         return True
     if key in MODULES:
-        return org is None or plan_has(org.plan, key, _db_of(org))
+        return org is None or plan_has(effective_plan(org), key, _db_of(org))
     return f.stage == "all"
+
+
+def in_trial(org: Organisation | None) -> bool:
+    import datetime as dt
+
+    if org is None or org.trial_ends_at is None:
+        return False
+    return org.trial_ends_at > dt.datetime.now(dt.UTC).replace(tzinfo=None)
+
+
+def top_plan(db: Session | None) -> str:
+    plans = load_plans(db)
+    return plans[-1]["key"] if plans else "biznes"
+
+
+def effective_plan(org: Organisation | None) -> str | None:
+    """Plan, wedlug ktorego dzialaja moduly: w okresie probnym najwyzszy plan (pelna wersja), potem `plan`."""
+    if org is None:
+        return None
+    if org.plan != INTERNAL and in_trial(org):
+        return top_plan(_db_of(org))
+    return org.plan
 
 
 def source(org: Organisation | None, key: str) -> str:

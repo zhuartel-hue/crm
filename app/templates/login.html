@@ -11,4 +11,4 @@
 <p><label>Hasło</label><input name="password" type="password" autocomplete="current-password" required></p>
 <p style="margin:-4px 0 12px;text-align:right;font-size:13px"><a href="/login/haslo">Nie pamiętam hasła</a></p>
 <button class="btn primary" style="width:100%">Zaloguj</button>
-</form></div><p class="login-ft">Nie masz konta? <a href="mailto:info@sygnavo.com?subject=Chc%C4%99%20wypr%C3%B3bowa%C4%87%20Sygnavo">Napisz do nas</a></p></main></body></html>
+</form></div><p class="login-ft">Nie masz konta? {% if signup_open() %}<a href="/rejestracja">Zarejestruj firmę</a>{% else %}<a href="mailto:info@sygnavo.com?subject=Chc%C4%99%20wypr%C3%B3bowa%C4%87%20Sygnavo">Napisz do nas</a>{% endif %}</p></main></body></html>

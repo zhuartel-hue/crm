@@ -34,6 +34,7 @@
 <summary>
   <b>{{ o.name }}</b>
   <span class="badge {{ 'ok' if o.plan != 'start' }}">{{ plans[o.plan][0] if o.plan in plans else o.plan }}</span>
+  {% if o.trial_ends_at %}{% if r.in_trial %}<span class="badge" title="Okres próbny: pełna wersja">próbny do {{ o.trial_ends_at.strftime('%d.%m') }}</span>{% endif %}{% if o.chosen_plan %}<span class="muted" style="font-size:12px">wybrany: {{ plans[o.chosen_plan][0] if o.chosen_plan in plans else o.chosen_plan }}{{ ', rocznie' if o.billing_period == 'rok' }}</span>{% endif %}{% endif %}
   {% if o.status != 'active' %}<span class="badge" style="background:var(--danger-weak);color:var(--danger)">zablokowana</span>{% endif %}
   <span class="muted" style="font-size:13px">{{ r.firms|map(attribute=0)|join(', ') or 'bez firmy' }} · użytkownicy: {{ r.users }} · moduły: {{ r.on_count }}/{{ r.modules|length }}{% if r.last_login %} · ostatnio: {{ r.last_login.strftime('%Y-%m-%d') }}{% endif %}</span>
 </summary>

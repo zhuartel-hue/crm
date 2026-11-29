@@ -61,7 +61,7 @@ def _org_rows(db: Session) -> list[dict]:
                      for k, f in features.FEATURES.items() if f.stage != "off"]
             rows.append({"org": o, "firms": [(c.short_name or c.name, c.nip) for c in companies.get(o.id, [])],
                          "users": users.get(o.id, 0), "people": people.get(o.id, []), "last_login": last.get(o.id), "modules": mods, "betas": betas,
-                         "on_count": sum(m["on"] for m in mods)})
+                         "on_count": sum(m["on"] for m in mods), "in_trial": features.in_trial(o)})
     return rows
 
 

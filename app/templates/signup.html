@@ -1,0 +1,40 @@
+{% set page_title = "Zarejestruj firmę" %}{% include "_signup_head.html" %}
+{% if not open %}
+<p>Rejestracja nowych firm ruszy już niedługo. Chcesz zacząć wcześniej? Napisz do nas: <a href="mailto:info@sygnavo.com?subject=Chc%C4%99%20wypr%C3%B3bowa%C4%87%20Sygnavo">info@sygnavo.com</a>.</p>
+{% else %}
+<h1 class="signup-h">Zarejestruj firmę</h1>
+<p class="muted tagline">{{ trial_days }} dni pełnej wersji za darmo, bez karty. Potem wybrany plan albo darmowy Start.</p>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="post" action="/rejestracja" id="signup">
+<input type="hidden" name="t" value="{{ challenge.token }}">
+<div class="hp" aria-hidden="true"><label>Strona www</label><input name="strona" tabindex="-1" autocomplete="off"></div>
+<fieldset><legend>Firma</legend>
+<div class="row-nip"><p><label for="nip">NIP</label><input id="nip" name="nip" value="{{ values.nip or '' }}" inputmode="numeric" autocomplete="off" required></p>
+<button type="button" class="btn" id="nip-btn">Pobierz dane</button></div>
+<p class="muted small" id="nip-msg">Wpisz NIP i kliknij „Pobierz dane”: nazwę i adres uzupełnimy z GUS i białej listy VAT.</p>
+<p><label for="name">Nazwa firmy</label><input id="name" name="name" value="{{ values.name or '' }}" required maxlength="300"></p>
+<p><label for="street">Ulica i numer</label><input id="street" name="street" value="{{ values.street or '' }}" maxlength="200" autocomplete="address-line1"></p>
+<div class="row2"><p><label for="postal_code">Kod</label><input id="postal_code" name="postal_code" value="{{ values.postal_code or '' }}" maxlength="10" autocomplete="postal-code"></p>
+<p><label for="city">Miejscowość</label><input id="city" name="city" value="{{ values.city or '' }}" required maxlength="100" autocomplete="address-level2"></p></div>
+<input type="hidden" id="bank_account" name="bank_account" value="{{ values.bank_account or '' }}">
+</fieldset>
+<fieldset><legend>Twoje konto</legend>
+<p><label for="person">Imię i nazwisko</label><input id="person" name="person" value="{{ values.person or '' }}" required maxlength="200" autocomplete="name"></p>
+<p><label for="email">E-mail (login)</label><input id="email" name="email" type="email" value="{{ values.email or '' }}" required autocomplete="email" autocapitalize="none"></p>
+<div class="row2"><p><label for="password">Hasło (min. 10 znaków)</label><input id="password" name="password" type="password" minlength="10" required autocomplete="new-password"></p>
+<p><label for="repeat">Powtórz hasło</label><input id="repeat" name="repeat" type="password" minlength="10" required autocomplete="new-password"></p></div>
+</fieldset>
+<fieldset><legend>Plan po okresie próbnym</legend>
+<div class="period">{% for k, label in periods.items() %}<label><input type="radio" name="okres" value="{{ k }}" {% if (values.okres or 'miesiac') == k %}checked{% endif %}>{{ label }}</label>{% endfor %}</div>
+<div class="plans">{% for p in plans %}<label class="plan"><input type="radio" name="plan" value="{{ p.key }}" {% if values.plan == p.key or (not values.plan and loop.first) %}checked{% endif %}>
+<b>{{ p.name }}</b><span class="price" data-m="{{ p.month }}" data-y="{{ p.year }}">{% if p.month %}{{ p.month }} zł / os. / mies.{% else %}0 zł{% endif %}</span></label>{% endfor %}</div>
+<p class="muted small">Ceny netto za osobę. Rocznie płacisz za 10 miesięcy. Plan zmienisz w każdej chwili. <a href="https://sygnavo.com/cennik" target="_blank" rel="noopener">Cennik</a></p>
+</fieldset>
+{% if turnstile %}<div class="cf-turnstile" data-sitekey="{{ turnstile }}" data-language="pl"></div>
+{% else %}<p><label for="wynik">{{ challenge.question }} (zabezpieczenie przed robotami)</label><input id="wynik" name="wynik" inputmode="numeric" required autocomplete="off" style="max-width:120px"></p>{% endif %}
+<p class="consent"><label><input type="checkbox" name="zgoda" value="1" required>Akceptuję <a href="{{ terms_url }}" target="_blank" rel="noopener">Regulamin Sygnavo</a> i zawieram <a href="{{ dpa_url }}" target="_blank" rel="noopener">Umowę powierzenia przetwarzania danych</a> (wersja {{ terms_version }}). Zasady przetwarzania moich danych: <a href="{{ privacy_url }}" target="_blank" rel="noopener">Polityka prywatności</a>.</label></p>
+<button class="btn primary" style="width:100%">Załóż konto firmy</button>
+</form>
+<script src="/static/signup.js?v=1" defer></script>
+{% endif %}
+</div><p class="login-ft">Masz już konto? <a href="/login">Zaloguj się</a></p></main></body></html>
