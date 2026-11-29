@@ -84,6 +84,10 @@ LAYOUT = """<!doctype html>
    <a href="/pomoc">Centrum pomocy</a>
    <a href="/narzedzia/kalkulator-vat">Kalkulator VAT</a>
    <a href="/blog">Blog</a>
+   <a href="/porownanie/firmao">Sygnavo czy Firmao</a>
+   <a href="/porownanie/fakturownia">Sygnavo czy Fakturownia</a>
+   <a href="/o-nas">O nas</a>
+   <a href="/kontakt">Kontakt</a>
    <a href="{LOGIN}">Zaloguj się</a>
   </div>
   <div>
@@ -376,6 +380,17 @@ def main():
     page("narzedzia/kalkulator-vat", "Kalkulator VAT netto brutto i VAT marża online · Sygnavo",
          "Darmowy kalkulator VAT: brutto z netto, netto z brutto, VAT w procedurze marży i kwota słownie do faktury.",
          fill((ROOT / "src" / "kalkulator-vat.html").read_text(encoding="utf-8")))
+    page("o-nas", "O nas · Sygnavo", "Sygnavo powstało jako własny program firmy handlowo-usługowej. Kim jesteśmy, "
+         "jak pracujemy i kto jest dostawcą programu.", fill((ROOT / "src" / "o-nas.html").read_text(encoding="utf-8")))
+    page("kontakt", "Kontakt · Sygnavo", "Kontakt z Sygnavo: pytania o program, wdrożenie, przeniesienie danych "
+         "i funkcje na zamówienie. Dane firmy ARI ERDMANN WORLDS sp. z o.o.",
+         fill((ROOT / "src" / "kontakt.html").read_text(encoding="utf-8")))
+    page("porownanie/firmao", "Sygnavo czy Firmao? Porównanie cen i funkcji",
+         "Sygnavo i Firmao: darmowy plan, okres próbny, ceny za osobę, KSeF, magazyn i konto dla księgowej. "
+         "Porównanie na podstawie cennika, ze źródłem.", fill((ROOT / "src" / "porownanie" / "firmao.html").read_text(encoding="utf-8")))
+    page("porownanie/fakturownia", "Sygnavo czy Fakturownia? Porównanie planów",
+         "Sygnavo i Fakturownia: darmowy plan, KSeF, magazyn, CRM, oferty i zamówienia. Porównanie na podstawie "
+         "cennika, ze źródłem.", fill((ROOT / "src" / "porownanie" / "fakturownia.html").read_text(encoding="utf-8")))
     huby()
     blog()
     pomoc()
