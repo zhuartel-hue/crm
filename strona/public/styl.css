@@ -209,3 +209,16 @@ background:radial-gradient(60% 80% at 10% 10%,#3b82f6 0%,transparent 60%),radial
 .stage{min-height:0;height:min(92vw,460px)}.laptop{transform:none;right:12%}.c-ksef{left:0;top:-6px}.c-order{left:0;bottom:12px}.c-sale{right:2%;top:auto;bottom:45%}}
 @media (max-width:640px){.stage{height:118vw}.laptop{display:block;right:22%;top:24px}.stage .phone{width:42%;bottom:0}.chip{font-size:12px;padding:7px 9px}.chip .dot{width:24px;height:24px}.c-sale{display:none}}
 .top{background:color-mix(in srgb,var(--bg) 90%,transparent)}
+/* hero v4: zdjecie z Runway */
+.hero{background:linear-gradient(90deg,rgba(23,18,66,.97) 0%,rgba(49,22,110,.9) 32%,rgba(76,29,149,.35) 55%,rgba(76,29,149,0) 70%),url(/img/hero-runway.webp) right center/cover no-repeat,#1e1b4b;padding:72px 0 40px}
+.hero::after{mask-image:linear-gradient(90deg,#000 0%,transparent 55%)}
+.hero-grid{grid-template-columns:1fr 1fr;min-height:440px}
+.stage{min-height:440px}
+.c-ksef{left:auto;right:58%;top:46%}
+.c-order{left:auto;right:4%;bottom:6%}
+.c-sale{right:auto;left:8%;top:8%}
+.hero .trust{justify-content:flex-start}
+@media (max-width:900px){
+.hero{background:linear-gradient(180deg,rgba(23,18,66,0) 0,rgba(23,18,66,0) 52vw,#2a145f 78vw,#1e1b4b 100%),url(/img/hero-runway-tel.webp) center top/100% auto no-repeat,#1e1b4b;padding-top:78vw}
+.hero-grid{min-height:0;grid-template-columns:1fr}.stage{display:none}.hero .trust{justify-content:center}}
+@media (min-width:600px) and (max-width:900px){.hero{background-size:auto,640px auto,auto;padding-top:520px}}
