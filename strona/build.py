@@ -53,7 +53,7 @@ LAYOUT = """<!doctype html>
    <a href="/#funkcje">Funkcje</a>
    <a href="/#cennik">Cennik</a>
    <a href="/#bezpieczenstwo">Bezpieczeństwo</a>
-   <a href="/#pytania">Pytania</a>
+   <a href="/pomoc">Pomoc</a>
    <a href="{LOGIN}">Zaloguj się</a>
   </nav>
   <div class="act">
@@ -77,6 +77,7 @@ LAYOUT = """<!doctype html>
    <h4>Program</h4>
    <a href="/#funkcje">Funkcje</a>
    <a href="/cennik">Cennik</a>
+   <a href="/pomoc">Centrum pomocy</a>
    <a href="{LOGIN}">Zaloguj się</a>
   </div>
   <div>
@@ -198,6 +199,78 @@ def podstrona(p):
     page(p["slug"], p["title"], p["desc"], fill(body), ld=ld_json(faq_ld(p["pytania"]), crumbs))
 
 
+WIEDZA = ROOT.parent / "docs" / "wiedza"
+POMOC_POMIN = {"strona-sygnavo-com", "claude-wysyla-maile", "dlaczego-stare-polaczenia-bez-numerow"}
+
+
+def _md_strony(katalog):
+    out = []
+    for f in sorted((WIEDZA / katalog).glob("*.md")):
+        txt = f.read_text(encoding="utf-8")
+        if f.stem in POMOC_POMIN or "Dla klientów: nie" in "\n".join(txt.splitlines()[:4]):
+            continue
+        tytul = txt.splitlines()[0].lstrip("# ").strip()
+        out.append((f.stem, tytul, txt))
+    return out
+
+
+def _pomoc_html(txt, katalog):
+    linie = txt.splitlines()[1:]
+    data = ""
+    while linie and (not linie[0].strip() or "Aktualizacja" in linie[0] or linie[0].startswith("Moduł:")):
+        m = re.search(r"Aktualizacja: (\d{4}-\d\d-\d\d)", linie[0])
+        data = data or (m.group(1) if m else "")
+        linie = linie[1:]
+    frag = subprocess.run(["pandoc", "-f", "markdown", "-t", "html5", "--shift-heading-level-by=0"],
+                          input="\n".join(linie), capture_output=True, text=True, check=True).stdout
+    frag = re.sub(r'src="(?:\.\./zrzuty|img)/([\w-]+)\.png"', r'src="/pomoc/img/\1.webp" loading="lazy"', frag)
+    frag = re.sub(r'href="(?:\.\./moduly/)?([\w-]+)\.md(#[\w-]+)?"', r'href="/pomoc/\1\2"', frag)
+    frag = re.sub(r'href="\.\./faq/([\w-]+)\.md"', r'href="/pomoc/pytania/\1"', frag)
+    frag = re.sub(r"<table", '<div class="tbl"><table', frag).replace("</table>", "</table></div>")
+    frag = re.sub(r"<figcaption.*?</figcaption>", "", frag)
+    return frag, data
+
+
+def pomoc():
+    (OUT / "pomoc" / "img").mkdir(parents=True, exist_ok=True)
+    for png in list((WIEDZA / "zrzuty").glob("*.png")) + list((WIEDZA / "moduly" / "img").glob("*.png")):
+        cel = OUT / "pomoc" / "img" / (png.stem + ".webp")
+        if not cel.exists() or cel.stat().st_mtime < png.stat().st_mtime:
+            subprocess.run(["convert", str(png), "-resize", "1400x>", "-quality", "82", str(cel)], check=True)
+    moduly, faq = _md_strony("moduly"), _md_strony("faq")
+    znane = {s for s, _, _ in moduly}
+    for katalog, lista, prefix in (("moduly", moduly, "pomoc/"), ("faq", faq, "pomoc/pytania/")):
+        for slug, tytul, txt in lista:
+            frag, data = _pomoc_html(txt, katalog)
+            # linki do instrukcji, ktorych nie publikujemy, zamieniamy na zwykly tekst
+            frag = re.sub(r'<a href="/pomoc/([\w-]+)">(.*?)</a>',
+                          lambda m: m.group(0) if m.group(1) in znane else m.group(2), frag)
+            opis = re.sub(r"<[^>]+>", "", re.search(r"<p>(.*?)</p>", frag, re.S).group(1))[:155].strip()
+            body = f"""<article class="doc pomoc">
+ <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
+ <h1>{html.escape(tytul)}</h1>
+ <p class="sub">{'Aktualizacja: ' + data if data else ''}</p>
+ {frag}
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@margotsystem.com">Napisz do nas</a></div>
+</article>"""
+            crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": SITE + "/pomoc"},
+                {"@type": "ListItem", "position": 2, "name": tytul, "item": f"{SITE}/{prefix}{slug}"}]}
+            page(prefix + slug, tytul + " · Pomoc Sygnavo", opis or tytul, body, ld=ld_json(crumbs))
+    karty = "".join(f'<a class="f" href="/pomoc/{s}"><h3>{html.escape(t)}</h3></a>' for s, t, _ in moduly)
+    pyt = "".join(f'<li><a href="/pomoc/pytania/{s}">{html.escape(t)}</a></li>' for s, t, _ in faq)
+    body = f"""<main class="sub k1">
+<section class="sub-hero"><div class="wrap"><div class="head">
+ <div class="eyebrow">Centrum pomocy</div><h1>Jak to zrobić w Sygnavo?</h1>
+ <p>Instrukcje krok po kroku, ze zrzutami ekranu. Te same odpowiedzi zna asystent w okienku Pomoc w programie.</p>
+</div></div></section>
+<section><div class="wrap"><div class="head"><h2>Instrukcje</h2></div><div class="grid pomoc-grid">{karty}</div></div></section>
+<section class="tint-blue"><div class="wrap"><div class="head"><h2>Częste pytania</h2></div><ul class="pyt">{pyt}</ul></div></section>
+</main>"""
+    page("pomoc", "Centrum pomocy · Sygnavo", "Instrukcje Sygnavo krok po kroku: faktury, KSeF, koszty, kontrahenci, "
+         "magazyn, zamówienia, raporty i ustawienia.", body)
+
+
 def mapa():
     adresy = "".join(f"<url><loc>{SITE}/{a}</loc></url>" for a in ZROBIONE)
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/'
@@ -224,6 +297,7 @@ def main():
     legal("03-umowa-powierzenia.md", "umowa-powierzenia")
     for p in PODSTRONY:
         podstrona(p)
+    pomoc()
     mapa()
 
 
