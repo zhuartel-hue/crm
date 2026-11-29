@@ -55,11 +55,13 @@ PLANS: dict[str, tuple[str, str]] = {
 }
 _PLAN_ORDER = list(PLANS)
 
+# Moduly sprzedawane w planach (zgodnie z cennikiem na sygnavo.com, strona/src/_plany.html). Plan "" = dodatek
+# wlaczany recznie (Bank 5 zl/konto, API 49 zl w Firma/Handel, Auta).
 # Moduly sprzedawane w planach. Faktury, kontrahenci, produkty, Start, ustawienia i konto sa zawsze.
 MODULES: dict[str, Feature] = {
     "naleznosci": Feature("Należności i przypomnienia", "all", ("/naleznosci",), "faktury"),
-    "umowy": Feature("Umowy i faktury cykliczne", "all", ("/umowy", "/cykliczne"), "faktury"),
-    "koszty": Feature("Koszty z KSeF", "all", ("/koszty",), "faktury"),
+    "umowy": Feature("Umowy i faktury cykliczne", "all", ("/umowy", "/cykliczne"), "firma"),
+    "koszty": Feature("Koszty z KSeF", "all", ("/koszty",), "start"),
     "poczta": Feature("Poczta i szablony maili", "all", ("/poczta", "/szablony"), "faktury"),
     "raporty": Feature("Raporty sprzedaży i kosztów", "all", ("/raporty",), "faktury"),
     "oferty": Feature("Oferty", "all", ("/oferty",), "firma"),
@@ -69,9 +71,9 @@ MODULES: dict[str, Feature] = {
     "kalendarz": Feature("Kalendarz", "all", ("/kalendarz",), "firma"),
     "sprzet": Feature("Sprzęt i serwis", "all", ("/sprzet",), "firma"),
     "polaczenia": Feature("Połączenia telefoniczne", "all", ("/polaczenia",), "firma"),
-    "zamowienia": Feature("Zamówienia", "all", ("/zamowienia",), "handel"),
+    "zamowienia": Feature("Zamówienia", "all", ("/zamowienia",), "firma"),
     "integracje": Feature("Integracje (sklep, Allegro, kurierzy)", "all", ("/ustawienia/integracje",), "handel"),
-    "bank": Feature("Bank (operacje i dopasowanie wpłat)", "all", ("/bank",), "biznes"),
+    "bank": Feature("Bank (operacje i dopasowanie wpłat)", "all", ("/bank",), ""),
     "api": Feature("API i połączenie z Claude", "all", ("/dostep",), "biznes"),
     "auta": Feature("Auta (komis)", "all", ("/auta",), ""),
 }

@@ -18,7 +18,9 @@ def test_plan_modules():
     start, firma, handel, wew = (Organisation(name=p, plan=p, features="") for p in ("start", "firma", "handel", "wewnetrzny"))
     assert not features.enabled(start, "oferty") and not features.enabled(start, "naleznosci")
     assert features.enabled(firma, "oferty") and features.enabled(firma, "naleznosci")
-    assert not features.enabled(firma, "zamowienia") and features.enabled(handel, "zamowienia")
+    assert not features.enabled(firma, "integracje") and features.enabled(handel, "integracje")
+    faktury = Organisation(name="f", plan="faktury", features="")
+    assert not features.enabled(faktury, "umowy") and features.enabled(firma, "umowy")  # cykliczne od Firmy
     assert all(features.enabled(wew, k) for k in features.MODULES)
     assert not features.enabled(handel, "auta")  # dodatek: tylko recznie
     assert "/oferty" in features.blocked_paths(start) and features.blocked_paths(wew) == ()
