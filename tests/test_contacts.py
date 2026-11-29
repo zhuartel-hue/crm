@@ -178,3 +178,26 @@ def test_contractor_files(client):
     assert client.get(f"/kontrahenci/{cid}/pliki/{fid}").status_code == 404
     client.post("/firma/1")
     assert "Plik usunięty" in client.post(f"/kontrahenci/{cid}/pliki/{fid}/usun").text
+
+
+def test_contact_edit_form_shows_person(client):
+    """Klik w osobę na liście otwiera jej dane, nie pusty formularz nowej osoby."""
+    from app.db import SessionLocal
+    from app.models import Contact
+
+    cid = _contractor(client)
+    client.post("/kontakty/nowy", data={"first_name": "Andrzej", "last_name": "Bruski", "position": "Prezes",
+                                       "email": "andrzej@hurt.pl", "phone": "600300400", "contractor_id": str(cid)})
+    with SessionLocal() as db:
+        pid = db.query(Contact).one().id
+    assert f'href="/kontakty/{pid}"' in client.get("/kontakty").text
+    page = client.get(f"/kontakty/{pid}").text
+    assert "Nowa osoba kontaktowa</h1>" not in page
+    assert "<h1>Andrzej Bruski</h1>" in page
+    assert 'value="Andrzej"' in page and 'value="Bruski"' in page and 'value="600300400"' in page
+    assert f'action="/kontakty/{pid}"' in page and "Usuń osobę" in page
+    r = client.post(f"/kontakty/{pid}", data={"first_name": "Andrzej", "last_name": "Bruski", "position": "Dyrektor",
+                                            "contractor_id": str(cid)}, follow_redirects=False)
+    assert r.status_code in (302, 303)
+    with SessionLocal() as db:
+        assert db.query(Contact).count() == 1 and db.get(Contact, pid).position == "Dyrektor"

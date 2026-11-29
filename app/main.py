@@ -2874,7 +2874,7 @@ def contact_list(request: Request, q: str = "", db: Session = Depends(get_db)):
 
 def _contact_form(request: Request, db: Session, p: Contact, error: str | None = None):
     contractors = _contractors(db, current_company(request, db).id)
-    return render(request, db, "contact_form.html", p=p, contractors=contractors, error=error)
+    return render(request, db, "contact_form.html", osoba=p, contractors=contractors, error=error)
 
 
 @app.get("/kontakty/nowy", response_class=HTMLResponse)
