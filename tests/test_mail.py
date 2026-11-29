@@ -257,3 +257,39 @@ def test_contractor_card_mail_sms_timeline(client, fake_mail):
     client.post("/firma/2")
     assert client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "x"}).status_code == 404
     client.post("/firma/1")
+
+
+def test_alias_mailbox_is_separate(client, fake_mail):
+    """Alias Google Workspace (adres != login) to osobna skrzynka: tylko maile na alias; glowna pomija je."""
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import MailAccount, MailMessage
+
+    main_id = _account(client, email="biuro@margot.test", username="biuro@margot.test")
+    r = client.post("/ustawienia/poczta", data={
+        "email": "info@alias.test", "display_name": "Alias", "username": "biuro@margot.test",
+        "password": "tajne-haslo-123", "imap_host": "imap.test", "imap_port": "993", "smtp_host": "smtp.test",
+        "smtp_port": "465", "smtp_security": "ssl", "active": "1"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert "alias konta biuro@margot.test" in client.get("/ustawienia/poczta").text
+    fake_mail.folders["INBOX"] = {
+        1: _raw(1, "Jan <jan@x.test>", "biuro@margot.test", "Do glownej", "a"),
+        2: _raw(2, "Ola <ola@y.test>", "info@alias.test", "Do aliasu", "b"),
+        3: _raw(3, "Ewa <ewa@z.test>", "biuro@margot.test, info@alias.test", "Do obu", "c"),
+    }
+    fake_mail.folders["INBOX.Sent"] = {
+        4: _raw(4, "Alias <info@alias.test>", "ola@y.test", "Re: Do aliasu", "d"),
+        5: _raw(5, "Margot <biuro@margot.test>", "jan@x.test", "Re: Do glownej", "e"),
+    }
+    with SessionLocal() as db:
+        alias = db.query(MailAccount).filter(MailAccount.email == "info@alias.test").one()
+        assert service.alias_address(alias) == "info@alias.test"
+        for acc in db.query(MailAccount).all():
+            service.sync_account(db, acc)
+        db.commit()
+        subj = lambda aid: sorted(m.subject for m in db.query(MailMessage).filter(MailMessage.account_id == aid))
+        assert subj(main_id) == ["Do glownej", "Do obu", "Re: Do glownej"]
+        assert subj(alias.id) == ["Do aliasu", "Do obu", "Re: Do aliasu"]
+        sent = service.send(db, alias, "ola@y.test", "Odpowiedz", "tresc")
+        assert sent is not None and sent.account_id == alias.id
+    assert "info@alias.test" in FakeSmtp.sent[-1]["From"]

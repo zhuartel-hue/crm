@@ -7,6 +7,11 @@
   (Gmail robi to sam, wiec dla Gmaila pomijamy).
 - Kontrahent: po adresie e-mail (pole e-mail kontrahenta moze miec kilka adresow po przecinku).
   Faktura: numer faktury tej firmy w temacie.
+- Alias (np. Google Workspace: info@sygnavo.com jako alias konta info@margotsystem.com): skrzynka, w ktorej
+  adres e-mail rozni sie od loginu (login tez jest adresem), jest osobna skrzynka w Sygnavo. Pobiera tylko
+  maile wyslane na ten adres (To/Cc/Delivered-To/X-Original-To...) i wyslane z tego adresu; wysyla z tym
+  adresem w polu Od (w Gmailu wymaga aliasu "Wyslij jako"). Skrzynka glowna z tym samym loginem pomija
+  maile, ktore trafily tylko na alias, wiec kazdy mail jest w jednym miejscu.
 """
 from __future__ import annotations
 
@@ -258,9 +263,78 @@ def _hdr(msg, name: str) -> str:
         return ""
 
 
+RECIPIENT_HEADERS = ("To", "Cc", "Delivered-To", "X-Original-To", "Envelope-To", "X-Envelope-To",
+                     "X-Forwarded-To", "X-Gm-Original-To", "Resent-To")
+
+
+def alias_address(acc: MailAccount) -> str | None:
+    """Adres aliasu, gdy skrzynka loguje sie na inne konto (login jest innym adresem e-mail)."""
+    login = (acc.username or "").strip().lower()
+    addr = (acc.email or "").strip().lower()
+    if "@" in login and "@" in addr and login != addr:
+        return addr
+    return None
+
+
+def _header_addrs(msg, names) -> set[str]:
+    out: set[str] = set()
+    for name in names:
+        try:
+            values = msg.get_all(name) or []
+        except Exception:  # noqa: BLE001
+            values = []
+        for v in values:
+            for _, a in email.utils.getaddresses([str(v)]):
+                if a:
+                    out.add(a.strip().lower())
+    return out
+
+
+def sibling_aliases(db: Session, acc: MailAccount) -> set[str]:
+    """Aliasy z tym samym kontem logowania (ten sam serwer IMAP i login) co skrzynka glowna."""
+    if alias_address(acc) or not acc.imap_host:
+        return set()
+    login = (acc.username or acc.email or "").strip().lower()
+    # Tylko firmy tej samej organizacji (to samo konto pocztowe moze obslugiwac dwie firmy jednego wlasciciela).
+    company = db.get(Company, acc.company_id) if acc.company_id else None
+    if company is not None and company.organisation_id:
+        companies = select(Company.id).where(Company.organisation_id == company.organisation_id)
+    else:
+        companies = select(Company.id).where(Company.id == acc.company_id)
+    out = set()
+    for other in db.scalars(select(MailAccount).where(MailAccount.id != (acc.id or 0),
+                                                      MailAccount.imap_host == acc.imap_host,
+                                                      MailAccount.company_id.in_(companies))):
+        a = alias_address(other)
+        if a and (other.username or "").strip().lower() == login:
+            out.add(a)
+    return out
+
+
+def belongs_to(db: Session, acc: MailAccount, msg, direction: str, aliases: set[str] | None = None) -> bool:
+    """Czy wiadomosc z tego konta pokazujemy w tej skrzynce (rozdzielenie aliasu od skrzynki glownej)."""
+    alias = alias_address(acc)
+    frm = {a.lower() for _, a in addresses(_hdr(msg, "From"))}
+    if alias:
+        if direction == "out":
+            return alias in frm
+        return alias in _header_addrs(msg, RECIPIENT_HEADERS)
+    aliases = sibling_aliases(db, acc) if aliases is None else aliases
+    if not aliases:
+        return True
+    if direction == "out":
+        return not (frm & aliases)
+    own = (acc.email or "").strip().lower()
+    if not (_header_addrs(msg, RECIPIENT_HEADERS) & aliases):
+        return True
+    return own in _header_addrs(msg, ("To", "Cc"))
+
+
 def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | None, direction: str,
-          seen: bool = False) -> MailMessage | None:
+          seen: bool = False, aliases: set[str] | None = None) -> MailMessage | None:
     msg, text, html_body, atts, date = _parse(raw)
+    if not belongs_to(db, acc, msg, direction, aliases):
+        return None
     msgid = _hdr(msg, "Message-ID").strip()[:300]
     if msgid and db.scalar(select(MailMessage.id).where(MailMessage.account_id == acc.id,
                                                        MailMessage.message_id == msgid,
@@ -312,6 +386,7 @@ def _sync_folder(db: Session, acc: MailAccount, m, folder: str, direction: str, 
         uids = uids[-FIRST_SYNC_MAX:]
     uids = uids[:BATCH_MAX]
     count = 0
+    aliases = sibling_aliases(db, acc)
     for uid in uids:
         typ, data = m.uid("FETCH", str(uid), "(FLAGS BODY.PEEK[])")
         if typ != "OK" or not data:
@@ -324,7 +399,7 @@ def _sync_folder(db: Session, acc: MailAccount, m, folder: str, direction: str, 
         if raw is None:
             continue
         seen = b"\\Seen" in (flags or b"")
-        if store(db, acc, raw, folder, uid, direction, seen=seen) is not None:
+        if store(db, acc, raw, folder, uid, direction, seen=seen, aliases=aliases) is not None:
             count += 1
         last = max(last, uid)
     if not uids and not last:
