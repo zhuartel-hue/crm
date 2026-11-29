@@ -21,6 +21,7 @@ import hmac
 import json
 import logging
 import secrets
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
@@ -34,6 +35,7 @@ from .models import MailAccount, User
 from .services import audit
 
 log = logging.getLogger("sygnavo.account-mail")
+_WARSAW = ZoneInfo("Europe/Warsaw")
 RESET_TTL = dt.timedelta(minutes=30)
 RESET_COOLDOWN = dt.timedelta(minutes=2)
 CODES_COUNT = 10
@@ -55,6 +57,12 @@ def _norm(code: str) -> str:
 
 def _code_hash(user_id: int, code: str) -> str:
     return hashlib.sha256(f"sygnavo-kod:{user_id}:{_norm(code)}".encode()).hexdigest()
+
+
+def temp_password() -> str:
+    """Haslo tymczasowe (16 znakow, bez mylacych sie znakow). Pokazujemy je tylko raz."""
+    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "".join(secrets.choice(alphabet) for _ in range(16))
 
 
 def new_codes(user: User) -> list[str]:
@@ -126,6 +134,14 @@ def recipients(user: User) -> list[str]:
     return out
 
 
+def start_reset(db: Session, user: User) -> None:
+    """Nowy jednorazowy link (poprzedni przestaje dzialac) i zlecenie wysylki."""
+    user.reset_nonce = secrets.token_hex(16)
+    user.reset_expires = now() + RESET_TTL
+    user.reset_requested_at = now()
+    user.reset_mail_pending = True
+
+
 def request_reset(db: Session, login: str) -> None:
     """Zaklada jednorazowy link i zleca wysylke. Nic nie zwraca (nie zdradzamy, czy konto istnieje)."""
     from .users import _by_login
@@ -138,10 +154,7 @@ def request_reset(db: Session, login: str) -> None:
         return
     if user.reset_requested_at and now() - user.reset_requested_at < RESET_COOLDOWN:
         return  # nie zasypujemy skrzynki
-    user.reset_nonce = secrets.token_hex(16)
-    user.reset_expires = now() + RESET_TTL
-    user.reset_requested_at = now()
-    user.reset_mail_pending = True
+    start_reset(db, user)
     audit(db, "www (logowanie)", "user.reset_request", f"Prośba o link do zmiany hasła: {user.login}")
     db.commit()
 
@@ -182,16 +195,43 @@ def reset_mail(user: User) -> tuple[str, str]:
     return "Sygnavo: zmiana hasła", body
 
 
+def notify_access_change(user: User, what: str, by: str) -> None:
+    """Zleca e-mail do osoby, ktorej dostep zmienil ktos inny (obsluga Sygnavo albo wlasciciel firmy)."""
+    when = dt.datetime.now(dt.UTC).astimezone(_WARSAW).strftime("%Y-%m-%d %H:%M")
+    line = f"{when}: {what} ({by})."
+    user.account_notice = ((user.account_notice + "\n") if user.account_notice else "") + line
+
+
+def notice_mail(user: User) -> tuple[str, str]:
+    body = (f"Dzień dobry,\n\nw Twoim koncie Sygnavo ({user.login}) zmieniono dostęp:\n\n{user.account_notice}\n\n"
+            "Jeśli o tym wiesz, nic nie musisz robić. Jeśli nie, od razu napisz do właściciela swojej firmy "
+            f"albo do obsługi Sygnavo ({config.SYSTEM_MAIL_FROM}).\n\nSygnavo")
+    return "Sygnavo: zmiana dostępu do Twojego konta", body
+
+
 def send_pending(db: Session) -> int:
-    """Zadanie w tle: wysyla zlecone linki do zmiany hasla."""
+    """Zadanie w tle: wysyla zlecone linki do zmiany hasla i powiadomienia o zmianie dostepu."""
     from .mail import service as mail
 
-    users = db.scalars(select(User).where(User.reset_mail_pending.is_(True)).order_by(User.id).limit(50)).all()
+    users = db.scalars(select(User).where((User.reset_mail_pending.is_(True)) | (User.account_notice != ""))
+                       .order_by(User.id).limit(50)).all()
     if not users:
         return 0
     acc = system_mailbox(db)
     sent = 0
     for user in users:
+        if user.account_notice:
+            if acc is not None and recipients(user):
+                subject, body = notice_mail(user)
+                try:
+                    mail.send(db, acc, ", ".join(recipients(user)), subject, body)
+                    sent += 1
+                except mail.MailError as e:
+                    log.warning("Powiadomienie o zmianie dostepu (konto %s) nie wyszlo: %s", user.id, e)
+            user.account_notice = ""
+        if not user.reset_mail_pending:
+            db.commit()
+            continue
         user.reset_mail_pending = False
         if acc is None:
             log.warning("Brak skrzynki systemowej %s: link do zmiany hasla nie wyszedl (konto %s)",

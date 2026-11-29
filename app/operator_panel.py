@@ -46,6 +46,9 @@ def _org_rows(db: Session) -> list[dict]:
             companies.setdefault(c.organisation_id or 0, []).append(c)
         users = dict(db.execute(select(User.organisation_id, func.count(User.id))
                                 .where(User.active.is_(True)).group_by(User.organisation_id)).all())
+        people: dict[int, list[User]] = {}
+        for u in db.scalars(select(User).order_by(User.organisation_id, User.role != "wlasciciel", User.login)):
+            people.setdefault(u.organisation_id, []).append(u)
         last = dict(db.execute(select(User.organisation_id, func.max(User.last_login_at))
                                .group_by(User.organisation_id)).all())
         rows = []
@@ -57,7 +60,7 @@ def _org_rows(db: Session) -> list[dict]:
             betas = [{"key": k, "label": f.label, "on": features.enabled(o, k), "stage": f.stage}
                      for k, f in features.FEATURES.items() if f.stage != "off"]
             rows.append({"org": o, "firms": [(c.short_name or c.name, c.nip) for c in companies.get(o.id, [])],
-                         "users": users.get(o.id, 0), "last_login": last.get(o.id), "modules": mods, "betas": betas,
+                         "users": users.get(o.id, 0), "people": people.get(o.id, []), "last_login": last.get(o.id), "modules": mods, "betas": betas,
                          "on_count": sum(m["on"] for m in mods)})
     return rows
 
@@ -218,3 +221,74 @@ def plan_delete(key: str, request: Request, db: Session = Depends(get_db)):
     db.commit()
     request.session["flash"] = f"Usunięto plan {plan['name']}."
     return RedirectResponse("/operator/plany", status_code=303)
+
+
+# --- przywracanie dostepu uzytkownikom klientow (sytuacje wyjatkowe) ---------------------------
+
+ACCESS_ACTIONS = {
+    "link": "wysłano link do zmiany hasła",
+    "haslo": "nadano hasło tymczasowe",
+    "2fa": "wyłączono weryfikację dwuetapową",
+}
+
+
+@router.post("/operator/{oid}/uzytkownik/{uid}/dostep")
+def restore_access(oid: int, uid: int, request: Request, action: str = Form(""), reason: str = Form(""),
+                   code: str = Form(""), db: Session = Depends(get_db)):
+    """Obsluga Sygnavo przywraca dostep osobie z firmy klienta. Wymaga kodu 2FA operatora i powodu;
+    zapis w dzienniku operatora i klienta, a osoba dostaje e-mail. Istniejacych hasel nikt nie widzi."""
+    from . import recovery, totp
+    from .main import render
+    from .users import _secret, has_2fa
+
+    _require(db, request)
+    me = db.get(User, request.session.get("user_id") or 0)
+    reason = " ".join(reason.split())[:300]
+
+    def back(msg: str) -> RedirectResponse:
+        request.session["flash"] = msg
+        return _back(oid)
+
+    if action not in ACCESS_ACTIONS:
+        raise HTTPException(400, "Nieznana akcja")
+    if not has_2fa(me):
+        return back("Najpierw włącz weryfikację dwuetapową na swoim koncie (Konto). Bez niej nie przywrócisz nikomu dostępu.")
+    if len(reason) < 5:
+        return back("Wpisz powód (min. 5 znaków), np. numer zgłoszenia albo rozmowa telefoniczna.")
+    if not totp.verify(_secret(me), code):
+        return back("Zły kod z Twojego telefonu. Nic nie zmieniono.")
+    with tenancy.scope(None):
+        user = db.get(User, uid)
+        if user is None or user.organisation_id != oid:
+            raise HTTPException(404)
+        org = _org(db, oid)
+        user.failed_logins, user.locked_until = 0, None
+        temp = None
+        if action == "link":
+            if not recovery.recipients(user):
+                return back(f"{user.login} nie ma adresu e-mail. Użyj hasła tymczasowego.")
+            recovery.start_reset(db, user)
+        elif action == "haslo":
+            from . import password as pw
+
+            temp = recovery.temp_password()
+            user.password_hash = pw.hash_password(temp)
+            user.must_change_password = True
+            user.reset_nonce, user.reset_expires, user.reset_mail_pending = "", None, False
+        else:
+            user.totp_secret_enc, user.recovery_codes = "", ""
+        what = ACCESS_ACTIONS[action]
+        if action != "link":
+            recovery.notify_access_change(user, what[0].upper() + what[1:], "obsługa Sygnavo")
+        summary = f"{org.name}: {user.login}: {what}. Powód: {reason}"
+        _log(db, request, "operator.access", summary)
+        # Klient tez widzi ten wpis w swoim dzienniku (przejrzystosc).
+        cid = db.scalar(select(Company.id).where(Company.organisation_id == oid).order_by(Company.id))
+        audit(db, "obsługa Sygnavo", "user.access", f"{user.login}: {what}. Powód: {reason}",
+              company_id=cid or -1, entity="user", entity_id=user.id)
+        db.commit()
+    if temp:
+        # Haslo pokazujemy tylko w tej odpowiedzi; nie trafia do sesji, dziennika ani logow.
+        return render(request, db, "operator.html", rows=_org_rows(db), plans=features.plan_names(db), open_org=oid,
+                      modules=features.MODULES, temp_password={"login": user.login, "password": temp, "org": oid})
+    return back(f"{user.login}: {what}." + (" Link wyjdzie e-mailem w ciągu minuty." if action == "link" else ""))

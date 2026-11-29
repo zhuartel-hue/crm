@@ -1654,6 +1654,8 @@ class User(Base):
     reset_expires: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     reset_requested_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     reset_mail_pending: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    # Powiadomienie do wyslania (e-mail): ktos inny zmienil dostep do konta (haslo, 2FA). Puste = brak.
+    account_notice: Mapped[str] = mapped_column(Text, default="", server_default="")
     failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     locked_until: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     last_login_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)

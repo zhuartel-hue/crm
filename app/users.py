@@ -303,6 +303,9 @@ def users_reset_password(user_id: int, request: Request, password: str = Form(""
     u.password_hash = pw.hash_password(password)
     u.must_change_password = u.id != owner.id
     u.failed_logins, u.locked_until = 0, None
+    if u.id != owner.id:
+        from . import recovery
+        recovery.notify_access_change(u, "Nadano nowe hasło", f"właściciel firmy {owner.login}")
     audit(db, f"www ({owner.login})", "user.password", f"Nadano nowe hasło użytkownikowi {u.login}")
     db.commit()
     request.session["flash"] = f"Nowe hasło dla {u.login} zapisane."
@@ -495,7 +498,26 @@ def users_reset_2fa(user_id: int, request: Request, db: Session = Depends(get_db
     owner = _owner(request, db)
     u = _member(db, owner, user_id)
     u.totp_secret_enc, u.recovery_codes = "", ""
+    if u.id != owner.id:
+        from . import recovery
+        recovery.notify_access_change(u, "Wyłączono weryfikację dwuetapową", f"właściciel firmy {owner.login}")
     audit(db, f"www ({owner.login})", "user.2fa", f"Wyłączono weryfikację dwuetapową użytkownikowi {u.login}")
     db.commit()
     request.session["flash"] = f"Weryfikacja dwuetapowa dla {u.login} wyłączona."
+    return RedirectResponse("/ustawienia/uzytkownicy", status_code=303)
+
+
+@router.post("/ustawienia/uzytkownicy/{user_id}/link")
+def users_send_reset_link(user_id: int, request: Request, db: Session = Depends(get_db)):
+    """Wlasciciel wysyla osobie z firmy link do ustawienia nowego hasla (nie zna i nie widzi jej hasla)."""
+    from . import recovery
+
+    owner = _owner(request, db)
+    u = _member(db, owner, user_id)
+    if not recovery.recipients(u):
+        return _page(request, db, owner, error=f"{u.login} nie ma adresu e-mail. Ustaw hasło ręcznie.")
+    recovery.start_reset(db, u)
+    audit(db, f"www ({owner.login})", "user.reset_request", f"Wysłano link do zmiany hasła: {u.login}")
+    db.commit()
+    request.session["flash"] = f"Link do zmiany hasła wyjdzie do {u.login} w ciągu minuty."
     return RedirectResponse("/ustawienia/uzytkownicy", status_code=303)

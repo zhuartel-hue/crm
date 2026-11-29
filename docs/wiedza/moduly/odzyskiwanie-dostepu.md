@@ -31,9 +31,12 @@ nie w tym samym telefonie co aplikacja do kodów.
   a stare przestają działać.
 
 ## Nie mam ani telefonu, ani kodów
-- Pracownik: właściciel firmy wyłącza mu weryfikację w **System → Użytkownicy** („Wyłącz 2FA”) i może
-  ustawić nowe hasło.
-- Właściciel: jeśli w firmie jest drugi właściciel, on robi to samo. Jeśli nie, pomaga obsługa Sygnavo.
+- Pracownik: właściciel firmy w **System → Użytkownicy** wyłącza mu weryfikację („Wyłącz 2FA”), wysyła
+  **link do zmiany hasła** albo ustawia nowe hasło. Pracownik dostaje e-mail, że zmieniono mu dostęp.
+- Właściciel: jeśli w firmie jest drugi właściciel, on robi to samo. Jeśli nie, napisz do obsługi Sygnavo.
+  Obsługa może wysłać link, nadać hasło tymczasowe albo wyłączyć 2FA. Robi to tylko po potwierdzeniu
+  własnym kodem 2FA i z podaniem powodu; wpis widzisz w swoim **Dzienniku zdarzeń**, a na e-mail dostajesz
+  powiadomienie. Obsługa nigdy nie widzi Twojego hasła.
 
 ## Najczęstsze pytania
 - **E-mail z linkiem nie przyszedł.** Sprawdź spam. Po 2 minutach możesz poprosić o nowy link. Link idzie
