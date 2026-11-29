@@ -246,3 +246,5 @@ background:radial-gradient(60% 80% at 10% 10%,#3b82f6 0%,transparent 60%),radial
 .slides .s1{background-image:url(/img/hero-salon-tel.webp)}.slides .s2{background-image:url(/img/hero-runway-tel.webp)}.slides .s3{background-image:url(/img/hero-magazyn-tel.webp)}
 .shade{background:linear-gradient(180deg,rgba(23,18,66,0) 0,rgba(23,18,66,0) 52vw,#2a145f 78vw,#1e1b4b 100%)}}
 @media (min-width:600px) and (max-width:900px){.slides{left:50%;width:640px;margin-left:-320px}.shade{background:linear-gradient(180deg,rgba(23,18,66,0) 0,rgba(23,18,66,0) 400px,#2a145f 560px,#1e1b4b 100%)}}
+
+.logo img{width:28px;height:28px;flex:none}

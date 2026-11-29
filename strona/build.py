@@ -34,14 +34,15 @@ LAYOUT = """<!doctype html>
 <meta property="og:image" content="{SITE}/img/start-komputer.webp">
 <meta property="og:locale" content="pl_PL">
 <meta name="theme-color" content="#0b0d12">
-<link rel="icon" href="/img/icon-192.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/styl.css?v={ver}">
 </head>
 <body>
 <header class="top" id="top">
  <div class="wrap">
-  <a class="logo" href="/"><i>S</i>Sygnavo</a>
+  <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
   <nav>
    <a href="/#funkcje">Funkcje</a>
    <a href="/#cennik">Cennik</a>
@@ -62,7 +63,7 @@ LAYOUT = """<!doctype html>
 <footer>
  <div class="wrap cols">
   <div>
-   <a class="logo" href="/"><i>S</i>Sygnavo</a>
+   <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
    <p>Cała firma w jednym miejscu.</p>
    <p style="margin-top:10px">{FIRMA}</p>
   </div>
@@ -87,7 +88,7 @@ LAYOUT = """<!doctype html>
 
 
 def page(path, title, desc, body, index=True):
-    ver = "4"
+    ver = "5"
     robots = "" if index else '<meta name="robots" content="noindex">\n'
     out = LAYOUT
     for k, v in dict(title=html.escape(title), desc=html.escape(desc), robots=robots,
