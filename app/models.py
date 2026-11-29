@@ -335,6 +335,9 @@ class Invoice(Base):
     # Faktura wystawiona z faktury cyklicznej.
     recurring_id: Mapped[int | None] = mapped_column(ForeignKey("recurring_invoices.id", ondelete="SET NULL"),
                                                      nullable=True, index=True)
+    # Marka (logo) na PDF i w mailach; NULL = logo firmy (app/brands.py).
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
+    brand: Mapped["CompanyBrand | None"] = relationship()
     # Przypomnienia o platnosci wyslane mailem.
     reminder_count: Mapped[int] = mapped_column(Integer, default=0)
     last_reminder_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
@@ -706,6 +709,19 @@ class BankConnection(Base):
         return (self.valid_until - dt.datetime.now(dt.UTC).replace(tzinfo=None)).days
 
 
+class CompanyBrand(Base):
+    """Marka firmy: nazwa i logo do wyboru na dokumentach (faktura, oferta, umowa cykliczna) i w mailach."""
+
+    __tablename__ = "company_brands"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    logo_type: Mapped[str] = mapped_column(String(20), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class MailAccount(Base):
     """Skrzynka pocztowa firmy (IMAP do odbioru, SMTP do wysylki). Haslo zaszyfrowane (app/secretbox.py)."""
 
@@ -731,6 +747,9 @@ class MailAccount(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
     company: Mapped[Company] = relationship()
+    # Marka (logo) domyslnie w mailach z tej skrzynki; NULL = logo firmy (app/brands.py).
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
+    brand: Mapped["CompanyBrand | None"] = relationship()
 
     @property
     def label(self) -> str:
@@ -899,6 +918,9 @@ class Offer(Base):
     notes: Mapped[str] = mapped_column(Text, default="")  # na PDF dla klienta
     internal_notes: Mapped[str] = mapped_column(Text, default="")  # tylko w programie
     pdf_template: Mapped[str] = mapped_column(String(20), default="katalog", server_default="katalog")  # OFFER_PDF_TEMPLATES
+    # Marka (logo) na PDF i w mailach; NULL = logo firmy (app/brands.py).
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
+    brand: Mapped["CompanyBrand | None"] = relationship()
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
     delivery_id: Mapped[int | None] = mapped_column(ForeignKey("deliveries.id", ondelete="SET NULL"), nullable=True)
     sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
@@ -1157,6 +1179,9 @@ class RecurringInvoice(Base):
     invoicing: Mapped[bool] = mapped_column(default=True, server_default=sa_true())  # faktury cykliczne wlaczone
     mail_account_id: Mapped[int | None] = mapped_column(ForeignKey("mail_accounts.id", ondelete="SET NULL"),
                                                         nullable=True)
+    # Marka (logo) na PDF i w mailach; NULL = logo firmy (app/brands.py).
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
+    brand: Mapped["CompanyBrand | None"] = relationship()
     contract_notes: Mapped[str] = mapped_column(Text, default="", server_default="")  # adnotacje do umowy
     source_ref: Mapped[str] = mapped_column(String(120), default="", server_default="", index=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())

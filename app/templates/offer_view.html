@@ -8,6 +8,7 @@
 <div class="row" style="margin-bottom:8px">
   <span class="btn-group"><a class="btn" href="/oferty/{{ o.id }}/pdf" target="_blank">PDF</a><form method="post" action="/oferty/{{ o.id }}/wyglad" style="margin:0">
   <select name="pdf_template" class="pdf-look" aria-label="Wygląd PDF" title="Wygląd PDF (szablon)" onchange="this.form.submit()">{% for k, v in OFFER_PDF_TEMPLATES.items() %}<option value="{{ k }}" {{ 'selected' if o.pdf_template == k }}>{{ v }}</option>{% endfor %}</select></form></span>
+  {% set bl = brands() %}{% if bl %}<form method="post" action="/oferty/{{ o.id }}/marka" style="margin:0"><select name="brand_id" class="pdf-look" aria-label="Marka (logo)" title="Marka (logo na PDF)" onchange="this.form.submit()"><option value="">logo firmy</option>{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if o.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></form>{% endif %}
   <a class="btn primary" href="/poczta/nowa?oferta={{ o.id }}">Wyślij mailem</a>
   <a class="btn" href="/oferty/{{ o.id }}/edytuj">Edytuj</a>
   {% if not o.invoice_id %}<form method="post" action="/oferty/{{ o.id }}/faktura"><button class="btn">Faktura z oferty</button></form>{% endif %}

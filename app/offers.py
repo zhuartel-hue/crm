@@ -172,7 +172,7 @@ def render_html(o: Offer, template: str | None = None) -> str:
 
     tpl = template if template in OFFER_PDF_TEMPLATES else (o.pdf_template if o.pdf_template in OFFER_PDF_TEMPLATES
                                                             else "katalog")
-    return _env.get_template("offer_pdf.html").render(o=o, tpl=tpl, extras=_extras(o), logo_uri=logo_uri(o.company))
+    return _env.get_template("offer_pdf.html").render(o=o, tpl=tpl, extras=_extras(o), logo_uri=logo_uri(o.company, o.brand))
 
 
 def render_pdf(o: Offer, template: str | None = None) -> bytes:

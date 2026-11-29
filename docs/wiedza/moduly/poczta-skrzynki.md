@@ -18,6 +18,13 @@ w **Poczta** i na kartach kontrahentów. Każda skrzynka należy do jednej firmy
 Dla Gmaila potrzebne jest „hasło aplikacji” z ustawień konta Google. Serwery: imap.gmail.com port 993,
 smtp.gmail.com port 465.
 
+## Stopka maila i logo
+- Pole **Stopka maila** przy skrzynce dopisuje się pod każdym mailem z tej skrzynki.
+- Logo nie dochodzi do maili samo. Wpisz znacznik **{logo}** w stopce albo w szablonie maila (Szablony),
+  a w tym miejscu pojawi się logo. W treści pisanego maila ten sam znacznik wygląda tak: **[logo firmy]**.
+- Które logo: wybrana przy wysyłce **marka**, inaczej marka skrzynki (pole „Marka” przy skrzynce), inaczej logo firmy
+  z Ustawień. Marka faktury lub oferty podpowiada się sama przy wysyłce.
+
 ## Alias jako osobna skrzynka (Google Workspace)
 Gdy firma ma drugą domenę jako alias na tym samym koncie Google (np. info@druga-domena.pl przychodzi do
 info@pierwsza-domena.pl), alias może być osobną skrzynką w Sygnavo:

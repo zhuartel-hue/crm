@@ -425,3 +425,7 @@ th.n .sort-link{flex-direction:row-reverse}
   .di #items .di-gross::before{content:"brutto ";color:var(--muted);font-size:12px}
   .di #items .di-net:empty::before,.di #items .di-vat:empty::before,.di #items .di-gross:empty::before{content:none}
 }
+
+/* Logo firmy klienta (Sygnavo zostaje obok jako znak programu) */
+.co-logo{display:block;max-height:30px;max-width:170px;object-fit:contain;margin:6px 6px 2px;padding:3px 6px;background:#fff;border-radius:4px}
+.co-logo.sm{display:inline-block;max-height:20px;max-width:90px;margin:0 6px 0 0;padding:1px 4px;vertical-align:middle}

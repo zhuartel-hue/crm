@@ -30,6 +30,7 @@ from . import users as users_mod
 from . import sms as sms_mod
 from . import api, auth, calc, config, firmao_import, mail_templates, mcp_server, migrate, nip_lookup, numbering, offers, password, payments, pdf, recurring, secretbox, wz
 from . import address as addr
+from . import brands as brands_mod
 from . import countries
 from . import products as prod
 from . import tasks as tasks_mod
@@ -290,6 +291,7 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("theme", themes.for_request(request, db))
     ctx.setdefault("item_cols", lambda: doc_items.load(db, ctx["company"].id, request.session.get("user", "")))
     ctx.setdefault("ITEM_COLUMNS", doc_items.COLUMNS)
+    ctx.setdefault("brands", lambda: brands_mod.for_company(db, ctx["company"].id))
     return templates.TemplateResponse(request, name, ctx)
 
 
@@ -1985,6 +1987,89 @@ async def settings_look(request: Request, db: Session = Depends(get_db)):
     return redirect("/ustawienia#wyglad")
 
 
+@app.post("/ustawienia/marki")
+async def settings_brand_add(request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    form = await request.form()
+    b = brands_mod.own(db, company.id, form.get("id")) if form.get("id") else None
+    name = (form.get("name") or "").strip()[:200]
+    if not name:
+        flash(request, "Podaj nazwę marki.")
+        return redirect("/ustawienia#marki")
+    if b is None:
+        b = brands_mod.CompanyBrand(company_id=company.id, name=name, logo_type="")
+        db.add(b)
+    b.name = name
+    f = form.get("logo")
+    if getattr(f, "filename", None):
+        data = await f.read()
+        if len(data) > 5_000_000:
+            flash(request, "Logo jest za duże (maks. 5 MB).")
+            return redirect("/ustawienia#marki")
+        try:
+            b.logo, b.logo_type = pdf.prepare_logo(data)
+        except ValueError as e:
+            flash(request, str(e))
+            return redirect("/ustawienia#marki")
+    audit(db, web_actor(request), "settings.brand", f"Marka „{name}” zapisana", company_id=company.id)
+    db.commit()
+    flash(request, f"Zapisano markę {name}.")
+    return redirect("/ustawienia#marki")
+
+
+@app.post("/ustawienia/marki/{bid}/usun")
+def settings_brand_delete(bid: int, request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    b = brands_mod.own(db, company.id, bid)
+    if b is None:
+        raise HTTPException(404)
+    for model in (Invoice, Offer, RecurringInvoice, MailAccount):
+        db.execute(model.__table__.update().where(model.brand_id == b.id).values(brand_id=None))
+    audit(db, web_actor(request), "settings.brand", f"Usunięto markę „{b.name}” (dokumenty wracają do logo firmy)",
+          company_id=company.id)
+    db.delete(b)
+    db.commit()
+    flash(request, "Usunięto markę. Dokumenty z tą marką mają teraz logo firmy.")
+    return redirect("/ustawienia#marki")
+
+
+@app.get("/ustawienia/marki/{bid}/logo")
+def settings_brand_logo(bid: int, request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    b = brands_mod.own(db, company.id, bid)
+    if b is None or not b.logo:
+        raise HTTPException(404)
+    return Response(b.logo, media_type=b.logo_type or "image/png")
+
+
+@app.post("/faktury/{iid}/marka")
+async def invoice_set_brand(iid: int, request: Request, db: Session = Depends(get_db)):
+    inv = get_invoice(db, request, iid)
+    b = brands_mod.own(db, inv.company_id, (await request.form()).get("brand_id"))
+    inv.brand_id = b.id if b else None
+    db.commit()
+    return redirect(f"/faktury/{iid}")
+
+
+@app.post("/oferty/{oid}/marka")
+async def offer_set_brand(oid: int, request: Request, db: Session = Depends(get_db)):
+    o = _get_offer(db, request, oid)
+    b = brands_mod.own(db, o.company_id, (await request.form()).get("brand_id"))
+    o.brand_id = b.id if b else None
+    db.commit()
+    return redirect(f"/oferty/{oid}")
+
+
+@app.get("/firma/logo")
+def company_logo(request: Request, db: Session = Depends(get_db)):
+    """Logo biezacej firmy w menu programu (dla kazdej zalogowanej osoby tej firmy)."""
+    company = current_company(request, db)
+    if not company.logo:
+        raise HTTPException(404)
+    return Response(company.logo, media_type=company.logo_type or "image/png",
+                    headers={"Cache-Control": "private, max-age=300"})
+
+
 @app.get("/ustawienia/logo")
 def settings_logo(request: Request, db: Session = Depends(get_db)):
     company = current_company(request, db)
@@ -2381,12 +2466,13 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     company = current_company(request, db)
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0, "account_id": 0,
-             "reminder": "", "offer_id": 0}
+             "reminder": "", "offer_id": 0, "brand_id": ""}
     inv = offer = None
     tpl_kind, tpls, tpl = "general", [], None
     if faktura:
         inv = get_invoice(db, request, faktura)
         draft["invoice_id"] = inv.id
+        draft["brand_id"] = inv.brand_id or ""
         draft["to"] = draft["to"] or (inv.contractor.invoice_to if inv.contractor else "")
         tpl_kind = "invoice"
         if przypomnienie and inv.status == "issued" and inv.to_pay > 0:
@@ -2395,6 +2481,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     if oferta:
         offer = _get_offer(db, request, oferta)
         draft["offer_id"] = offer.id
+        draft["brand_id"] = offer.brand_id or ""
         draft["to"] = draft["to"] or offer.email.split(",")[0].strip() or \
             (offer.contractor.email.split(",")[0].strip() if offer.contractor and offer.contractor.email else "")
         tpl_kind = "offer"
@@ -2437,7 +2524,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     company = current_company(request, db)
     form = await request.form()
     accounts = {a.id: a for a in _company_accounts(db, company.id) if a.active}
-    draft = {k: (form.get(k) or "") for k in ("to", "cc", "subject", "body", "in_reply_to", "reminder")}
+    draft = {k: (form.get(k) or "") for k in ("to", "cc", "subject", "body", "in_reply_to", "reminder", "brand_id")}
     draft["account_id"] = int(form.get("account_id") or 0)
     draft["invoice_id"] = int(form.get("invoice_id") or 0)
     draft["offer_id"] = int(form.get("offer_id") or 0)
@@ -2463,7 +2550,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         if acc is None:
             raise MailError("Wybierz skrzynkę, z której wysłać.")
         msg = mail.send(db, acc, draft["to"], draft["subject"], draft["body"], cc=draft["cc"], attachments=files,
-                        in_reply_to=draft["in_reply_to"], invoice_id=inv.id if inv else None)
+                        in_reply_to=draft["in_reply_to"], invoice_id=inv.id if inv else None,
+                        brand=brands_mod.own(db, company.id, draft["brand_id"]))
         if inv is not None and draft["reminder"] == "1":
             payments.record_reminder(inv)
         if offer is not None:
@@ -2565,6 +2653,9 @@ async def mail_settings_save(request: Request, db: Session = Depends(get_db)):
         acc.imap_port, acc.smtp_port = 993, 465
     acc.smtp_security = "starttls" if form.get("smtp_security") == "starttls" else "ssl"
     acc.active = form.get("active") == "1"
+    if "brand_id" in form:
+        b = brands_mod.own(db, company.id, form.get("brand_id"))
+        acc.brand_id = b.id if b else None
     pw = form.get("password") or ""
     if pw:
         acc.password_enc = secretbox.seal(pw)
@@ -4693,6 +4784,9 @@ async def _recurring_save(request: Request, db: Session, r: RecurringInvoice):
     r.email_to = (form.get("email_to") or "").strip()[:300]
     tid = form.get("template_id") or ""
     r.template_id = int(tid) if tid.isdigit() else None
+    if "brand_id" in form:
+        b = brands_mod.own(db, r.company_id, form.get("brand_id"))
+        r.brand_id = b.id if b else None
     r.notes = (form.get("notes") or "").strip()
     r.number = (form.get("number") or "").strip()[:60]
     r.contract_notes = (form.get("contract_notes") or "").strip()

@@ -33,8 +33,10 @@ Hasło jest zapisane w bazie w postaci zaszyfrowanej i nigdzie się nie wyświet
   <div><label>Szyfrowanie SMTP</label><select name="smtp_security">
     <option value="ssl" {{ 'selected' if acc.smtp_security != 'starttls' }}>SSL/TLS (zwykle port 465)</option>
     <option value="starttls" {{ 'selected' if acc.smtp_security == 'starttls' }}>STARTTLS (zwykle port 587)</option></select></div>
+  {% set bl = brands() %}{% if bl %}<div><label>Marka (logo w mailach z tej skrzynki)</label><select name="brand_id"><option value="">logo firmy</option>
+    {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if acc.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
   <div><label><input type="checkbox" name="active" value="1" {{ 'checked' if acc.active }} style="width:auto"> Aktywna</label></div>
-  <div style="grid-column:1/-1"><label>Podpis</label><textarea name="signature" rows="4">{{ acc.signature }}</textarea></div>
+  <div style="grid-column:1/-1"><label>Stopka maila (dopisywana pod każdym mailem z tej skrzynki; <b>{logo}</b> wstawia w tym miejscu logo firmy albo marki)</label><textarea name="signature" rows="4">{{ acc.signature }}</textarea></div>
 </div>
 <p><button class="btn primary">Zapisz skrzynkę</button>{% if acc.id %} <a class="btn" href="/ustawienia/poczta">Anuluj</a>{% endif %}</p>
 </form>

@@ -154,6 +154,7 @@ def generate(db: Session, actor: str, r: RecurringInvoice, advance: bool = True)
         payment_method=r.payment_method, due_days=r.due_days, issue_date=max(when, dt.date.today()).isoformat(),
         sale_date=when.isoformat(), notes=invoice_notes(r, when)))
     inv.recurring_id = r.id
+    inv.brand_id = r.brand_id
     db.commit()
     if r.mode in ("issue", "send"):
         inv = issue_invoice(db, actor, inv.id)
@@ -182,7 +183,8 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
     ctx.update(period_ctx(inv.issue_date or dt.date.today()))
     name = (inv.number or f"faktura-{inv.id}").replace("/", "-") + ".pdf"
     mail.send(db, acc, r.email_to, mail_templates.render(tpl.subject, ctx), mail_templates.render(tpl.body, ctx),
-              attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id)
+              attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id,
+              brand=inv.brand)
     audit(db, actor, "mail.send", f"Faktura cykliczna {inv.number} wysłana do {r.email_to}",
           company_id=r.company_id, entity="invoice", entity_id=inv.id)
 

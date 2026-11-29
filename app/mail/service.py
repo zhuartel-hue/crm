@@ -32,7 +32,7 @@ from html.parser import HTMLParser
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import config, secretbox
+from .. import brands, config, secretbox
 from ..mail_templates import LOGO_MARK
 from ..models import Company, Contact, Contractor, Invoice, MailAccount, MailAttachment, MailMessage
 
@@ -479,7 +479,7 @@ def _valid_list(value: str) -> list[str]:
 
 def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: str = "",
          attachments: list[tuple[str, str, bytes]] | None = None, in_reply_to: str = "",
-         invoice_id: int | None = None) -> MailMessage:
+         invoice_id: int | None = None, brand=None) -> MailMessage:
     to_list = _valid_list(to)
     cc_list = _valid_list(cc)
     if not to_list:
@@ -496,24 +496,29 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         msg["In-Reply-To"] = in_reply_to
         msg["References"] = in_reply_to
     text = body or ""
-    if acc.signature and acc.signature.strip() not in text:
-        text = text.rstrip() + "\n\n-- \n" + acc.signature.strip()
+    sig = (acc.signature or "").replace("{logo}", LOGO_MARK).strip()
+    if sig and sig not in text:
+        text = text.rstrip() + "\n\n-- \n" + sig
     msg.set_content(text)
     # Logo tylko tam, gdzie uzytkownik wstawil {logo} w szablonie (albo [logo firmy] w tresci), np. w stopce.
     company = db.get(Company, acc.company_id) if acc.company_id else None
+    # Marka: wybrana przy wysylce (np. marka faktury) albo domyslna marka skrzynki; inaczej logo firmy.
+    if brand is None or (company is not None and brand.company_id != company.id):
+        brand = acc.brand
+    logo_data, logo_type = brands.logo(company, brand)
     if LOGO_MARK in text:
         plain = re.sub(r"[ \t]*" + re.escape(LOGO_MARK) + r"[ \t]*\n?", "", text)
         msg.set_content(plain)
-        if company is not None and company.logo:
+        if logo_data:
             cid = email.utils.make_msgid(domain=acc.email.split("@")[-1])
-            img = (f'<img src="cid:{cid[1:-1]}" alt="{html.escape(company.name)}" '
+            img = (f'<img src="cid:{cid[1:-1]}" alt="{html.escape(brands.alt(company, brand))}" '
                    'style="max-height:56px;max-width:220px;border:0">')
             body_html = html.escape(text).replace("\n", "<br>\n").replace(html.escape(LOGO_MARK), img)
             msg.add_alternative(
                 '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
                 f'{body_html}</div>', subtype="html")
-            main, _, sub = (company.logo_type or "image/png").partition("/")
-            msg.get_payload()[1].add_related(company.logo, maintype=main, subtype=sub or "png", cid=cid)
+            main, _, sub = (logo_type or "image/png").partition("/")
+            msg.get_payload()[1].add_related(logo_data, maintype=main, subtype=sub or "png", cid=cid)
     for name, ctype, data in attachments or []:
         main, _, sub = (ctype or "application/octet-stream").partition("/")
         msg.add_attachment(data, maintype=main, subtype=sub or "octet-stream", filename=name)
