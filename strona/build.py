@@ -105,6 +105,10 @@ LAYOUT = """<!doctype html>
    <a href="/regulamin">Regulamin</a>
    <a href="/polityka-prywatnosci">Polityka prywatności</a>
    <a href="/umowa-powierzenia">Umowa powierzenia (RODO)</a>
+   <a href="/regulamin-platnosci">Regulamin płatności</a>
+   <a href="/wsparcie-sla">Wsparcie i SLA</a>
+   <a href="/prace-na-zamowienie">Prace na zamówienie</a>
+   <a href="/cookies">Polityka cookies</a>
   </div>
  </div>
 </footer>
@@ -168,10 +172,17 @@ def fill(text):
             .replace("{APP}", APP))
 
 
+PRAWNE = [("01-regulamin.md", "regulamin"), ("02-polityka-prywatnosci.md", "polityka-prywatnosci"),
+          ("03-polityka-cookies.md", "cookies"), ("04-umowa-powierzenia.md", "umowa-powierzenia"),
+          ("06-regulamin-platnosci.md", "regulamin-platnosci"), ("07-wsparcie-sla.md", "wsparcie-sla"),
+          ("09-prace-na-zamowienie.md", "prace-na-zamowienie")]
+
+
 def legal(md_name, path):
     src = (ROOT / "prawne" / md_name).read_text(encoding="utf-8")
     meta = dict(re.findall(r'^(title|subtitle): "(.*)"$', src, re.M))
     body_md = re.sub(r"^---\n.*?\n---\n", "", src, flags=re.S)
+    body_md = re.sub(r"^\s*> \*\*PROJEKT\.\*\*.*?\n\n", "", body_md, count=1, flags=re.S)
     frag = subprocess.run(["pandoc", "-f", "markdown", "-t", "html5", "--shift-heading-level-by=1"],
                           input=body_md, capture_output=True, text=True, check=True).stdout
     frag = re.sub(r"<table", '<div class="tbl"><table', frag)
@@ -372,9 +383,8 @@ def main():
     page("cennik", "Cennik · Sygnavo",
          "Cennik Sygnavo: Start 0 zł, Faktury 24 zł, Firma 89 zł, Handel 139 zł, Biznes 199 zł za osobę miesięcznie.",
          fill((ROOT / "src" / "cennik.html").read_text(encoding="utf-8")))
-    legal("01-regulamin.md", "regulamin")
-    legal("02-polityka-prywatnosci.md", "polityka-prywatnosci")
-    legal("03-umowa-powierzenia.md", "umowa-powierzenia")
+    for md, adres in PRAWNE:
+        legal(md, adres)
     for p in PODSTRONY:
         podstrona(p)
     page("narzedzia/kalkulator-vat", "Kalkulator VAT netto brutto i VAT marża online · Sygnavo",

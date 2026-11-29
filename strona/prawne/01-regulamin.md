@@ -1,6 +1,6 @@
 ---
 title: "Regulamin świadczenia usług drogą elektroniczną Sygnavo"
-subtitle: "PROJEKT z 28.11.2026, do sprawdzenia przez prawnika przed publikacją"
+subtitle: "PROJEKT z 29.11.2026, do sprawdzenia przez prawnika przed publikacją"
 ---
 
 > **PROJEKT.** Dokument nie jest jeszcze obowiązujący. Przed publikacją musi go sprawdzić radca prawny lub adwokat. Pola w nawiasach kwadratowych, np. [E-MAIL KONTAKTOWY], trzeba uzupełnić.
@@ -30,6 +30,7 @@ subtitle: "PROJEKT z 28.11.2026, do sprawdzenia przez prawnika przed publikacją
 14. **KSeF** – Krajowy System e‑Faktur prowadzony przez Ministra Finansów.
 15. **API** – interfejs programistyczny Programu, dostępny za pomocą kluczy API.
 16. **Dzień Roboczy** – dzień od poniedziałku do piątku z wyjątkiem dni ustawowo wolnych od pracy w Polsce.
+17. **Regulaminy szczegółowe** – dokumenty uzupełniające Regulamin: Regulamin płatności i Okresu Próbnego, Zasady wsparcia i SLA, Regulamin programu poleceń i partnerskiego, Zasady prac na zamówienie. W sprawach w nich uregulowanych mają one pierwszeństwo przed Regulaminem.
 
 # § 3. Rodzaje i zakres Usług
 
@@ -37,8 +38,9 @@ subtitle: "PROJEKT z 28.11.2026, do sprawdzenia przez prawnika przed publikacją
    a) udostępnienie Programu w zakresie wybranego Pakietu i Modułów,
    b) prowadzenie Konta Firmy i przechowywanie Danych Klienta,
    c) udostępnienie aplikacji mobilnej i API, w zakresie określonym w Cenniku,
-   d) wsparcie techniczne w zakresie określonym w § 9,
-   e) bezpłatne usługi informacyjne: baza artykułów pomocy, formularz kontaktowy, newsletter (po zapisaniu się).
+   d) wsparcie techniczne w zakresie określonym w § 9 i w Zasadach wsparcia i SLA,
+   e) na odrębne zamówienie: prace indywidualne (nowe funkcje, raporty, integracje, wdrożenie, import danych) na zasadach Zasad prac na zamówienie,
+   f) bezpłatne usługi informacyjne: baza artykułów pomocy, formularz kontaktowy, newsletter (po zapisaniu się).
 2. Szczegółowy zakres funkcji Pakietów i Modułów opisuje Cennik oraz strona sygnavo.com. Usługodawca może rozwijać Program i zmieniać jego wygląd lub sposób działania, jeżeli nie ogranicza to w istotny sposób funkcji Pakietu opłaconego przez Klienta.
 3. Program jest narzędziem technicznym. Klient sam decyduje o treści dokumentów, w tym faktur, i odpowiada za ich zgodność z prawem, w szczególności z ustawą o podatku od towarów i usług. Usługodawca nie świadczy usług księgowych, doradztwa podatkowego ani prawnego.
 4. Integracje z usługami osób trzecich (np. KSeF, bank, sklepy Shopify, Allegro, firmy kurierskie, SMS, poczta e‑mail) działają na podstawie odrębnych umów Klienta z tymi podmiotami albo zasad tych podmiotów. Usługodawca nie odpowiada za dostępność ani działanie usług osób trzecich, ani za zmiany w ich interfejsach, które uniemożliwiają integrację.
@@ -60,7 +62,7 @@ subtitle: "PROJEKT z 28.11.2026, do sprawdzenia przez prawnika przed publikacją
 # § 6. Pakiet Start, Okres Próbny
 
 1. Pakiet Start jest bezpłatny, na czas nieokreślony, z limitami opisanymi w Cenniku (m.in. 1 Użytkownik, do 10 faktur sprzedaży miesięcznie, pomoc tylko w formie artykułów).
-2. Po rejestracji Klient otrzymuje Okres Próbny Pakietu Biznes trwający 30 dni, bez podawania danych karty płatniczej. Klient może skorzystać z Okresu Próbnego jeden raz dla danego NIP.
+2. Po rejestracji Klient otrzymuje Okres Próbny Pakietu Biznes trwający 30 dni, bez podawania danych karty płatniczej, na zasadach Regulaminu płatności i Okresu Próbnego. Klient może skorzystać z Okresu Próbnego jeden raz dla danego NIP.
 3. Jeżeli przed końcem Okresu Próbnego Klient nie wybierze płatnego Pakietu, Konto Firmy przechodzi automatycznie na Pakiet Start. Dane Klienta nie są usuwane. Funkcje spoza Pakietu Start stają się niedostępne do edycji, a dane z nich pozostają do odczytu i eksportu. Konta Użytkowników ponad limit Pakietu Start są wyłączane (nie usuwane).
 4. Usługodawca może zmienić limity Pakietu Start albo zakończyć jego udostępnianie z zachowaniem 30 dni wyprzedzenia, informując Klienta e‑mailem.
 5. Konto Firmy w Pakiecie Start, w którym przez 12 miesięcy nikt się nie zalogował, może zostać zarchiwizowane po uprzednim powiadomieniu e‑mailem z co najmniej 30‑dniowym wyprzedzeniem. Klient może w tym czasie zalogować się albo pobrać eksport danych. Po archiwizacji dane są usuwane zgodnie z § 13 ust. 5.
@@ -68,15 +70,15 @@ subtitle: "PROJEKT z 28.11.2026, do sprawdzenia przez prawnika przed publikacją
 # § 7. Opłaty i płatności
 
 1. Opłaty określa Cennik. Ceny są cenami netto, do których dolicza się podatek VAT według obowiązującej stawki.
-2. Abonament za płatne Pakiety liczy się za każdego aktywnego Użytkownika, według rodzaju konta (pełne, magazyn / kierowca, księgowa), zgodnie z Cennikiem. Moduły są rozliczane za Konto Firmy albo za użycie (np. SMS), zgodnie z Cennikiem.
-3. Abonament jest płatny z góry za Okres Rozliczeniowy, kartą płatniczą, BLIK lub przelewem, za pośrednictwem operatora płatności wskazanego w Programie. Okres Rozliczeniowy odnawia się automatycznie, chyba że Klient wypowie Umowę albo zmieni Pakiet na Start.
+2. Abonament za płatne Pakiety liczy się za każdego aktywnego Użytkownika, według rodzaju konta (pełne, Lekkie, księgowa / biuro rachunkowe), zgodnie z Cennikiem. Moduły są rozliczane za Konto Firmy albo za użycie (np. SMS), zgodnie z Cennikiem.
+3. Abonament jest płatny z góry za Okres Rozliczeniowy, kartą płatniczą, BLIK lub szybkim przelewem za pośrednictwem PayU S.A. z siedzibą w Poznaniu, albo przelewem tradycyjnym na podstawie faktury, na zasadach Regulaminu płatności i Okresu Próbnego. Okres Rozliczeniowy odnawia się automatycznie, chyba że Klient wypowie Umowę albo zmieni Pakiet na Start.
 4. Dodanie Użytkownika lub Modułu w trakcie Okresu Rozliczeniowego powoduje naliczenie opłaty proporcjonalnej do końca tego Okresu. Wyłączenie Użytkownika lub Modułu działa od kolejnego Okresu Rozliczeniowego i nie powoduje zwrotu opłaty za bieżący Okres.
 5. Zmiana na wyższy Pakiet działa od razu (z dopłatą proporcjonalną). Zmiana na niższy Pakiet działa od początku kolejnego Okresu Rozliczeniowego.
 6. Usługodawca wystawia faktury w formie elektronicznej, w tym w KSeF, na co Klient wyraża zgodę. Faktury są dostępne także w Programie.
 7. W razie opóźnienia w płatności Usługodawca, po bezskutecznym upływie 14 dni od wysłania przypomnienia e‑mailem, może ograniczyć Konto Firmy do funkcji Pakietu Start (dane pozostają do odczytu i eksportu). Usługodawcy przysługują odsetki ustawowe za opóźnienie w transakcjach handlowych oraz rekompensata, o której mowa w ustawie o przeciwdziałaniu nadmiernym opóźnieniom w transakcjach handlowych.
 8. Opłaty za Moduły rozliczane od użycia (np. SMS, pytania do asystenta AI ponad pakiet) mogą być pobierane z góry jako doładowanie albo z dołu za miesiąc, zgodnie z Cennikiem.
 9. Usługodawca może zmienić Cennik. O zmianie cen płatnych Pakietów Usługodawca informuje Klienta e‑mailem co najmniej 30 dni przed jej wejściem w życie. Nowe ceny obowiązują od pierwszego Okresu Rozliczeniowego, który zaczyna się po tej dacie. Klient z opłaconym Okresem rocznym płaci dotychczasową cenę do końca tego Okresu. Klient, który nie akceptuje zmiany, może wypowiedzieć Umowę przed jej wejściem w życie.
-10. Ceny promocyjne (np. cena założycielska, rabat za polecenie) obowiązują na zasadach opisanych w Cenniku lub w regulaminie promocji.
+10. Ceny promocyjne (np. cena założycielska) i rabaty za polecenia obowiązują na zasadach Cennika oraz Regulaminu programu poleceń i partnerskiego.
 
 # § 8. Obowiązki Klienta i Użytkowników
 
@@ -92,14 +94,10 @@ subtitle: "PROJEKT z 28.11.2026, do sprawdzenia przez prawnika przed publikacją
 
 # § 9. Dostępność i wsparcie
 
-1. Usługodawca dokłada starań, aby Program był dostępny 24 godziny na dobę, 7 dni w tygodniu. Docelowa dostępność Programu w płatnych Pakietach wynosi **99,5% w skali miesiąca kalendarzowego**.
-2. Do czasu niedostępności nie wlicza się:
-   a) prac planowanych, ogłoszonych w Programie lub e‑mailem co najmniej 48 godzin wcześniej, wykonywanych w miarę możliwości w godzinach 22:00–6:00 czasu polskiego, łącznie nie więcej niż 8 godzin w miesiącu,
-   b) pilnych prac w celu usunięcia zagrożenia bezpieczeństwa,
-   c) niedostępności usług osób trzecich, w tym KSeF, banków, sklepów internetowych, operatorów pocztowych i kurierskich,
-   d) przerw spowodowanych siłą wyższą, awarią sieci Internet poza kontrolą Usługodawcy, atakiem DDoS lub działaniem Klienta.
-3. Jeżeli w danym miesiącu dostępność płatnego Pakietu spadnie poniżej 99,5%, Klient może w ciągu 30 dni zażądać rabatu na kolejny Okres Rozliczeniowy: 10% miesięcznego Abonamentu przy dostępności poniżej 99,5%, 25% poniżej 99% i 50% poniżej 95%. Rabat jest jedyną rekompensatą z tytułu niedostępności, z zastrzeżeniem § 11 ust. 4.
-4. Wsparcie: w Pakiecie Start pomoc w formie artykułów; w płatnych Pakietach także wsparcie e‑mailem w Dni Robocze w godzinach 9:00–17:00, z odpowiedzią zwykle w ciągu 1 Dnia Roboczego; w Pakiecie Biznes pierwszeństwo obsługi. Czas odpowiedzi nie jest czasem usunięcia problemu.
+1. Usługodawca dokłada starań, aby Program był dostępny 24 godziny na dobę, 7 dni w tygodniu. Docelowa dostępność płatnych Pakietów wynosi 99,5% w skali miesiąca.
+2. Zasady liczenia dostępności, prace planowane, rekompensaty za niedostępność, kanały i godziny wsparcia oraz czasy reakcji określają Zasady wsparcia i SLA (Załącznik nr 4). Rekompensaty tam opisane są jedyną rekompensatą z tytułu niedostępności, z zastrzeżeniem § 11 ust. 4.
+3. Usługodawca nie gwarantuje, że Program będzie wolny od błędów, ale usuwa zgłoszone błędy w czasie i trybie określonym w Zasadach wsparcia i SLA.
+4. Nowe funkcje dodawane do Pakietów w ramach rozwoju Programu nie powodują zmiany ceny Abonamentu w opłaconym Okresie Rozliczeniowym. Kolejność prac rozwojowych ustala Usługodawca, biorąc pod uwagę m.in. liczbę Klientów zgłaszających daną potrzebę.
 5. Usługodawca wykonuje zaszyfrowane kopie zapasowe danych co najmniej raz dziennie i przechowuje je w odrębnej lokalizacji na terenie Unii Europejskiej. Kopie zapasowe służą do odtworzenia całego systemu po awarii; odtworzenie danych pojedynczego Klienta na jego prośbę (np. po usunięciu danych przez Użytkownika) jest możliwe w miarę możliwości technicznych i może być odpłatne według stawki uzgodnionej z Klientem.
 
 # § 10. Prawa do Programu i Danych
@@ -108,7 +106,8 @@ subtitle: "PROJEKT z 28.11.2026, do sprawdzenia przez prawnika przed publikacją
 2. Dane Klienta należą do Klienta. Usługodawca korzysta z nich wyłącznie w celu świadczenia Usług, zgodnie z Umową powierzenia przetwarzania danych (Załącznik nr 2).
 3. Usługodawca może przetwarzać zanonimizowane i zagregowane dane statystyczne o korzystaniu z Programu (np. liczba wystawionych faktur, czas ładowania stron) w celu rozwoju Programu, bez możliwości identyfikacji Klienta lub osób, których dane dotyczą.
 4. Klient może w każdej chwili pobrać swoje dane z Programu w formatach dostępnych w Programie (np. CSV, PDF, XML faktur KSeF).
-5. Asystent AI (Moduł opcjonalny) korzysta z modelu językowego dostawcy zewnętrznego wskazanego w Umowie powierzenia. Dane wysyłane do asystenta nie są używane do trenowania modeli. Odpowiedzi asystenta mogą zawierać błędy i nie stanowią porady prawnej, podatkowej ani księgowej.
+5. Pomysły, sugestie i zgłoszenia dotyczące rozwoju Programu, przekazane przez Klienta lub Użytkowników (np. przyciskiem „Zgłoś pomysł”), Usługodawca może wykorzystać bez ograniczeń i bez wynagrodzenia, także w Programie udostępnianym innym klientom. Nie dotyczy to Danych Klienta ani utworów zamówionych odrębnie, do których stosuje się Zasady prac na zamówienie.
+6. Asystent AI (Moduł opcjonalny) korzysta z modelu językowego dostawcy zewnętrznego wskazanego w Umowie powierzenia. Dane wysyłane do asystenta nie są używane do trenowania modeli. Odpowiedzi asystenta mogą zawierać błędy i nie stanowią porady prawnej, podatkowej ani księgowej.
 
 # § 11. Odpowiedzialność
 
@@ -153,5 +152,5 @@ subtitle: "PROJEKT z 28.11.2026, do sprawdzenia przez prawnika przed publikacją
 1. Usługodawca może zmienić Regulamin z ważnych przyczyn, w szczególności zmiany przepisów, zmiany zakresu Usług lub względów bezpieczeństwa. O zmianie Usługodawca informuje e‑mailem i w Programie co najmniej 14 dni przed jej wejściem w życie (30 dni, gdy zmiana pogarsza sytuację Klienta). Klient, który nie akceptuje zmiany, może wypowiedzieć Umowę ze skutkiem na dzień wejścia zmiany w życie.
 2. Do Umowy stosuje się prawo polskie.
 3. Spory rozstrzyga sąd właściwy dla siedziby Usługodawcy.
-4. Załączniki: nr 1 Cennik i warunki Pakietów; nr 2 Umowa powierzenia przetwarzania danych osobowych. Polityka prywatności i plików cookies jest dostępna na sygnavo.com.
+4. Integralną częścią Regulaminu są: Załącznik nr 1 Cennik i warunki Pakietów; Załącznik nr 2 Umowa powierzenia przetwarzania danych osobowych; Załącznik nr 3 Regulamin płatności i Okresu Próbnego; Załącznik nr 4 Zasady wsparcia i SLA; Załącznik nr 5 Regulamin programu poleceń i partnerskiego (dotyczy uczestników programu); Załącznik nr 6 Zasady prac na zamówienie (dotyczy zamówionych prac). Polityka prywatności i Polityka plików cookies są dostępne na sygnavo.com.
 5. Regulamin obowiązuje od [DATA WEJŚCIA W ŻYCIE].
