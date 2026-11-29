@@ -25,7 +25,7 @@
                 ('/oferty', 'Oferty', 'doc', p.startswith('/oferty')),
                 ('/umowy', 'Umowy i cykliczne', 'repeat', p.startswith('/umowy')),
                 ('/zamowienia', 'Zamówienia', 'cart', p.startswith('/zamowienia')),
-                ('/poczta', 'Poczta', 'mail', p.startswith('/poczta'))]),
+                ('/poczta', 'Poczta', 'mail', p.startswith(('/poczta', '/szablony', '/ustawienia/poczta')))]),
   ('Zakupy i magazyn', [('/koszty', 'Koszty (KSeF)', 'cost', p.startswith('/koszty')),
                 ('/wz', 'Magazyn WZ / PZ', 'box', p.startswith('/wz')),
                 ('/produkty', 'Produkty', 'tag', p.startswith('/produkty'))]),

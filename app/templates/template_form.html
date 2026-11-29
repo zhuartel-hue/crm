@@ -7,6 +7,8 @@
   <div class="grid">
     <div><label>Nazwa</label><input name="name" value="{{ t.name }}" required placeholder="np. Przypomnienie – drugie, stanowcze"></div>
     <div><label>Rodzaj</label><select name="kind">{% for k, v in KINDS.items() %}<option value="{{ k }}" {{ 'selected' if t.kind == k }}>{{ v }}</option>{% endfor %}</select></div>
+    {% set bl = brands() %}{% if bl %}<div><label>Marka (logo w miejscu {logo})</label><select name="brand_id"><option value="">jak w dokumencie albo skrzynce</option>
+      {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if t.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
     <div style="grid-column:1/-1"><label>Temat</label><input name="subject" id="t_subject" value="{{ t.subject }}"></div>
     <div style="grid-column:1/-1"><label>Treść</label><textarea name="body" id="t_body" rows="14">{{ t.body }}</textarea></div>
     <div style="grid-column:1/-1"><label><input type="checkbox" name="is_default" value="1" {{ 'checked' if t.is_default }}> Domyślny dla tego rodzaju</label></div>

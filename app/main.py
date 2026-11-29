@@ -2495,6 +2495,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             ctx = mail_templates.context(company, inv, offer=offer)
             draft["subject"] = mail_templates.render(tpl.subject, ctx)
             draft["body"] = mail_templates.render(tpl.body, ctx)
+            draft["brand_id"] = draft["brand_id"] or tpl.brand_id or ""
     if kontakt and not draft["to"]:
         p = _own(db, request, Contact, kontakt)
         if p and p.email:
@@ -4631,6 +4632,9 @@ async def _template_save(request: Request, db: Session, t: EmailTemplate):
     t.kind = form.get("kind") if form.get("kind") in TEMPLATE_KINDS else "general"
     t.subject = (form.get("subject") or "").strip()[:300]
     t.body = (form.get("body") or "").replace("\r\n", "\n").strip()
+    if "brand_id" in form:
+        b = brands_mod.own(db, t.company_id, form.get("brand_id"))
+        t.brand_id = b.id if b else None
     if not t.name:
         return _template_form(request, db, t, "Podaj nazwę szablonu.")
     unknown = mail_templates.unknown_tags(t.subject + " " + t.body)
@@ -4661,6 +4665,19 @@ async def template_create(request: Request, db: Session = Depends(get_db)):
 @app.post("/szablony/{tid}")
 async def template_update(tid: int, request: Request, db: Session = Depends(get_db)):
     return await _template_save(request, db, _get_template(db, request, tid))
+
+
+@app.post("/szablony/{tid}/domyslny")
+def template_make_default(tid: int, request: Request, db: Session = Depends(get_db)):
+    t = _get_template(db, request, tid)
+    db.execute(update(EmailTemplate).where(EmailTemplate.company_id == t.company_id, EmailTemplate.kind == t.kind)
+               .values(is_default=False))
+    t.is_default = True
+    audit(db, web_actor(request), "template.save", f"Szablon „{t.name}” domyślny ({t.kind_label})",
+          company_id=t.company_id, entity="template", entity_id=t.id)
+    db.commit()
+    flash(request, f"„{t.name}” jest teraz domyślny dla: {t.kind_label}.")
+    return redirect("/szablony")
 
 
 @app.post("/szablony/{tid}/usun")

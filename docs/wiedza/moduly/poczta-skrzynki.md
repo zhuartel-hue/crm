@@ -18,6 +18,13 @@ w **Poczta** i na kartach kontrahentów. Każda skrzynka należy do jednej firmy
 Dla Gmaila potrzebne jest „hasło aplikacji” z ustawień konta Google. Serwery: imap.gmail.com port 993,
 smtp.gmail.com port 465.
 
+## Szablony maili
+Wszystkie szablony są w **Poczta → Szablony** (zakładki u góry: Wiadomości, Szablony, Skrzynki). Rodzaje: ogólny mail,
+wysyłka faktury, przypomnienie o płatności, WZ, oferta i **faktura cykliczna** (automatyczny mail z umowy).
+- Gwiazdka ★ oznacza szablon domyślny danego rodzaju; kliknij ☆ przy innym, żeby był domyślny.
+- Domyślny szablon faktury cyklicznej wysyła się sam; w umowie (pole „Szablon maila”) możesz wybrać inny.
+- Szablon może mieć **markę**: jej logo wstawi się w miejscu {logo}, gdy dokument nie ma własnej marki.
+
 ## Stopka maila i logo
 - Pole **Stopka maila** przy skrzynce dopisuje się pod każdym mailem z tej skrzynki.
 - Logo nie dochodzi do maili samo. Wpisz znacznik **{logo}** w stopce albo w szablonie maila (Szablony),

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Poczta{% endblock %}
 {% block content %}
+{% include "_mail_tabs.html" %}
 {% if not accounts %}<div class="row"><h1>Poczta · {{ company.short_name }}</h1></div>{% endif %}
 {% if not accounts %}
 <div class="card">Nie ma jeszcze skrzynki dla {{ company.short_name }}. <a href="/ustawienia/poczta">Dodaj skrzynkę →</a></div>
