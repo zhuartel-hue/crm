@@ -1,6 +1,6 @@
 ---
-title: "Polityka prywatności i plików cookies Sygnavo"
-subtitle: "PROJEKT z 28.11.2026, do sprawdzenia przez prawnika przed publikacją"
+title: "Polityka prywatności Sygnavo"
+subtitle: "PROJEKT z 29.11.2026, do sprawdzenia przez prawnika przed publikacją"
 ---
 
 > **PROJEKT.** Dokument nie jest jeszcze obowiązujący. Przed publikacją musi go sprawdzić radca prawny lub adwokat. Pola w nawiasach kwadratowych trzeba uzupełnić.
@@ -27,6 +27,9 @@ Polityka dotyczy strony sygnavo.com, programu Sygnavo (app.sygnavo.com), aplikac
 | Informacje o zmianach w usłudze, ważne komunikaty | art. 6 ust. 1 lit. b i f | przez czas umowy |
 | Newsletter i informacje handlowe e‑mailem | art. 6 ust. 1 lit. a (zgoda) w związku z art. 398 Prawa komunikacji elektronicznej | do wycofania zgody |
 | Statystyki strony i programu (gdy wyrazisz zgodę na cookies analityczne) | art. 6 ust. 1 lit. a | do wycofania zgody, maks. 14 miesięcy |
+| Reklama i pomiar konwersji (Meta Pixel, Conversions API), gdy wyrazisz zgodę na cookies marketingowe | art. 6 ust. 1 lit. a | do wycofania zgody, maks. 13 miesięcy |
+| Kontakty z formularzy reklamowych (Lead Ads) i z naszych profili w mediach społecznościowych | art. 6 ust. 1 lit. f (odpowiedź i oferta na Twoją prośbę) | do 12 miesięcy od ostatniego kontaktu |
+| Program poleceń i partnerski: naliczanie rabatów i prowizji | art. 6 ust. 1 lit. b i c | przez czas udziału, potem 5 lat (rozliczenia) |
 | Dochodzenie i obrona roszczeń | art. 6 ust. 1 lit. f | do przedawnienia roszczeń |
 
 Podanie danych jest dobrowolne, ale bez adresu e‑mail, nazwy firmy i NIP nie da się założyć konta, a bez danych do faktury nie możemy wystawić faktury.
@@ -37,13 +40,14 @@ Przekazujemy dane tylko tym podmiotom, które pomagają nam świadczyć usługę
 
 - **Hetzner Online GmbH** (Niemcy): serwery i kopie zapasowe (Storage Box), dane przechowywane w Niemczech, w UE,
 - **Google** (Google Ireland Ltd.): poczta e‑mail, za pomocą której wysyłamy wiadomości systemowe i odpowiadamy na pytania,
-- **[OPERATOR PŁATNOŚCI, np. Przelewy24 / Stripe]**: obsługa płatności kartą i BLIK,
+- **PayU S.A.** (Poznań): obsługa płatności kartą, BLIK i szybkim przelewem za abonament; PayU jest odrębnym administratorem danych płatności, które podajesz na jego stronie (dane karty nie trafiają do nas),
+- **Meta Platforms Ireland Ltd.** (Dublin): tylko po Twojej zgodzie na cookies marketingowe: pomiar skuteczności reklam (Meta Pixel, Conversions API) oraz obsługa formularzy kontaktowych w reklamach na Facebooku i Instagramie (Lead Ads); w zakresie pikselu jesteśmy z Meta współadministratorami (art. 26 RODO) dla zbierania i przekazania danych,
+- **Metricool Software S.L.** (Hiszpania): planowanie publikacji w naszych mediach społecznościowych (dane z komentarzy i wiadomości na naszych profilach),
 - **Cloudflare, Inc.**: domena i ochrona przed atakami (DNS, ewentualnie pośredniczenie w ruchu), jeżeli jest używana,
-- **Meta Platforms Ireland Ltd.**: tylko gdy zgodzisz się na cookies marketingowe na sygnavo.com (piksel Meta, pkt 7),
 - **Anthropic** (dostawca modelu AI): tylko gdy Klient włączy opcjonalny asystent AI; dane wysyłane do asystenta nie są używane do trenowania modeli,
 - biuro rachunkowe, kancelaria prawna, a także organy państwowe, gdy wymaga tego prawo.
 
-**Przekazywanie poza Europejski Obszar Gospodarczy.** Niektórzy dostawcy (Google, Cloudflare, Anthropic, operator płatności) mają siedzibę lub zaplecze w USA. Wtedy przekazanie odbywa się na podstawie decyzji Komisji Europejskiej stwierdzającej odpowiedni stopień ochrony (EU‑US Data Privacy Framework), jeżeli dostawca jest certyfikowany, albo standardowych klauzul umownych zatwierdzonych przez Komisję Europejską. Kopię zabezpieczeń możesz otrzymać na prośbę.
+**Przekazywanie poza Europejski Obszar Gospodarczy.** Niektórzy dostawcy (Google, Cloudflare, Anthropic, Meta) mają siedzibę lub zaplecze w USA. Wtedy przekazanie odbywa się na podstawie decyzji Komisji Europejskiej stwierdzającej odpowiedni stopień ochrony (EU‑US Data Privacy Framework), jeżeli dostawca jest certyfikowany, albo standardowych klauzul umownych zatwierdzonych przez Komisję Europejską. Kopię zabezpieczeń możesz otrzymać na prośbę.
 
 # 5. Twoje prawa
 
@@ -57,23 +61,9 @@ Nie podejmujemy decyzji opartych wyłącznie na zautomatyzowanym przetwarzaniu, 
 
 Stosujemy m.in.: szyfrowane połączenie (HTTPS), logowanie dwuetapowe (2FA), szyfrowanie kluczy i haseł do usług zewnętrznych, oddzielenie danych każdej firmy w bazie, szyfrowane kopie zapasowe co najmniej raz dziennie, ograniczony i rejestrowany dostęp naszych pracowników, aktualizacje bezpieczeństwa.
 
-# 7. Pliki cookies i podobne technologie
+# 7. Pliki cookies
 
-1. Cookies to małe pliki zapisywane w przeglądarce. Używamy też pamięci przeglądarki (localStorage) w podobnym celu.
-2. **Niezbędne** (bez zgody, art. 399 ust. 3 Prawa komunikacji elektronicznej): utrzymanie sesji po zalogowaniu, ochrona przed atakami (CSRF), zapamiętanie wyboru firmy i ustawień widoku, zapamiętanie Twojej decyzji o cookies. Bez nich program nie działa.
-3. **Analityczne** (tylko po Twojej zgodzie): statystyki odwiedzin sygnavo.com, np. [NARZĘDZIE, np. Plausible / Matomo / Google Analytics 4]. Obecnie [nie używamy / używamy] takich narzędzi.
-4. **Marketingowe** (tylko po Twojej zgodzie): piksel Meta (Meta Platforms Ireland Ltd.) na sygnavo.com, który mierzy skuteczność naszych reklam na Facebooku i Instagramie (odwiedziny strony, kliknięcie „Wypróbuj za darmo”) i pozwala pokazać reklamę osobom, które odwiedziły stronę. Meta jest w tym zakresie współadministratorem; zasady Meta: facebook.com/privacy/policy. Bez zgody piksel się nie ładuje. W programie (app.sygnavo.com) nie używamy cookies marketingowych.
-5. Zgodę wyrażasz i zmieniasz w okienku cookies na stronie (link „Ustawienia cookies” w stopce). Cookies możesz też usunąć lub zablokować w ustawieniach przeglądarki, ale zablokowanie niezbędnych uniemożliwi logowanie.
-
-| Nazwa | Rodzaj | Cel | Ważność |
-|-----|-----|--------|----|
-| [session / sygnavo_session] | niezbędny | sesja zalogowanego Użytkownika | do wylogowania lub [X dni] |
-| [csrf_token] | niezbędny | bezpieczeństwo formularzy | sesja |
-| sygnavo-zgoda (localStorage) | niezbędny | zapamiętanie wyboru zgód na sygnavo.com | do usunięcia w przeglądarce |
-| _fbp (Meta) | marketingowy, po zgodzie | pomiar reklam Meta | 90 dni |
-| fr (Meta, domena facebook.com) | marketingowy, po zgodzie | dopasowanie i pomiar reklam Meta | 90 dni |
-
-*(Tabelę trzeba uzupełnić faktycznymi nazwami z programu i strony przed publikacją.)*
+Zasady korzystania z plików cookies, w tym Meta Pixel, opisuje odrębna **Polityka plików cookies** na sygnavo.com/cookies.
 
 # 8. Zmiany polityki
 

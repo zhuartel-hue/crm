@@ -1,6 +1,6 @@
 ---
 title: "Umowa powierzenia przetwarzania danych osobowych"
-subtitle: "Załącznik nr 2 do Regulaminu Sygnavo · PROJEKT z 28.11.2026, do sprawdzenia przez prawnika"
+subtitle: "Załącznik nr 2 do Regulaminu Sygnavo · PROJEKT z 29.11.2026, do sprawdzenia przez prawnika"
 ---
 
 > **PROJEKT.** Dokument nie jest jeszcze obowiązujący. Przed publikacją musi go sprawdzić radca prawny lub adwokat.
@@ -69,7 +69,7 @@ Administrator oświadcza, że ma podstawę prawną do przetwarzania danych, któ
 | [SMSAPI / LINK Mobility Poland sp. z o.o.] | wysyłka SMS | Polska (UE) | tylko gdy Administrator włączy Moduł SMS |
 | [Enable Banking Oy, Finlandia] | odczyt historii rachunku bankowego | Finlandia (UE) | tylko gdy Administrator włączy automatyczne sprawdzanie płatności |
 
-2. Nie są dalszymi podmiotami przetwarzającymi, lecz odbiorcami, do których dane trafiają na polecenie Administratora: **Ministerstwo Finansów (KSeF)**, banki, operatorzy sklepów (Shopify, Allegro), firmy kurierskie i brokerzy (Apaczka, Furgonetka), dostawcy skrzynek pocztowych Administratora. Administrator korzysta z nich na podstawie własnych umów lub przepisów prawa.
+2. Nie są dalszymi podmiotami przetwarzającymi, lecz odbiorcami, do których dane trafiają na polecenie Administratora: **Ministerstwo Finansów (KSeF)**, banki, operator płatności online Administratora (np. PayU, na podstawie umowy Administratora z PayU, gdy Administrator włączy płatności online za swoje faktury i zamówienia), operatorzy sklepów (Shopify, Allegro), firmy kurierskie i brokerzy (Apaczka, Furgonetka), Meta (gdy Administrator podłączy własne formularze reklamowe Lead Ads), dostawcy skrzynek pocztowych Administratora. Administrator korzysta z nich na podstawie własnych umów lub przepisów prawa.
 3. Podmiot przetwarzający informuje Administratora e‑mailem i na stronie sygnavo.com o zamiarze dodania lub zmiany dalszego podmiotu co najmniej 14 dni wcześniej. Administrator może w tym czasie zgłosić uzasadniony sprzeciw. Jeżeli strony nie dojdą do porozumienia, Administrator może wypowiedzieć Umowę ze skutkiem natychmiastowym i otrzymać zwrot proporcjonalnej części opłaty.
 4. Podmiot przetwarzający nakłada na dalsze podmioty te same obowiązki ochrony danych i odpowiada za ich działania jak za własne.
 5. Przekazanie danych poza EOG następuje tylko na podstawie rozdziału V RODO (decyzja stwierdzająca odpowiedni stopień ochrony, w tym EU‑US Data Privacy Framework, albo standardowe klauzule umowne).
