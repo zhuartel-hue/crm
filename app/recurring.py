@@ -157,16 +157,50 @@ def generate(db: Session, actor: str, r: RecurringInvoice, advance: bool = True)
     inv.brand_id = r.brand_id
     db.commit()
     if r.mode in ("issue", "send"):
-        inv = issue_invoice(db, actor, inv.id)
-    if r.mode == "send":
-        _send(db, actor, r, inv)
+        inv = issue_invoice(db, actor, inv.id, auto_ksef=False)  # KSeF nizej, z zapisem bledu
+    # Harmonogram przesuwamy od razu po utworzeniu faktury: blad KSeF albo maila nie moze sprawic,
+    # ze za godzine powstanie druga faktura za ten sam termin.
     if advance:
         r.next_date = add_months(when, r.interval_months, r.day_of_month)
         if r.end_date and r.next_date > r.end_date:
             r.active = False
     r.last_error = ""
     db.commit()
+    errors = []
+    if r.mode in ("issue", "send"):
+        errors += _ksef(db, actor, inv)
+    if r.mode == "send":
+        if errors:
+            errors.append("mail do klienta nie poszedł, bo faktury nie ma w KSeF; wyślij ją ręcznie po wysyłce do KSeF")
+        else:
+            try:
+                _send(db, actor, r, inv)
+                db.commit()
+            except Exception as e:  # noqa: BLE001
+                db.rollback()
+                errors.append(f"mail: {e}")
+    if errors:
+        r = db.get(RecurringInvoice, r.id)
+        r.last_error = (f"{inv.number}: " + "; ".join(errors))[:1000]
+        db.commit()
+        log.warning("Faktura cykliczna %s: %s", r.name, r.last_error)
     return inv
+
+
+def _ksef(db: Session, actor: str, inv: Invoice) -> list[str]:
+    """Wystawiona faktura cykliczna idzie do KSeF tak jak przy wystawieniu recznym: gdy firma ma wlaczony KSeF,
+    a kontrahent ma zaznaczone "wysylaj faktury do KSeF automatycznie". Bez ptaszka wlasciciel wysyla recznie."""
+    from .ksef import service as ksef
+
+    c = inv.contractor
+    if c is None or not c.ksef_auto or not ksef.enabled(inv.company) or not ksef.can_send(inv):
+        return []
+    try:
+        ksef.send(db, actor, inv.id)
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        return [f"KSeF: {e}"]
+    return []
 
 
 def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:

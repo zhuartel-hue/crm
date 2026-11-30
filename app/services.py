@@ -534,7 +534,7 @@ def delete_draft(db: Session, actor: str, inv: Invoice) -> None:
     db.commit()
 
 
-def issue_invoice(db: Session, actor: str, invoice_id: int) -> Invoice:
+def issue_invoice(db: Session, actor: str, invoice_id: int, auto_ksef: bool = True) -> Invoice:
     inv = get_invoice(db, invoice_id)
     if inv.status == "issued":
         raise ServiceError(f"Faktura {inv.number} jest już wystawiona.")
@@ -546,8 +546,9 @@ def issue_invoice(db: Session, actor: str, invoice_id: int) -> Invoice:
     audit(db, actor, "invoice.issue", f"Wystawiono {inv.number} dla {inv.buyer_name} na {calc.format_money(inv.total_gross)} zł",
           company_id=inv.company_id, entity="invoice", entity_id=inv.id)
     db.commit()
-    from .ksef import service as ksef_service
-    ksef_service.auto_send(db, actor, inv)
+    if auto_ksef:
+        from .ksef import service as ksef_service
+        ksef_service.auto_send(db, actor, inv)
     return inv
 
 

@@ -5911,7 +5911,9 @@ def recurring_now(rid: int, request: Request, db: Session = Depends(get_db)):
         db.rollback()
         flash(request, str(e))
         return redirect(f"/umowy/{rid}")
-    flash(request, f"Utworzono {inv.display_number}. Następna: {r.next_date:%d.%m.%Y}.")
+    db.refresh(r)
+    flash(request, f"Utworzono {inv.display_number}. Następna: {r.next_date:%d.%m.%Y}."
+          + (f" Uwaga: {r.last_error}" if r.last_error else ""))
     return redirect(f"/faktury/{inv.id}")
 
 

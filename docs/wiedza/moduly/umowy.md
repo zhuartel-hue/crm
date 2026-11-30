@@ -16,6 +16,11 @@ W umowie, w sekcji **Faktury cykliczne**, włączasz „Wystawiaj faktury cyklic
 - co program robi w tym dniu: tylko szkic, wystawia, albo wystawia i wysyła mailem,
 - pozycje faktury i treść maila.
 
+Gdy firma ma włączony KSeF (Ustawienia → KSeF), a kontrahent ma na karcie zaznaczone „wysyłaj faktury do KSeF
+automatycznie”, wystawiona faktura cykliczna od razu idzie do KSeF, a dopiero potem mailem do klienta. Bez tego
+ptaszka faktura idzie tylko mailem, a do KSeF wysyłasz ją ręcznie. Jeśli KSeF nie przyjmie faktury, mail do klienta nie wychodzi, a umowa pokazuje błąd: wyślij
+fakturę do KSeF ręcznie i potem mailem. Program nigdy nie tworzy drugiej faktury za ten sam termin.
+
 Po prawej stronie formularza jest **Podgląd faktury**: nabywca, pozycje, netto, VAT, brutto, termin płatności i data
 pierwszej faktury. Odświeża się przy każdej zmianie. Pierwsza faktura nigdy nie wypada przed „Obowiązuje od”
 (np. umowa od 02.12, faktura 1. dnia miesiąca, więc pierwsza faktura 01.01) ani po „Obowiązuje do”.
