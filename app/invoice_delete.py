@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from . import calc, numbering
 from .models import (
     NUMBER_SERIES,
+    BankAllocation,
     BankTransaction,
     Delivery,
     Invoice,
@@ -109,7 +110,8 @@ def warnings(db: Session, inv: Invoice) -> list[str]:
         out.append("Faktura była wysłana klientowi mailem (zaplanowana wysyłka zostanie anulowana).")
     if inv.payments or (inv.paid or Decimal("0")) != 0:
         out.append(f"Zapisane wpłaty ({calc.format_money(inv.paid or 0)} zł) zostaną usunięte razem z fakturą.")
-    if db.scalars(select(BankTransaction.id).where(BankTransaction.invoice_id == inv.id).limit(1)).first():
+    if db.scalars(select(BankTransaction.id).where(BankTransaction.invoice_id == inv.id).limit(1)).first() \
+            or db.scalars(select(BankAllocation.id).where(BankAllocation.invoice_id == inv.id).limit(1)).first():
         out.append("Przelew z banku zostanie odłączony od faktury.")
     if db.scalars(select(Delivery.id).where(Delivery.invoice_id == inv.id).limit(1)).first():
         out.append("WZ zostanie odłączony od faktury (sam WZ zostaje).")
@@ -183,6 +185,8 @@ def delete_issued(db: Session, actor: str, inv: Invoice) -> str:
             m.send_at = None
             m.send_state = ""
         m.invoice_id = None
+    for a in db.scalars(select(BankAllocation).where(BankAllocation.invoice_id == inv.id)):
+        db.delete(a)
     for model in (BankTransaction, Delivery):
         for row in db.scalars(select(model).where(model.invoice_id == inv.id)):
             row.invoice_id = None

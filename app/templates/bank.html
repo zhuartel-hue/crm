@@ -36,7 +36,7 @@ pasującymi do jednej faktury księguje się sama. Firma jest rozpoznawana po nu
 <td class="n" style="white-space:nowrap">{{ t.amount|money }} {{ t.currency }}</td>
 <td style="min-width:220px">
   {% if t.state in ('auto', 'manual') %}
-    <a href="/faktury/{{ t.invoice_id }}">{{ t.invoice.number }}</a> <span class="badge">{{ states[t.state] }}</span>
+    <a href="/faktury/{{ t.invoice_id }}">{{ t.invoice.number }}</a>{% for a in t.extra %}, <a href="/faktury/{{ a.invoice_id }}">{{ a.invoice.number }}</a>{% endfor %} <span class="badge">{{ states[t.state] }}</span>
     <form method="post" action="/bank/{{ t.id }}/cofnij" style="display:inline"><button class="btn small">Cofnij</button></form>
   {% elif t.state == 'out' %}<span class="muted">wypływ</span>
   {% elif t.state == 'ignored' %}<span class="muted">pominięto</span>
