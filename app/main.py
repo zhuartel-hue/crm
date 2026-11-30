@@ -5635,7 +5635,12 @@ def _template_form(request: Request, db: Session, t: EmailTemplate, error: str |
                                             for a in [None, *_company_accounts(db, company.id)]}),
                   sample_json=script_json(sample), error=error, logos_json=script_json(_logo_uris(db, company)),
                   preview_subject=mail_templates.render_subject(t.subject, sample),
-                  editor_html=mail_templates.body_html(t))
+                  editor_html=mail_templates.body_html(t), pay_on=_pay_on(db, company))
+
+
+def _pay_on(db: Session, company) -> bool:
+    integ = online_pay.active(db, company)
+    return bool(integ is not None and online_pay.for_clients(integ))
 
 
 @app.get("/szablony/nowy", response_class=HTMLResponse)
