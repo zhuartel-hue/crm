@@ -64,8 +64,8 @@ systemctl daemon-reload
 # Straz serwera dziala zawsze (sprawdzanie co 5 min, restart programu po 3 nieudanych sprawdzeniach).
 systemctl enable --now sygnavo-straz.timer
 if grep -q '^RESTIC_REPOSITORY=.' /etc/sygnavo/serwer.env; then
-  systemctl enable --now sygnavo-kopia.timer sygnavo-test-odtwarzania.timer
-  echo "Kopie wlaczone (co godzine), test odtwarzania co niedziele."
+  systemctl enable --now sygnavo-kopia.timer sygnavo-test-odtwarzania.timer sygnavo-kopia-plikow.timer
+  echo "Kopie wlaczone (baza co godzine, pliki z magazynu co noc), test odtwarzania co niedziele."
 else
   echo "UWAGA: Storage Box nie jest jeszcze ustawiony (RESTIC_REPOSITORY). Kopie poza serwerem NIE dzialaja."
 fi

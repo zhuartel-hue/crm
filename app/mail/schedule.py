@@ -113,7 +113,7 @@ def deliver(db: Session, m: MailMessage, actor: str) -> MailMessage:
     info = meta(m)
     if acc is None or not acc.active:
         raise MailError("Skrzynka nadawcy jest wyłączona albo usunięta.")
-    files = [(a.filename, a.content_type, a.data) for a in m.attachments if a.data is not None]
+    files = [(a.filename, a.content_type, a.data) for a in m.attachments if a.stored]
     inv = db.get(Invoice, m.invoice_id) if m.invoice_id else None
     if inv is not None and inv.company_id != acc.company_id:
         inv = None

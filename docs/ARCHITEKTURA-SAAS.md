@@ -200,13 +200,19 @@ sesje i kolejka są w bazie.
 
 | Kopia | Częstotliwość | Miejsce | Przechowywanie |
 | --- | --- | --- | --- |
+| Pliki z Object Storage (już zaszyfrowane), rclone | co noc | Storage Box, katalog `pliki/` | usunięte 30 dni |
 | Zrzut bazy (pg_dump), zaszyfrowany, restic | co godzinę i przed każdym wdrożeniem; strata max 1 h | Storage Box (inne centrum danych) | 48 godzinowych, 30 dziennych, 12 miesięcznych, 6 rocznych |
 | Ten sam zrzut | co godzinę | dysk systemowy serwera (nie Volume) | 48 ostatnich + 10 sprzed wdrożeń |
 | Ten sam zrzut | co noc | iMac `~/kopie-faktur` | 60 dni |
 | Obraz serwera (bez Volume) | co noc | Hetzner Backups | 7 dni |
 
-Wszystkie dane programu (także zdjęcia produktów, logo, załączniki maili) są w bazie, więc zrzut bazy
-jest pełną kopią. Skrypty: `deploy/serwer/kopia.sh`, `deploy/serwer/test-odtwarzania.sh`.
+Od 30.11.2026 (decyzja właściciela) pliki klientów (załączniki maili, pliki umów, kontrahentów, kosztów,
+zdjęcia produktów) są w Hetzner Object Storage (bucket w nbg1, pliki szyfrowane AES-256-GCM kluczem
+`PLIKI_KLUCZ`, który nie jest w bazie ani w kopii bazy). W bazie zostaje klucz pliku i rozmiar, treść maili,
+logo i podpisy. Zrzut bazy jest więc mały i szybki, a pliki kopiuje co noc `deploy/serwer/kopia-plikow.sh`
+na Storage Box (usunięte trzymamy 30 dni). Test odtwarzania sprawdza też, że każdy plik z bazy da się pobrać
+i odszyfrować. Bez ustawień `PLIKI_*` program trzyma pliki w bazie jak wcześniej (`app/storage.py`).
+Skrypty: `deploy/serwer/kopia.sh`, `deploy/serwer/kopia-plikow.sh`, `deploy/serwer/test-odtwarzania.sh`.
 
 Dlaczego zrzut co godzinę, a nie ciągły zapis zmian (WAL): to jedno proste narzędzie zamiast dwóch,
 łatwe do sprawdzenia i odtworzenia. Ciągły zapis (pgBackRest, strata max kilka minut) dokładamy,
@@ -348,3 +354,5 @@ Stan od 27.11.2026 (`app/assistant.py`, okienko „Pomoc”, funkcja `asystent_a
 | 27.11.2026 | Loginem jest adres e-mail; jedno konto widzi wszystkie firmy organizacji | właściciel |
 | 27.11.2026 | Nasze firmy pracują na stabilnym programie jak klienci; zmiany najpierw na test.sygnavo.com, do wszystkich po „zatwierdzam” | właściciel |
 | 27.11.2026 | Wdrożenia: serwer sam pobiera kod z GitHuba (klucz tylko do odczytu) zamiast GitHub Actions z SSH; produkcja tylko z pliku `deploy/wydanie/produkcja` po „zatwierdzam” | właściciel (zgoda na klucz GitHub tylko do odczytu) |
+| 30.11.2026 | Pliki klientów poza bazą: Hetzner Object Storage (6,49 € netto/mies. z 1 TB), treść maili zostaje w bazie; licznik zajętości per firma | właściciel |
+| 30.11.2026 | Limity miejsca w planach i cena dodatkowego miejsca: propozycja w `sygnavo/cennik/Sygnavo-przestrzen-dyskowa.pdf`, czeka na decyzję | Claude |

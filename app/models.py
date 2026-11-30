@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from . import calc
 from .db import Base
+from .storage import StoredFile
 
 Money = Numeric(14, 2)
 
@@ -586,10 +587,11 @@ class Product(Base):
         return f"{self.code} · {self.name}" if self.code else self.name
 
 
-class ProductPhoto(Base):
-    """Zdjecie produktu w bazie (jest w nocnej kopii razem z danymi). JPEG max 1600 px + miniatura."""
+class ProductPhoto(StoredFile, Base):
+    """Zdjecie produktu (plik w bazie albo w magazynie plikow, app/storage.py; miniatura zawsze w bazie). JPEG max 1600 px + miniatura."""
 
     __tablename__ = "product_photos"
+    STORAGE_KIND = "zdjecia"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
@@ -597,7 +599,10 @@ class ProductPhoto(Base):
     filename: Mapped[str] = mapped_column(String(200), default="")
     width: Mapped[int] = mapped_column(Integer, default=0)
     height: Mapped[int] = mapped_column(Integer, default=0)
-    data: Mapped[bytes] = mapped_column(LargeBinary)
+    # Plik w bazie (kolumna "data") albo w magazynie plikow (storage_key); czytaj i zapisuj przez .data (app/storage.py).
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    size: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # rozmiar zdjecia (bez miniatury)
     thumb: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -608,10 +613,11 @@ CONTRACT_FILE_KINDS = {"contract": "umowa", "annex": "aneks", "termination": "wy
                        "other": "inny dokument"}
 
 
-class ContractFile(Base):
-    """Skan umowy, aneksu itd. dodany recznie do umowy. Plik w bazie, wiec jest w nocnej kopii razem z danymi."""
+class ContractFile(StoredFile, Base):
+    """Skan umowy, aneksu itd. dodany recznie do umowy. Plik w bazie albo w magazynie plikow (app/storage.py)."""
 
     __tablename__ = "contract_files"
+    STORAGE_KIND = "umowy"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -622,7 +628,9 @@ class ContractFile(Base):
     filename: Mapped[str] = mapped_column(String(200), default="")
     content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
     size: Mapped[int] = mapped_column(Integer, default=0)
-    data: Mapped[bytes] = mapped_column(LargeBinary)
+    # Plik w bazie (kolumna "data") albo w magazynie plikow (storage_key); czytaj i zapisuj przez .data (app/storage.py).
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
     added_by: Mapped[str] = mapped_column(String(60), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -631,10 +639,11 @@ class ContractFile(Base):
         return CONTRACT_FILE_KINDS.get(self.kind, self.kind)
 
 
-class ContractorFile(Base):
-    """Plik dodany recznie na karcie kontrahenta (skan, zdjecie, dokument). Plik w bazie, wiec jest w kopii."""
+class ContractorFile(StoredFile, Base):
+    """Plik dodany recznie na karcie kontrahenta (skan, zdjecie, dokument). Plik w bazie albo w magazynie plikow (app/storage.py)."""
 
     __tablename__ = "contractor_files"
+    STORAGE_KIND = "kontrahenci"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -643,7 +652,9 @@ class ContractorFile(Base):
     filename: Mapped[str] = mapped_column(String(200), default="")
     content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
     size: Mapped[int] = mapped_column(Integer, default=0)
-    data: Mapped[bytes] = mapped_column(LargeBinary)
+    # Plik w bazie (kolumna "data") albo w magazynie plikow (storage_key); czytaj i zapisuj przez .data (app/storage.py).
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
     added_by: Mapped[str] = mapped_column(String(60), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -879,15 +890,18 @@ class MailMessage(Base):
         return [a for a in self.attachments if not a.inline]
 
 
-class MailAttachment(Base):
+class MailAttachment(StoredFile, Base):
     __tablename__ = "mail_attachments"
+    STORAGE_KIND = "poczta"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     message_id: Mapped[int] = mapped_column(ForeignKey("mail_messages.id", ondelete="CASCADE"), index=True)
     filename: Mapped[str] = mapped_column(String(300), default="")
     content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
     size: Mapped[int] = mapped_column(Integer, default=0)
-    data: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)  # None = za duzy, nie pobrany
+    # Plik w bazie (kolumna "data") (None = za duzy, nie pobrany) albo w magazynie plikow (storage_key); czytaj i zapisuj przez .data (app/storage.py).
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
     # Obrazek osadzony w tresci HTML (<img src="cid:...">, np. kod QR): Content-ID bez nawiasow <>.
     content_id: Mapped[str] = mapped_column(String(300), default="", server_default="")
     # True = wyswietlany w tresci maila, nie na liscie zalacznikow.
@@ -1181,10 +1195,11 @@ class PurchaseInvoice(Base):
         return self.ksef_number.startswith("RECZNA-")
 
 
-class PurchaseFile(Base):
-    """Zalacznik faktury kosztowej (skan, PDF od dostawcy) do weryfikacji. Plik w bazie, wiec jest w kopii."""
+class PurchaseFile(StoredFile, Base):
+    """Zalacznik faktury kosztowej (skan, PDF od dostawcy) do weryfikacji. Plik w bazie albo w magazynie plikow (app/storage.py)."""
 
     __tablename__ = "purchase_files"
+    STORAGE_KIND = "koszty"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -1192,7 +1207,9 @@ class PurchaseFile(Base):
     filename: Mapped[str] = mapped_column(String(200), default="")
     content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
     size: Mapped[int] = mapped_column(Integer, default=0)
-    data: Mapped[bytes] = mapped_column(LargeBinary)
+    # Plik w bazie (kolumna "data") albo w magazynie plikow (storage_key); czytaj i zapisuj przez .data (app/storage.py).
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
     added_by: Mapped[str] = mapped_column(String(60), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 

@@ -48,6 +48,37 @@ Storage Box **BX11**, Falkenstein. Umowa powierzenia (DPA) zaakceptowana w panel
    Brak sygnału = mail na info@margotsystem.com.
 7. `bash zainstaluj.sh` (włącza harmonogram), potem ręcznie `bash kopia.sh` i `bash test-odtwarzania.sh`.
 
+## 3a. Magazyn plików: Hetzner Object Storage (raz, decyzja właściciela 30.11.2026)
+
+Pliki klientów (załączniki maili, pliki umów, kontrahentów, kosztów, zdjęcia produktów) trzymamy poza bazą.
+Treść maili zostaje w bazie. Szczegóły: `app/storage.py`.
+
+1. Konsola Hetzner (projekt Sygnavo): Object Storage → bucket `sygnavo-pliki`, lokalizacja **nbg1**
+   (ta sama co serwer, ruch między nimi bezpłatny), widoczność **prywatna**. Potem „S3 credentials” → klucz.
+2. Klucz szyfrowania plików: `openssl rand -base64 48`. **Zapisać poza serwerem** (menedżer haseł właściciela
+   i iMac, obok hasła restic). Bez niego plików nie da się odczytać, także z kopii.
+3. Do `.env` aplikacji (produkcja `/opt/crm/.env`):
+   ```
+   PLIKI_S3_ENDPOINT=https://nbg1.your-objectstorage.com
+   PLIKI_S3_REGION=nbg1
+   PLIKI_S3_BUCKET=sygnavo-pliki
+   PLIKI_S3_KLUCZ_DOSTEPU=...
+   PLIKI_S3_SEKRET=...
+   PLIKI_KLUCZ=...
+   PLIKI_PRZEDROSTEK=prod
+   ```
+   Panel testowy: te same wartości, ale `PLIKI_PRZEDROSTEK=test` (czyta pliki z kopii produkcji, zapisuje
+   i sprząta tylko swoje).
+4. Wdrożenie (restart aplikacji), potem kolejno, każdy krok po sprawdzeniu poprzedniego:
+   `docker compose ... exec app python -m app.pliki stan`,
+   `... python -m app.pliki do-magazynu` (partiami, każdy plik czytany z powrotem i porównany, zanim baza
+   zostanie wyczyszczona), `... python -m app.pliki sprawdz`.
+   Miejsce w bazie zwalnia się po `VACUUM` (robi to automatycznie autovacuum; ręcznie `VACUUM FULL` tylko w nocy).
+5. `apt-get install -y rclone`, `bash zainstaluj.sh` (włącza `sygnavo-kopia-plikow.timer`: co noc kopia
+   bucketa na Storage Box, katalog `pliki/`, usunięte pliki 30 dni w `pliki-usuniete/`), potem ręcznie
+   `bash kopia-plikow.sh`. Czek healthchecks.io „kopia plików” (co 1 dzień) → `HC_KOPIA_PLIKOW_URL`.
+6. Wycofanie: `python -m app.pliki do-bazy` (pliki wracają do bazy), usunięcie `PLIKI_*` z `.env`, restart.
+
 ## 4. Przeprowadzka (wieczorem, ok. 15 min przerwy)
 
 1. Dzień wcześniej: w seohost.pl TTL rekordu `crm.margotsystem.com` na 300 s.

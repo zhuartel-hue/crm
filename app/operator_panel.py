@@ -56,6 +56,9 @@ def _org_rows(db: Session) -> list[dict]:
 
         signed_up = set(db.scalars(select(Signup.organisation_id).where(Signup.organisation_id.is_not(None))))
         plans = features.load_plans(db)
+        from . import storage_usage
+
+        per_company = storage_usage.by_company(db, [c.id for cs in companies.values() for c in cs])
         where = {k: [p["name"] for p in plans if k in p["modules"]] for k in features.MODULES}
         for o in orgs:
             mods = [{"key": k, "label": f.label, "on": features.enabled(o, k), "source": features.source(o, k),
@@ -65,7 +68,8 @@ def _org_rows(db: Session) -> list[dict]:
             rows.append({"org": o, "firms": [(c.short_name or c.name, c.nip) for c in companies.get(o.id, [])],
                          "users": users.get(o.id, 0), "people": people.get(o.id, []), "last_login": last.get(o.id), "modules": mods, "betas": betas,
                          "on_count": sum(m["on"] for m in mods), "in_trial": features.in_trial(o),
-                         "self_signup": o.id in signed_up and o.plan != features.INTERNAL})
+                         "self_signup": o.id in signed_up and o.plan != features.INTERNAL,
+                         "space": sum(sum(per_company[c.id].values()) for c in companies.get(o.id, []))})
     return rows
 
 
@@ -91,7 +95,9 @@ def panel(request: Request, org: int | None = None, db: Session = Depends(get_db
     from .users import has_2fa
 
     rows = _org_rows(db)
-    return render(request, db, "operator.html", rows=rows, plans=features.plan_names(db), open_org=org,
+    from . import storage_usage
+
+    return render(request, db, "operator.html", rows=rows, plans=features.plan_names(db), open_org=org, human_size=storage_usage.human,
                   modules=features.MODULES, me_2fa=has_2fa(db.get(User, request.session.get("user_id") or 0)))
 
 

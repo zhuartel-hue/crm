@@ -36,6 +36,8 @@ SYSTEM_MAIL_FROM = os.environ.get("SYSTEM_MAIL_FROM", "info@sygnavo.com").strip(
 MAIL_SCHEDULED_SECONDS = int(os.environ.get("MAIL_SCHEDULED_SECONDS", "30"))
 ACCOUNT_MAIL_SECONDS = int(os.environ.get("ACCOUNT_MAIL_SECONDS", "20"))
 PUSH_SEND_SECONDS = int(os.environ.get("PUSH_SEND_SECONDS", "60"))
+# Sprzatanie magazynu plikow (obiekty bez wiersza w bazie), co ile godzin; 0 wylacza.
+FILES_SWEEP_HOURS = float(os.environ.get("PLIKI_SPRZATANIE_GODZINY", "24"))
 
 # Panel testowy (test.sygnavo.com): kopia danych, ale ZERO kontaktu ze swiatem - bez wysylki maili, bez
 # pobierania poczty, bez KSeF, bez banku i bez zadan w tle. Ustawiane tylko w .env instancji testowej.

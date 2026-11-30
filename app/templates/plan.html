@@ -46,4 +46,14 @@
 {% else %}<p class="muted">Nie ma jeszcze faktur.</p>{% endif %}
 {% endif %}
 <style>.plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.plan-opt{display:flex;flex-direction:column;gap:4px;margin:0}.plan-opt .btn{margin-top:6px;justify-content:center}</style>
+{% if usage %}
+<h2>Miejsce na dane</h2>
+<div class="card">
+  <p style="margin:0 0 4px">Zajęte: <b>{{ human_size(usage.total) }}</b></p>
+  <table class="table" style="margin:4px 0 0"><tbody>
+  {% for label, n in usage.categories %}<tr><td>{{ label }}</td><td class="n">{{ human_size(n) }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if usage.firms|length > 1 %}<p class="muted" style="margin:6px 0 0;font-size:13px">{% for f in usage.firms %}{{ f.name }}: {{ human_size(f.total) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</div>
+{% endif %}
 {% endblock %}

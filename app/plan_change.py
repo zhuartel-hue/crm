@@ -23,7 +23,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import features, services, signup, tenancy
+from . import features, services, signup, storage_usage, tenancy
 from .db import get_db
 from .models import Company, CompanyBrand, Contractor, Invoice, Organisation, RecurringInvoice, User
 from .recurring import add_months
@@ -191,7 +191,8 @@ def plan_page(request: Request, db: Session = Depends(get_db)):
                   base_name=names.get(org.plan, ("", ""))[0], chosen_name=names.get(org.chosen_plan or "", ("", ""))[0],
                   in_trial=features.in_trial(org), paid=paid_active(org), options=options(db, org),
                   invoices=invoices(db, org), internal=org.plan == features.INTERNAL,
-                  seller_ok=signup.seller_company(db) is not None)
+                  seller_ok=signup.seller_company(db) is not None,
+                  usage=storage_usage.for_organisation(db, org.id), human_size=storage_usage.human)
 
 
 @router.post("/ustawienia/plan")

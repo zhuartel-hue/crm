@@ -1069,7 +1069,7 @@ def needs_inline(msg: MailMessage) -> bool:
     html_body = (msg.body_html or "").lower()
     if "cid:" not in html_body:
         return False
-    have = {a.content_id.lower() for a in msg.attachments if a.content_id and a.data is not None}
+    have = {a.content_id.lower() for a in msg.attachments if a.content_id and a.stored}
     refs = set(re.findall(r"cid:([^\s\"'>)]+)", html_body))
     return bool(refs - have)
 
@@ -1093,7 +1093,7 @@ def ensure_inline(db: Session, msg: MailMessage) -> bool:
             msg.attachments.append(att)
         att.content_id = cid
         att.inline = _inline(cid, msg.body_html or html_body)
-        if att.data is None:
+        if not att.stored:
             att.data = data
         changed = True
     if changed:

@@ -16,7 +16,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, func, or_, select, update
@@ -29,6 +29,7 @@ from . import doc_items
 from . import offer_statuses as ost
 from . import calls, orders, reports, search, start_panel, themes
 from . import assistant, features, jobs, tenancy
+from . import storage as storage_mod
 from . import operator_panel as operator_mod
 from . import invoice_delete as invoice_delete_mod
 from . import users as users_mod
@@ -160,6 +161,8 @@ def _rozmiar(n) -> str:
 
 templates.env.filters["rozmiar"] = _rozmiar
 templates.env.globals["signup_open"] = lambda: config.SIGNUP_OPEN or config.TEST_PANEL
+from . import storage_usage as _storage_usage
+templates.env.globals["human_size"] = _storage_usage.human
 templates.env.globals["THEMES"] = themes.THEMES
 from . import pay_qr as _pay_qr  # noqa: E402
 
@@ -399,6 +402,13 @@ async def unexpected_error(request: Request, exc: Exception):
         f"<h1>Coś poszło nie tak</h1><p>Program zapisał ten błąd (kod <b>{code}</b>) i zajmiemy się nim. "
         "Twoje dane są bezpieczne. Spróbuj ponownie za chwilę.</p><p><a href='/'>Wróć na Start</a></p>",
         status_code=500)
+
+
+@app.exception_handler(storage_mod.StorageError)
+async def storage_error(request: Request, exc: storage_mod.StorageError):
+    """Magazyn plikow chwilowo nie odpowiada: plik nie zginal, tylko nie da sie go teraz pobrac."""
+    log.error("SYGNAVO-PLIKI %s %s: %s", request.method, request.url.path, exc)
+    return PlainTextResponse(str(exc) or "Plik jest chwilowo niedostępny. Spróbuj ponownie za chwilę.", status_code=503)
 
 
 @app.get("/login", response_class=HTMLResponse)
@@ -1470,7 +1480,7 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
     invoices = db.scalars(select(Invoice).where(Invoice.contractor_id == cid)
                           .order_by(Invoice.issue_date.desc()).limit(100)).all()
     mail_stmt = _contractor_mail_stmt(db, c, current_company(request, db).id)
-    mails = db.scalars(mail_stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.data))
+    mails = db.scalars(mail_stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.blob))
                        .order_by(MailMessage.date.desc().nulls_last()).limit(25)).all() \
         if mail_stmt is not None else []
     mail_count = db.scalar(select(func.count()).select_from(mail_stmt.subquery())) if mail_stmt is not None else 0
@@ -1524,10 +1534,10 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
                           .order_by(SmsMessage.id.desc()).limit(30)).all()
     timeline = _contractor_timeline(c, invoices, deliveries, offer_rows, order_rows, mails, call_rows, sms_rows,
                                     task_rows, purchase_rows, history)
-    files = db.scalars(select(ContractorFile).options(defer(ContractorFile.data))
+    files = db.scalars(select(ContractorFile).options(defer(ContractorFile.blob))
                        .where(ContractorFile.contractor_id == cid, ContractorFile.company_id == company_id)
                        .order_by(ContractorFile.id.desc())).all()
-    contract_files = db.scalars(select(ContractFile).options(defer(ContractFile.data))
+    contract_files = db.scalars(select(ContractFile).options(defer(ContractFile.blob))
                                 .where(ContractFile.recurring_id.in_([r.id for r in contracts]),
                                        ContractFile.company_id == company_id)
                                 .order_by(ContractFile.id.desc())).all() if contracts else []
@@ -2868,7 +2878,7 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
                                            MailMessage.to_addrs))
         order = (MailMessage.send_at, MailMessage.id) if f == "zaplanowane" else \
             (MailMessage.date.desc(), MailMessage.id.desc())
-        rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.data))
+        rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.blob))
                           .order_by(*order).limit(200)).all()
         all_ids = [a.id for a in accounts]
         # Liczniki dla kazdej skrzynki: nieprzeczytane w Odebranych, robocze, zaplanowane, spam.
@@ -3079,7 +3089,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             if d.direction == "sch" and d.send_at:
                 draft.update(send_date=d.send_at.strftime("%Y-%m-%d"), send_time=d.send_at.strftime("%H:%M"),
                              scheduled=mail_schedule.label(d.send_at, True))
-            kept = [a for a in d.attachments if a.data is not None]
+            kept = [a for a in d.attachments if a.stored]
     inv = offer = order = None
     tpl_kind, tpls, tpl = "general", [], None
     if zamowienie:
@@ -3261,7 +3271,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         return redirect("/poczta?f=wyslane")
     # Zalaczniki zapisane przy wersji roboczej / zaplanowanej: zostaja te zaznaczone w formularzu.
     keep_ids = {int(x) for x in form.getlist("keep_att") if str(x).isdigit()}
-    kept = [a for a in (old_draft.attachments if old_draft is not None else []) if a.data is not None]
+    kept = [a for a in (old_draft.attachments if old_draft is not None else []) if a.stored]
     if old_draft is not None:
         for a in list(old_draft.attachments):
             if a.id not in keep_ids:
@@ -3513,7 +3523,7 @@ def mail_html(mid: int, request: Request, db: Session = Depends(get_db)):
             mail.ensure_inline(db, m)  # stary mail: kody QR i obrazki z tresci doczytujemy raz z serwera poczty
         except (mail.MailError, OSError, ValueError, imaplib.IMAP4.error):
             db.rollback()
-    cids = {a.content_id.lower(): a.id for a in m.attachments if a.content_id and a.data is not None}
+    cids = {a.content_id.lower(): a.id for a in m.attachments if a.content_id and a.stored}
 
     def cid_url(cid: str):
         aid = cids.get(cid.lower())
@@ -3531,7 +3541,7 @@ def mail_inline_image(mid: int, aid: int, request: Request, db: Session = Depend
     """Obrazek osadzony w tresci maila (cid:), np. kod QR. Tylko obrazki, z naglowkami blokujacymi skrypty."""
     m = _get_message(db, request, mid)
     a = next((x for x in m.attachments if x.id == aid), None)
-    if a is None or a.data is None:
+    if a is None or not a.stored:
         raise HTTPException(404)
     ctype = (a.content_type or "").lower()
     if ctype not in mail_html_view.IMAGE_TYPES:
@@ -3587,12 +3597,12 @@ def mail_attachment(aid: int, request: Request, db: Session = Depends(get_db)):
     if a is None:
         raise HTTPException(404)
     _get_message(db, request, a.message_id)
-    if a.data is None and a.size <= mail.MAX_ATTACHMENT:
+    if not a.stored and a.size <= mail.MAX_ATTACHMENT:
         try:
             mail.fetch_attachment(db, a)  # stary mail: zalacznik pobieramy z serwera przy pierwszym otwarciu
         except (mail.MailError, OSError, ValueError, imaplib.IMAP4.error):
             pass
-    if a.data is None:
+    if not a.stored:
         raise HTTPException(404)
     safe = re.sub(r'[^\w.\- ]', "_", a.filename) or "zalacznik"
     return Response(a.data, media_type="application/octet-stream",
@@ -4037,7 +4047,7 @@ def _contact_form(request: Request, db: Session, p: Contact, error: str | None =
     if p.id and p.email:
         stmt = _contractor_mail_stmt(db, p.contractor, company_id, p)
         if stmt is not None:
-            mails = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.data))
+            mails = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.blob))
                                .order_by(MailMessage.date.desc().nulls_last()).limit(25)).all()
             mail_count = db.scalar(select(func.count()).select_from(stmt.subquery()))
     return render(request, db, "contact_form.html", osoba=p, contractors=contractors, error=error,
@@ -5344,7 +5354,7 @@ def purchases_list(request: Request, status: str | None = None, q: str = "", db:
                                        PurchaseInvoice.ksef_number, nip_cols=(PurchaseInvoice.seller_nip,)))
     sorter = sorting.resolve(request, db, "koszty:nowe" if folder == "new" else "koszty",
                              PURCHASE_SORT, "data" if folder == "new" else "-data", PurchaseInvoice.id)
-    rows = db.scalars(sorter.apply(stmt.options(selectinload(PurchaseInvoice.files).defer(PurchaseFile.data)))
+    rows = db.scalars(sorter.apply(stmt.options(selectinload(PurchaseInvoice.files).defer(PurchaseFile.blob)))
                       .limit(300)).all()
     counts = {}
     for key in PURCHASE_FOLDERS:
@@ -5469,7 +5479,7 @@ def purchase_view(pid: int, request: Request, db: Session = Depends(get_db)):
         data = ksef_incoming.parse(p.xml) if p.xml else {}
     except Exception:  # noqa: BLE001
         data = {}
-    files = db.scalars(select(PurchaseFile).options(defer(PurchaseFile.data)).where(PurchaseFile.purchase_id == p.id)
+    files = db.scalars(select(PurchaseFile).options(defer(PurchaseFile.blob)).where(PurchaseFile.purchase_id == p.id)
                        .order_by(PurchaseFile.id)).all()
     nxt = _next_to_verify(db, p)
     waiting = db.scalar(select(func.count()).select_from(PurchaseInvoice).where(
@@ -5903,7 +5913,7 @@ def _recurring_form(request: Request, db: Session, r: RecurringInvoice, error: s
                          .limit(24)).all() if r.id else []
     accounts = _mail_ordered(db, request, company.id, _company_accounts(db, company.id))
     has_mail = accounts != []
-    files = db.scalars(select(ContractFile).options(defer(ContractFile.data)).where(ContractFile.recurring_id == r.id)
+    files = db.scalars(select(ContractFile).options(defer(ContractFile.blob)).where(ContractFile.recurring_id == r.id)
                        .order_by(ContractFile.doc_date.desc().nulls_last(), ContractFile.id.desc())).all() if r.id else []
     return render(request, db, "recurring_form.html", r=r, accounts=accounts, files=files, FILE_KINDS=CONTRACT_FILE_KINDS,
                   default_tpl_id=default_tpl.id if default_tpl else None, rows=recurring.items(r) or [None], products=products,
