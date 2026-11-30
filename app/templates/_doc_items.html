@@ -4,12 +4,12 @@
    i iloscia) kazdy uzytkownik wlacza sam przyciskiem "Kolumny" (app/doc_items.py). Pod ostatnia pozycja
    zawsze czeka pusty wiersz na nastepny produkt (itemrows.js), bez przycisku "Dodaj pozycje". Skrypt: /static/docitems.js. Pola maja stare nazwy (item_name, item_qty...),
    wiec serwer zapisuje je tak samo jak z pelnego formularza. #}
-{% macro items_table(items, prices_gross, products, require_price=False, quick=True) %}
+{% macro items_table(items, prices_gross, products, require_price=False, quick=True, margin=False) %}
 {% set cols = item_cols() %}
 <div class="di{% for k in ITEM_COLUMNS %}{% if k not in cols %} di-hide-{{ k }}{% endif %}{% endfor %}" data-gross="{{ '1' if prices_gross else '0' }}" data-require-price="{{ '1' if require_price else '0' }}">
   <div class="di-row di-head">
     <span class="di-lp">Lp.</span><span class="di-name">Nazwa</span><span class="di-qty n">Ilość</span><span class="di-unit">Jedn.</span>
-    <span class="di-price n">Cena <span class="di-mode">{{ 'brutto' if prices_gross else 'netto' }}</span></span><span class="di-rate">VAT</span>
+    <span class="di-price n">Cena netto</span><span class="di-pgross n">Cena brutto</span>{% if margin %}<span class="di-purchase n">Cena nabycia</span>{% endif %}<span class="di-rate">VAT</span>
     <span class="di-net n">Netto</span><span class="di-vat n">Kwota VAT</span><span class="di-gross n">Brutto</span>
     <span class="di-del di-cols-wrap"><button type="button" class="di-cols-btn" title="Kolumny: wybierz, co widać" aria-label="Wybierz kolumny" aria-expanded="false">⋮</button>
       <span class="di-cols" hidden>{% for k, v in ITEM_COLUMNS.items() %}<label><input type="checkbox" value="{{ k }}" {{ 'checked' if k in cols }}> {{ v }}</label>{% endfor %}</span></span>
@@ -21,8 +21,14 @@
       <span class="di-name"><input name="item_name" list="product-list" autocomplete="off" aria-label="Nazwa" placeholder="Nazwa, kod albo EAN" value="{{ it.name if it else '' }}">{% if it and it.code %}<span class="di-code muted">{{ it.code }}</span>{% endif %}<input type="hidden" name="item_product" value="{{ (it.product_id or '') if it else '' }}"></span>
       <input name="item_qty" class="di-qty n" inputmode="decimal" aria-label="Ilość" value="{{ it.quantity|qty if it else '1' }}">
       <input name="item_unit" class="di-unit" aria-label="Jednostka" value="{{ it.unit if it else 'szt.' }}">
-      <input name="item_price" class="di-price n" inputmode="decimal" aria-label="Cena" placeholder="{{ 'cena' if require_price else '—' }}" value="{{ it.unit_price|money if it and it.unit_price is not none else '' }}">
-      <select name="item_rate" class="di-rate" aria-label="Stawka VAT">{% for r in VAT_RATES %}<option value="{{ r }}" {{ 'selected' if (it.vat_rate if it else '23') == r }}>{{ r }}{{ '%' if r.isdigit() }}</option>{% endfor %}</select>
+      {# Cena netto i brutto: obie do wpisania, druga przelicza sie od razu (docitems.js). Do zapisu idzie ta,
+         ktora jest zrodlem wg "ceny brutto" (name="item_price"); druga ma tylko podglad. #}
+      {% set up = it.unit_price if it and it.unit_price is not none else none %}
+      {% set pct = (it.vat_rate|int if it and it.vat_rate.isdigit() else 0) if it else 23 %}
+      <input {{ 'name=item_price' if not prices_gross else '' }} data-p="net" class="di-price di-pnet n" inputmode="decimal" aria-label="Cena netto" placeholder="{{ 'netto' if require_price else '—' }}" value="{{ (up if not prices_gross else (up * 100 / (100 + pct)))|money if up is not none else '' }}">
+      <input {{ 'name=item_price' if prices_gross else '' }} data-p="gross" class="di-pgross n" inputmode="decimal" aria-label="Cena brutto" placeholder="{{ 'brutto' if require_price else '—' }}" value="{{ (up if prices_gross else (up * (100 + pct) / 100))|money if up is not none else '' }}">
+      {% if margin %}<input name="item_purchase" class="di-purchase n" inputmode="decimal" aria-label="Cena nabycia (łącznie)" placeholder="nabycie" value="{{ it.purchase_price|money if it and it.purchase_price is not none else '' }}">{% endif %}
+      <select name="item_rate" class="di-rate" aria-label="Stawka VAT">{% for r in VAT_RATES %}<option value="{{ r }}" {{ 'selected' if (it.vat_rate if it else '23') == r }} {{ 'data-margin-ok' if margin and r in MARGIN_RATES }}>{{ r }}{{ '%' if r.isdigit() }}</option>{% endfor %}</select>
       <span class="di-net n">{{ it.net|money if it and it.unit_price is not none else '' }}</span>
       <span class="di-vat n">{{ it.vat|money if it and it.unit_price is not none else '' }}</span>
       <span class="di-gross n">{{ it.gross|money if it and it.unit_price is not none else '' }}</span>
@@ -34,7 +40,7 @@
     {% if quick %}<button type="button" class="btn small" data-quick="Dojazd" data-unit="km">+ Dojazd (km)</button>
     <button type="button" class="btn small" data-quick="Roboczogodziny" data-unit="rbh">+ Roboczogodziny</button>{% endif %}
     <span class="spacer"></span>
-    {% set priced = (items or [])|selectattr('unit_price', 'ne', none)|list %}
+    {% set priced = (items or [])|selectattr('unit_price', 'ne', none)|selectattr('net', 'ne', none)|list %}
     <span class="di-sum" id="total">{% if priced %}<span class="muted">Netto {{ priced|sum(attribute='net')|money }} · VAT {{ priced|sum(attribute='vat')|money }}</span> <b>Razem {{ priced|sum(attribute='gross')|money }} zł</b>{% endif %}</span>
   </div>
   <datalist id="product-list">{% for pr in products %}<option value="{{ pr.label }}"></option>{% endfor %}</datalist>

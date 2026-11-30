@@ -29,20 +29,26 @@
       order.forEach(function (ci) { if (byCi[ci]) r.appendChild(byCi[ci]); });
     });
   }
-  // Szerokosci zapisane w px traktujemy jako PROPORCJE kolumn: tabela zawsze ma 100% szerokosci okna
-  // (procenty + table-layout auto), wiec lista dopasowuje sie do przegladarki takze po poszerzaniu kolumn.
+  // Szerokosci jak w arkuszu: zapisane w px. Bez zapisanych szerokosci tabela ma uklad automatyczny (100% okna).
+  // Z zapisanymi: table-layout fixed, kazda widoczna kolumna ma swoje px (brakujace = obecna szerokosc
+  // automatyczna), tabela ma szerokosc sumy (gdy szersza od okna, karta przewija sie w bok).
   function visible(c) { return c.getBoundingClientRect().width > 0; }
+  function cells(h) { return Array.prototype.filter.call(h.cells, visible); }
+  function setFixed(table) {
+    var h = headRow(table), sum = 0;
+    cells(h).forEach(function (c) { c.style.width = c.dataset.w + 'px'; sum += +c.dataset.w; });
+    table.style.tableLayout = 'fixed'; table.style.width = sum + 'px'; table.classList.add('cols-fixed');
+  }
   function applyWidths(table, widths) {
     widths = widths || {};
-    var h = headRow(table), sum = 0;
+    var h = headRow(table);
     table.style.tableLayout = ''; table.style.width = ''; table.classList.remove('cols-fixed');
-    Array.prototype.forEach.call(h.cells, function (c) {
-      c.dataset.w = widths[c.dataset.ci] || '';
-      if (c.dataset.w && visible(c)) sum += +c.dataset.w;
+    Array.prototype.forEach.call(h.cells, function (c) { c.style.width = ''; c.dataset.w = ''; });
+    if (!Object.keys(widths).length) return;
+    cells(h).forEach(function (c) {
+      c.dataset.w = widths[c.dataset.ci] || Math.round(c.getBoundingClientRect().width);
     });
-    Array.prototype.forEach.call(h.cells, function (c) {
-      c.style.width = c.dataset.w && sum && visible(c) ? (c.dataset.w / sum * 100).toFixed(2) + '%' : '';
-    });
+    setFixed(table);
   }
   function state(table) {
     var h = headRow(table), widths = {};
@@ -67,7 +73,7 @@
     var h = tag(table); if (!h || h.dataset.wired) return; h.dataset.wired = '1';
     Array.prototype.forEach.call(h.cells, function (th) {
       th.classList.add('col-th');
-      var g = document.createElement('span'); g.className = 'col-grip'; g.title = 'Przeciągnij, aby zmienić szerokość (dwuklik: układ domyślny)';
+      var g = document.createElement('span'); g.className = 'col-grip'; g.setAttribute('aria-hidden', 'true');
       th.appendChild(g);
     });
     var mode = null, th0 = null, x0 = 0, w0 = 0, rest = 0, moved = false;
@@ -86,18 +92,13 @@
       var dx = e.clientX - x0;
       if (mode === 'resize') {
         if (Math.abs(dx) < 3 && !moved) return;  // zwykle klikniecie przy krawedzi niczego nie zmienia
-        // pozostale widoczne kolumny zachowuja obecne szerokosci jako proporcje; przeciagana kolumna rosnie
-        // albo maleje, a reszta dzieli miedzy siebie pozostale miejsce (tabela nadal ma 100% okna)
+        // jak w arkuszu: zmienia sie tylko przeciagana kolumna, pozostale zostaja w miejscu (px)
         if (!moved) {
-          rest = 0;
-          Array.prototype.forEach.call(h.cells, function (c) {
-            if (visible(c) && c !== th0) { c.dataset.w = Math.round(c.getBoundingClientRect().width); rest += +c.dataset.w; }
-          });
+          cells(h).forEach(function (c) { c.dataset.w = Math.round(c.getBoundingClientRect().width); });
+          document.body.classList.add('col-resizing');
         }
-        // udzial kolumny tak dobrany, zeby jej krawedz szla za kursorem: t / (w0 + rest) = a / (a + rest)
-        var total = w0 + rest, t = Math.min(Math.max(40, w0 + dx), total * 0.85);
-        th0.dataset.w = Math.max(40, Math.round(t * rest / (total - t)));
-        applyWidths(table, state(table).widths); moved = true;
+        th0.dataset.w = Math.max(40, Math.round(w0 + dx));
+        setFixed(table); moved = true;
       } else if (Math.abs(dx) > 8) {
         moved = true; th0.classList.add('col-moving');
         var el = document.elementFromPoint(e.clientX, e.clientY), over = el && el.closest('th');
@@ -110,9 +111,22 @@
         }
       }
     });
-    function end() { if (mode && moved) save(table); if (th0) th0.classList.remove('col-moving'); mode = null; th0 = null; }
+    function end() { if (mode && moved) save(table); if (th0) th0.classList.remove('col-moving'); document.body.classList.remove('col-resizing'); mode = null; th0 = null; }
     h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
-    h.addEventListener('dblclick', function (e) { if (e.target.classList.contains('col-grip')) reset(table); });
+    // dwuklik na krawedzi: ta kolumna wraca do szerokosci domyslnej (gdy zadna nie ma wlasnej, caly uklad domyslny)
+    h.addEventListener('dblclick', function (e) {
+      // przy przechwyceniu wskaznika celem jest wiersz naglowka, wiec sprawdzamy, co jest pod kursorem
+      var el = document.elementFromPoint(e.clientX, e.clientY);
+      if (!el || !el.classList.contains('col-grip')) return;
+      var th = el.closest('th'), w = state(table).widths; delete w[th.dataset.ci];
+      if (!Object.keys(w).length) { reset(table); return; }
+      var keep = {}; Object.keys(w).forEach(function (k) { keep[k] = w[k]; });
+      applyWidths(table, {});  // pomiar szerokosci automatycznej
+      var auto = Math.round(th.getBoundingClientRect().width);
+      keep[th.dataset.ci] = auto; applyWidths(table, keep); delete th.dataset.w;
+      cells(h).forEach(function (c) { if (!c.dataset.w) c.dataset.w = Math.round(c.getBoundingClientRect().width); });
+      save(table);
+    });
   }
   function apply(root) {
     Array.prototype.forEach.call((root || document).querySelectorAll('.card.tbl > table'), function (table) {
@@ -130,6 +144,16 @@
     });
   }
   window.sygnavoTables = { apply: apply };
+  // Zmiana szerokosci okna: kolumny chowane na waskim ekranie (hide-md) wracaja z wlasna szerokoscia.
+  var rt = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.card.tbl > table'), function (t) {
+        var st = cache[keyOf(t)]; if (st && headRow(t)) applyWidths(t, st.widths);
+      });
+    }, 200);
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { apply(); });
   else apply();
 })();

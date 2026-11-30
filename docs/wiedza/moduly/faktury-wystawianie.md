@@ -18,7 +18,8 @@ Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i fakturę koń
    Obok są **E-mail** i **Telefon** nabywcy. Zapisują się na karcie kontrahenta, więc zmiana na fakturze poprawia też kartę.
    Gdy stary dokument miał adres w jednym polu bez kodu pocztowego, program rozdziela go sam i pokazuje pod polami
    **Sprawdź adres** z dawnym zapisem.
-4. **Pozycje**: wpisz nazwę (podpowiadają się produkty), ilość, jednostkę, cenę i VAT. Pod ostatnią pozycją
+4. **Pozycje** (każda w jednej linii): wpisz nazwę (podpowiadają się produkty), ilość, jednostkę, cenę netto albo brutto
+   (druga przelicza się sama) i VAT. Pod ostatnią pozycją
    zawsze jest pusty wiersz na następną (Enter przechodzi dalej, pusty wiersz się nie zapisuje). **ceny brutto** przełącza wpisywanie cen netto/brutto.
 5. Pod pozycjami są dwa pola informacji (jak w Firmao):
    - **Informacje (widoczne na dokumencie)**: drukują się na fakturze (PDF, także w mailu do klienta) i idą do KSeF

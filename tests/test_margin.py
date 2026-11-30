@@ -152,7 +152,8 @@ def test_margin_web_form_car(client):
     }, follow_redirects=False)
     assert r.status_code == 303
     page = client.get("/faktury/nowa?auto=1&marza=3_1").text.replace("\u00a0", " ").replace("\u202f", " ")
-    assert 'class="is-margin"' in page and 'name="item_purchase" inputmode="decimal" value="30 000,00"' in page
+    assert 'class="is-margin"' in page
+    assert 'name="item_purchase" class="di-purchase n" inputmode="decimal" aria-label="Cena nabycia (łącznie)" placeholder="nabycie" value="30 000,00"' in page
     data = {
         "kind": "vat", "margin_procedure": "3_1", "issue_date": "2027-01-05", "sale_date": "2027-01-05",
         "issue_place": "Chojnice", "payment_method": "transfer", "due_date": "2027-01-12", "paid": "",

@@ -1,6 +1,6 @@
 """Pozycje dokumentow (oferta, zamowienie, WZ): kolumny widoczne w tabeli pozycji wybiera kazdy uzytkownik.
 
-Nazwa i ilosc sa zawsze. Reszte (Lp., jednostka, cena, stawka VAT, wartosc netto, kwota VAT, wartosc brutto)
+Nazwa i ilosc sa zawsze. Reszte (Lp., jednostka, cena netto, cena brutto, stawka VAT, wartosc netto, kwota VAT, wartosc brutto)
 mozna wlaczyc albo schowac. Wybor jest zapisany per uzytkownik i firma w app_settings (bez migracji).
 Schowana kolumna dalej wysyla swoje pole (np. stawka VAT 23), wiec zapis dokumentu dziala tak samo.
 """
@@ -15,13 +15,14 @@ from .models import AppSetting
 COLUMNS = {
     "lp": "Lp.",
     "unit": "Jednostka",
-    "price": "Cena",
+    "price": "Cena netto",
+    "pgross": "Cena brutto",
     "rate": "Stawka VAT",
     "net": "Wartość netto",
     "vat": "Kwota VAT",
     "gross": "Wartość brutto",
 }
-DEFAULT = ["lp", "unit", "price", "rate", "gross"]
+DEFAULT = ["lp", "unit", "price", "pgross", "rate", "gross"]
 
 
 def _key(company_id: int, user: str) -> str:
@@ -39,16 +40,23 @@ def load(db: Session, company_id: int, user: str) -> list[str]:
     if row is None:
         return list(DEFAULT)
     try:
-        return clean(json.loads(row.value))
+        data = json.loads(row.value)
     except ValueError:
         return list(DEFAULT)
+    if isinstance(data, dict):
+        return clean(data.get("cols"))
+    # Zapis sprzed 2026-11-30 (sama lista): byla jedna kolumna "Cena"; kto ja mial, widzi teraz netto i brutto.
+    cols = clean(data)
+    if "price" in cols and "pgross" not in cols:
+        cols.insert(cols.index("price") + 1, "pgross")
+    return clean(cols)
 
 
 def save(db: Session, company_id: int, user: str, cols) -> list[str]:
     cols = clean(cols)
     key = _key(company_id, user)
     row = db.get(AppSetting, key) or AppSetting(key=key)
-    row.value = json.dumps(cols)
+    row.value = json.dumps({"v": 2, "cols": cols})
     db.add(row)
     return cols
 
