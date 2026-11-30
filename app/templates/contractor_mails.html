@@ -23,7 +23,7 @@
 <td style="white-space:nowrap">{{ m.date.strftime('%d.%m.%Y %H:%M') if m.date }}</td>
 <td>{% if m.direction == 'out' %}<span class="badge m">wysłany</span>{% else %}<span class="badge">odebrany</span>{% endif %}</td>
 <td>{% if m.direction == 'out' %}<span class="muted">do</span> {{ m.to_addrs[:60] }}{% else %}{{ m.from_name or m.from_addr }}{% if m.from_name %}<br><span class="muted">{{ m.from_addr }}</span>{% endif %}{% endif %}</td>
-<td><a href="/poczta/{{ m.id }}">{{ m.subject or '(bez tematu)' }}</a>{% if m.attachments %} 📎{% endif %}
+<td><a href="/poczta/{{ m.id }}">{{ m.subject or '(bez tematu)' }}</a>{% if m.files %} 📎{% endif %}
   {% if m.invoice %} <span class="badge">{{ m.invoice.number }}</span>{% endif %}
   <br><span class="muted">{{ m.snippet }}</span></td>
 </tr>

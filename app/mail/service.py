@@ -242,6 +242,16 @@ def _special_folder(m, flag: str, fallback: tuple[str, ...]) -> str | None:
     return None
 
 
+def _content_id(part) -> str:
+    """Content-ID czesci maila bez nawiasow <> (do odnosnikow cid: w tresci HTML)."""
+    v = str(part.get("Content-ID") or "").strip()
+    return v[1:-1].strip()[:300] if v.startswith("<") and v.endswith(">") else v[:300]
+
+
+def _inline(cid: str, html_body: str) -> bool:
+    return bool(cid) and ("cid:" + cid).lower() in (html_body or "").lower()
+
+
 def _parse(raw: bytes):
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     text = html_body = ""
@@ -251,11 +261,13 @@ def _parse(raw: bytes):
             continue
         disp = part.get_content_disposition()
         ctype = part.get_content_type()
+        cid = _content_id(part)
         if disp == "attachment" or (disp == "inline" and part.get_filename()) or (
-                part.get_filename() and ctype not in ("text/plain", "text/html")):
+                part.get_filename() and ctype not in ("text/plain", "text/html")) or (
+                cid and part.get_content_maintype() not in ("text", "multipart", "message")):
             payload = part.get_payload(decode=True) or b""
-            atts.append((part.get_filename() or "zalacznik", ctype, len(payload),
-                         payload if len(payload) <= MAX_ATTACHMENT else None))
+            name = part.get_filename() or ("obraz." + (part.get_content_subtype() or "bin") if cid else "zalacznik")
+            atts.append((name, ctype, len(payload), payload if len(payload) <= MAX_ATTACHMENT else None, cid))
             continue
         try:
             content = part.get_content()
@@ -455,9 +467,10 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
         if html_body:
             twin.body_html = html_body
         if not twin.attachments:
-            for name, ctype, size, data in atts:
+            for name, ctype, size, data, cid in atts:
                 twin.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size,
-                                                       data=data))
+                                                       data=data, content_id=cid,
+                                                       inline=_inline(cid, html_body)))
         return twin
     if direction == "in":
         people = [a for _, a in frm]
@@ -473,9 +486,11 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
     m.contractor_id = c.id if c else None
     inv = invoice_for(db, acc.company_id, subject)
     m.invoice_id = inv.id if inv else None
-    for name, ctype, size, data in atts:
+    for name, ctype, size, data, cid in atts:
+        inl = _inline(cid, html_body)
+        # Obrazki w tresci (kody QR, logo) zapisujemy zawsze, bo bez nich mail nie wyglada jak w oryginale.
         m.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size,
-                                            data=data if keep_data else None))
+                                            data=data if keep_data or inl else None, content_id=cid, inline=inl))
     db.add(m)
     return m
 
@@ -698,11 +713,10 @@ def history_status(acc: MailAccount) -> str:
     return "running" if hist else "waiting"
 
 
-def fetch_attachment(db: Session, att: MailAttachment) -> bytes | None:
-    """Tresc zalacznika, ktorego nie zapisalismy (stary mail): pobiera mail z serwera i zapisuje zalacznik."""
-    msg = att.message
+def _fetch_raw(db: Session, msg: MailMessage) -> bytes | None:
+    """Caly mail z serwera IMAP (tylko odczyt, bez zmiany flag). None, gdy skrzynka nie ma IMAP (np. archiwum Firmao)."""
     acc = db.get(MailAccount, msg.account_id) if msg else None
-    if acc is None or not msg.uid or not msg.folder:
+    if acc is None or not acc.imap_host or not msg.uid or not msg.folder or msg.folder == "firmao":
         return None
     m = connect_imap(acc)
     try:
@@ -718,14 +732,66 @@ def fetch_attachment(db: Session, att: MailAttachment) -> bytes | None:
             pass
     if typ != "OK" or raw is None:
         return None
-    parsed = _parse(raw)[3]
-    ids = sorted(a.id for a in msg.attachments)
-    idx = ids.index(att.id)
-    if idx >= len(parsed) or parsed[idx][0][:300] != att.filename or parsed[idx][3] is None:
+    return raw
+
+
+def _same_part(parsed: list, msg: MailMessage, att: MailAttachment):
+    """Czesc maila z serwera odpowiadajaca zapisanemu zalacznikowi: ta sama nazwa pliku, ta sama kolejnosc."""
+    same = [p for p in parsed if p[0][:300] == att.filename]
+    mine = [a for a in sorted(msg.attachments, key=lambda a: a.id) if a.filename == att.filename]
+    k = mine.index(att) if att in mine else -1
+    return same[k] if 0 <= k < len(same) else None
+
+
+def fetch_attachment(db: Session, att: MailAttachment) -> bytes | None:
+    """Tresc zalacznika, ktorego nie zapisalismy (stary mail): pobiera mail z serwera i zapisuje zalacznik."""
+    msg = att.message
+    raw = _fetch_raw(db, msg)
+    if raw is None:
         return None
-    att.data = parsed[idx][3]
+    p = _same_part(_parse(raw)[3], msg, att)
+    if p is None or p[3] is None:
+        return None
+    att.data = p[3]
     db.commit()
     return att.data
+
+
+def needs_inline(msg: MailMessage) -> bool:
+    """Tresc HTML odwoluje sie do obrazkow cid:, ktorych nie mamy (mail pobrany przed obsluga obrazkow osadzonych)."""
+    html_body = (msg.body_html or "").lower()
+    if "cid:" not in html_body:
+        return False
+    have = {a.content_id.lower() for a in msg.attachments if a.content_id and a.data is not None}
+    refs = set(re.findall(r"cid:([^\s\"'>)]+)", html_body))
+    return bool(refs - have)
+
+
+def ensure_inline(db: Session, msg: MailMessage) -> bool:
+    """Uzupelnia obrazki osadzone (cid:) starego maila: jednorazowo czyta mail z serwera IMAP (tylko odczyt)."""
+    raw = _fetch_raw(db, msg)
+    if raw is None:
+        return False
+    _, _, html_body, parsed, _ = _parse(raw)
+    changed = False
+    for p in parsed:
+        name, ctype, size, data, cid = p
+        if not cid:
+            continue
+        att = next((a for a in msg.attachments if a.content_id == cid), None)
+        if att is None:
+            att = next((a for a in msg.attachments if not a.content_id and _same_part(parsed, msg, a) is p), None)
+        if att is None:
+            att = MailAttachment(filename=name[:300], content_type=ctype[:100], size=size)
+            msg.attachments.append(att)
+        att.content_id = cid
+        att.inline = _inline(cid, msg.body_html or html_body)
+        if att.data is None:
+            att.data = data
+        changed = True
+    if changed:
+        db.commit()
+    return changed
 
 
 def sync_all(db: Session) -> int:
