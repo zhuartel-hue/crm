@@ -8,11 +8,14 @@
     <div><label>Rodzaj</label><select name="kind">{% for k, v in KINDS.items() %}<option value="{{ k }}" {{ 'selected' if t.kind == k }}>{{ v }}</option>{% endfor %}</select></div>
     {% set bl = brands() %}{% if bl %}<div><label>Marka (logo w miejscu {logo})</label><select name="brand_id"><option value="">jak w dokumencie albo skrzynce</option>
       {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if t.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
-    {% if mail_accounts|length > 1 %}<div><label>Skrzynka (z której używasz tego szablonu)</label><select name="account_id"><option value="">wszystkie skrzynki</option>
+    {% if footers %}<div data-not-podpis><label>Podpis osoby (w miejscu {podpis}; <a href="/szablony?rodzaj=podpis">podpisy</a>)</label><select name="footer_id"><option value="">bez podpisu osoby</option>
+      {% for f in footers %}<option value="{{ f.id }}" {{ 'selected' if t.footer_id == f.id }}>{{ f.name }}</option>{% endfor %}</select></div>{% endif %}
+    {% if mail_accounts|length > 1 %}<div data-not-podpis><label>Skrzynka (z której używasz tego szablonu)</label><select name="account_id"><option value="">wszystkie skrzynki</option>
       {% for a in mail_accounts %}<option value="{{ a.id }}" {{ 'selected' if t.account_id == a.id }}>{{ a.display_name ~ ' <' ~ a.email ~ '>' if a.display_name else a.email }}</option>{% endfor %}</select></div>{% endif %}
-    <div style="grid-column:1/-1"><label>Temat</label><input name="subject" id="t_subject" value="{{ t.subject }}"></div>
+    <div style="grid-column:1/-1" data-not-podpis><label>Temat</label><input name="subject" id="t_subject" value="{{ t.subject }}"></div>
     <div style="grid-column:1/-1"><label>Treść (przełącz: Grafika albo HTML; stopkę z logo wpisz na dole)</label><textarea name="body" id="t_body" rows="14" data-html-editor data-logo="{logo}">{{ editor_html }}</textarea></div>
-    <div style="grid-column:1/-1"><label><input type="checkbox" name="is_default" value="1" {{ 'checked' if t.is_default }}> Domyślny {{ 'w swojej skrzynce' if mail_accounts|length > 1 else 'dla tego rodzaju' }} (nowa wiadomość i odpowiedź z tej skrzynki zaczynają się od tego szablonu)</label>
+    <div style="grid-column:1/-1" class="muted" data-only-podpis>Podpis osoby, np. „Pozdrawiam, Monika Sadowska”, a pod nim <code>{stopka}</code> (logo i dane skrzynki, z której idzie mail). Wybierasz go w szablonie (pole „Podpis osoby”) albo przy pisaniu maila (pole „Podpis”).</div>
+    <div style="grid-column:1/-1" data-not-podpis><label><input type="checkbox" name="is_default" value="1" {{ 'checked' if t.is_default }}> Domyślny {{ 'w swojej skrzynce' if mail_accounts|length > 1 else 'dla tego rodzaju' }} (nowa wiadomość i odpowiedź z tej skrzynki zaczynają się od tego szablonu)</label>
       {% if mail_accounts|length > 1 %}<div class="muted" id="def_hint" style="font-size:12px;margin-top:2px">Przy „wszystkie skrzynki” ten szablon jest domyślny dla każdej skrzynki, która nie ma własnego domyślnego. Własny domyślny skrzynki ma pierwszeństwo.</div>{% endif %}</div>
   </div>
   <p class="muted" style="margin-bottom:6px">Wzór stopki (dane firmy i wybranej skrzynki, logo marki): dopisze się na końcu treści, potem możesz go poprawić.</p>
@@ -53,13 +56,16 @@
     : '<span style="display:inline-block;padding:6px 10px;border:1px dashed #c00;color:#c00;font:12px Arial">brak logo: wgraj je w Ustawienia → Marki i wybierz tę markę w ustawieniach skrzynki (Poczta → Skrzynki)</span>'; };
   const stopka = () => { const P = {{ presets_json|safe }}, sel = document.querySelector('select[name="account_id"]');
     const l = P[curAcc()] || P[''] || []; return l.length ? l[0][1] : ''; };
-  const fillHtml = (t) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k === 'logo' ? logoTag() : k === 'stopka' ? stopka().replace(/\{logo\}/g, logoTag()) : k in SAMPLE ? esc(SAMPLE[k]) : m));
+  const FOOT = {{ footers_json|safe }};
+  const podpis = () => { const f = document.querySelector('select[name="footer_id"]'); return f && f.value && FOOT[f.value] ? FOOT[f.value] : ''; };
+  const fillHtml = (t, deep) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k === 'logo' ? logoTag() : k === 'stopka' ? stopka().replace(/\{logo\}/g, logoTag())
+    : k === 'podpis' ? (deep || !podpis() ? '' : '<div data-podpis="1">' + fillHtml(podpis(), true) + '</div>') : k in SAMPLE ? esc(SAMPLE[k]) : m));
   // Link do platnosci online program dopisuje sam do maili z faktura, gdy firma ma wlaczone platnosci, a szablon go nie ma.
   const PAY_ON = {{ 'true' if pay_on else 'false' }};
   const kindSel = document.querySelector('select[name="kind"]');
   const PAY_BTN = {{ pay_button_json|safe }};
   // Jak przy wysylce (online_pay.insert_into_html): przed "Pozdrawiam", inaczej na koncu.
-  const addPay = (h) => { const m = /(?:<br\s*\/?>\s*)*(Pozdrawiam|Z poważaniem)/.exec(h);
+  const addPay = (h) => { const i = h.indexOf('<div data-podpis'); if (i >= 0) return h.slice(0, i) + PAY_BTN + h.slice(i); const m = /(?:<br\s*\/?>\s*)*(Pozdrawiam|Z poważaniem)/.exec(h);
     return m ? h.slice(0, m.index) + PAY_BTN + h.slice(m.index + m[0].length - m[1].length) : h + PAY_BTN; };
   function upd() {
     document.getElementById('p_subject').textContent = fill(subj.value);
@@ -68,11 +74,15 @@
     if (PAY_ON && k !== 'general' && k !== 'order' && v.indexOf('{link_platnosci}') < 0) h = addPay(h);
     document.getElementById('p_body').srcdoc = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
       + window.sygnavoHtmlEditor.clean(h) + '</div>';
-    const w = document.getElementById('p_warn'), noFoot = !/\{stopka\}|\{logo\}/.test(v);
+    const w = document.getElementById('p_warn'), noFoot = k !== 'podpis' && !/\{stopka\}|\{logo\}/.test(v) && !(/\{podpis\}/.test(v) && /\{stopka\}|\{logo\}/.test(podpis()));
     w.style.display = noFoot ? '' : 'none';
     w.textContent = noFoot ? 'Ten szablon nie ma stopki ani logo: maile z niego pójdą bez stopki. Wstaw znacznik {stopka} albo kliknij „Wstaw A” nad znacznikami.' : '';
   }
-  if (kindSel) kindSel.addEventListener('change', upd);
+  const kindVis = () => { const p = kindSel && kindSel.value === 'podpis';
+    document.querySelectorAll('[data-not-podpis]').forEach((el) => { el.style.display = p ? 'none' : ''; });
+    document.querySelectorAll('[data-only-podpis]').forEach((el) => { el.style.display = p ? '' : 'none'; }); };
+  if (kindSel) kindSel.addEventListener('change', () => { kindVis(); upd(); }); kindVis();
+  const fSel = document.querySelector('select[name="footer_id"]'); if (fSel) fSel.addEventListener('change', upd);
   subj.addEventListener('input', upd); body.addEventListener('input', upd);
   if (body._hed) body._hed.area.addEventListener('focus', () => { last = body; });
   document.querySelectorAll('.tag').forEach((b) => { b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', () => {

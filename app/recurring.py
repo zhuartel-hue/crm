@@ -225,6 +225,7 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
     tpl = (tpl or mail_templates.default_for(db, r.company, "recurring", acc.id)
            or mail_templates.default_for(db, r.company, "invoice", acc.id))
     ctx = mail_templates.with_account(mail_templates.context(r.company, inv), r.company, acc)
+    mail_templates.with_footer(ctx, tpl.footer)
     ctx.update(period_ctx(inv.issue_date or dt.date.today()))
     from . import config
     from .online_pay import service as online_pay

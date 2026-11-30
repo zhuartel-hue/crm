@@ -12,6 +12,7 @@ from .models import Company, Delivery, EmailTemplate, Invoice, Offer, Order
 
 PLACEHOLDERS = {
     "firma": "nazwa Twojej firmy",
+    "podpis": "podpis osoby wybrany w szablonie (np. Pozdrawiam, Monika Sadowska), pod nim zwykle {stopka}",
     "stopka": "stopka skrzynki, z której wysyłasz: logo, nazwa, adres, kontakt (każda skrzynka i marka swoja)",
     "konto": "numer konta firmy",
     "nabywca": "nazwa klienta",
@@ -114,7 +115,7 @@ def context(company: Company, inv: Invoice | None = None, delivery: Delivery | N
             offer: Offer | None = None, order: Order | None = None) -> dict:
     ctx = {"firma": company.name, "konto": company.bank_account or "", "nabywca": "", "numer": "", "rodzaj": "",
            "data_wystawienia": "", "kwota": "", "do_zaplaty": "", "termin": "", "dni_po_terminie": "0",
-           "link_platnosci": "", "logo": LOGO_MARK, "stopka": ""}
+           "link_platnosci": "", "logo": LOGO_MARK, "stopka": "", "podpis": ""}
     if inv is not None:
         ctx.update(nabywca=inv.buyer_name, numer=inv.display_number, rodzaj=_nominative(inv.kind_label),
                    data_wystawienia=f"{inv.issue_date:%d.%m.%Y}", kwota=calc.format_money(inv.total_gross),
@@ -165,6 +166,8 @@ def render_html(text: str, ctx: dict) -> str:
         k = m.group(1)
         if k == "stopka" and "_stopka_html" in ctx:
             return ctx["_stopka_html"]  # gotowy HTML stopki skrzynki (dane z bazy, juz escapowane)
+        if k == "podpis" and "_podpis_html" in ctx:
+            return ctx["_podpis_html"]  # podpis osoby, juz wypelniony (with_footer)
         return _h.escape(str(ctx[k]), quote=False) if k in ctx else m.group(0)
     return _TAG.sub(sub, text)
 
@@ -177,6 +180,30 @@ def with_account(ctx: dict, company: Company, acc) -> dict:
     ctx["_stopka_html"] = html
     ctx["stopka"] = html_to_text(html.replace(LOGO_MARK, ""))
     return ctx
+
+
+def with_footer(ctx: dict, footer) -> dict:
+    """Znacznik {podpis}: podpis osoby (szablon rodzaju "podpis") wypelniony tymi samymi danymi, z {stopka} skrzynki.
+    Wywolac po with_account, zeby {stopka} w podpisie miala dane skrzynki, z ktorej wysylamy."""
+    if footer is None or footer.kind != "podpis":
+        return ctx
+    from .mail.service import html_to_text
+    inner = {k: v for k, v in ctx.items() if k not in ("podpis", "_podpis_html")}
+    html = render_html(body_html(footer), inner)
+    ctx["_podpis_html"] = f'<div data-podpis="{footer.id}">{html}</div>'  # znacznik: w nowej wiadomosci podpis mozna podmienic
+    ctx["podpis"] = html_to_text(html.replace(LOGO_MARK, ""))
+    return ctx
+
+
+def footers_for_compose(db: Session, company: Company, accounts) -> tuple[list, dict]:
+    """Podpisy osob firmy i ich HTML dla kazdej skrzynki (z jej stopka): do pola Podpis w nowej wiadomosci."""
+    rows = list(db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id, EmailTemplate.kind == "podpis")
+                           .order_by(EmailTemplate.name)))
+    out = {}
+    for f in rows:
+        out[str(f.id)] = {str(a.id): with_footer(with_account(context(company), company, a), f)["_podpis_html"]
+                          for a in accounts}
+    return rows, out
 
 
 def text_to_html(text: str) -> str:

@@ -3113,6 +3113,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         mail_templates.ensure_defaults(db, company)
         tpls = db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id)
                           .order_by(EmailTemplate.kind, EmailTemplate.is_default.desc(), EmailTemplate.name)).all()
+        tpls = [t for t in tpls if t.kind != "podpis"]  # podpisy wybiera sie osobno (pole Podpis)
         if not (faktura or oferta or zamowienie):
             # Bez dokumentu tylko szablony ogolne: w szablonach faktury/oferty znaczniki {numer}, {kwota}
             # zostalyby puste i psulyby tekst.
@@ -3134,6 +3135,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             sender = next((a for a in accounts if a.id == acc_id), None)
             if sender is not None:
                 mail_templates.with_account(ctx, company, sender)
+            mail_templates.with_footer(ctx, tpl.footer)
             pay_url = online_pay.link_for_mail(db, company, auth.base_url(request), invoice=inv) if inv else ""
             ctx["link_platnosci"] = pay_url
             if not odpowiedz:
@@ -3212,6 +3214,8 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
     if racc is not None:
         draft["account_id"] = racc.id
     kw["logos_json"] = script_json(_logo_uris(db, current_company(request, db)))
+    kw["footers"], fj = mail_templates.footers_for_compose(db, current_company(request, db), list(accounts))
+    kw["footers_json"] = script_json(fj)
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
                   sched_label=mail_schedule.label, **kw)
 
@@ -5706,7 +5710,14 @@ def _template_form(request: Request, db: Session, t: EmailTemplate, error: str |
                   sample_json=script_json(sample), error=error, logos_json=script_json(_logo_uris(db, company)),
                   preview_subject=mail_templates.render_subject(t.subject, sample),
                   editor_html=mail_templates.body_html(t), pay_on=_pay_on(db, company),
-                  pay_button_json=script_json(online_pay.pay_button_html(sample["link_platnosci"])))
+                  pay_button_json=script_json(online_pay.pay_button_html(sample["link_platnosci"])),
+                  footers=(fl := [f for f in _footers(db, company.id) if f.id != t.id]),
+                  footers_json=script_json({str(f.id): mail_templates.body_html(f) for f in fl}))
+
+
+def _footers(db: Session, company_id: int) -> list[EmailTemplate]:
+    return list(db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company_id, EmailTemplate.kind == "podpis")
+                           .order_by(EmailTemplate.name)))
 
 
 def _pay_on(db: Session, company) -> bool:
@@ -5745,6 +5756,19 @@ async def _template_save(request: Request, db: Session, t: EmailTemplate):
         aid = form.get("account_id") or ""
         acc = db.get(MailAccount, int(aid)) if aid.isdigit() else None
         t.account_id = acc.id if acc is not None and acc.company_id == t.company_id else None
+    if "footer_id" in form and t.kind != "podpis":
+        fid = form.get("footer_id") or ""
+        f = db.get(EmailTemplate, int(fid)) if fid.isdigit() else None
+        t.footer_id = f.id if f is not None and f.company_id == t.company_id and f.kind == "podpis" else None
+        if t.footer_id and "{podpis}" not in (t.body_html or t.body or ""):
+            # Wybrany podpis bez znacznika w tresci: podpis na koncu, zamiast "Pozdrawiam" i {stopka} (sa w podpisie).
+            base = re.sub(r"(?:<br\s*/?>\s*)*Pozdrawiam(?:<br\s*/?>|\s)*(\{firma\}|\{stopka\})?(?:<br\s*/?>|\s)*$", "",
+                          mail_templates.body_html(t).rstrip())
+            base = re.sub(r"(?:<br\s*/?>\s*)*\{stopka\}\s*$", "", base)
+            t.body_html = base + "<br><br>{podpis}"
+            t.body = mail.html_to_text(t.body_html)
+    elif t.kind == "podpis":
+        t.footer_id = None
     if not t.name:
         return _template_form(request, db, t, "Podaj nazwę szablonu.")
     unknown = mail_templates.unknown_tags(t.subject + " " + t.body + " " + mail.html_to_text(t.body_html))

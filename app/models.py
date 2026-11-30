@@ -1201,7 +1201,7 @@ class PurchaseFile(Base):
 
 TEMPLATE_KINDS = {"invoice": "Wysyłka faktury", "reminder": "Przypomnienie o płatności", "wz": "Wysyłka WZ",
                   "offer": "Wysyłka oferty", "order": "Zamówienie do dostawcy", "recurring": "Faktura cykliczna",
-                  "general": "Ogólny"}
+                  "general": "Ogólny", "podpis": "Podpis osoby"}
 
 
 class EmailTemplate(Base):
@@ -1225,6 +1225,9 @@ class EmailTemplate(Base):
     # Skrzynka, z ktorej uzywamy szablonu (kilka szablonow na adres, marki sie nie mieszaja); NULL = kazda skrzynka.
     account_id: Mapped[int | None] = mapped_column(ForeignKey("mail_accounts.id", ondelete="SET NULL"), nullable=True)
     account: Mapped["MailAccount | None"] = relationship()
+    # Podpis osoby (szablon rodzaju "podpis", np. "Pozdrawiam, Monika Sadowska" + {stopka}) w miejscu {podpis}.
+    footer_id: Mapped[int | None] = mapped_column(ForeignKey("email_templates.id", ondelete="SET NULL"), nullable=True)
+    footer: Mapped["EmailTemplate | None"] = relationship(remote_side="EmailTemplate.id")
 
     company: Mapped[Company] = relationship()
 

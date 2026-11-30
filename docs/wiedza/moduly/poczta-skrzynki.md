@@ -179,3 +179,11 @@ hasło aplikacji), zły serwer albo port.
 - Lista szablonów (Poczta → Szablony) to jedna tabela: nazwa, rodzaj, skrzynka, domyślny, temat. Nad tabelą filtry: rodzaj i skrzynka („wspólne” to szablony dla każdej skrzynki). „☆ ustaw” zmienia szablon domyślny.
 - Link „zapłać online” program wstawia nad „Pozdrawiam” (czyli nad stopką), gdy szablon nie ma znacznika {link_platnosci}.
 - Gdzie edytować stopkę {stopka}: nazwa nagłówka to „Nazwa nadawcy” skrzynki (Poczta → Skrzynki); logo i nazwa marki: Ustawienia → Marki, a potem pole „Marka” przy skrzynce; adres, NIP i telefon: Ustawienia → Dane na fakturze. Własny układ: w szablonie zamień {stopka} na wzór z przycisku „Wstaw A/B/C” i popraw go. Pole „Dodatkowy podpis tekstowy” przy skrzynce zwykle zostaje puste, bo dopisuje się pod każdym mailem.
+
+## Podpisy osób
+
+- Gdy maile piszą różne osoby (np. właściciel i pracownik), każda ma swój **podpis**: Poczta → Szablony → „+ Szablon”, rodzaj „Podpis osoby”. Domyślnie: „Pozdrawiam”, imię i nazwisko, a pod spodem `{stopka}` (logo i dane skrzynki).
+- W szablonie maila pole „Podpis osoby” wybiera, czyj podpis wstawia się w miejscu znacznika `{podpis}`. Szablon faktury cyklicznej może mieć np. podpis pracownika odpowiedzialnego za faktury.
+- Przy pisaniu maila pole „Podpis” wstawia podpis na końcu treści; zmiana podpisu podmienia poprzedni. Podpis bierze stopkę skrzynki, z której wysyłasz.
+- Link „Zapłać online” program wstawia nad podpisem.
+
