@@ -107,3 +107,13 @@ def test_trailing_blank_row_is_ignored(client):
     assert "Zapisano pozycje" in r.text
     with SessionLocal() as db:
         assert [it.name for it in db.get(Offer, oid).items] == ["Przegląd"]
+
+
+def test_document_lists_one_line(client):
+    """Listy dokumentow: jeden dokument = jeden wiersz, dluga nazwa kontrahenta skrocona z pelna nazwa w dymku."""
+    name = "ŻWIROWNIA CHOJNICE SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ"
+    _offer(client, recipient_name=name)
+    page = client.get("/oferty").text
+    assert '<table class="one-line">' in page and f'<td class="cut" title="{name}">' in page
+    for url in ("/zamowienia", "/wz", "/faktury", "/umowy"):
+        assert '<table class="one-line">' in client.get(url).text, url

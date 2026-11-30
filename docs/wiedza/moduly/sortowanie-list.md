@@ -17,6 +17,12 @@ najwyższej kwoty.
 Program pamięta Twój wybór osobno dla każdej listy. Po powrocie do listy zobaczysz ją ułożoną tak samo.
 Sortowanie działa razem z wyszukiwarką i filtrami (miesiąc, rodzaj, status).
 
+## Jeden dokument = jeden wiersz
+Na listach Oferty, Zamówienia, Faktury, Magazyn WZ/PZ i Umowy każdy dokument zajmuje jeden wiersz.
+Długa nazwa kontrahenta albo tytuł skraca się i kończy wielokropkiem (…). Pełną nazwę zobaczysz po najechaniu
+myszką, a kliknięcie nazwy otwiera kartę kontrahenta. Na węższym ekranie (poniżej 1200 px) chowają się kolumny
+Netto i VAT (zostaje Brutto), a na listach ofert i zamówień także Data. Na telefonie tabelę przesuwasz palcem w bok.
+
 ## Najczęstsze pytania
 **Jak wrócić do kolejności domyślnej?** Kliknij kolumnę z datą (np. Data) albo wybierz ją w polu Sortuj.
 Domyślnie faktury, WZ, oferty i zamówienia są od najnowszych, a należności od najpilniejszego terminu.
