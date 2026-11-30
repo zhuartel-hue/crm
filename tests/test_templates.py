@@ -43,11 +43,13 @@ def test_plain_compose_lists_templates(client, fake_mail):  # noqa: F811
     """Zwykla nowa wiadomosc tez pokazuje liste szablonow; nic nie podstawia, dopoki nie wybierzesz."""
     _account(client)
     page = client.get("/poczta/nowa").text
-    assert 'id="tpl-pick"' in page and "— wybierz szablon —" in page and "Wysyłka faktury" in page
+    assert 'id="tpl-pick"' in page and "— wybierz szablon —" in page
+    # bez dokumentu tylko szablony ogolne (w szablonie faktury znaczniki bylyby puste)
+    assert "Wysyłka faktury" not in page and "Przypomnienie o płatności" not in page
     from app.db import SessionLocal
     from app.models import EmailTemplate
     with SessionLocal() as db:
-        t = db.query(EmailTemplate).filter_by(kind="general").first() or db.query(EmailTemplate).first()
+        t = db.query(EmailTemplate).filter_by(kind="general").first()
         tid = t.id
     page = client.get(f"/poczta/nowa?szablon={tid}").text
     assert f'value="{tid}" selected' in page and "— wybierz szablon —" not in page

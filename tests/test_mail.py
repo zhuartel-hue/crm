@@ -511,7 +511,7 @@ def test_read_state_list_counter_and_server(client, fake_mail, monkeypatch):
     with SessionLocal() as db:
         assert all(m.seen and not m.seen_push for m in db.query(MailMessage))
     page = client.get("/poczta").text
-    assert "unread" not in page.split('<div class="card mlist">')[1] and "Odebrane<b>" not in page
+    assert "unread" not in page.split('<div class="card mlist')[1] and "Odebrane<b>" not in page
     # Kolejne pobranie nic juz nie oznacza na serwerze.
     sync()
     assert len(stored) == 1

@@ -417,6 +417,195 @@ def report_spam(db: Session, m: MailMessage) -> str:
     return note
 
 
+TRASH_NAMES = ("[Gmail]/Kosz", "[Gmail]/Trash", "[Gmail]/Bin", "Trash", "Kosz", "INBOX.Trash", "Deleted Items",
+               "Deleted Messages", "Elementy usunięte")
+
+
+def trash_folder(m) -> str | None:
+    return _special_folder(m, "\\trash", TRASH_NAMES)
+
+
+def _on_server(m: MailMessage) -> bool:
+    return bool(m.folder and m.folder != "firmao" and m.account is not None and m.account.active
+                and m.account.imap_host)
+
+
+def _uids_by_msgid(im, msgid: str) -> list[int]:
+    if not msgid:
+        return []
+    typ, data = im.uid("SEARCH", None, "HEADER", "Message-ID", '"' + msgid.replace('"', '') + '"')
+    if typ != "OK" or not data or not data[0]:
+        return []
+    return [int(x) for x in data[0].split()]
+
+
+def _with_imap(acc: MailAccount, fn) -> str:
+    """Wykonuje fn(im) na jednym polaczeniu ze skrzynka. Zwraca opis bledu albo pusty tekst."""
+    try:
+        im = connect_imap(acc)
+    except (MailError, imaplib.IMAP4.error, OSError) as e:
+        return f"{acc.email}: brak połączenia z serwerem ({e})"
+    try:
+        fn(im)
+        return ""
+    except (imaplib.IMAP4.error, OSError) as e:
+        return f"{acc.email}: {e}"
+    finally:
+        try:
+            im.logout()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _group(msgs: list[MailMessage]) -> dict[int, list[MailMessage]]:
+    out: dict[int, list[MailMessage]] = {}
+    for m in msgs:
+        out.setdefault(m.account_id, []).append(m)
+    return out
+
+
+def move_to_trash(db: Session, msgs: list[MailMessage]) -> list[str]:
+    """Usun: wiadomosc trafia do Kosza w Sygnavo i do kosza na serwerze poczty (jak "Usun" w Gmailu).
+    Folder zrodlowy zostaje w m.folder, zeby "Przywroc" odlozyl ja na miejsce. Zwraca opisy bledow."""
+    errors: list[str] = []
+    for msgs_acc in _group([m for m in msgs if m.box != "kosz"]).values():
+        acc = msgs_acc[0].account
+        remote = [m for m in msgs_acc if _on_server(m) and m.uid]
+
+        def work(im, remote=remote):
+            target = trash_folder(im)
+            if not target:
+                raise imaplib.IMAP4.error("na serwerze nie ma folderu kosza")
+            by_folder: dict[str, list[MailMessage]] = {}
+            for m in remote:
+                by_folder.setdefault(m.folder, []).append(m)
+            for folder, part in by_folder.items():
+                if folder == target:
+                    continue
+                typ, _ = im.select(_quote(folder))
+                if typ != "OK":
+                    continue  # folderu juz nie ma: wiadomosci na serwerze tez nie
+                uids = ",".join(str(m.uid) for m in part)
+                typ, _ = im.uid("MOVE", uids, _quote(target))
+                if typ != "OK":
+                    typ, _ = im.uid("COPY", uids, _quote(target))
+                    if typ != "OK":
+                        raise imaplib.IMAP4.error(f"serwer nie przyjął przeniesienia do kosza ({folder})")
+                    im.uid("STORE", uids, "+FLAGS", "(\\Deleted)")
+                    im.expunge()
+
+        err = _with_imap(acc, work) if remote else ""
+        if err:
+            errors.append(err)
+            continue  # nic nie zmieniamy w Sygnavo, gdy serwer nie przyjal: stan zgodny ze skrzynka
+        for m in msgs_acc:
+            m.box = "kosz"
+            if m.direction == "in" and not m.seen:
+                m.seen = True
+            m.seen_push = False
+            if _on_server(m):
+                m.uid = None  # w koszu na serwerze UID jest inny; Przywroc szuka po Message-ID
+    return errors
+
+
+def restore_from_trash(db: Session, msgs: list[MailMessage]) -> list[str]:
+    """Przywroc z Kosza: w Sygnavo wraca do swojego folderu, na serwerze z kosza do folderu zrodlowego."""
+    errors: list[str] = []
+    for msgs_acc in _group([m for m in msgs if m.box == "kosz"]).values():
+        acc = msgs_acc[0].account
+        remote = [m for m in msgs_acc if _on_server(m) and m.message_id]
+        found: dict[int, int] = {}
+
+        def work(im, remote=remote):
+            target = trash_folder(im)
+            if not target:
+                return
+            for m in remote:
+                typ, _ = im.select(_quote(target))
+                if typ != "OK":
+                    return
+                uids = _uids_by_msgid(im, m.message_id)
+                if not uids:
+                    continue  # serwer juz oproznil kosz: zostaje tylko kopia w Sygnavo
+                uidset = ",".join(str(u) for u in uids)
+                typ, _ = im.uid("MOVE", uidset, _quote(m.folder))
+                if typ != "OK":
+                    typ, _ = im.uid("COPY", uidset, _quote(m.folder))
+                    if typ != "OK":
+                        raise imaplib.IMAP4.error(f"serwer nie przyjął przywrócenia do {m.folder}")
+                    im.uid("STORE", uidset, "+FLAGS", "(\\Deleted)")
+                    im.expunge()
+                typ, _ = im.select(_quote(m.folder), readonly=True)
+                if typ == "OK":
+                    back = _uids_by_msgid(im, m.message_id)
+                    if back:
+                        found[m.id] = back[-1]
+
+        err = _with_imap(acc, work) if remote else ""
+        if err:
+            errors.append(err)
+            continue
+        for m in msgs_acc:
+            m.box = ""
+            if m.id in found:
+                m.uid = found[m.id]
+    return errors
+
+
+def delete_forever(db: Session, msgs: list[MailMessage]) -> list[str]:
+    """Usun na zawsze (tylko z Kosza): kasuje z Sygnavo i z kosza na serwerze poczty. Nieodwracalne."""
+    errors: list[str] = []
+    for msgs_acc in _group([m for m in msgs if m.box == "kosz"]).values():
+        acc = msgs_acc[0].account
+        remote = [m for m in msgs_acc if _on_server(m) and m.message_id]
+
+        def work(im, remote=remote):
+            target = trash_folder(im)
+            if not target:
+                return
+            typ, _ = im.select(_quote(target))
+            if typ != "OK":
+                return
+            uids = [u for m in remote for u in _uids_by_msgid(im, m.message_id)]
+            if uids:
+                im.uid("STORE", ",".join(str(u) for u in uids), "+FLAGS", "(\\Deleted)")
+                im.expunge()
+
+        err = _with_imap(acc, work) if remote else ""
+        if err:
+            errors.append(err)
+            continue
+        for m in msgs_acc:
+            db.delete(m)
+    return errors
+
+
+def mark_unseen(db: Session, msgs: list[MailMessage]) -> list[str]:
+    """Oznacz jako nieprzeczytane, takze na serwerze (inaczej pobranie poczty od razu oznaczy je z powrotem)."""
+    errors: list[str] = []
+    for msgs_acc in _group([m for m in msgs if m.direction == "in" and m.seen]).values():
+        acc = msgs_acc[0].account
+        remote = [m for m in msgs_acc if _on_server(m) and m.uid and m.box != "kosz"]
+
+        def work(im, remote=remote):
+            by_folder: dict[str, list[MailMessage]] = {}
+            for m in remote:
+                by_folder.setdefault(m.folder, []).append(m)
+            for folder, part in by_folder.items():
+                typ, _ = im.select(_quote(folder))
+                if typ == "OK":
+                    im.uid("STORE", ",".join(str(m.uid) for m in part), "-FLAGS", "(\\Seen)")
+
+        err = _with_imap(acc, work) if remote else ""
+        if err:
+            errors.append(err)
+            continue
+        for m in msgs_acc:
+            m.seen = False
+            m.seen_push = False
+    return errors
+
+
 def _subject_key(s: str) -> str:
     return " ".join((s or "").split()).lower()
 
