@@ -275,7 +275,8 @@ def podstrona(p):
 
 
 WIEDZA = ROOT.parent / "docs" / "wiedza"
-POMOC_POMIN = {"strona-sygnavo-com", "claude-wysyla-maile", "dlaczego-stare-polaczenia-bez-numerow"}
+# allegro: wstrzymane do decyzji o wspolnej aplikacji Sygnavo na Allegro (2026-11-30)
+POMOC_POMIN = {"allegro", "strona-sygnavo-com", "claude-wysyla-maile", "dlaczego-stare-polaczenia-bez-numerow"}
 
 
 def _md_strony(katalog):
