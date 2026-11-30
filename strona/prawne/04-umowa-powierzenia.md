@@ -21,7 +21,7 @@ na podstawie art. 28 rozporządzenia Parlamentu Europejskiego i Rady (UE) 2016/6
 
 # § 2. Charakter, cel, rodzaj danych i kategorie osób
 
-1. **Charakter przetwarzania:** przechowywanie, porządkowanie, wyszukiwanie, przeglądanie, wysyłanie i odbieranie (np. e‑mail, KSeF, SMS, integracje), tworzenie kopii zapasowych, usuwanie, a dla włączonego asystenta AI także analiza treści zapytań.
+1. **Charakter przetwarzania:** przechowywanie, porządkowanie, wyszukiwanie, przeglądanie, wysyłanie i odbieranie (np. e‑mail, KSeF, SMS, integracje), tworzenie kopii zapasowych, usuwanie, a dla włączonego asystenta AI także analiza treści zapytań, a przy poprawianiu tekstu maila przez AI (przycisk „Popraw tekst”, na polecenie użytkownika Administratora) analiza i redakcja treści tego maila.
 2. **Cel:** udostępnienie Programu do wystawiania faktur, obsługi kosztów, CRM, ofert, umów, zamówień, magazynu, wysyłki i integracji.
 3. **Kategorie osób:** kontrahenci Administratora (osoby fizyczne prowadzące działalność, osoby kontaktowe, odbiorcy, klienci sklepów internetowych), pracownicy i współpracownicy Administratora, Użytkownicy, osoby z korespondencji e‑mail i SMS, inne osoby, których dane Administrator wprowadzi.
 4. **Rodzaje danych:** imię, nazwisko, nazwa firmy, NIP, PESEL (jeśli Administrator go wpisze, np. na fakturze marży lub umowie), adres, e‑mail, telefon, numer rachunku bankowego, dane transakcji i płatności, treść korespondencji i załączników, notatki, dane pojazdów (moduł Auta), dane z zamówień i przesyłek.
@@ -64,7 +64,7 @@ Administrator oświadcza, że ma podstawę prawną do przetwarzania danych, któ
 |--------|-------|-----|----|
 | Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Niemcy | serwery (hosting) i Storage Box (kopie zapasowe) | Niemcy (UE) | zawsze |
 | Google Ireland Ltd., Gordon House, Barrow Street, Dublin 4, Irlandia | poczta e‑mail (wysyłka wiadomości systemowych, faktur z adresu Sygnavo, wsparcie) | UE; możliwy dostęp z USA (DPF / SCC) | zawsze |
-| Anthropic (Anthropic PBC lub Anthropic Ireland, Limited) | model językowy dla asystenta AI | USA / UE (SCC lub DPF) | tylko gdy Administrator włączy Moduł Asystent AI |
+| Anthropic (Anthropic PBC lub Anthropic Ireland, Limited) | model językowy dla asystenta AI i poprawiania tekstu maili | USA / UE (SCC lub DPF) | tylko gdy Administrator włączy Moduł Asystent AI albo użytkownik Administratora użyje przycisku „Popraw tekst” |
 | [Cloudflare, Inc.] | DNS i ochrona przed atakami | globalnie (DPF / SCC) | jeżeli ruch jest przez nią przekierowany |
 | [SMSAPI / LINK Mobility Poland sp. z o.o.] | wysyłka SMS | Polska (UE) | tylko gdy Administrator włączy Moduł SMS |
 | [Enable Banking Oy, Finlandia] | odczyt historii rachunku bankowego | Finlandia (UE) | tylko gdy Administrator włączy automatyczne sprawdzanie płatności |

@@ -56,6 +56,22 @@ zapisuje wysyłkę.
 - Gdy wysyłka się nie uda (np. złe hasło skrzynki), mail zostaje w Zaplanowanych z czerwonym „nie wysłano” i opisem
   błędu. Sygnavo nie ponawia sam, żeby mail nie poszedł dwa razy: popraw skrzynkę i kliknij **Wyślij teraz**.
 
+## Popraw tekst (AI)
+Przy polu **Treść** w nowej wiadomości jest przycisk **✨ Popraw tekst**. Piszesz maila po swojemu, klikasz,
+a po kilku sekundach w polu jest ten sam mail poprawiony: bez literówek, z polskimi znakami i przecinkami,
+ułożony w czytelne akapity i napisany uprzejmie.
+- AI nie dodaje nowych informacji i nie zmienia kwot, dat, numerów ani nazw. Linki, obrazki, logo, znaczniki
+  (np. {numer}) i kolory zostają na swoim miejscu. Podpis osoby i cytowana wiadomość zostają bez zmian.
+- Nic nie wysyła się samo. Przeczytaj tekst i kliknij **Wyślij** jak zwykle. **Cofnij poprawkę** przywraca
+  Twój tekst (przycisk znika, gdy zaczniesz dalej pisać).
+- Każdy użytkownik ma miesięczny limit poprawek (obok przycisku widać „zostało … w tym miesiącu”). Limit
+  odnawia się 1. dnia miesiąca. Nieudana poprawka się nie liczy.
+- Gdy AI nie utrzyma układu maila (np. zgubi link), Sygnavo niczego nie podmienia i pokazuje komunikat.
+  Kliknij jeszcze raz.
+- Prywatność: tekst maila trafia do dostawcy AI (Anthropic, model Claude) tylko po kliknięciu przycisku.
+  Dostawca nie uczy modeli na tych danych, a Sygnavo nie zapisuje treści poprawianych maili.
+- Przycisk jest w planach od **Faktury** wzwyż; dostępność dla firmy ustawia Sygnavo.
+
 ## Maile z grafiką (newslettery, powiadomienia o paczkach)
 Mail, który nadawca wysłał z grafiką (np. InPost, Allegro, hurtownie), pokazuje się od razu tak jak u nadawcy:
 z kolorami, układem, przyciskami i obrazkami wysłanymi w samym mailu (np. **kod QR do odbioru paczki**).
