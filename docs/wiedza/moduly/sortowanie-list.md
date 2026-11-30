@@ -17,6 +17,14 @@ najwyższej kwoty.
 Program pamięta Twój wybór osobno dla każdej listy. Po powrocie do listy zobaczysz ją ułożoną tak samo.
 Sortowanie działa razem z wyszukiwarką i filtrami (miesiąc, rodzaj, status).
 
+## Szerokość i kolejność kolumn
+- **Szerokość**: najedź na pionową kreskę między nagłówkami kolumn (kursor zmieni się na ↔) i przeciągnij.
+  Zmienia się tylko ta kolumna, pozostałe zostają na miejscu, jak w arkuszu. Gdy tabela zrobi się szersza
+  od okna, przesuwasz ją w bok.
+- **Dwuklik** na tej kresce przywraca kolumnie domyślną szerokość.
+- **Kolejność**: przeciągnij nagłówek kolumny w inne miejsce.
+Program zapamiętuje układ dla Ciebie, osobno dla każdej listy.
+
 ## Jeden dokument = jeden wiersz
 Na listach Oferty, Zamówienia, Faktury, Magazyn WZ/PZ i Umowy każdy dokument zajmuje jeden wiersz.
 Długa nazwa kontrahenta albo tytuł skraca się i kończy wielokropkiem (…). Pełną nazwę zobaczysz po najechaniu

@@ -935,6 +935,7 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
             company_id=inv.company_id, name=inv.buyer_name, nip=inv.buyer_nip, is_company=bool(inv.buyer_nip),
             street=street[:200], postal_code=postal[:10], city=city[:100], email=email, phone=phone,
             invoice_email=invoice_email, country=inv.buyer_country or "PL",
+            ksef_auto=_ksef_default(db.get(Company, inv.company_id)),
         )
         db.add(c)
         db.flush()
@@ -1266,6 +1267,8 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
 @app.get("/faktury/{invoice_id}/pdf")
 def invoice_pdf(invoice_id: int, request: Request, db: Session = Depends(get_db), pobierz: int = 0):
     inv = get_invoice(db, request, invoice_id)
+    online_pay.ensure_pdf_link(db, inv)
+    db.commit()
     data = pdf.render_invoice(inv)
     filename = (inv.number or f"szkic-{inv.id}").replace("/", "-") + ".pdf"
     disposition = "attachment" if pobierz else "inline"
@@ -1360,9 +1363,17 @@ CONTRACTOR_FIELDS = ["name", "nip", "pesel", "street", "postal_code", "city", "c
                      "notes", "regon", "krs", "bank_account", "corr_address"]
 
 
+def _ksef_default(company) -> bool:
+    from .ksef import service as ksef
+    return bool(company) and ksef.enabled(company)
+
+
 @app.get("/kontrahenci/nowy", response_class=HTMLResponse)
 def contractor_new(request: Request, db: Session = Depends(get_db)):
-    return render(request, db, "contractor_form.html", c=Contractor(is_company=True, country="PL"))
+    from .ksef import service as ksef
+    # Nowy kontrahent: "KSeF automatycznie" zaznaczone od razu, gdy firma ma wlaczony KSeF (decyzja wlasciciela)
+    return render(request, db, "contractor_form.html",
+                  c=Contractor(is_company=True, country="PL", ksef_auto=ksef.enabled(current_company(request, db))))
 
 
 @app.get("/kontrahenci/po-nip")
@@ -3283,6 +3294,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         files.append((orders.pdf_name(order, with_prices), "application/pdf", orders.render_pdf(order, with_prices)))
     if inv is not None and form.get("attach_invoice") == "1":
         name = (inv.number or f"szkic-{inv.id}").replace("/", "-") + ".pdf"
+        online_pay.ensure_pdf_link(db, inv)
         files.append((name, "application/pdf", pdf.render_invoice(inv)))
     for f in form.getlist("files"):
         if getattr(f, "filename", None):

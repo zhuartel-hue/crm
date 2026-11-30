@@ -83,6 +83,8 @@ def send_email(db: Session, actor: str, data: dict) -> dict:
             raise svc.ServiceError("Wysyłać można tylko wystawioną fakturę, nie szkic.")
         invoice_id = inv.id
         if data.get("attach_pdf", True):
+            from .online_pay import service as online_pay
+            online_pay.ensure_pdf_link(db, inv)
             files.append((f"{inv.number.replace('/', '_')}.pdf", "application/pdf", pdf.render_invoice(inv)))
     try:
         msg = mail.send(db, acc, data.get("to", ""), data.get("subject", ""), data.get("body", ""),

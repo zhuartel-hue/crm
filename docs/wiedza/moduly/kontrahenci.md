@@ -25,6 +25,8 @@ Na liście kontrahentów pierwsza kolumna **KSeF** pokazuje, czy faktury dla kon
 - **zielony ptaszek**: faktura idzie do KSeF automatycznie zaraz po wystawieniu (także cykliczna),
 - **pusty kwadracik**: faktura czeka, wysyłasz ją ręcznie (zaznacz na liście faktur i kliknij „Wyślij zaznaczone do KSeF”).
 Kliknięcie ikony przełącza ustawienie. To samo pole jest w edycji danych kontrahenta.
+Nowy kontrahent (dodany ręcznie, z faktury albo przez asystenta) ma ptaszek zaznaczony od razu, gdy firma ma włączony
+KSeF (Ustawienia → KSeF). Możesz go odznaczyć.
 
 ## Dane jak w Firmao
 Przy wpisywaniu NIP-u nowego kontrahenta rozwija się lista „Już w bazie: …” z kontrahentami o pasującym NIP-ie;

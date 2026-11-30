@@ -100,6 +100,12 @@ def search_contractors(db: Session, company, query: str = "", limit: int = 20) -
     return [contractor_dict(c) for c in db.scalars(stmt.order_by(Contractor.name).limit(min(limit, 100)))]
 
 
+def _ksef_default(company) -> bool:
+    """Nowy kontrahent dostaje "KSeF automatycznie", gdy firma ma wlaczony KSeF."""
+    from .ksef import service as ksef
+    return bool(company) and ksef.enabled(company)
+
+
 def create_contractor(db: Session, actor: str, data: dict) -> dict:
     name = (data.get("name") or "").strip()
     if not name:
@@ -112,6 +118,7 @@ def create_contractor(db: Session, actor: str, data: dict) -> dict:
         city=(data.get("city") or "").strip(), email=(data.get("email") or "").strip(),
         invoice_email=(data.get("invoice_email") or "").strip()[:300],
         phone=(data.get("phone") or "").strip(), notes=(data.get("notes") or "").strip(),
+        ksef_auto=_ksef_default(company),
     )
     db.add(c)
     db.flush()
@@ -378,7 +385,8 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
         if buyer.get("save_as_contractor"):
             street, postal, city, _ = address.split(inv.buyer_address)
             c = Contractor(company_id=company.id, name=inv.buyer_name, nip=inv.buyer_nip, is_company=bool(inv.buyer_nip),
-                           street=street[:200], postal_code=postal[:10], city=city[:100], country=inv.buyer_country)
+                           street=street[:200], postal_code=postal[:10], city=city[:100], country=inv.buyer_country,
+                           ksef_auto=_ksef_default(company))
             db.add(c)
             db.flush()
             inv.contractor_id = c.id

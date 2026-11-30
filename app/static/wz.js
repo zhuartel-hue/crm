@@ -21,8 +21,10 @@ function itemsForm(items) {
   // Pod ostatnia pozycja zawsze pusty wiersz na nastepny produkt (itemrows.js); pusty serwer pomija.
   function appendBlank() {
     const tpl = items.querySelector('.item').cloneNode(true);
+    if (window.sygnavoPickerRefresh) window.sygnavoPickerRefresh(tpl);
     tpl.querySelectorAll('input').forEach((i) => { i.value = i.name === 'item_qty' ? '1' : i.name === 'item_unit' ? 'szt.' : ''; });
     tpl.querySelector('[name=item_rate]').value = '23';
+    tpl.querySelector('[name=item_rate]').dispatchEvent(new Event('change', { bubbles: true }));
     tpl.querySelectorAll('.pp-list').forEach((x) => x.remove());
     items.appendChild(tpl);
     return tpl;
@@ -34,6 +36,7 @@ function itemsForm(items) {
     const tpl = R ? R.blank(items) : (lastRow && !lastRow.querySelector('[name=item_name]').value ? lastRow : appendBlank());
     tpl.querySelectorAll('input').forEach((i) => { i.value = i.name === 'item_qty' ? '1' : i.name === 'item_unit' ? (unit || 'szt.') : ''; });
     tpl.querySelector('[name=item_rate]').value = '23';
+    tpl.querySelector('[name=item_rate]').dispatchEvent(new Event('change', { bubbles: true }));
     if (name) { tpl.querySelector('[name=item_name]').value = name; if (R) R.ensure(items); }
     const f = tpl.querySelector(name ? '[name=item_qty]' : '[name=item_name]');
     f.focus(); if (name) f.select();

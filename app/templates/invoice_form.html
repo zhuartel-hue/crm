@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_address.html" import address_fields %}
+{% from "_doc_items.html" import items_table with context %}
 {% block title %}{{ 'Edycja' if inv.id else 'Nowa faktura' }}{% endblock %}
 {% block content %}
 <style>#invoice-form:not(.is-margin) .margin-only{display:none}#invoice-form.is-margin .no-margin{display:none}</style>
@@ -23,7 +24,7 @@
 {% if inv.kind == 'correction' %}
 <div class="card">
   <h2 style="margin-top:0">Korekta faktury {{ inv.related.display_number if inv.related }}</h2>
-  <p class="muted">Z dnia {{ inv.related.issue_date|date if inv.related }}. Poniżej stan przed korektą; zmień pozycje „po korekcie” (ilość 0 albo „Usuń” usuwa pozycję).</p>
+  <p class="muted">Z dnia {{ inv.related.issue_date|date if inv.related }}. Poniżej stan przed korektą; zmień pozycje „po korekcie” (ilość 0 albo × na końcu wiersza usuwa pozycję).</p>
   <div class="tbl"><table>
   <tr><th>Przed korektą</th><th class="n">Ilość</th><th class="n">Cena</th><th class="n">VAT</th><th class="n">Brutto</th></tr>
   {% for it in inv.before_items %}<tr><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td><td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.gross|money }}</td></tr>{% endfor %}
@@ -84,22 +85,7 @@
       {% for c in cars %}<option value="{{ c.id }}" data-purchase="{{ c.purchase_price|money if c.purchase_price is not none }}" {{ 'selected' if inv.car_id == c.id }} {{ 'disabled' if c.status == 'sold' and inv.car_id != c.id }}>{{ c.label }} {{ c.vin }}{% if c.status == 'sold' %} (sprzedany){% endif %}</option>{% endfor %}
     </select></div>
   </div>{% endif %}
-  <div class="items" id="items">
-    {% for it in (inv.after_items or [None]) %}
-    <div class="item">
-      <div class="name"><label>Nazwa{% if products %} (wpisz kod lub nazwę produktu){% endif %}</label><input name="item_name" list="product-list" autocomplete="off" value="{{ it.name if it else '' }}"><input type="hidden" name="item_product" value="{{ (it.product_id or '') if it else '' }}"></div>
-      <div><label>Ilość</label><input name="item_qty" inputmode="decimal" value="{{ it.quantity|qty if it else '1' }}"></div>
-      <div><label>Jm.</label><input name="item_unit" value="{{ it.unit if it else 'szt.' }}"></div>
-      <div><label class="price-label">{{ 'Cena brutto' if inv.prices_gross else 'Cena netto' }}</label><input name="item_price" inputmode="decimal" value="{{ it.unit_price|money if it else '' }}"></div>
-      <div class="margin-only"><label>Cena nabycia (łącznie)</label><input name="item_purchase" inputmode="decimal" value="{{ it.purchase_price|money if it and it.purchase_price is not none else '' }}"></div>
-      <div><label class="rate-label">{{ 'VAT od marży' if inv.margin_procedure else 'VAT' }}</label><select name="item_rate">{% for r in VAT_RATES %}<option value="{{ r }}" {{ 'selected' if (it.vat_rate if it else '23') == r }} {{ 'data-margin-ok' if r in MARGIN_RATES }}>{{ r }}{{ '%' if r.isdigit() }}</option>{% endfor %}</select></div>
-      <div><label>&nbsp;</label><button type="button" class="btn small danger remove">Usuń</button></div>
-      <div class="calc"></div>
-    </div>
-    {% endfor %}
-  </div>
-  <datalist id="product-list">{% for pr in products %}<option value="{{ pr.label }}">{% if pr.price_gross is not none %}{{ pr.price_gross|money }} zł brutto{% endif %}</option>{% endfor %}</datalist>
-  <p id="totals" style="margin-bottom:0"></p>
+  {{ items_table(inv.after_items, inv.prices_gross, products, require_price=True, quick=False, margin=True) }}
 </div>
 
 <div class="card">
@@ -127,6 +113,7 @@
 const CONTRACTORS = {{ contractors_json|safe }};
 const PRODUCTS = {{ products_json|safe }};
 </script>
-<script src="/static/invoice.js?v=5"></script>
+<script src="/static/docitems.js?v=4"></script>
+<script src="/static/invoice.js?v=6"></script>
 <script src="/static/nip.js?v=4"></script>
 {% endblock %}

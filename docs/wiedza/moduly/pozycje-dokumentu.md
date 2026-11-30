@@ -3,9 +3,19 @@ Moduł: oferty, zamówienia, magazyn WZ/PZ, faktury, umowy cykliczne · Aktualiz
 
 Pusty wiersz na następną pozycję działa tak samo w ofertach, zamówieniach, WZ/PZ, fakturach i umowach cyklicznych.
 
-Pozycje oferty, zamówienia i szkicu WZ są w jednej niskiej linii: Lp., nazwa, ilość, jednostka, cena, VAT,
-wartość netto, kwota VAT, wartość brutto i **×** do usunięcia. Wygląda to tak samo na podglądzie dokumentu
-i w formularzu **Edytuj**.
+Pozycje faktury, oferty, zamówienia i szkicu WZ są w jednej niskiej linii: Lp., nazwa, ilość, jednostka,
+**cena netto**, **cena brutto**, VAT, wartość brutto i **×** do usunięcia (wartość netto i kwotę VAT włączysz
+przyciskiem **⋮**). Wygląda to tak samo na podglądzie dokumentu i w formularzu **Edytuj**. Na telefonie nazwa jest
+w pierwszej linii, a ilość, ceny i VAT pod nią.
+
+## Cena netto i cena brutto
+Możesz wpisać cenę netto albo brutto, druga przelicza się sama według stawki VAT (dokładnie do grosza).
+Zmiana stawki VAT też przelicza drugą cenę. Która cena jest podstawą do sumy, decyduje pole **ceny brutto**:
+- odznaczone: liczy się od ceny netto (np. 33,33 zł netto × 3 szt. = 99,99 zł netto, VAT 23,00 zł),
+- zaznaczone: liczy się od ceny brutto (41,00 zł brutto × 3 szt. = 123,00 zł brutto).
+Gdy wpiszesz cenę w tej drugiej kolumnie, program ustawia z niej cenę podstawową, zaokrągloną do grosza.
+Suma na ekranie jest taka sama jak na fakturze, w PDF i w KSeF. W fakturze VAT marża jest cena brutto
+i cena nabycia zamiast ceny netto.
 
 ![Pozycje na podglądzie oferty](img/pozycje-na-podgladzie.png)
 

@@ -27,6 +27,8 @@ tryb **Prawdziwe płatności** i kliknij **Zapisz i sprawdź połączenie**.
 - Na PDF faktury (tylko przy prawdziwym koncie PayU): zielony przycisk **Zapłać online**, kod QR i adres strony płatności.
   Wszystkie trzy są klikalne, więc klient, który otworzy fakturę na komputerze, klika i płaci; na wydruku skanuje QR
   aparatem telefonu.
+  Przycisk jest na każdej wystawionej, nieopłaconej fakturze: w mailu, w pobranym PDF i na wydruku, także gdy faktury
+  nikt jeszcze nie wysłał mailem.
 - Na stronie faktury i zamówienia: przyciski **Kopiuj link** i **Otwórz stronę płatności**.
 - Link działa dla wystawionej faktury VAT, zaliczkowej, końcowej i proformy oraz dla zamówienia od klienta, dopóki
   zostało coś do zapłaty. Po zapłacie strona pokazuje „opłacony”.

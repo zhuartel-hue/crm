@@ -217,6 +217,9 @@ def plan_invoice_pdf(invoice_id: int, request: Request, db: Session = Depends(ge
         inv = db.get(Invoice, invoice_id)
         if inv is None or inv.status != "issued" or inv.source_ref != signup.source_ref(org.id):
             raise HTTPException(404)
+        from .online_pay import service as online_pay
+        online_pay.ensure_pdf_link(db, inv)
+        db.commit()
         data = render_invoice(inv)
         name = (inv.number or "faktura").replace("/", "-")
     return Response(data, media_type="application/pdf",
