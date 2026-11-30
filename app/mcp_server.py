@@ -217,7 +217,9 @@ TOOLS = [
              "sale_date": {"type": "string", "format": "date"},
              "payment_method": {"type": "string", "enum": list(PAYMENT_METHODS)},
              "due_days": {"type": "integer"},
-             "notes": {"type": "string"},
+             "notes": {"type": "string", "description": "Informacje widoczne na dokumencie (PDF i KSeF)."},
+             "internal_notes": {"type": "string",
+                                "description": "Informacje niewidoczne na dokumencie (tylko w programie)."},
          }, ["company", "buyer"]), _t_create_draft, read_only=False),
     Tool("create_correction_draft", "Szkic korekty",
          "Szkic faktury korygującej do wystawionej faktury VAT/końcowej. items = pozycje PO korekcie "

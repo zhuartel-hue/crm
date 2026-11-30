@@ -313,7 +313,10 @@ class Invoice(Base):
     buyer_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
 
     car_id: Mapped[int | None] = mapped_column(ForeignKey("cars.id"), nullable=True)
+    # Informacje widoczne na dokumencie (PDF i KSeF: Stopka/Informacje/StopkaFaktury).
     notes: Mapped[str] = mapped_column(Text, default="")
+    # Informacje niewidoczne na dokumencie: tylko w programie (nigdy na PDF, w mailu ani w KSeF).
+    internal_notes: Mapped[str] = mapped_column(Text, default="", server_default="")
 
     # Korekta: faktura korygowana. Faktura VAT z proformy: ta proforma.
     related_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id"), nullable=True)

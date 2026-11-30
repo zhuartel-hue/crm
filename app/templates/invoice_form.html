@@ -108,7 +108,12 @@
     <div><label>&nbsp;</label><label><input type="checkbox" name="split_payment" value="1" {{ 'checked' if inv.split_payment }}> mechanizm podzielonej płatności</label></div>
   </div>
 </div>
-<div class="card"><label>Uwagi (drukowane na fakturze)</label><textarea name="notes">{{ inv.notes }}</textarea></div>
+<div class="card">
+  <div class="grid notes-pair">
+    <div><label for="inv_notes">Informacje (widoczne na dokumencie)</label><textarea id="inv_notes" name="notes" rows="3" placeholder="Drukowane na fakturze i wysyłane w KSeF">{{ inv.notes }}</textarea></div>
+    <div><label for="inv_internal_notes">Informacje (niewidoczne na dokumencie)</label><textarea id="inv_internal_notes" name="internal_notes" rows="3" placeholder="Tylko w programie: nie ma ich na PDF, w mailu ani w KSeF">{{ inv.internal_notes or '' }}</textarea></div>
+  </div>
+</div>
 
 <div class="row">
   <button class="btn" name="action" value="draft">Zapisz szkic</button>

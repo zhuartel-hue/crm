@@ -128,28 +128,54 @@ def link_for_mail(db: Session, company: Company, base_url: str, *, invoice: Invo
     return link_url(base_url, ensure_link(db, invoice=invoice, order=order))
 
 
+def pay_line(url: str) -> str:
+    return f"Możesz zapłacić od razu online (BLIK, szybki przelew, karta): {url}"
+
+
 def insert_into_body(body: str, url: str) -> str:
     """Dopisuje do tresci maila akapit z linkiem (przed "Pozdrawiam", jesli jest)."""
     if not url or url in body:
         return body
-    line = f"Możesz zapłacić od razu online (BLIK, szybki przelew, karta): {url}"
+    line = pay_line(url)
     for mark in ("\n\nPozdrawiam", "\n\nZ poważaniem"):
         if mark in body:
             return body.replace(mark, f"\n\n{line}{mark}", 1)
     return body.rstrip() + f"\n\n{line}\n"
 
 
-def insert_into_html(body_html: str, url: str) -> str:
-    """Jak insert_into_body, ale dla tresci HTML: akapit z klikalnym linkiem na koncu."""
+def pay_button_html(url: str) -> str:
+    """Wyrazny przycisk "Zaplac online" do maila HTML (style w atrybutach, bo programy pocztowe pomijaja CSS)."""
     import html as _h
+    u = _h.escape(url)
+    return ('<p style="margin:18px 0">'
+            f'<a href="{u}" style="display:inline-block;background:#16a34a;color:#ffffff;font-weight:bold;'
+            'font-size:16px;padding:11px 26px;border-radius:6px;text-decoration:none">Zapłać online</a><br>'
+            '<span style="font-size:12px;color:#666">BLIK, szybki przelew, karta. Jeśli przycisk nie działa: '
+            f'<a href="{u}" style="color:#666">{u}</a></span></p>')
+
+
+def insert_into_html(body_html: str, url: str) -> str:
+    """Dopisuje do tresci HTML przycisk "Zaplac online" (gdy tresci nie ma jeszcze linku)."""
     if not url or not (body_html or "").strip() or url in body_html:
         return body_html
-    line = f'Możesz zapłacić od razu online (BLIK, szybki przelew, karta): <a href="{_h.escape(url)}">{_h.escape(url)}</a>'
     # Przed "Pozdrawiam" (czyli nad stopka), jak w wersji tekstowej; bez pozdrowienia na koncu tresci.
     m = re.search(r"(?:<br\s*/?>\s*)*(Pozdrawiam|Z poważaniem)", body_html)
     if m:
-        return body_html[:m.start()] + f"<br><br>{line}<br><br>" + body_html[m.start(1):]
-    return body_html + f"<p>{line}</p>"
+        return body_html[:m.start()] + pay_button_html(url) + body_html[m.start(1):]
+    return body_html + pay_button_html(url)
+
+
+def text_to_html_with_button(body: str, url: str) -> str:
+    """Tekst maila (z akapitem z insert_into_body) jako HTML, w ktorym akapit z linkiem jest przyciskiem."""
+    import html as _h
+    out = _h.escape(body or "", quote=False).replace("\r\n", "\n").replace("\n", "<br>")
+    if not url:
+        return out
+    line = _h.escape(pay_line(url), quote=False)
+    for chunk in ("<br>" + line + "<br><br>", "<br>" + line + "<br>", line + "<br>", line):  # akapit <p> ma wlasne odstepy
+        if chunk in out:
+            return out.replace(chunk, pay_button_html(url), 1)
+    return out
 
 
 def pdf_pay_url(inv: Invoice) -> str:

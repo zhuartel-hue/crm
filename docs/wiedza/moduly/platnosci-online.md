@@ -22,8 +22,11 @@ Prawdziwe płatności: załóż konto na poland.payu.com, w panelu PayU skopiuj 
 tryb **Prawdziwe płatności** i kliknij **Zapisz i sprawdź połączenie**.
 
 ## Gdzie jest link
-- W mailu z fakturą: dopisujemy go sami przed „Pozdrawiam”. W szablonie możesz wstawić znacznik `{link_platnosci}`
-  w wybranym miejscu.
+- W mailu z fakturą: dopisujemy sami przed „Pozdrawiam” zielony przycisk **Zapłać online** (pod nim adres na wypadek,
+  gdy program pocztowy nie pokaże przycisku). W szablonie możesz wstawić znacznik `{link_platnosci}` w wybranym miejscu.
+- Na PDF faktury (tylko przy prawdziwym koncie PayU): zielony przycisk **Zapłać online**, kod QR i adres strony płatności.
+  Wszystkie trzy są klikalne, więc klient, który otworzy fakturę na komputerze, klika i płaci; na wydruku skanuje QR
+  aparatem telefonu.
 - Na stronie faktury i zamówienia: przyciski **Kopiuj link** i **Otwórz stronę płatności**.
 - Link działa dla wystawionej faktury VAT, zaliczkowej, końcowej i proformy oraz dla zamówienia od klienta, dopóki
   zostało coś do zapłaty. Po zapłacie strona pokazuje „opłacony”.

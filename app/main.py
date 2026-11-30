@@ -909,6 +909,8 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
         inv.prices_gross = margin or form.get("prices_gross") == "1"
     inv.paid = calc.parse_decimal(form.get("paid"), Decimal("0"))
     inv.notes = form.get("notes", "").strip()
+    if "internal_notes" in form:
+        inv.internal_notes = form.get("internal_notes", "").strip()
     inv.buyer_name = form.get("buyer_name", "").strip()
     inv.buyer_nip = form.get("buyer_nip", "").replace("-", "").replace(" ", "").strip()
     inv.buyer_address = addr.from_form(form, "buyer_address")
@@ -1246,7 +1248,7 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
         issue_place=src.issue_place, due_date=today + dt.timedelta(days=src.company.default_payment_days),
         payment_method=src.payment_method, prices_gross=src.prices_gross, contractor_id=src.contractor_id,
         buyer_name=src.buyer_name, buyer_nip=src.buyer_nip, buyer_address=src.buyer_address, buyer_country=src.buyer_country, notes=src.notes,
-        paid=Decimal("0"), margin_procedure=src.margin_procedure or "",
+        internal_notes=src.internal_notes or "", paid=Decimal("0"), margin_procedure=src.margin_procedure or "",
     )
     inv.items = [
         InvoiceItem(name=i.name, quantity=i.quantity, unit=i.unit, unit_price=i.unit_price, vat_rate=i.vat_rate,
@@ -1527,6 +1529,8 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
         _contractor_registry(db, c)
         reg = nip_lookup.cached(db, c.nip)
     return render(request, db, "contractor_form.html", c=c, invoices=invoices, mails=mails, offers=offer_rows,
+                  OFFER_ST=ost.visible(db, company_id), ORDER_ST=ost.visible(db, company_id, kind="order"),
+                  CSTATUSES=ost.visible(db, company_id, kind="contract"), totals={r.id: recurring.totals(r) for r in contracts},
                   reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files, CONTRACT_FILE_KINDS=CONTRACT_FILE_KINDS,
                   mail_files=mail_files, timeline=timeline, accounts=accounts, phones=phones,
                   emails=emails, CUSTOMER_TYPES=CUSTOMER_TYPES, sms_ready=sms_mod.provider_configured(None),
@@ -2332,6 +2336,21 @@ def settings_brand_logo(bid: int, request: Request, db: Session = Depends(get_db
     return Response(b.logo, media_type=b.logo_type or "image/png")
 
 
+@app.post("/faktury/{iid}/informacje-wewnetrzne")
+async def invoice_internal_notes(iid: int, request: Request, db: Session = Depends(get_db)):
+    """Informacje niewidoczne na dokumencie: mozna je zmienic takze na wystawionej fakturze (nie ma ich na PDF ani w KSeF)."""
+    inv = get_invoice(db, request, iid)
+    text = ((await request.form()).get("internal_notes") or "").strip()
+    if text != (inv.internal_notes or ""):
+        inv.internal_notes = text
+        audit(db, web_actor(request), "invoice.internal_notes",
+              f"{inv.display_number}: zmieniono informacje niewidoczne na dokumencie",
+              company_id=inv.company_id, entity="invoice", entity_id=inv.id)
+        db.commit()
+        flash(request, "Zapisano informacje niewidoczne na dokumencie.")
+    return redirect(f"/faktury/{iid}")
+
+
 @app.post("/faktury/{iid}/marka")
 async def invoice_set_brand(iid: int, request: Request, db: Session = Depends(get_db)):
     inv = get_invoice(db, request, iid)
@@ -3116,7 +3135,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
                 body = mail_templates.render(tpl.body, ctx)
                 if "{link_platnosci}" not in (tpl.body or ""):
                     body = online_pay.insert_into_body(body, pay_url)
-                draft["body"] = mail_templates.text_to_html(body)
+                draft["body"] = online_pay.text_to_html_with_button(body, pay_url)
             db.commit()
             draft["brand_id"] = draft["brand_id"] or tpl.brand_id or ""
     if kontakt and not draft["to"]:
@@ -4313,6 +4332,11 @@ def _get_task(db: Session, request: Request, tid: int) -> Task:
     return t
 
 
+def _row_back_ok(back: str, prefix: str) -> bool:
+    """Powrot po zmianie statusu/tytulu z listy: sama lista albo karta kontrahenta (ten sam wiersz listy w zakladce)."""
+    return not back.startswith("//") and (back.startswith(prefix) or back.startswith("/kontrahenci/"))
+
+
 def _safe_back(back: str, default: str) -> str:
     return back if back.startswith("/") and not back.startswith("//") else default
 
@@ -4729,8 +4753,8 @@ async def offer_status(oid: int, request: Request, db: Session = Depends(get_db)
           company_id=o.company_id, entity="offer", entity_id=o.id)
     db.commit()
     back = form.get("back") or ""
-    if back.startswith("/oferty"):
-        return redirect(back)  # zmiana prosto z listy
+    if _row_back_ok(back, "/oferty"):
+        return redirect(back)  # zmiana prosto z listy (albo z karty kontrahenta)
     flash(request, f"Status oferty: {o.status_label}.")
     return redirect(f"/oferty/{o.id}")
 
@@ -4747,7 +4771,7 @@ async def offer_title(oid: int, request: Request, db: Session = Depends(get_db))
               company_id=o.company_id, entity="offer", entity_id=o.id)
         db.commit()
     back = form.get("back") or "/oferty"
-    return redirect(back if back.startswith("/oferty") else "/oferty")
+    return redirect(back if _row_back_ok(back, "/oferty") else "/oferty")
 
 
 @app.post("/oferty/{oid}/faktura")
@@ -4985,7 +5009,7 @@ async def order_status(zid: int, request: Request, db: Session = Depends(get_db)
           company_id=z.company_id, entity="order", entity_id=z.id)
     db.commit()
     back = form.get("back") or ""
-    if back.startswith("/zamowienia"):
+    if _row_back_ok(back, "/zamowienia"):
         return redirect(back)
     flash(request, f"Status zamówienia: {z.status_label}.")
     return redirect(f"/zamowienia/{z.id}")
@@ -5000,7 +5024,7 @@ async def order_title(zid: int, request: Request, db: Session = Depends(get_db))
         z.title = title
         db.commit()
     back = form.get("back") or "/zamowienia"
-    return redirect(back if back.startswith("/zamowienia") else "/zamowienia")
+    return redirect(back if _row_back_ok(back, "/zamowienia") else "/zamowienia")
 
 
 @app.post("/zamowienia/{zid}/faktura")
@@ -5669,7 +5693,8 @@ def _template_form(request: Request, db: Session, t: EmailTemplate, error: str |
                                             for a in [None, *_company_accounts(db, company.id)]}),
                   sample_json=script_json(sample), error=error, logos_json=script_json(_logo_uris(db, company)),
                   preview_subject=mail_templates.render_subject(t.subject, sample),
-                  editor_html=mail_templates.body_html(t), pay_on=_pay_on(db, company))
+                  editor_html=mail_templates.body_html(t), pay_on=_pay_on(db, company),
+                  pay_button_json=script_json(online_pay.pay_button_html(sample["link_platnosci"])))
 
 
 def _pay_on(db: Session, company) -> bool:
@@ -5811,7 +5836,7 @@ def recurring_list(request: Request, q: str = "", status: str = "", db: Session 
     rows = db.scalars(base.where(*cond).order_by(RecurringInvoice.active.desc(), *sorter.order_by())).all()
     monthly = sum((recurring.totals(r)["gross"] / r.interval_months for r in every if r.invoicing), Decimal("0"))
     return render(request, db, "recurring_list.html", sorter=sorter, rows=rows, totals={r.id: recurring.totals(r) for r in rows},
-                  monthly=calc.money(monthly), active_count=len(every), q=q, status=status,
+                  monthly=calc.money(monthly), active_count=len(every), q=q, status=status, today=dt.date.today(),
                   CSTATUSES=ost.visible(db, company.id, kind="contract"))
 
 
@@ -6096,7 +6121,7 @@ async def recurring_status(rid: int, request: Request, db: Session = Depends(get
               company_id=r.company_id, entity="recurring", entity_id=r.id)
         db.commit()
     back = form.get("back") or ""
-    return redirect(back if back.startswith("/umowy") else f"/umowy/{rid}")
+    return redirect(back if _row_back_ok(back, "/umowy") else f"/umowy/{rid}")
 
 
 @app.post("/umowy/{rid}/wznow")

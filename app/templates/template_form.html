@@ -57,10 +57,10 @@
   // Link do platnosci online program dopisuje sam do maili z faktura, gdy firma ma wlaczone platnosci, a szablon go nie ma.
   const PAY_ON = {{ 'true' if pay_on else 'false' }};
   const kindSel = document.querySelector('select[name="kind"]');
-  const payLine = () => 'Możesz zapłacić od razu online (BLIK, szybki przelew, karta): <a href="' + esc(SAMPLE.link_platnosci) + '">' + esc(SAMPLE.link_platnosci) + '</a>';
+  const PAY_BTN = {{ pay_button_json|safe }};
   // Jak przy wysylce (online_pay.insert_into_html): przed "Pozdrawiam", inaczej na koncu.
   const addPay = (h) => { const m = /(?:<br\s*\/?>\s*)*(Pozdrawiam|Z poważaniem)/.exec(h);
-    return m ? h.slice(0, m.index) + '<br><br>' + payLine() + '<br><br>' + h.slice(m.index + m[0].length - m[1].length) : h + '<p>' + payLine() + '</p>'; };
+    return m ? h.slice(0, m.index) + PAY_BTN + h.slice(m.index + m[0].length - m[1].length) : h + PAY_BTN; };
   function upd() {
     document.getElementById('p_subject').textContent = fill(subj.value);
     const k = kindSel ? kindSel.value : '', v = body.value;

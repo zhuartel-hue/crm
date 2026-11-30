@@ -84,7 +84,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
    pelna nazwa w dymku (title). max-width:0 = kolumna bierze reszte miejsca zamiast rozpychac tabele. */
 table.one-line td{white-space:nowrap;vertical-align:middle}
 table.one-line td.cut{max-width:0;min-width:72px;width:30%;overflow:hidden;text-overflow:ellipsis}
-table.one-line td.cut-title{width:22%}
+table.one-line td.cut-title{width:18%}
+.kcard table.one-line td.cut-title{width:40%}
+/* Data po terminie / oferta wygasla: kolor zamiast napisu (wiecej miejsca na nazwe), opis w dymku */
+.date-late{color:var(--warn);font-weight:600}.date-late.due{color:var(--danger)}
 @media (max-width:1200px){table.one-line .hide-md{display:none}}
 /* Male tabelki w kartach bocznych (Wystawione z tej umowy, WZ do faktury, wplaty, korespondencja): rowne kolumny */
 table.mini{font-size:13px;margin-top:2px}

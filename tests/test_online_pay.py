@@ -119,10 +119,10 @@ def test_link_in_invoice_email_and_order(client, payu, fake_mail, monkeypatch): 
     assert "/zaplac/" not in form  # bez wlaczonych platnosci nie ma linku
     client.post("/ustawienia/platnosci", data={"action": "demo"})
     # tryb testowy na produkcji: link testowy nie idzie do klientow
-    assert "Możesz zapłacić od razu online" not in client.get(f"/poczta/nowa?faktura={inv}").text
+    assert "/zaplac/" not in client.get(f"/poczta/nowa?faktura={inv}").text
     monkeypatch.setattr(config, "TEST_PANEL", True)
     form = client.get(f"/poczta/nowa?faktura={inv}").text
-    assert "Możesz zapłacić od razu online (BLIK, szybki przelew, karta): http" in form
+    assert "Zapłać online" in form and "/zaplac/" in form and "#16a34a" in form  # przycisk w tresci maila
     zid = _order(client)
     token = _token(client, f"/zamowienia/{zid}")
     assert "Zamówienie" in client.get(f"/zaplac/{token}").text
@@ -204,9 +204,19 @@ def test_recurring_mail_and_pdf_have_pay_link(client, payu, fake_mail, monkeypat
     assert "Możesz zapłacić od razu online (BLIK, szybki przelew, karta): https://app.example.pl/zaplac/" in body
     from app.db import SessionLocal
     from app.models import Invoice
+    mail_html = msg.get_body(("html",)).get_content()
+    assert ">Zapłać online</a>" in mail_html and 'href="https://app.example.pl/zaplac/' in mail_html
     with SessionLocal() as db:
         html = pdf.render_invoice_html(db.get(Invoice, inv_id))
+        data = pdf.render_invoice(db.get(Invoice, inv_id))
     assert "Zapłać online" in html and "https://app.example.pl/zaplac/" in html
+    # PDF: przycisk, kod QR i adres sa klikalne (adnotacje /Link z /URI do strony platnosci)
+    import io
+    from pypdf import PdfReader
+    uris = [a.get_object().get("/A", {}).get("/URI") for page in PdfReader(io.BytesIO(data)).pages
+            for a in (page.get("/Annots") or [])]
+    pay = [u for u in uris if u and u.startswith("https://app.example.pl/zaplac/")]
+    assert len(pay) >= 3 and len(set(pay)) == 1
 
 
 def test_nightly_recurring_html_template_has_pay_link(client, payu, fake_mail, monkeypatch):  # noqa: F811
@@ -242,6 +252,7 @@ def test_nightly_recurring_html_template_has_pay_link(client, payu, fake_mail, m
     assert msg["To"] == "klient@x.pl"
     html = msg.get_body(("html",)).get_content()
     assert "https://app.example.pl/zaplac/" in html and inv.number in html
+    assert ">Zapłać online</a>" in html
     assert [a.get_filename() for a in msg.iter_attachments()][-1].endswith(".pdf")
     with SessionLocal() as db:  # drugi przebieg tego samego dnia nic nie dubluje
         assert recurring.run_due(db, today=today) == 0

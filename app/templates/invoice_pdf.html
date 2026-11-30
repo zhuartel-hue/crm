@@ -28,6 +28,10 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
 .payqr { margin-top: 4mm; display: flex; gap: 6mm; font-size: 8.5pt; }
 .payqr > div { display: flex; gap: 3mm; align-items: center; }
 .payqr svg { width: 24mm; height: 24mm; display: block; }
+.payqr a.payqrlink { display: block; }
+.payqr a.paybtn { display: inline-block; background: #16a34a; color: #fff; font-weight: bold; font-size: 10pt;
+  padding: 1.6mm 5mm; border-radius: 1.2mm; text-decoration: none; margin-bottom: 1.2mm; }
+.payqr a.payurl { font-size: 7pt; word-break: break-all; color: #1d4ed8; text-decoration: underline; }
 .sign { margin-top: 18mm; display: flex; justify-content: space-between; color: #555; font-size: 7.5pt; }
 .sign div { width: 40%; border-top: 1px solid #999; text-align: center; padding-top: 1mm; }
 .draft { color: #b42318; font-weight: bold; }
@@ -155,7 +159,7 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
 
 {% if transfer_qr or pay_qr %}
 <div class="payqr">
-  {% if pay_qr %}<div>{{ pay_qr|safe }}<span><b>Zapłać online</b><br>zeskanuj aparatem telefonu:<br>BLIK, szybki przelew, karta<br><span style="font-size:7pt;word-break:break-all">{{ pay_url }}</span></span></div>{% endif %}
+  {% if pay_qr %}<div><a href="{{ pay_url }}" class="payqrlink">{{ pay_qr|safe }}</a><span><a href="{{ pay_url }}" class="paybtn">Zapłać online</a><br>kliknij przycisk albo zeskanuj kod<br>aparatem telefonu: BLIK, szybki przelew, karta<br><a href="{{ pay_url }}" class="payurl">{{ pay_url }}</a></span></div>{% endif %}
   {% if transfer_qr %}<div>{{ transfer_qr|safe }}<span><b>Przelew z aplikacji banku</b><br>otwórz aplikację banku i wybierz<br>„skanuj kod QR”; przelew wypełni się sam.<br><span style="color:#777">Zwykły aparat telefonu tego kodu nie otworzy.</span></span></div>{% endif %}
 </div>
 {% endif %}

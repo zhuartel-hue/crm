@@ -203,13 +203,12 @@ def _ksef(db: Session, actor: str, inv: Invoice) -> list[str]:
     return []
 
 
-def _html_body(tpl: EmailTemplate, ctx: dict, pay_url: str) -> str:
-    """Tresc HTML szablonu z grafika; link do platnosci online dopisany, gdy szablon go nie ma."""
-    if not tpl.body_html:
-        return ""
+def _html_body(tpl: EmailTemplate, ctx: dict, pay_url: str, body: str = "") -> str:
+    """Tresc HTML maila: szablon z grafika albo (gdy jest link do platnosci) tekst z przyciskiem "Zaplac online"."""
     from .online_pay import service as online_pay
-    out = mail_templates.render_html(tpl.body_html, ctx)
-    return online_pay.insert_into_html(out, pay_url) if "{link_platnosci}" not in tpl.body_html else out
+    if not tpl.body_html:
+        return online_pay.text_to_html_with_button(body, pay_url) if pay_url and pay_url in body else ""
+    return online_pay.insert_into_html(mail_templates.render_html(tpl.body_html, ctx), pay_url)
 
 
 def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
@@ -238,7 +237,7 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
     mail.send(db, acc, r.email_to, mail_templates.render_subject(tpl.subject, ctx), body,
               attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id,
               brand=inv.brand or tpl.brand,
-              body_html=_html_body(tpl, ctx, pay_url))
+              body_html=_html_body(tpl, ctx, pay_url, body))
     audit(db, actor, "mail.send", f"Faktura cykliczna {inv.number} wysłana do {r.email_to}",
           company_id=r.company_id, entity="invoice", entity_id=inv.id)
 
