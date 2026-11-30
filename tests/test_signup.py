@@ -186,7 +186,7 @@ def test_trial_reminders_once(client, monkeypatch):
     _system_mailbox()
     with SessionLocal() as db:
         org = Organisation(name="Próbna", plan="start", chosen_plan="handel",
-                           trial_ends_at=dt.datetime.now(dt.UTC).replace(tzinfo=None) + dt.timedelta(days=6, hours=3))
+                           trial_ends_at=dt.datetime.now(dt.UTC).replace(tzinfo=None) + dt.timedelta(days=2, hours=3))
         db.add(org)
         db.flush()
         db.add(User(organisation_id=org.id, login="w@probna.pl", email="w@probna.pl", role="wlasciciel",
@@ -194,7 +194,7 @@ def test_trial_reminders_once(client, monkeypatch):
         db.commit()
         oid = org.id
     assert _send(monkeypatch) == 1
-    assert "za 7 dni" in _FakeSMTP.sent[-1]["Subject"] and _FakeSMTP.sent[-1]["To"] == "w@probna.pl"
+    assert "za 3 dni" in _FakeSMTP.sent[-1]["Subject"] and _FakeSMTP.sent[-1]["To"] == "w@probna.pl"
     assert _send(monkeypatch) == 0
     with SessionLocal() as db:
         org = db.get(Organisation, oid)

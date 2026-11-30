@@ -10,7 +10,7 @@ Nowa firma dostaje pusty program: bez kontrahentów, faktur i ustawień innych k
 1. Wpisz **NIP** i kliknij **Pobierz dane**. Nazwę, adres i rachunek uzupełnimy z GUS (REGON) i białej listy VAT.
    Sprawdź je i popraw, jeśli trzeba.
 2. Podaj imię i nazwisko, **e-mail** (to będzie login) i hasło (co najmniej 10 znaków).
-3. Wybierz plan po okresie próbnym (Start, Faktury, Firma, Handel, Biznes) i sposób płatności:
+3. Wybierz plan, który chcesz testować i potem używać (Start, Faktury, Firma, Handel, Biznes) i sposób płatności:
    miesięcznie albo rocznie (płacisz za 10 miesięcy, 2 miesiące gratis).
 4. Odpowiedz na proste pytanie zabezpieczające i zaakceptuj Regulamin oraz Umowę powierzenia
    przetwarzania danych.
@@ -18,8 +18,8 @@ Nowa firma dostaje pusty program: bez kontrahentów, faktur i ustawień innych k
    Od razu jesteś zalogowany jako właściciel firmy.
 
 ## Okres próbny
-- Przez **30 dni** masz pełną wersję (wszystkie moduły najwyższego planu), bez karty.
-- 7 dni i 1 dzień przed końcem dostajesz e-mail z przypomnieniem.
+- Przez **14 dni** korzystasz za darmo z planu wybranego przy rejestracji, bez karty.
+- 3 dni i 1 dzień przed końcem dostajesz e-mail z przypomnieniem.
 - Po okresie próbnym, jeśli nie opłacisz planu, konto samo przechodzi na darmowy plan **Start**.
   Żadne dane nie są usuwane; moduły spoza planu Start tylko znikają z menu, dopóki nie wybierzesz planu.
 - Okres próbny przysługuje raz na NIP.
@@ -41,14 +41,14 @@ Nowa firma dostaje pusty program: bez kontrahentów, faktur i ustawień innych k
   ani własnej organizacji. Po usunięciu ten sam NIP i e-mail mogą zarejestrować się od nowa.
 - Rejestracja na produkcji działa dopiero po ustawieniu `REJESTRACJA=tak` w `.env` (gdy dokumenty prawne
   są gotowe). W panelu testowym działa zawsze, a link aktywacyjny pokazuje się na ekranie (bez maili).
-- Inne ustawienia: `OKRES_PROBNY_DNI` (30), `WERSJA_REGULAMINU`, `REGULAMIN_URL`, `UMOWA_POWIERZENIA_URL`,
+- Inne ustawienia: `OKRES_PROBNY_DNI` (14), `WERSJA_REGULAMINU`, `REGULAMIN_URL`, `UMOWA_POWIERZENIA_URL`,
   `POLITYKA_PRYWATNOSCI_URL`, `TURNSTILE_SITE_KEY` i `TURNSTILE_SECRET` (Cloudflare Turnstile, opcjonalnie).
 - Opłacenie planu (PayU) podłączamy w osobnym kroku; wtedy plan firmy zmienia się na wybrany.
 
 ## FAQ
 **Czy muszę podawać kartę?** Nie. Okres próbny jest bez karty.
 
-**Co się stanie po 30 dniach?** Konto przechodzi na darmowy plan Start. Dane zostają.
+**Co się stanie po 14 dniach?** Konto przechodzi na darmowy plan Start. Dane zostają.
 
 **Nie dostałem e-maila.** Sprawdź spam. Link działa 48 godzin; możesz zarejestrować się jeszcze raz tym samym
 adresem (poprzednie zgłoszenie przestaje działać).

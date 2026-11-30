@@ -197,7 +197,7 @@ def send_pending(db: Session) -> int:
     return sent
 
 
-REMIND_DAYS = (7, 1)
+REMIND_DAYS = (3, 1)
 
 
 def trial_mail(db: Session, org: Organisation, days: int) -> tuple[str, str]:
