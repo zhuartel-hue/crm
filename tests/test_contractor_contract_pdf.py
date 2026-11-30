@@ -1,6 +1,7 @@
 """Podpisana umowa PDF dodawana z karty kontrahenta (zakladka Umowy)."""
 import datetime as dt
 
+from app import notify
 from app.db import SessionLocal
 from app.models import ContractFile, Contractor, Notification, RecurringInvoice
 
@@ -15,7 +16,8 @@ def _contractor(company_id=1, name="Klient Umowa"):
         return c.id
 
 
-def test_new_contract_from_card(client):
+def test_new_contract_from_card(client, monkeypatch):
+    monkeypatch.setattr(notify, "OVERDUE_HOUR", 0)  # test nie zalezy od godziny uruchomienia
     cid = _contractor()
     end = dt.date.today() + dt.timedelta(days=20)
     r = client.post(f"/kontrahenci/{cid}/umowa-pdf",
@@ -41,7 +43,6 @@ def test_new_contract_from_card(client):
         assert db.query(RecurringInvoice).filter_by(contractor_id=cid).count() == 1
         assert sorted(f.kind for f in db.query(ContractFile).filter_by(recurring_id=rid)) == ["annex", "contract"]
     # przypomnienie o koncu umowy (raz na prog)
-    from app import notify
     with SessionLocal() as db:
         assert notify.contracts_ending_scan(db, today=end - dt.timedelta(days=20)) == 1
         assert notify.contracts_ending_scan(db, today=end - dt.timedelta(days=19)) == 0

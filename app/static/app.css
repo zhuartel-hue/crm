@@ -522,3 +522,11 @@ th.n .sort-link{flex-direction:row-reverse}
 .mlist.sch .mrow{grid-template-columns:minmax(120px,210px) 1fr auto auto}
 .mlist.sch .mrow .mdate{overflow:visible}
 @media (max-width:700px){.mlist.sch .mrow{grid-template-columns:1fr auto}}
+/* Nowa wiadomosc na telefonie: przyciski rowno w dwoch kolumnach (Zalaczniki | Robocza, Zaplanuj | Wyslij) */
+@media (max-width:700px){
+  .compose-bar{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .compose-bar .btn{min-width:0;width:100%}
+  .compose-bar .spacer{display:none}
+  .compose-bar #c-files-list{grid-column:1/-1;order:9}
+  .compose-bar .sched .btn{width:auto}.compose-bar .sched .spacer{display:block}
+}
