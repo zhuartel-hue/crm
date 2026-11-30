@@ -27,6 +27,12 @@ W **Poczta → Wiadomości** po lewej (na telefonie u góry) są foldery: **Odeb
 - Przeczytanie przenosi się na skrzynkę na serwerze (np. w Gmailu mail też będzie przeczytany) przy najbliższym
   pobraniu poczty, a mail przeczytany w innym programie (np. Gmail na telefonie) staje się przeczytany w Sygnavo.
   Maile z historii Firmao są tylko w Sygnavo, więc tam nic się nie zmienia na serwerze.
+- **Czerwona cyfra przy nazwie firmy** (u góry menu, na telefonie obok nazwy firmy w górnym pasku) to liczba
+  nieprzeczytanych maili w Odebranych tej firmy, ta sama co licznik Odebranych. Kliknięcie otwiera Pocztę.
+  Na przełączniku firm każda firma ma swoją cyfrę, więc widać nowe maile w drugiej firmie bez przełączania;
+  na telefonie czerwona kropka na przycisku menu oznacza nowe maile w innej firmie. Liczba odświeża się sama co minutę
+  (nowa poczta jest pobierana z serwera co kilka minut). Gdy nie ma nieprzeczytanych, cyfra znika. Osoby bez dostępu
+  do Poczty (np. rola Magazyn) jej nie widzą.
 - **Archiwizuj** przy mailu przenosi go do Archiwum w Sygnavo (na serwerze poczty nic się nie zmienia); **Przywróć z archiwum** cofa.
 - **Zapisz roboczą** w nowej wiadomości zapisuje ją w Robocze (bez załączników z dysku); po wysłaniu robocza znika.
 - **Spam** przenosi mail do folderu Spam (w Sygnavo i na serwerze). **To nie spam** przywraca go do Odebranych w Sygnavo.

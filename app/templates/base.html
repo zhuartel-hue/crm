@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=37">
+<link rel="stylesheet" href="/static/app.css?v=38">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -61,11 +61,13 @@
   '/zadania': ('/zadania/nowe', 'Nowe zadanie')} %}
 <div class="app">
 <aside class="side" id="side">
-  <div class="row" style="flex-wrap:nowrap"><a class="co-head" href="/" title="Start">{% if company.logo %}<img class="co-logo" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% else %}<span class="co-name">{{ company.short_name }}</span>{% endif %}</a>
+{% set unread = mail_unread() if mail_unread is defined else {} %}
+{% macro mbadge(cid, cls='') %}{% set n = unread.get(cid, 0) %}<span class="mbadge {{ cls }}" data-mnew-co="{{ cid }}"{% if not n %} hidden{% endif %}>{{ '99+' if n > 99 else n }}</span>{% endmacro %}
+  <div class="row" style="flex-wrap:nowrap"><a class="co-head" href="/" title="Start">{% if company.logo %}<img class="co-logo" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% else %}<span class="co-name">{{ company.short_name }}</span>{% endif %}</a>{% if unread %}<a class="mlink" href="/poczta?f=odebrane" title="Nieprzeczytane maile" aria-label="Nieprzeczytane maile">{{ mbadge(company.id) }}</a>{% endif %}
   <span class="spacer"></span><button class="iconbtn hide-sm" type="button" onclick="location.reload()" aria-label="Odśwież" title="Odśwież">{{ icon('refresh') }}</button></div>
   <div class="switch">
     {% for c in companies %}
-    <form method="post" action="/firma/{{ c.id }}"><button title="{{ c.name }}" class="{{ 'on' if c.id == company.id }}">{{ c.short_name }}</button></form>
+    <form method="post" action="/firma/{{ c.id }}"><button title="{{ c.name }}" class="{{ 'on' if c.id == company.id }}"><span class="sw-n">{{ c.short_name }}</span>{% if unread %}{{ mbadge(c.id, 'sm') }}{% endif %}</button></form>
     {% endfor %}
   </div>
   <nav>
@@ -81,8 +83,8 @@
 <div class="scrim" id="scrim"></div>
 <div class="content">
 <header class="top only-sm-block">
-  <button class="iconbtn only-sm" id="menu-btn" aria-label="Menu">{{ icon('menu') }}</button>
-  <a class="co-head only-sm" href="/" title="Start">{% if company.logo %}<img class="co-logo sm" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% else %}<span class="co-name">{{ company.short_name }}</span>{% endif %}</a>
+  <button class="iconbtn only-sm" id="menu-btn" aria-label="Menu">{{ icon('menu') }}{% if unread %}{% set others = unread.items()|rejectattr(0, 'equalto', company.id)|map(attribute=1)|sum %}<i class="mdot" id="mdot" title="Nowe maile w innej firmie"{% if not others %} hidden{% endif %}></i>{% endif %}</button>
+  <a class="co-head only-sm" href="/" title="Start">{% if company.logo %}<img class="co-logo sm" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% else %}<span class="co-name">{{ company.short_name }}</span>{% endif %}</a>{% if unread %}<a class="mlink only-sm" href="/poczta?f=odebrane" title="Nieprzeczytane maile" aria-label="Nieprzeczytane maile">{{ mbadge(company.id) }}</a>{% endif %}
   <span class="spacer"></span>
   <button class="iconbtn" id="reload-btn" aria-label="Odśwież" title="Odśwież">{{ icon('refresh') }}</button>
 </header>
@@ -140,6 +142,27 @@
   };
   document.addEventListener('click', kgo, true);
   document.addEventListener('keydown', kgo, true);
+  {% if unread %}// Licznik nieprzeczytanych maili przy firmach: odswiezany co minute i po powrocie do karty.
+  if (document.querySelector('[data-mnew-co]')) {
+    const cur = '{{ company.id }}';
+    const paint = (firmy) => {
+      document.querySelectorAll('[data-mnew-co]').forEach((el) => {
+        const n = firmy[el.dataset.mnewCo] || 0;
+        el.textContent = n > 99 ? '99+' : String(n); el.hidden = !n;
+      });
+      const dot = document.getElementById('mdot');
+      if (dot) dot.hidden = !Object.keys(firmy).some((k) => k !== cur && firmy[k] > 0);
+    };
+    let last = Date.now();
+    const poll = () => {
+      last = Date.now();
+      fetch('/poczta/nieprzeczytane', {credentials: 'same-origin', headers: {Accept: 'application/json'}})
+        .then((r) => r.ok ? r.json() : null).then((d) => { if (d && d.firmy) paint(d.firmy); }).catch(() => {});
+    };
+    setInterval(() => { if (!document.hidden) poll(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 5000) poll(); });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) poll(); });
+  }{% endif %}
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(() => {}); }
 })();
 </script>

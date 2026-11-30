@@ -344,6 +344,7 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("ITEM_COLUMNS", doc_items.COLUMNS)
     ctx.setdefault("brands", lambda: brands_mod.for_company(db, ctx["company"].id))
     ctx.setdefault("scheduled_mails", lambda kind, did: mail_schedule.for_document(db, ctx["company"].id, kind, did))
+    ctx.setdefault("mail_unread", lambda: _mail_unread(db, request, ctx["companies"]) if ctx["can_open"]("/poczta") else {})
     return templates.TemplateResponse(request, name, ctx)
 
 
@@ -2606,6 +2607,29 @@ def _get_message(db: Session, request: Request, mid: int) -> MailMessage:
     if m is None or m.account is None or m.account.company_id != current_company(request, db).id:
         raise HTTPException(404)
     return m
+
+
+def _mail_unread(db: Session, request: Request, companies: list[Company]) -> dict[int, int]:
+    """Nieprzeczytane w Odebranych (tak samo jak licznik w Poczcie), osobno dla kazdej firmy organizacji."""
+    ids = [c.id for c in companies]
+    if not ids:
+        return {}
+    rows = db.execute(
+        select(MailAccount.company_id, func.count()).select_from(MailMessage)
+        .join(MailAccount, MailAccount.id == MailMessage.account_id)
+        .where(MailAccount.company_id.in_(ids), _folder_cond("odebrane"), MailMessage.seen.is_(False))
+        .group_by(MailAccount.company_id)).all()
+    found = {cid: n for cid, n in rows}
+    return {cid: int(found.get(cid, 0)) for cid in ids}
+
+
+@app.get("/poczta/nieprzeczytane")
+def mail_unread_counts(request: Request, db: Session = Depends(get_db)):
+    """Licznik przy nazwie firmy u gory: odswiezany co minute bez przeladowania strony. Rola bez Poczty
+    i plan bez modulu poczty dostaja 403 juz w middleware (adres zaczyna sie od /poczta)."""
+    counts = _mail_unread(db, request, users_mod.org_companies(db, request.session.get("org_id")))
+    return JSONResponse({"firmy": {str(k): v for k, v in counts.items()}},
+                        headers={"Cache-Control": "no-store"})
 
 
 MAIL_FOLDERS = {"odebrane": "Odebrane", "wyslane": "Wysłane", "zaplanowane": "Zaplanowane", "robocze": "Robocze",

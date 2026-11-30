@@ -535,3 +535,13 @@ th.n .sort-link{flex-direction:row-reverse}
   .compose-bar #c-files-list{grid-column:1/-1;order:9}
   .compose-bar .sched .btn{width:auto}.compose-bar .sched .spacer{display:block}
 }
+/* Licznik nieprzeczytanych maili przy firmie (base.html): czerwona cyfra, ten sam kolor w kazdym motywie. */
+.mbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;flex:none}
+.mbadge[hidden]{display:none}
+.mbadge.sm{min-width:16px;height:16px;padding:0 4px;font-size:10px;margin-left:5px}
+.mlink{display:inline-flex;align-items:center;margin-left:7px;text-decoration:none;flex:none}
+.switch button{display:flex;align-items:center;justify-content:center}
+.switch .sw-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#menu-btn{position:relative}
+.mdot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#dc2626;box-shadow:0 0 0 2px var(--card)}
+.mdot[hidden]{display:none}

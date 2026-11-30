@@ -46,7 +46,7 @@ def test_numbering_per_company_and_kind(client):
         assert db.get(Invoice, c).number == "FV/1/01/2027"
     # Link do faktury pierwszej firmy przelacza na nia.
     assert "FV/1/01/2027" in client.get(f"/faktury/{a}").text
-    assert 'class="on">Margot' in client.get("/").text
+    assert 'class="on"><span class="sw-n">Margot' in client.get("/").text
 
 
 def test_car_sale_invoice_and_pdf(client):
