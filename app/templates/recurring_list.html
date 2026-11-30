@@ -3,11 +3,11 @@
 {% block content %}
 <form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Umowy i faktury cykliczne</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
   <input type="search" name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="numer, nazwa, klient" style="max-width:240px" aria-label="Szukaj">
-  <select name="status" style="width:auto" aria-label="Status" onchange="this.form.submit()"><option value="">aktywne</option><option value="wszystkie" {{ 'selected' if status == 'wszystkie' }}>wszystkie</option><option value="zakonczone" {{ 'selected' if status == 'zakonczone' }}>zakończone</option>
+  <select name="status" style="width:auto" aria-label="Status" onchange="this.form.submit()"><option value="">trwające umowy</option><option value="wystawiaja" {{ 'selected' if status == 'wystawiaja' }}>wystawiają faktury</option><option value="wstrzymane" {{ 'selected' if status == 'wstrzymane' }}>faktury wstrzymane</option><option value="zakonczone" {{ 'selected' if status == 'zakonczone' }}>zakończone</option><option value="wszystkie" {{ 'selected' if status == 'wszystkie' }}>wszystkie</option>
   <optgroup label="status umowy">{% for k, v in CSTATUSES.items() %}<option value="s:{{ k }}" {{ 'selected' if status == 's:' ~ k }}>{{ v }}</option>{% endfor %}</optgroup></select>
   <span class="spacer"></span><a class="btn primary small" href="/umowy/nowa">+ Umowa</a></form>
 <div class="kstats">
-  <span class="kstat"><span class="l">Aktywne umowy</span><b>{{ active_count }}</b></span>
+  <span class="kstat"><span class="l">Trwające umowy</span><b>{{ active_count }}</b></span>
   <span class="kstat"><span class="l">Faktury cykliczne średnio miesięcznie</span><b>{{ monthly|money }} zł</b></span>
 </div>
 
@@ -23,7 +23,7 @@ Bez daty końca faktury idą, dopóki nie zakończysz umowy.</p>
 {% for k, v in CSTATUSES.items() %}<option value="{{ k }}" {{ 'selected' if r.contract_status == k }}>{{ v }}</option>{% endfor %}{% if r.contract_status not in CSTATUSES %}<option value="{{ r.contract_status }}" selected>{{ r.contract_status_label }}</option>{% endif %}</select></form></td>
 <td>{{ klink(r.contractor_id, r.contractor.name if r.contractor else r.buyer_name) }}</td>
 <td class="hide-sm">{{ r.start_date|date if r.start_date else '' }} – {{ r.end_date|date if r.end_date else 'bezterminowo' }}</td>
-<td class="hide-sm" title="{{ r.status_hint }}">{% if not r.active %}<span class="muted">umowa zakończona</span>{% elif r.invoicing %}{{ r.interval_label }} · <span class="badge {{ 'm' if r.mode != 'draft' }}">{{ r.mode_label }}</span>{% else %}<span class="badge warn">nie wystawia faktur</span>{% endif %}</td>
+<td class="hide-sm" title="{{ r.status_hint }}">{% if not r.active %}<span class="muted">umowa zakończona</span>{% elif r.invoicing %}{{ r.interval_label }} · <span class="badge {{ 'm' if r.mode != 'draft' }}">{{ r.mode_label }}</span>{% else %}<span class="badge warn">faktury wstrzymane</span>{% endif %}</td>
 <td>{{ r.next_date|date if r.active and r.invoicing else '—' }}</td>
 <td class="n">{{ totals[r.id].gross|money }}</td></tr>
 {% else %}<tr><td colspan="7" class="muted">Brak umów.</td></tr>{% endfor %}

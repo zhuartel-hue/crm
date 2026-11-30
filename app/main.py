@@ -5599,6 +5599,10 @@ def recurring_list(request: Request, q: str = "", status: str = "", db: Session 
     cond = []
     if status == "zakonczone":
         cond.append(RecurringInvoice.active.is_(False))
+    elif status == "wystawiaja":
+        cond += [RecurringInvoice.active, RecurringInvoice.invoicing]
+    elif status == "wstrzymane":
+        cond += [RecurringInvoice.active, RecurringInvoice.invoicing.is_(False)]
     elif status.startswith("s:"):
         cond.append(RecurringInvoice.contract_status == status[2:])
     elif status != "wszystkie":

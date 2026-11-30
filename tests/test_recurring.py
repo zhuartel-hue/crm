@@ -168,3 +168,12 @@ def test_first_invoice_not_before_start(client):
     from app.models import RecurringInvoice
     with SessionLocal() as db:
         assert db.get(RecurringInvoice, rid).next_date == dt.date(2027, 1, 1)
+
+
+def test_list_filter_paused(client):
+    """Umowa trwajaca z wstrzymanymi fakturami jest w domyslnym widoku i w filtrze 'faktury wstrzymane'."""
+    r = client.post("/umowy/nowa", data=_form(number="11/2026", name="Wstrzymana Y", invoicing=""), follow_redirects=False)
+    assert r.status_code == 303, r.text
+    assert "Wstrzymana Y" in client.get("/umowy").text
+    assert "Wstrzymana Y" in client.get("/umowy?status=wstrzymane").text
+    assert "Wstrzymana Y" not in client.get("/umowy?status=wystawiaja").text
