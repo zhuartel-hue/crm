@@ -23,6 +23,9 @@
   {% if inv.kind == 'proforma' %}<form method="post" action="/faktury/{{ inv.id }}/z-proformy"><button class="btn primary">Wystaw fakturę VAT</button></form>{% endif %}
   {% if inv.kind == 'advance' and not inv.settled_by_id %}<form method="post" action="/faktury/{{ inv.id }}/koncowa"><button class="btn primary">Wystaw fakturę końcową</button></form>{% endif %}
   {% endif %}
+  {% if pay and pay.url and pay.payable and pay.integ and pay.integ.state == 'active' %}<button class="btn" type="button" data-url="{{ pay.url }}" title="Link do strony, na której klient płaci BLIKIEM, szybkim przelewem albo kartą{{ ' (tryb testowy)' if pay.sandbox }}. Do maila i na PDF dopisujemy go sami." onclick="copyPayLink(this)">Kopiuj link do płatności{{ ' (test)' if pay.sandbox }}</button>
+  <script>function copyPayLink(b){const u=b.dataset.url,t=b.textContent,done=()=>{b.textContent='Skopiowano';setTimeout(()=>b.textContent=t,2000)};
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(u).then(done)}else{const a=document.createElement('textarea');a.value=u;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}}</script>{% endif %}
   {% if inv.kind == 'vat' and not inv.margin_procedure %}<a class="btn" href="/umowy/nowa?faktura={{ inv.id }}">Powtarzaj cyklicznie</a>{% endif %}
   {% if inv.kind in NEW_KINDS %}<form method="post" action="/faktury/{{ inv.id }}/kopiuj"><button class="btn">Kopiuj jako nową</button></form>{% endif %}
   {% include "_invoice_delete_btn.html" %}
@@ -80,7 +83,6 @@
 </table></div>
 {% if inv.margin_procedure %}<p class="muted">{{ inv.margin_note|capitalize }}. Marża {{ inv.margin_total|money }} zł, VAT od marży {{ inv.total_vat|money }} zł, podstawa opodatkowania (netto) {{ inv.total_net|money }} zł: tylko do Twojej ewidencji. Na fakturze dla nabywcy jest kwota do zapłaty i adnotacja „{{ inv.margin_note }}”, bez kwoty VAT.</p>{% endif %}
 {% if inv.status == 'issued' and inv.kind != 'proforma' %}
-{% include "_online_pay.html" %}
 <div class="card"><div class="muted">Wpłaty{% if inv.days_overdue %} · <span style="color:var(--danger)">{{ inv.days_overdue }} dni po terminie</span>{% endif %}
 {% if inv.reminder_count %} · przypomnienia: {{ inv.reminder_count }} (ostatnie {{ inv.last_reminder_at.strftime('%d.%m.%Y') }}){% endif %}</div>
 {% for pm in inv.payments %}<div class="row">{{ pm.date|date }} · <b>{{ pm.amount|money }} zł</b> · {{ pm.method_label }}{% if pm.note %} · {{ pm.note }}{% endif %}

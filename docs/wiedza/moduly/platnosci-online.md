@@ -29,7 +29,9 @@ tryb **Prawdziwe płatności** i kliknij **Zapisz i sprawdź połączenie**.
   aparatem telefonu.
   Przycisk jest na każdej wystawionej, nieopłaconej fakturze: w mailu, w pobranym PDF i na wydruku, także gdy faktury
   nikt jeszcze nie wysłał mailem.
-- Na stronie faktury i zamówienia: przyciski **Kopiuj link** i **Otwórz stronę płatności**.
+- Na stronie faktury: przycisk **Kopiuj link do płatności** w górnym pasku (tylko gdy faktura nie jest opłacona),
+  np. żeby wysłać link SMS-em. Opłata online pojawia się w ramce **Wpłaty** jako wpłata „PayU”.
+- Na stronie zamówienia: ramka „Płatność online” z linkiem i przyciskami **Kopiuj link** i **Otwórz stronę płatności**.
 - Link działa dla wystawionej faktury VAT, zaliczkowej, końcowej i proformy oraz dla zamówienia od klienta, dopóki
   zostało coś do zapłaty. Po zapłacie strona pokazuje „opłacony”.
 
