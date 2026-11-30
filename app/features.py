@@ -208,11 +208,13 @@ def top_plan(db: Session | None) -> str:
 
 
 def effective_plan(org: Organisation | None) -> str | None:
-    """Plan, wedlug ktorego dzialaja moduly: w okresie probnym najwyzszy plan (pelna wersja), potem `plan`."""
+    """Plan, wedlug ktorego dzialaja moduly: w okresie probnym plan wybrany przy rejestracji, potem `plan`
+    (po rejestracji "start", po oplaceniu wybrany)."""
     if org is None:
         return None
     if org.plan != INTERNAL and in_trial(org):
-        return top_plan(_db_of(org))
+        keys = {p["key"] for p in load_plans(_db_of(org))}
+        return org.chosen_plan if org.chosen_plan in keys else top_plan(_db_of(org))
     return org.plan
 
 
