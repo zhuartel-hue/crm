@@ -12,12 +12,12 @@ subtitle: "Załącznik nr 3 do Regulaminu · PROJEKT z 29.11.2026, do sprawdzeni
 
 # § 2. Okres Próbny
 
-1. Każda nowa firma (NIP) po rejestracji otrzymuje 30 dni bezpłatnego korzystania z Pakietu Biznes. Nie trzeba podawać danych karty ani innej metody płatności.
+1. Przy rejestracji Klient wybiera płatny Pakiet (Faktury, Firma, Handel albo Biznes). Każda nowa firma (NIP) otrzymuje 14 dni bezpłatnego korzystania z wybranego Pakietu. Nie trzeba podawać danych karty ani innej metody płatności.
 2. Okres Próbny przysługuje raz dla danego NIP. Usługodawca może odmówić kolejnego Okresu Próbnego, jeżeli rejestracja służy obejściu tego limitu (np. ta sama firma pod innym adresem e‑mail).
-3. W Okresie Próbnym Klient może dodać do 5 Użytkowników [do decyzji: limit kont w Okresie Próbnym]. Moduły płatne od użycia (SMS, pytania AI ponad pakiet) są w Okresie Próbnym niedostępne albo płatne z góry.
-4. Na 7 dni i na 1 dzień przed końcem Okresu Próbnego Usługodawca wysyła przypomnienie e‑mailem.
+3. W Okresie Próbnym Klient może zmienić wybrany Pakiet. Liczba Użytkowników w Okresie Próbnym: do 5 [do decyzji]. Moduły płatne od użycia (SMS, pytania AI ponad pakiet) są w Okresie Próbnym niedostępne albo płatne z góry.
+4. Na 3 dni i na 1 dzień przed końcem Okresu Próbnego Usługodawca wysyła przypomnienie e‑mailem.
 5. Klient może w każdej chwili Okresu Próbnego wybrać płatny Pakiet. Pierwszy Okres Rozliczeniowy zaczyna się w dniu zapłaty; niewykorzystane dni Okresu Próbnego nie przechodzą na Okres płatny [do decyzji: można je doliczyć].
-6. Jeżeli Klient nie wybierze płatnego Pakietu, po 30 dniach Konto Firmy przechodzi automatycznie na Pakiet Start, bez żadnych opłat. Dane nie są usuwane; zasady dostępu do danych spoza Pakietu Start określa § 6 ust. 3 Regulaminu.
+6. Jeżeli Klient nie wybierze płatnego Pakietu, po 14 dniach Konto Firmy przechodzi automatycznie na Pakiet Start, bez żadnych opłat. Dane nie są usuwane; zasady dostępu do danych spoza Pakietu Start określa § 6 ust. 3 Regulaminu.
 
 # § 3. Metody płatności
 

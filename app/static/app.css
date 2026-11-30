@@ -86,6 +86,13 @@ table.one-line td{white-space:nowrap;vertical-align:middle}
 table.one-line td.cut{max-width:0;min-width:72px;width:30%;overflow:hidden;text-overflow:ellipsis}
 table.one-line td.cut-title{width:22%}
 @media (max-width:1200px){table.one-line .hide-md{display:none}}
+/* Male tabelki w kartach bocznych (Wystawione z tej umowy, WZ do faktury, wplaty, korespondencja): rowne kolumny */
+table.mini{font-size:13px;margin-top:2px}
+table.mini th{position:static;font-size:11px;padding:3px 6px}
+table.mini td{padding:3px 6px;white-space:nowrap;vertical-align:middle}
+table.mini td.n{text-align:right}
+table.mini td.cut{max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis}
+table.mini .badge{font-size:11px;padding:1px 6px}
 /* Telefon: nazwy czytelne, tabela przewija sie w bok */
 @media (max-width:700px){table.one-line td.cut{min-width:150px}table.one-line td.cut-title{min-width:120px}}
 table.one-line td.cut input{width:100%;min-width:0;text-overflow:ellipsis}

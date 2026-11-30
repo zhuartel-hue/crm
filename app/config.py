@@ -54,12 +54,14 @@ OPERATORS = [x.strip().lower() for x in os.environ.get("SYGNAVO_OPERATORZY", "")
 # Samodzielna rejestracja nowych firm (/rejestracja, app/signup.py). Na produkcji wlaczamy dopiero, gdy
 # regulamin i dokumenty prawne sa gotowe (REJESTRACJA=tak); w panelu testowym dziala zawsze (bez maili).
 SIGNUP_OPEN = os.environ.get("REJESTRACJA", "").strip().lower() in ("1", "true", "tak")
-TRIAL_DAYS = int(os.environ.get("OKRES_PROBNY_DNI", "30"))
+TRIAL_DAYS = int(os.environ.get("OKRES_PROBNY_DNI", "14"))
+# Firma (NIP), w ktorej powstaje umowa z kazdym nowym klientem Sygnavo (zakladka Umowy). Puste = bez umowy.
+SYGNAVO_SELLER_NIP = "".join(ch for ch in os.environ.get("SYGNAVO_SPRZEDAWCA_NIP", "") if ch.isdigit())
 # Cloudflare Turnstile (CAPTCHA). Bez kluczy: wlasne zabezpieczenie (pytanie, pole-pulapka, czas wypelniania).
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
 TURNSTILE_SECRET = os.environ.get("TURNSTILE_SECRET", "").strip()
 # Wersja Regulaminu i Umowy powierzenia akceptowana przy rejestracji (zapisywana przy organizacji).
-TERMS_VERSION = os.environ.get("WERSJA_REGULAMINU", "2026-11-30").strip()
+TERMS_VERSION = os.environ.get("WERSJA_REGULAMINU", "2026-11-30-v2").strip()
 TERMS_URL = os.environ.get("REGULAMIN_URL", "https://sygnavo.com/regulamin")
 DPA_URL = os.environ.get("UMOWA_POWIERZENIA_URL", "https://sygnavo.com/umowa-powierzenia")
 PRIVACY_URL = os.environ.get("POLITYKA_PRYWATNOSCI_URL", "https://sygnavo.com/polityka-prywatnosci")

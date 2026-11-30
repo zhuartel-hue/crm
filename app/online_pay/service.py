@@ -138,6 +138,15 @@ def insert_into_body(body: str, url: str) -> str:
     return body.rstrip() + f"\n\n{line}\n"
 
 
+def insert_into_html(body_html: str, url: str) -> str:
+    """Jak insert_into_body, ale dla tresci HTML: akapit z klikalnym linkiem na koncu."""
+    import html as _h
+    if not url or not (body_html or "").strip() or url in body_html:
+        return body_html
+    return body_html + ("<p>Możesz zapłacić od razu online (BLIK, szybki przelew, karta): "
+                        f'<a href="{_h.escape(url)}">{_h.escape(url)}</a></p>')
+
+
 def pdf_pay_url(inv: Invoice) -> str:
     """Link do zaplaty na PDF faktury: tylko istniejacy link (zalozony przy mailu), firma z wlaczonym PayU."""
     from sqlalchemy.orm import object_session

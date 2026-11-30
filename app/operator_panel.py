@@ -324,7 +324,10 @@ def delete_org(oid: int, request: Request, confirm: str = Form(""), code: str = 
         if has_2fa(me) and not totp.verify(_secret(me), code):
             return back("Zły kod z Twojego telefonu. Nic nie usunięto.")
         try:
+            from . import signup
+
             counts = org_delete.delete_org(db, oid)
+            signup.delete_contract(db, oid)
         except ValueError as e:
             db.rollback()
             return back(str(e))

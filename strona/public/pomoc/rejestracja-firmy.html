@@ -63,9 +63,9 @@ Nazwę, adres i rachunek uzupełnimy z GUS (REGON) i białej listy VAT.
 Sprawdź je i popraw, jeśli trzeba.</li>
 <li>Podaj imię i nazwisko, <strong>e-mail</strong> (to będzie login) i
 hasło (co najmniej 10 znaków).</li>
-<li>Wybierz plan po okresie próbnym (Start, Faktury, Firma, Handel,
-Biznes) i sposób płatności: miesięcznie albo rocznie (płacisz za 10
-miesięcy, 2 miesiące gratis).</li>
+<li>Wybierz plan, który chcesz testować i potem używać (Start, Faktury,
+Firma, Handel, Biznes) i sposób płatności: miesięcznie albo rocznie
+(płacisz za 10 miesięcy, 2 miesiące gratis).</li>
 <li>Odpowiedz na proste pytanie zabezpieczające i zaakceptuj Regulamin
 oraz Umowę powierzenia przetwarzania danych.</li>
 <li>Kliknij link z e-maila „Sygnavo: potwierdź rejestrację firmy”
@@ -74,9 +74,9 @@ jesteś zalogowany jako właściciel firmy.</li>
 </ol>
 <h2 id="okres-próbny">Okres próbny</h2>
 <ul>
-<li>Przez <strong>30 dni</strong> masz pełną wersję (wszystkie moduły
-najwyższego planu), bez karty.</li>
-<li>7 dni i 1 dzień przed końcem dostajesz e-mail z przypomnieniem.</li>
+<li>Przez <strong>14 dni</strong> korzystasz za darmo z planu wybranego
+przy rejestracji, bez karty.</li>
+<li>3 dni i 1 dzień przed końcem dostajesz e-mail z przypomnieniem.</li>
 <li>Po okresie próbnym, jeśli nie opłacisz planu, konto samo przechodzi
 na darmowy plan <strong>Start</strong>. Żadne dane nie są usuwane;
 moduły spoza planu Start tylko znikają z menu, dopóki nie wybierzesz
@@ -110,7 +110,7 @@ Po usunięciu ten sam NIP i e-mail mogą zarejestrować się od nowa.</li>
 <code>REJESTRACJA=tak</code> w <code>.env</code> (gdy dokumenty prawne
 są gotowe). W panelu testowym działa zawsze, a link aktywacyjny pokazuje
 się na ekranie (bez maili).</li>
-<li>Inne ustawienia: <code>OKRES_PROBNY_DNI</code> (30),
+<li>Inne ustawienia: <code>OKRES_PROBNY_DNI</code> (14),
 <code>WERSJA_REGULAMINU</code>, <code>REGULAMIN_URL</code>,
 <code>UMOWA_POWIERZENIA_URL</code>,
 <code>POLITYKA_PRYWATNOSCI_URL</code>, <code>TURNSTILE_SITE_KEY</code> i
@@ -121,11 +121,37 @@ zmienia się na wybrany.</li>
 <h2 id="faq">FAQ</h2>
 <p><strong>Czy muszę podawać kartę?</strong> Nie. Okres próbny jest bez
 karty.</p>
-<p><strong>Co się stanie po 30 dniach?</strong> Konto przechodzi na
+<p><strong>Co się stanie po 14 dniach?</strong> Konto przechodzi na
 darmowy plan Start. Dane zostają.</p>
 <p><strong>Nie dostałem e-maila.</strong> Sprawdź spam. Link działa 48
 godzin; możesz zarejestrować się jeszcze raz tym samym adresem
 (poprzednie zgłoszenie przestaje działać).</p>
+<h2 id="plan-i-płatność-zmiana-planu">Plan i płatność (zmiana
+planu)</h2>
+<p>Właściciel firmy w <strong>Ustawienia → Plan i płatność</strong>
+widzi swój plan, okres próbny albo datę „opłacony do”, i może przejść na
+<strong>wyższy plan</strong>: - W okresie próbnym albo na darmowym
+Start: płacisz za cały okres (miesiąc albo rok, jak przy rejestracji) za
+każdą aktywną osobę w firmie. - Na opłaconym planie: dopłacasz tylko
+różnicę cen za pozostałe dni opłaconego okresu. - Nowy plan działa od
+razu. Faktura VAT pojawia się na tej samej stronie (PDF). Zapłacisz ją
+BLIKIEM, szybkim przelewem, kodem QR w aplikacji banku albo zwykłym
+przelewem, w ciągu 7 dni. - Zmniejszenie planu: przez obsługę Sygnavo
+(info@sygnavo.com).</p>
+<p>Dla obsługi Sygnavo: faktury wystawia firma z
+<code>SYGNAVO_SPRZEDAWCA_NIP</code> (marka „Sygnavo”, jeśli jest). Każdy
+klient ma tam umowę „Sygnavo – nazwa firmy” w zakładce Umowy (wyłączona,
+bez automatycznych faktur); po zmianie planu dostaje status „aktywna”,
+nowy plan i datę następnej płatności. Do KSeF faktura idzie tak jak inne
+faktury tej firmy (ręcznie albo automatycznie, jeśli kontrahent ma to
+włączone).</p>
+<h2 id="kod-qr-do-przelewu">Kod QR do przelewu</h2>
+<p>Na każdej wystawionej fakturze płatnej przelewem (PDF, podgląd i
+strona „Zapłać”) jest kod QR w standardzie banków polskich (ZBP): numer
+konta, kwota do zapłaty, tytuł (numer faktury) i odbiorca. Klient
+skanuje go w aplikacji banku i ma gotowy przelew. Kod nie pojawia się,
+gdy faktura jest zapłacona, firma nie ma polskiego numeru konta albo
+kwota przekracza 9 999,99 zł (ograniczenie standardu).</p>
 
  <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>
 </article>

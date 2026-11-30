@@ -161,8 +161,8 @@ def mail_text(s: Signup) -> tuple[str, str]:
     body = (f"Dzień dobry{(' ' + data.get('person', '')) if data.get('person') else ''},\n\n"
             f"dziękujemy za rejestrację firmy {data.get('name', '')} w Sygnavo.\n\n"
             f"Potwierdź adres e-mail i aktywuj konto (link działa 48 godzin):\n{link(s)}\n\n"
-            f"Przez {config.TRIAL_DAYS} dni masz pełną wersję Sygnavo, bez karty. Potem wybierasz plan "
-            "albo zostajesz na darmowym planie Start. Dane zostają.\n\n"
+            f"Przez {config.TRIAL_DAYS} dni korzystasz za darmo z wybranego planu, bez karty. Potem opłacasz plan "
+            "albo konto przechodzi na darmowy plan Start. Dane zostają.\n\n"
             "Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość.\n\nSygnavo\nhttps://sygnavo.com")
     return "Sygnavo: potwierdź rejestrację firmy", body
 
@@ -197,7 +197,7 @@ def send_pending(db: Session) -> int:
     return sent
 
 
-REMIND_DAYS = (7, 1)
+REMIND_DAYS = (3, 1)
 
 
 def trial_mail(db: Session, org: Organisation, days: int) -> tuple[str, str]:
@@ -206,7 +206,7 @@ def trial_mail(db: Session, org: Organisation, days: int) -> tuple[str, str]:
     left = "jutro" if days <= 1 else f"za {days} dni"
     body = (f"Dzień dobry,\n\nokres próbny Sygnavo dla firmy {org.name} kończy się {left} ({when}).\n\n"
             + (f"Przy rejestracji wybrano plan {plan}. " if plan else "")
-            + "Żeby dalej korzystać z pełnej wersji, wybierz i opłać plan w programie (Ustawienia). "
+            + "Żeby dalej z niego korzystać, opłać plan (napisz do nas, wyślemy fakturę). "
             "Jeśli nic nie zrobisz, konto przejdzie na darmowy plan Start. Żadne dane nie zostaną usunięte.\n\n"
             f"Pytania? Odpisz na tę wiadomość albo napisz na {config.SYSTEM_MAIL_FROM}.\n\nSygnavo")
     return f"Sygnavo: okres próbny kończy się {left}", body
@@ -359,10 +359,93 @@ def activate(db: Session, s: Signup) -> User:
     audit(db, f"www ({s.email})", "org.signup",
           f"Rejestracja firmy {company.name} (NIP {company.nip}), plan {org.chosen_plan or FREE_PLAN} "
           f"{org.billing_period}, okres próbny do {org.trial_ends_at:%Y-%m-%d}", company_id=company.id)
+    create_contract(db, org, company, data.get("person", ""), s.email)
     return user
 
 
+# --- umowa z klientem w firmie sprzedajacej Sygnavo ------------------------------------------------
+
+
+def source_ref(org_id: int) -> str:
+    return f"sygnavo-org:{org_id}"
+
+
+def seller_company(db: Session) -> Company | None:
+    if not config.SYGNAVO_SELLER_NIP:
+        return None
+    from . import tenancy
+
+    with tenancy.scope(None):
+        return db.scalar(select(Company).where(Company.nip == config.SYGNAVO_SELLER_NIP).order_by(Company.id))
+
+
+def create_contract(db: Session, org: Organisation, company: Company, person: str, email: str) -> None:
+    """Umowa (zakladka Umowy) w firmie sprzedajacej Sygnavo, oznaczona marka "Sygnavo". Tylko informacja dla
+    obslugi: wylaczona i bez fakturowania, nic nie wystawia ani nie wysyla. Kontrahent: istniejacy po NIP-ie
+    albo nowy (source_ref, zeby przy usunieciu firmy testowej mozna go bylo sprzatnac)."""
+    from . import tenancy
+    from .models import CompanyBrand, Contractor, RecurringInvoice
+
+    seller = seller_company(db)
+    if seller is None:
+        return
+    with tenancy.scope(None):
+        ref = source_ref(org.id)
+        k = db.scalar(select(Contractor).where(Contractor.company_id == seller.id, Contractor.nip == company.nip)
+                      .order_by(Contractor.id)) if company.nip else None
+        if k is None:
+            k = Contractor(company_id=seller.id, name=company.name, nip=company.nip, street=company.street,
+                           postal_code=company.postal_code, city=company.city, email=email,
+                           customer_type="CUSTOMER", source_ref=ref,
+                           notes=f"Klient Sygnavo (rejestracja {now():%Y-%m-%d}). Kontakt: {person}, {email}.")
+            db.add(k)
+            db.flush()
+        plans = {p["key"]: p for p in plan_choices(db)}
+        p = plans.get(org.chosen_plan) or {"name": org.chosen_plan or "Start", "month": 0, "year": 0}
+        yearly = org.billing_period == "rok"
+        price = p["year"] if yearly else p["month"]
+        start = org.trial_ends_at.date() if org.trial_ends_at else now().date()
+        brand = db.scalar(select(CompanyBrand).where(CompanyBrand.company_id == seller.id,
+                                                     func.lower(CompanyBrand.name).like("%sygnavo%")))
+        item = {"name": f"Abonament Sygnavo – plan {p['name']} ({'rok' if yearly else 'miesiąc'}, 1 osoba)",
+                "quantity": "1", "unit": "szt.", "unit_price": f"{price}.00", "vat_rate": "23", "product_id": None}
+        db.add(RecurringInvoice(
+            company_id=seller.id, name=f"Sygnavo – {company.name}"[:200], contractor_id=k.id, buyer_name=company.name,
+            buyer_nip=company.nip, buyer_address=", ".join(x for x in (company.street,
+                                                                       f"{company.postal_code} {company.city}".strip()) if x),
+            items_json=json.dumps([item], ensure_ascii=False), prices_gross=False, payment_method="transfer",
+            due_days=7, interval_months=12 if yearly else 1, day_of_month=min(start.day, 28), next_date=start,
+            mode="draft", contract_status="new", email_to=email, active=False, invoicing=False,
+            signed_date=now().date(), start_date=start, brand_id=brand.id if brand else None, source_ref=ref,
+            contract_notes=(f"Rejestracja w Sygnavo {now():%d.%m.%Y}. Okres próbny planu {p['name']} do "
+                            f"{start:%d.%m.%Y}, płatność {'rocznie' if yearly else 'miesięcznie'}. Po okresie próbnym "
+                            "bez opłaty konto przechodzi na darmowy plan Start. Organizacja nr " + str(org.id) + "."),
+        ))
+
+
+def delete_contract(db: Session, org_id: int) -> None:
+    """Przy usunieciu firmy z rejestracji: jej umowa i kontrahent utworzony przy rejestracji (gdy nie ma faktur)."""
+    from . import tenancy
+    from .models import Contractor, Invoice, RecurringInvoice
+
+    with tenancy.scope(None):
+        ref = source_ref(org_id)
+        for r in db.scalars(select(RecurringInvoice).where(RecurringInvoice.source_ref == ref)):
+            db.delete(r)
+        db.flush()
+        for k in db.scalars(select(Contractor).where(Contractor.source_ref == ref)):
+            used = db.scalar(select(Invoice.id).where(Invoice.contractor_id == k.id).limit(1)) or \
+                db.scalar(select(RecurringInvoice.id).where(RecurringInvoice.contractor_id == k.id).limit(1))
+            if not used:
+                db.delete(k)
+
+
 # --- strony ------------------------------------------------------------------------------------
+
+
+def user_org_plan(db: Session, user: User) -> str:
+    org = db.get(Organisation, user.organisation_id)
+    return (org.chosen_plan or FREE_PLAN) if org else FREE_PLAN
 
 
 def _tpl(request: Request, name: str, ctx: dict, status: int = 200):
@@ -457,6 +540,7 @@ def confirm(token: str, request: Request, db: Session = Depends(get_db)):
 
     request.session.clear()
     start_session(request, user)
-    request.session["flash"] = (f"Witaj w Sygnavo! Przez {config.TRIAL_DAYS} dni masz pełną wersję. "
+    plan = features.plan_names(db).get(user_org_plan(db, user), ("", ""))[0]
+    request.session["flash"] = (f"Witaj w Sygnavo! Przez {config.TRIAL_DAYS} dni masz za darmo plan {plan}. "
                                 "Zacznij od Ustawień firmy: logo, konto bankowe i numeracja faktur.")
     return RedirectResponse("/", status_code=303)
