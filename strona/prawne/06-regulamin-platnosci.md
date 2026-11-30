@@ -51,7 +51,7 @@ subtitle: "Załącznik nr 3 do Regulaminu · PROJEKT z 29.11.2026, do sprawdzeni
 1. Przy braku płatności Usługodawca wysyła przypomnienia. Po 14 dniach od pierwszego przypomnienia Konto Firmy może zostać ograniczone do funkcji Pakietu Start (dane do odczytu i eksportu). Po zapłacie pełny dostęp wraca automatycznie.
 2. Abonament nie podlega zwrotowi za rozpoczęty Okres Rozliczeniowy, chyba że Regulamin lub przepisy stanowią inaczej (m.in. § 7 ust. 9, § 13 ust. 3 i § 15 Regulaminu).
 3. Zwroty należnych kwot Usługodawca realizuje tą samą metodą, którą Klient zapłacił, w ciągu 14 dni, chyba że strony uzgodnią inaczej.
-4. Reklamacje płatności należy zgłaszać na [E-MAIL KONTAKTOWY]; tryb określa § 12 Regulaminu. Reklamacje dotyczące działania systemu PayU można składać także bezpośrednio do PayU.
+4. Reklamacje płatności należy zgłaszać na info@sygnavo.com; tryb określa § 12 Regulaminu. Reklamacje dotyczące działania systemu PayU można składać także bezpośrednio do PayU.
 
 # § 8. Postanowienia końcowe
 
