@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import datetime as dt
+import email.utils
 import hmac
+import html
 import imaplib
 import json
 import logging
@@ -3015,12 +3017,13 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     if robocza:
         d = _get_message(db, request, robocza)
         if d.direction in ("drf", "sch"):
-            draft.update(to=d.to_addrs, cc=d.cc_addrs, subject=d.subject, body=d.body_text, in_reply_to=d.in_reply_to,
+            draft.update(to=d.to_addrs, cc=d.cc_addrs, subject=d.subject, in_reply_to=d.in_reply_to,
+                         body=d.body_html or mail_templates.text_to_html(d.body_text),
                          invoice_id=d.invoice_id or 0, account_id=d.account_id, draft_id=d.id)
             info = mail_schedule.meta(d)
             draft.update(brand_id=info.get("brand_id") or "", offer_id=int(info.get("offer_id") or 0),
                          order_id=int(info.get("order_id") or 0), reminder=info.get("reminder") or "",
-                         reply_id=int(info.get("reply_id") or 0))
+                         reply_id=int(info.get("reply_id") or 0), quote_on=info.get("quote", "1") != "0")
             if d.direction == "sch" and d.send_at:
                 draft.update(send_date=d.send_at.strftime("%Y-%m-%d"), send_time=d.send_at.strftime("%H:%M"),
                              scheduled=mail_schedule.label(d.send_at, True))
@@ -3049,9 +3052,12 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         draft["to"] = draft["to"] or offer.email.split(",")[0].strip() or \
             (offer.contractor.email.split(",")[0].strip() if offer.contractor and offer.contractor.email else "")
         tpl_kind = "offer"
-    if not odpowiedz:
-        # Lista szablonow zawsze w nowej wiadomosci; domyslny podstawiamy tylko przy dokumencie
-        # (faktura/oferta/zamowienie), w zwyklym mailu dopiero po wyborze z listy.
+    if odpowiedz:
+        orig = _get_message(db, request, odpowiedz)
+        racc = _reply_account(orig, accounts)
+        draft["account_id"] = racc.id if racc else 0
+    if True:
+        # Lista szablonow w nowej wiadomosci i w odpowiedzi; domyslny szablon skrzynki wstawia sie od razu.
         mail_templates.ensure_defaults(db, company)
         tpls = db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id)
                           .order_by(EmailTemplate.kind, EmailTemplate.is_default.desc(), EmailTemplate.name)).all()
@@ -3059,7 +3065,11 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             # Bez dokumentu tylko szablony ogolne: w szablonach faktury/oferty znaczniki {numer}, {kwota}
             # zostalyby puste i psulyby tekst.
             tpls = [t for t in tpls if t.kind == "general"]
-        tpl = next((t for t in tpls if t.id == szablon), None)
+        acc_id = draft["account_id"] or (accounts[0].id if accounts else 0)
+        tpl = next((t for t in tpls if t.id == szablon and t.account_id in (None, acc_id)), None)
+        if tpl is None and not robocza and not (faktura or oferta or zamowienie):
+            # Zwykly mail i odpowiedz: domyslny szablon ogolny tej skrzynki (zaznaczony w Szablonach), inaczej nic.
+            tpl = next((t for t in tpls if t.kind == "general" and t.account_id == acc_id and t.is_default), None)
         if tpl is None and (faktura or oferta or zamowienie):
             # Domyslny szablon rodzaju: najpierw przypisany do skrzynki, z ktorej wysylamy, potem wspolny.
             acc_id = draft["account_id"] or (accounts[0].id if accounts else 0)
@@ -3071,10 +3081,18 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             ctx = mail_templates.context(company, inv, offer=offer, order=order)
             pay_url = online_pay.link_for_mail(db, company, auth.base_url(request), invoice=inv) if inv else ""
             ctx["link_platnosci"] = pay_url
-            draft["subject"] = mail_templates.render_subject(tpl.subject, ctx)
-            draft["body"] = mail_templates.render(tpl.body, ctx)
-            if "{link_platnosci}" not in (tpl.body or ""):
-                draft["body"] = online_pay.insert_into_body(draft["body"], pay_url)
+            if not odpowiedz:
+                draft["subject"] = mail_templates.render_subject(tpl.subject, ctx)
+            if tpl.body_html:
+                draft["body"] = mail_templates.render_html(tpl.body_html, ctx)
+                if pay_url and "{link_platnosci}" not in tpl.body_html and pay_url not in draft["body"]:
+                    draft["body"] += ("<p>Możesz zapłacić od razu online (BLIK, szybki przelew, karta): "
+                                      f'<a href="{html.escape(pay_url)}">{html.escape(pay_url)}</a></p>')
+            else:
+                body = mail_templates.render(tpl.body, ctx)
+                if "{link_platnosci}" not in (tpl.body or ""):
+                    body = online_pay.insert_into_body(body, pay_url)
+                draft["body"] = mail_templates.text_to_html(body)
             db.commit()
             draft["brand_id"] = draft["brand_id"] or tpl.brand_id or ""
     if kontakt and not draft["to"]:
@@ -3086,8 +3104,6 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         if c and c.email:
             draft["to"] = c.email.split(",")[0].strip()
     if odpowiedz:
-        orig = _get_message(db, request, odpowiedz)
-        draft["account_id"] = orig.account_id
         draft["to"] = orig.from_addr if orig.direction == "in" else orig.to_addrs
         subj = orig.subject or ""
         draft["subject"] = subj if subj.lower().startswith(("re:", "odp:")) else f"Re: {subj}"
@@ -3098,6 +3114,24 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             draft["invoice_id"] = orig.invoice_id
     return _compose(request, db, accounts, draft, inv=inv, offer=offer, tpls=tpls, tpl=tpl,
                     query=dict(request.query_params), order=order, kept=kept)
+
+
+def _reply_account(orig: MailMessage, accounts: list[MailAccount]) -> MailAccount | None:
+    """Odpowiedz idzie zawsze z adresu, na ktory przyszla wiadomosc: najpierw skrzynka o adresie z pola Do/DW
+    (np. alias w tej samej firmie), potem skrzynka, ktora ja pobrala; archiwum (nieaktywna) -> aktywna o tym adresie."""
+    active = {a.email.lower(): a for a in accounts if a.active}
+    if orig.direction == "in":
+        rcpt = [addr.lower() for _, addr in email.utils.getaddresses([orig.to_addrs or "", orig.cc_addrs or ""])]
+    else:
+        rcpt = [(orig.from_addr or "").lower()]
+    for addr in rcpt:
+        if addr in active:
+            return active[addr]
+    if orig.account is not None and orig.account.active and orig.account.email.lower() in active:
+        return orig.account
+    if orig.account is not None and orig.account.email.lower() in active:
+        return active[orig.account.email.lower()]
+    return None
 
 
 def _reply_original(db: Session, request: Request, rid) -> MailMessage | None:
@@ -3116,7 +3150,13 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
     kw.setdefault("kept", [])
     orig = _reply_original(db, request, draft.get("reply_id"))
     draft["reply_id"] = orig.id if orig else 0
+    draft.setdefault("quote_on", True)
     kw["quote"] = mail.reply_quote(orig) if orig else None
+    # Odpowiedz: nadawca ustalony (adres, na ktory przyszla wiadomosc), bez zmiany w polu Od.
+    racc = _reply_account(orig, list(accounts)) if orig else None
+    kw["reply_acc"] = racc
+    if racc is not None:
+        draft["account_id"] = racc.id
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
                   sched_label=mail_schedule.label, **kw)
 
@@ -3134,8 +3174,20 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     draft["draft_id"] = int(form.get("draft_id") or 0)
     draft["order_id"] = int(form.get("order_id") or 0)
     rid = form.get("reply_id") or ""
-    draft["reply_id"] = int(rid) if rid.isdigit() and form.get("quote_on") == "1" else 0
+    draft["reply_id"] = int(rid) if rid.isdigit() else 0
+    draft["quote_on"] = form.get("quote_on") == "1"
+    # Tresc z edytora Grafika / HTML: HTML oczyszczony + wersja tekstowa (czesc text/plain, wyszukiwanie).
+    body_html = mail.clean_html(draft["body"]) if form.get("body_fmt") == "html" else ""
+    body_text = mail.html_to_text(body_html) if body_html else draft["body"]
+    if not body_html:
+        draft["body"] = mail_templates.text_to_html(draft["body"])
     order = _get_order(db, request, draft["order_id"]) if draft["order_id"] else None
+    reply_orig = _reply_original(db, request, draft["reply_id"])
+    if reply_orig is not None:
+        # Odpowiedz zawsze z adresu, na ktory przyszla wiadomosc (pole Od jest zablokowane, tu pilnujemy tego samego).
+        racc = _reply_account(reply_orig, list(accounts.values()))
+        if racc is not None:
+            draft["account_id"] = racc.id
     acc = accounts.get(draft["account_id"])
     if draft["draft_id"] and db.get(MailMessage, draft["draft_id"]) is None:
         # Zaplanowany mail wyszedl (albo wersja robocza zostala usunieta), zanim zapisano zmiany.
@@ -3158,14 +3210,16 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         kept = [a for a in kept if a.id in keep_ids]
     meta = json.dumps({k: v for k, v in {"brand_id": draft["brand_id"], "offer_id": draft["offer_id"],
                                          "order_id": draft["order_id"], "reminder": draft["reminder"],
-                                         "reply_id": draft["reply_id"]}.items() if v})
+                                         "reply_id": draft["reply_id"],
+                                         "quote": "" if draft["quote_on"] or not draft["reply_id"] else "0"}.items() if v})
     if form.get("action") == "draft":
         if acc is None:
             return _compose(request, db, list(accounts.values()), draft, error="Wybierz skrzynkę.", kept=kept)
         d = old_draft or MailMessage(direction="drf", folder="", seen=True)
         d.direction, d.send_at, d.send_state, d.send_error = "drf", None, "", ""
         d.account_id, d.to_addrs, d.cc_addrs = acc.id, draft["to"][:2000], draft["cc"][:2000]
-        d.subject, d.body_text, d.in_reply_to = draft["subject"][:500], draft["body"], draft["in_reply_to"][:300]
+        d.subject, d.body_text, d.in_reply_to = draft["subject"][:500], body_text, draft["in_reply_to"][:300]
+        d.body_html = body_html
         d.from_addr, d.from_name = acc.email, acc.display_name[:200]
         d.invoice_id = draft["invoice_id"] or None
         d.send_meta = meta
@@ -3209,7 +3263,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         m = old_draft or MailMessage(folder="", seen=True)
         m.direction, m.send_at, m.send_state, m.send_error = "sch", when, "", ""
         m.account_id, m.to_addrs, m.cc_addrs = acc.id, draft["to"][:2000], draft["cc"][:2000]
-        m.subject, m.body_text, m.in_reply_to = draft["subject"][:500], draft["body"], draft["in_reply_to"][:300]
+        m.subject, m.body_text, m.in_reply_to = draft["subject"][:500], body_text, draft["in_reply_to"][:300]
+        m.body_html = body_html
         m.from_addr, m.from_name = acc.email, acc.display_name[:200]
         m.invoice_id = inv.id if inv else None
         m.send_meta = meta
@@ -3234,11 +3289,10 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         if acc is None:
             raise MailError("Wybierz skrzynkę, z której wysłać.")
         files += [(a.filename, a.content_type, a.data) for a in kept]
-        orig = _reply_original(db, request, draft["reply_id"])
-        quote = mail.reply_quote(orig) if orig else None
-        msg = mail.send(db, acc, draft["to"], draft["subject"], draft["body"], cc=draft["cc"], attachments=files,
+        quote = mail.reply_quote(reply_orig) if reply_orig is not None and draft["quote_on"] else None
+        msg = mail.send(db, acc, draft["to"], draft["subject"], body_text, cc=draft["cc"], attachments=files,
                         in_reply_to=draft["in_reply_to"], invoice_id=inv.id if inv else None,
-                        brand=brands_mod.own(db, company.id, draft["brand_id"]), quote=quote)
+                        brand=brands_mod.own(db, company.id, draft["brand_id"]), quote=quote, body_html=body_html)
         if inv is not None and draft["reminder"] == "1":
             payments.record_reminder(inv)
         if offer is not None:
@@ -5548,13 +5602,20 @@ def templates_list(request: Request, db: Session = Depends(get_db)):
     return render(request, db, "templates_list.html", rows=rows, KINDS=TEMPLATE_KINDS)
 
 
+def _same_account(account_id):
+    return EmailTemplate.account_id == account_id if account_id else EmailTemplate.account_id.is_(None)
+
+
 def _template_form(request: Request, db: Session, t: EmailTemplate, error: str | None = None):
     company = current_company(request, db)
     sample = mail_templates.sample_context(company)
     return render(request, db, "template_form.html", t=t, KINDS=TEMPLATE_KINDS, PLACEHOLDERS=mail_templates.PLACEHOLDERS,
                   mail_accounts=_company_accounts(db, company.id),
+                  presets_json=script_json({str(a.id) if a else "": [list(x) for x in mail_templates.footer_presets(company, a)]
+                                            for a in [None, *_company_accounts(db, company.id)]}),
                   sample_json=script_json(sample), error=error,
-                  preview_subject=mail_templates.render_subject(t.subject, sample), preview_body=mail_templates.render(t.body, sample))
+                  preview_subject=mail_templates.render_subject(t.subject, sample),
+                  editor_html=mail_templates.body_html(t))
 
 
 @app.get("/szablony/nowy", response_class=HTMLResponse)
@@ -5574,7 +5635,13 @@ async def _template_save(request: Request, db: Session, t: EmailTemplate):
     t.name = (form.get("name") or "").strip()[:120]
     t.kind = form.get("kind") if form.get("kind") in TEMPLATE_KINDS else "general"
     t.subject = (form.get("subject") or "").strip()[:300]
-    t.body = (form.get("body") or "").replace("\r\n", "\n").strip()
+    raw = (form.get("body") or "").replace("\r\n", "\n").strip()
+    if form.get("body_fmt") == "html":
+        # Edytor Grafika / HTML: zapisujemy HTML (oczyszczony), a w body wersje tekstowa (dla tekstowej czesci maila).
+        t.body_html = mail.clean_html(raw)
+        t.body = mail.html_to_text(t.body_html)
+    else:
+        t.body, t.body_html = raw, ""
     if "brand_id" in form:
         b = brands_mod.own(db, t.company_id, form.get("brand_id"))
         t.brand_id = b.id if b else None
@@ -5584,18 +5651,20 @@ async def _template_save(request: Request, db: Session, t: EmailTemplate):
         t.account_id = acc.id if acc is not None and acc.company_id == t.company_id else None
     if not t.name:
         return _template_form(request, db, t, "Podaj nazwę szablonu.")
-    unknown = mail_templates.unknown_tags(t.subject + " " + t.body)
+    unknown = mail_templates.unknown_tags(t.subject + " " + t.body + " " + mail.html_to_text(t.body_html))
     if unknown:
         return _template_form(request, db, t, "Nieznane znaczniki: " + ", ".join("{" + u + "}" for u in unknown)
                               + ". Użyj znaczników z listy obok.")
     make_default = form.get("is_default") == "1"
     db.add(t)
     db.flush()
-    if make_default or not db.scalar(select(func.count()).select_from(EmailTemplate).where(
-            EmailTemplate.company_id == t.company_id, EmailTemplate.kind == t.kind, EmailTemplate.is_default)):
-        db.execute(update(EmailTemplate).where(EmailTemplate.company_id == t.company_id, EmailTemplate.kind == t.kind)
-                   .values(is_default=False))
+    same = (EmailTemplate.company_id == t.company_id, EmailTemplate.kind == t.kind, _same_account(t.account_id))
+    if make_default or not db.scalar(select(func.count()).select_from(EmailTemplate).where(*same, EmailTemplate.is_default)):
+        # Domyslny jest jeden na rodzaj w obrebie skrzynki (szablony wspolne maja swoj domyslny).
+        db.execute(update(EmailTemplate).where(*same).values(is_default=False))
         t.is_default = True
+    elif t.is_default and not make_default:
+        t.is_default = False
     audit(db, web_actor(request), "template.save", f"Szablon maila „{t.name}” ({t.kind_label})",
           company_id=t.company_id, entity="template", entity_id=t.id)
     db.commit()
@@ -5617,13 +5686,14 @@ async def template_update(tid: int, request: Request, db: Session = Depends(get_
 @app.post("/szablony/{tid}/domyslny")
 def template_make_default(tid: int, request: Request, db: Session = Depends(get_db)):
     t = _get_template(db, request, tid)
-    db.execute(update(EmailTemplate).where(EmailTemplate.company_id == t.company_id, EmailTemplate.kind == t.kind)
-               .values(is_default=False))
+    db.execute(update(EmailTemplate).where(EmailTemplate.company_id == t.company_id, EmailTemplate.kind == t.kind,
+                                           _same_account(t.account_id)).values(is_default=False))
     t.is_default = True
     audit(db, web_actor(request), "template.save", f"Szablon „{t.name}” domyślny ({t.kind_label})",
           company_id=t.company_id, entity="template", entity_id=t.id)
     db.commit()
-    flash(request, f"„{t.name}” jest teraz domyślny dla: {t.kind_label}.")
+    flash(request, f"„{t.name}” jest teraz domyślny dla: {t.kind_label}"
+                   + (f" w skrzynce {t.account.email}." if t.account else "."))
     return redirect("/szablony")
 
 
@@ -5819,6 +5889,8 @@ def _recurring_mail_template(db: Session, request: Request, r: RecurringInvoice,
         db.flush()
         r.template_id = tpl.id
         audit(db, web_actor(request), "template.save", f"Nowy szablon maila „{name}” (z umowy)", company_id=r.company_id)
+    elif tpl is not None and tpl.body_html:
+        pass  # szablon z grafika edytuje sie w Szablonach (edytor Grafika / HTML), tu tylko podglad
     elif tpl is not None and (tpl.subject != subject[:300] or tpl.body != body):
         tpl.subject, tpl.body = subject[:300], body
         audit(db, web_actor(request), "template.save", f"Zmieniony szablon maila „{tpl.name}” (z umowy)",

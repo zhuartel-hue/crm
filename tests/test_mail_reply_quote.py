@@ -25,7 +25,7 @@ def test_reply_quote_collapsed_and_html(client, fake_mail):  # noqa: F811
     acc_id = _account(client)
     oid = _orig()
     form = client.get(f"/poczta/nowa?odpowiedz={oid}").text
-    body = form.split('id="c-body">', 1)[1].split("</textarea>", 1)[0]
+    body = form.split('id="c-body"', 1)[1].split(">", 1)[1].split("</textarea>", 1)[0]
     assert body.strip() == ""  # piszesz od gory, bez cytatu w polu
     assert "… pokaż cytowaną wiadomość" in form and f'name="reply_id" value="{oid}"' in form
     assert "W dniu 30.11.2026 10:05 Jan Kowalski &lt;jan@x.test&gt; napisał(a):" in form

@@ -611,3 +611,20 @@ th.n .sort-link{flex-direction:row-reverse}
 .mquote[open] summary{margin-bottom:6px}
 .mquote-h{font-size:13px;color:var(--muted);margin-bottom:4px}
 .mquote-b{border-left:2px solid var(--line);padding-left:10px;white-space:pre-wrap;font-size:13px;color:var(--muted);max-height:320px;overflow:auto}
+.hed{border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.hed-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--line)}
+.hed-modes{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.hed-modes button{border:0;background:none;padding:3px 9px;font-size:12px;cursor:pointer;color:var(--muted)}
+.hed-modes button.cur{background:var(--text);color:var(--card)}
+.hed-tools{display:inline-flex;flex-wrap:wrap;gap:2px;align-items:center}
+.hed-tools button{border:0;background:none;padding:3px 7px;font-size:13px;cursor:pointer;border-radius:4px;color:var(--text)}
+.hed-tools button:hover{background:var(--line)}
+.hed-tools input[type=color]{width:26px;height:22px;padding:0;border:0;background:none;cursor:pointer}
+.hed-area{min-height:220px;max-height:75vh;overflow:auto;padding:10px 12px;outline:none;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111;background:#fff;border-radius:0 0 6px 6px}
+.hed-area img{max-width:100%}
+.hed textarea.hed-code{display:none;border:0;border-radius:0 0 6px 6px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;min-height:220px;width:100%}
+.hed.is-html textarea.hed-code{display:block}
+.hed.is-html .hed-area,.hed.is-html .hed-tools{display:none}
+@media (min-width:980px){.compose .hed-area,.compose .hed textarea.hed-code{min-height:max(320px,45vh)}}
+.tpl-prev{width:100%;min-height:360px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.hed-area table{width:auto;border-collapse:collapse;margin:0}.hed-area td,.hed-area th{border:0;padding:revert;background:none;font-size:inherit;white-space:normal}

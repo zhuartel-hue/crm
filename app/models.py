@@ -1212,7 +1212,9 @@ class EmailTemplate(Base):
     name: Mapped[str] = mapped_column(String(120))
     subject: Mapped[str] = mapped_column(String(300), default="")
     body: Mapped[str] = mapped_column(Text, default="")
-    is_default: Mapped[bool] = mapped_column(default=False)  # domyslny dla rodzaju
+    # Tresc z grafika (edytor Grafika / HTML); pusta = szablon tekstowy (body). Przy zapisie body = wersja tekstowa.
+    body_html: Mapped[str] = mapped_column(Text, default="", server_default="")
+    is_default: Mapped[bool] = mapped_column(default=False)  # domyslny dla rodzaju (w obrebie skrzynki)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
     # Marka (logo w miejscu {logo}), gdy dokument nie ma wlasnej; NULL = marka skrzynki albo logo firmy.
     brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
