@@ -1,4 +1,4 @@
-"""Numeracja faktur: osobna dla kazdej firmy i serii (VAT, proforma, zaliczkowa, korekta), bez dziur."""
+"""Numeracja faktur: osobna dla kazdej firmy i serii (VAT, VAT marza, proforma, zaliczkowa, korekta), bez dziur."""
 from __future__ import annotations
 
 import datetime as dt
@@ -23,7 +23,7 @@ def format_number(pattern: str, seq: int, date: dt.date) -> str:
     )
 
 
-PATTERNS = {"vat": "pattern_vat", "proforma": "pattern_proforma", "advance": "pattern_advance",
+PATTERNS = {"vat": "pattern_vat", "margin": "pattern_margin", "proforma": "pattern_proforma", "advance": "pattern_advance",
             "correction": "pattern_correction", "wz": "pattern_wz", "pz": "pattern_pz", "offer": "pattern_offer"}
 
 
@@ -98,7 +98,7 @@ def issue(db: Session, invoice: Invoice) -> None:
     if not invoice.buyer_name.strip():
         raise ValueError("Brak nabywcy.")
     check(invoice)
-    seq, number = next_number(db, invoice.company, invoice.kind, invoice.issue_date)
+    seq, number = next_number(db, invoice.company, series(invoice), invoice.issue_date)
     invoice.seq = seq
     invoice.number = number
     invoice.status = "issued"
@@ -108,6 +108,13 @@ def issue(db: Session, invoice: Invoice) -> None:
             invoice.car.status = "sold"
         elif invoice.kind in ("proforma", "advance") and invoice.car.status == "available":
             invoice.car.status = "reserved"
+
+
+def series(invoice: Invoice) -> str:
+    """Seria numeracji faktury: faktura VAT marza ma wlasna (wzor FM), reszta wg rodzaju."""
+    if invoice.kind == "vat" and getattr(invoice, "margin_procedure", ""):
+        return "margin"
+    return invoice.kind
 
 
 def check(invoice: Invoice) -> None:
@@ -130,3 +137,22 @@ def check(invoice: Invoice) -> None:
             raise ValueError("Faktura końcowa musi rozliczać co najmniej jedną zaliczkę.")
         if any(a.status != "issued" for a in invoice.advances):
             raise ValueError("Rozliczane zaliczki muszą być wystawione.")
+    check_margin(invoice)
+
+
+def check_margin(invoice: Invoice) -> None:
+    """Faktura w procedurze marzy: dozwolony rodzaj, cena nabycia i stawka przy kazdej pozycji."""
+    from .models import MARGIN_KINDS, MARGIN_PROCEDURES, MARGIN_RATES
+
+    proc = getattr(invoice, "margin_procedure", "") or ""
+    if not proc:
+        return
+    if proc not in MARGIN_PROCEDURES:
+        raise ValueError("Nieznana procedura marży.")
+    if invoice.kind not in MARGIN_KINDS:
+        raise ValueError(f"{invoice.kind_label} nie może być w procedurze marży.")
+    for it in invoice.after_items:
+        if it.purchase_price is None:
+            raise ValueError(f"Pozycja „{it.name}”: podaj cenę nabycia (procedura marży).")
+        if it.vat_rate not in MARGIN_RATES:
+            raise ValueError(f"Pozycja „{it.name}”: w procedurze marży stawka VAT od marży to 23%, 8% albo 5%.")

@@ -2,9 +2,24 @@
 {% from "_address.html" import address_fields %}
 {% block title %}{{ 'Edycja' if inv.id else 'Nowa faktura' }}{% endblock %}
 {% block content %}
+<style>#invoice-form:not(.is-margin) .margin-only{display:none}#invoice-form.is-margin .no-margin{display:none}</style>
 <h1>{{ inv.kind_label }}{% if inv.id %} · {{ inv.display_number }}{% else %} · nowa{% endif %}</h1>
-<form method="post" id="invoice-form">
+<form method="post" id="invoice-form" class="{{ 'is-margin' if inv.margin_procedure }}">
 <input type="hidden" name="kind" value="{{ inv.kind }}">
+{% if inv.kind in ('vat', 'proforma') %}
+<div class="card">
+  <div class="grid">
+    <div><label for="margin_procedure">Procedura</label><select name="margin_procedure" id="margin_procedure">
+      <option value="">zwykła faktura VAT</option>
+      {% for k, v in MARGIN_PROCEDURES.items() %}<option value="{{ k }}" {{ 'selected' if inv.margin_procedure == k }}>VAT marża: {{ v|replace('procedura marży – ', '')|replace('procedura marży ', '') }}</option>{% endfor %}
+    </select></div>
+  </div>
+  <p class="muted margin-only" style="margin:6px 0 0;font-size:12px">Faktura VAT marża: wpisujesz cenę brutto dla nabywcy i cenę nabycia. VAT liczy się od marży i nie drukuje się na fakturze; na fakturze jest kwota do zapłaty i adnotacja o procedurze marży.</p>
+</div>
+{% elif inv.margin_procedure %}
+<input type="hidden" name="margin_procedure" value="{{ inv.margin_procedure }}">
+<div class="card muted">Korekta faktury w procedurze marży ({{ inv.margin_note }}).</div>
+{% endif %}
 {% if inv.kind == 'correction' %}
 <div class="card">
   <h2 style="margin-top:0">Korekta faktury {{ inv.related.display_number if inv.related }}</h2>
@@ -61,12 +76,12 @@
 
 <div class="card">
   <div class="row"><h2 style="margin:0">{{ 'Po korekcie' if inv.kind == 'correction' else ('Zamówienie' if inv.kind in ('advance', 'final') else 'Pozycje') }}</h2><span class="spacer"></span>
-  <label style="margin:0"><input type="checkbox" name="prices_gross" value="1" id="prices_gross" {{ 'checked' if inv.prices_gross }}> ceny brutto</label>
+  <label style="margin:0" class="no-margin"><input type="checkbox" name="prices_gross" value="1" id="prices_gross" {{ 'checked' if inv.prices_gross }}> ceny brutto</label>
   </div>
   <div class="grid" style="margin:10px 0">
     <div><label>Auto z placu (wypełnia pozycję)</label><select name="car_id" id="car">
       <option value="">—</option>
-      {% for c in cars %}<option value="{{ c.id }}" {{ 'selected' if inv.car_id == c.id }} {{ 'disabled' if c.status == 'sold' and inv.car_id != c.id }}>{{ c.label }} {{ c.vin }}{% if c.status == 'sold' %} (sprzedany){% endif %}</option>{% endfor %}
+      {% for c in cars %}<option value="{{ c.id }}" data-purchase="{{ c.purchase_price|money if c.purchase_price is not none }}" {{ 'selected' if inv.car_id == c.id }} {{ 'disabled' if c.status == 'sold' and inv.car_id != c.id }}>{{ c.label }} {{ c.vin }}{% if c.status == 'sold' %} (sprzedany){% endif %}</option>{% endfor %}
     </select></div>
   </div>
   <div class="items" id="items">
@@ -76,7 +91,8 @@
       <div><label>Ilość</label><input name="item_qty" inputmode="decimal" value="{{ it.quantity|qty if it else '1' }}"></div>
       <div><label>Jm.</label><input name="item_unit" value="{{ it.unit if it else 'szt.' }}"></div>
       <div><label class="price-label">{{ 'Cena brutto' if inv.prices_gross else 'Cena netto' }}</label><input name="item_price" inputmode="decimal" value="{{ it.unit_price|money if it else '' }}"></div>
-      <div><label>VAT</label><select name="item_rate">{% for r in VAT_RATES %}<option value="{{ r }}" {{ 'selected' if (it.vat_rate if it else '23') == r }}>{{ r }}{{ '%' if r.isdigit() }}</option>{% endfor %}</select></div>
+      <div class="margin-only"><label>Cena nabycia (łącznie)</label><input name="item_purchase" inputmode="decimal" value="{{ it.purchase_price|money if it and it.purchase_price is not none else '' }}"></div>
+      <div><label class="rate-label">{{ 'VAT od marży' if inv.margin_procedure else 'VAT' }}</label><select name="item_rate">{% for r in VAT_RATES %}<option value="{{ r }}" {{ 'selected' if (it.vat_rate if it else '23') == r }} {{ 'data-margin-ok' if r in MARGIN_RATES }}>{{ r }}{{ '%' if r.isdigit() }}</option>{% endfor %}</select></div>
       <div><label>&nbsp;</label><button type="button" class="btn small danger remove">Usuń</button></div>
       <div class="calc"></div>
     </div>
@@ -107,6 +123,6 @@
 const CONTRACTORS = {{ contractors_json|safe }};
 const PRODUCTS = {{ products_json|safe }};
 </script>
-<script src="/static/invoice.js?v=2"></script>
+<script src="/static/invoice.js?v=3"></script>
 <script src="/static/nip.js?v=4"></script>
 {% endblock %}

@@ -11,7 +11,7 @@
   <span class="spacer"></span>
   <a class="btn primary small" href="/faktury/nowa">+ Faktura</a>
   <select style="max-width:130px" aria-label="Inny rodzaj faktury" onchange="if(this.value)location.href=this.value"><option value="">+ inna…</option>
-    <option value="/faktury/nowa?rodzaj=proforma">Proforma</option><option value="/faktury/nowa?rodzaj=advance">Zaliczkowa</option></select>
+    <option value="/faktury/nowa?marza=3_1">VAT marża</option><option value="/faktury/nowa?rodzaj=proforma">Proforma</option><option value="/faktury/nowa?rodzaj=advance">Zaliczkowa</option></select>
 </form>
 {% if ksef_select %}<form id="ksef-form" method="post" action="/faktury/ksef" class="row" style="margin-bottom:8px"
   onsubmit="var n=document.querySelectorAll('input[name=ids]:checked').length; if(!n){alert('Zaznacz faktury.');return false;} return confirm('Wysłać do KSeF zaznaczone faktury (' + n + ')? Tego nie da się cofnąć, zmiany robi się korektą.')">

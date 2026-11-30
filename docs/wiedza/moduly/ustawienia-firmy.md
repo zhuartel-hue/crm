@@ -12,7 +12,7 @@ najpierw wybierz firmę przełącznikiem u góry menu. Menu **System → Ustawie
 ![Dane firmy](../zrzuty/ustawienia-dane-firmy.png)
 
 ## Numeracja
-- Wzór numeru dla każdego rodzaju dokumentu: faktura VAT, korygująca, zaliczkowa, proforma, WZ, PZ, oferta.
+- Wzór numeru dla każdego rodzaju dokumentu: faktura VAT, faktura VAT marża (domyślnie `FM/{nr}/{MM}/{RRRR}`), korygująca, zaliczkowa, proforma, WZ, PZ, oferta.
 - `{nr}` to kolejny numer, `{MM}` miesiąc, `{RRRR}` rok. Przykład: `FV/{nr}/{MM}/{RRRR}` daje `FV/1/11/2026`.
 - **Numeracja od 1**: co miesiąc albo co rok.
 - **Domyślny termin płatności (dni)** podpowiada się na nowych fakturach.

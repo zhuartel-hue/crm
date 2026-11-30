@@ -18,14 +18,15 @@ from . import products as prod
 from . import services as svc
 from .auth import Principal, authenticate, base_url, unauthorized
 from .db import get_db
-from .models import CAR_STATUSES, PAYMENT_METHODS, VAT_RATES
+from .models import CAR_STATUSES, MARGIN_PROCEDURES, PAYMENT_METHODS, VAT_RATES
 
 PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"]
 SERVER_INFO = {"name": "sygnavo", "title": "Sygnavo: faktury i CRM", "version": "0.3.0"}
 INSTRUCTIONS = (
     "Sygnavo: program do faktur i CRM. Firmy tej organizacji pokazuje narzędzie list_companies. "
     "Kwoty w PLN jako tekst z kropką (np. \"36150.00\"). Rodzaje: faktura VAT, proforma, zaliczkowa, "
-    "końcowa (rozlicza zaliczki) i korygująca. "
+    "końcowa (rozlicza zaliczki) i korygująca. Faktura VAT marża (komis, towary używane): kind=vat z margin_procedure "
+    "i ceną nabycia w każdej pozycji; VAT liczony od marży nie drukuje się na fakturze dla klienta. "
     "Zasady: najpierw create_invoice_draft, pokaż użytkownikowi nabywcę, pozycje, kwoty netto, VAT i brutto, "
     "a issue_invoice wywołaj dopiero po wyraźnym potwierdzeniu użytkownika w tej rozmowie. "
     "Gdy nie wiesz, której firmy dotyczy prośba, zapytaj. "
@@ -142,7 +143,8 @@ ITEM = _obj({
     "quantity": {"type": ["string", "number"], "description": "Domyślnie 1."},
     "unit": {"type": "string", "description": "Domyślnie szt."},
     "unit_price": {**MONEY, "description": "Cena jednostkowa: brutto, albo netto gdy prices_gross=false. Wymagana, gdy nie ma product_id albo produkt nie ma ceny."},
-    "vat_rate": {"type": "string", "enum": VAT_RATES, "description": "Domyślnie 23."},
+    "vat_rate": {"type": "string", "enum": VAT_RATES, "description": "Domyślnie 23. Przy marży: stawka VAT od marży, 23, 8 albo 5."},
+    "purchase_price": {**MONEY, "description": "Tylko faktura VAT marża: łączna cena nabycia pozycji (podstawa marży)."},
 })
 
 TOOLS = [
@@ -190,12 +192,16 @@ TOOLS = [
     Tool("create_invoice_draft", "Szkic faktury",
          "Tworzy SZKIC faktury (bez numeru). Nabywca: buyer.contractor_id albo buyer.name/nip/address. "
          "Sprzedaż auta: podaj car_id; bez items pozycja powstaje z danych auta (VIN, rocznik, przebieg), "
-         "cena brutto = price albo cena z karty auta, VAT 23%.", "write",
+         "cena brutto = price albo cena z karty auta, VAT 23%. Faktura VAT marża: margin_procedure, ceny zawsze brutto, "
+         "przy car_id cena nabycia z karty auta.", "write",
          _obj({
              "company": COMPANY,
              "kind": {"type": "string", "enum": ["vat", "proforma", "advance"], "default": "vat",
                       "description": "vat, proforma albo advance (zaliczkowa: items = całe zamówienie)."},
              "advance_gross": {**MONEY, "description": "Tylko advance: otrzymana zaliczka brutto."},
+             "margin_procedure": {"type": "string", "enum": list(MARGIN_PROCEDURES),
+                                  "description": "Faktura VAT marża (kind vat albo proforma): " + "; ".join(
+                                      f"{k} = {v}" for k, v in MARGIN_PROCEDURES.items()) + ". Pusty = zwykła faktura."},
              "buyer": _obj({"contractor_id": {"type": "integer"}, "name": {"type": "string"}, "nip": {"type": "string"},
                             "street": {"type": "string", "description": "Ulica i numer."},
                             "postal_code": {"type": "string", "description": "Kod pocztowy, np. 00-001."},

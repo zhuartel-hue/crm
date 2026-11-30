@@ -36,7 +36,7 @@ class Company(Base):
     issue_place: Mapped[str] = mapped_column(String(100), default="")
     # Wzorce numeracji: {nr} kolejny numer, {MM} miesiac, {RRRR} rok.
     pattern_vat: Mapped[str] = mapped_column(String(60), default="FV/{nr}/{MM}/{RRRR}")
-    # Nieuzywane (faktura marza usunieta 2026-11-25); kolumna zostaje w bazie.
+    # Faktury VAT marza maja osobna serie numeracji.
     pattern_margin: Mapped[str] = mapped_column(String(60), default="FM/{nr}/{MM}/{RRRR}")
     pattern_proforma: Mapped[str] = mapped_column(String(60), default="PRO/{nr}/{MM}/{RRRR}")
     pattern_correction: Mapped[str] = mapped_column(String(60), default="FK/{nr}/{MM}/{RRRR}")
@@ -268,8 +268,20 @@ INVOICE_KINDS = {
 }
 # Rodzaje, ktore mozna zalozyc od zera (korekte robi sie z wystawionej faktury, koncowa z zaliczkowej).
 NEW_KINDS = ("vat", "proforma", "advance")
-# Serie numeracji: faktura koncowa idzie w serii zwyklych faktur VAT.
+# Serie numeracji: faktura koncowa idzie w serii zwyklych faktur VAT, faktura VAT marza ma swoja serie ("margin").
 NUMBER_SERIES = {"vat": "vat", "final": "vat", "proforma": "proforma", "advance": "advance", "correction": "correction"}
+# Procedura marzy (art. 119 i 120 ustawy o VAT): kod pola FA(3) P_PMarzy_* -> wyrazy obowiazkowe na fakturze
+# (art. 106e ust. 1 pkt 19-20). Marza jest cecha faktury VAT (i jej proformy oraz korekty), nie osobnym rodzajem.
+MARGIN_PROCEDURES = {
+    "3_1": "procedura marży – towary używane",
+    "3_2": "procedura marży – dzieła sztuki",
+    "3_3": "procedura marży – przedmioty kolekcjonerskie i antyki",
+    "2": "procedura marży dla biur podróży",
+}
+# Rodzaje, ktore moga byc w procedurze marzy (korekta dziedziczy ja z faktury korygowanej).
+MARGIN_KINDS = ("vat", "proforma", "correction")
+# Stawka VAT od marzy: stawka wlasciwa dla towaru lub uslugi.
+MARGIN_RATES = ["23", "8", "5"]
 VAT_RATES = ["23", "8", "5", "0", "zw", "np"]
 PAYMENT_METHODS = {"transfer": "Przelew", "cash": "Gotówka", "card": "Karta", "compensation": "Kompensata",
                    "online": "Płatność online"}
@@ -343,7 +355,8 @@ class Invoice(Base):
     reminder_count: Mapped[int] = mapped_column(Integer, default=0)
     last_reminder_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
 
-    # Nieuzywane (dawna faktura marza); kolumna zostaje w bazie.
+    # Procedura marzy: "" (zwykla faktura) albo klucz MARGIN_PROCEDURES. Suma marz pozycji (do ewidencji, nie na PDF).
+    margin_procedure: Mapped[str] = mapped_column(String(3), default="", server_default="")
     margin_total: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
 
     source_ref: Mapped[str] = mapped_column(String(120), default="", index=True)  # np. "firmao:123"
@@ -383,7 +396,20 @@ class Invoice(Base):
         return [i for i in self.items if not i.is_before]
 
     @property
+    def is_margin(self) -> bool:
+        return bool(self.margin_procedure)
+
+    @property
+    def margin_note(self) -> str:
+        """Wyrazy obowiazkowe na fakturze w procedurze marzy."""
+        return MARGIN_PROCEDURES.get(self.margin_procedure or "", "")
+
+    @property
     def kind_label(self) -> str:
+        if self.margin_procedure and self.kind == "vat":
+            return "Faktura VAT marża"
+        if self.margin_procedure and self.kind == "proforma":
+            return "Faktura proforma (VAT marża)"
         return INVOICE_KINDS.get(self.kind, self.kind)
 
     @property
@@ -418,7 +444,8 @@ class InvoiceItem(Base):
     net: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
     vat: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
     gross: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
-    # Nieuzywane (dawna faktura marza); kolumny zostaja w bazie.
+    # Procedura marzy: laczna cena nabycia pozycji i marza (kwota od nabywcy minus cena nabycia).
+    # Na zwyklej fakturze obie sa NULL. net = podstawa opodatkowania (marza bez VAT), vat = VAT od marzy.
     purchase_price: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     margin: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     # Korekta: True dla pozycji "przed korekta" (kopia z faktury korygowanej).

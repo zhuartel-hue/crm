@@ -93,6 +93,16 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
 
 {% macro items_table(items, title) %}
 {% if title %}<div style="font-weight:bold;margin:2mm 0 1mm">{{ title }}</div>{% endif %}
+{% if inv.margin_procedure %}
+{# Procedura marzy (art. 106e ust. 3): bez ceny netto, stawki i kwoty VAT; tylko cena i wartosc dla nabywcy. #}
+<table class="items">
+  <tr><th>Lp.</th><th>Nazwa towaru lub usługi</th><th class="n">Ilość</th><th>Jm.</th><th class="n">Cena jedn.</th><th class="n">Wartość</th></tr>
+  {% for it in items %}
+  <tr><td>{{ loop.index }}</td><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }}</td><td>{{ it.unit }}</td>
+  <td class="n">{{ it.unit_price|money }}</td><td class="n">{{ it.gross|money }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}
 <table class="items">
   <tr><th>Lp.</th><th>Nazwa towaru lub usługi</th><th class="n">Ilość</th><th>Jm.</th>
   <th class="n">Cena jedn. {{ 'brutto' if inv.prices_gross else 'netto' }}</th><th class="n">Stawka</th><th class="n">Netto</th><th class="n">VAT</th><th class="n">Brutto</th></tr>
@@ -101,6 +111,7 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
   <td class="n">{{ it.unit_price|money }}</td><td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.net|money }}</td><td class="n">{{ it.vat|money }}</td><td class="n">{{ it.gross|money }}</td></tr>
   {% endfor %}
 </table>
+{% endif %}
 {% endmacro %}
 {% if inv.kind == 'correction' %}
 <div style="margin-bottom:3mm">Przyczyna korekty: <b>{{ inv.correction_reason }}</b></div>
@@ -115,11 +126,15 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
 {{ items_table(inv.after_items, '') }}
 {% endif %}
 
+{% if inv.margin_procedure %}
+{% if inv.kind == 'correction' %}<table class="summary"><tr class="total"><td class="n">Różnica wartości</td><td class="n">{{ inv.total_gross|money }} PLN</td></tr></table>{% endif %}
+{% else %}
 <table class="summary">
   <tr><th>{{ 'Różnica' if inv.kind == 'correction' else ('Zaliczka' if inv.kind == 'advance' else ('Pozostało' if inv.kind == 'final' else 'Stawka')) }}</th><th>Netto</th><th>VAT</th><th>Brutto</th></tr>
-  {% for s in summary %}<tr><td class="n">{{ s.rate }}{{ '%' if s.rate.isdigit() }}</td><td class="n">{{ s.net|money }}</td><td class="n">{{ s.vat|money }}</td><td class="n">{{ s.gross|money }}</td></tr>{% endfor %}
+  {% for s in summary %}<tr><td class="n">{{ s.rate|rate }}</td><td class="n">{{ s.net|money }}</td><td class="n">{{ s.vat|money }}</td><td class="n">{{ s.gross|money }}</td></tr>{% endfor %}
   <tr class="total"><td class="n">Razem</td><td class="n">{{ inv.total_net|money }}</td><td class="n">{{ inv.total_vat|money }}</td><td class="n">{{ inv.total_gross|money }}</td></tr>
 </table>
+{% endif %}
 
 <div class="pay">
   <div>
@@ -135,6 +150,7 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
   </div>
 </div>
 
+{% if inv.margin_procedure %}<div class="note">{{ inv.margin_note }}</div>{% endif %}
 {% if inv.notes %}<div class="notes">{{ inv.notes }}</div>{% endif %}
 {% if inv.exemption_basis and inv.items|selectattr('vat_rate', 'equalto', 'zw')|list %}<div class="notes">Podstawa zwolnienia z VAT: {{ inv.exemption_basis }}</div>{% endif %}
 {% if inv.split_payment %}<div class="notes"><b>Mechanizm podzielonej płatności</b></div>{% endif %}

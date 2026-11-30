@@ -24,7 +24,7 @@
   {% if inv.kind == 'proforma' %}<form method="post" action="/faktury/{{ inv.id }}/z-proformy"><button class="btn primary">Wystaw fakturę VAT</button></form>{% endif %}
   {% if inv.kind == 'advance' and not inv.settled_by_id %}<form method="post" action="/faktury/{{ inv.id }}/koncowa"><button class="btn primary">Wystaw fakturę końcową</button></form>{% endif %}
   {% endif %}
-  {% if inv.kind == 'vat' %}<a class="btn" href="/umowy/nowa?faktura={{ inv.id }}">Powtarzaj cyklicznie</a>{% endif %}
+  {% if inv.kind == 'vat' and not inv.margin_procedure %}<a class="btn" href="/umowy/nowa?faktura={{ inv.id }}">Powtarzaj cyklicznie</a>{% endif %}
   {% if inv.kind in NEW_KINDS %}<form method="post" action="/faktury/{{ inv.id }}/kopiuj"><button class="btn">Kopiuj jako nową</button></form>{% endif %}
 </div>
 {% with sk="invoice", sid=inv.id %}{% include "_scheduled_note.html" %}{% endwith %}
@@ -41,6 +41,16 @@
 {% if inv.kind == 'correction' %}<div class="card"><div class="muted">Przyczyna korekty</div>{{ inv.correction_reason or '—' }}</div>{% endif %}
 
 {% macro rows(items, title) %}
+{% if inv.margin_procedure %}
+<div class="card tbl"><table>
+<tr><th>{{ title }}</th><th class="n">Ilość</th><th class="n">Cena brutto</th><th class="n">Nabycie</th><th class="n">Marża</th><th class="n">VAT od marży</th><th class="n">Brutto</th></tr>
+{% for it in items %}
+<tr><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td>
+<td class="n">{{ it.purchase_price|money if it.purchase_price is not none }}</td><td class="n">{{ it.margin|money if it.margin is not none }}</td>
+<td class="n">{{ it.vat|money }} <span class="muted">({{ it.vat_rate }}%)</span></td><td class="n">{{ it.gross|money }}</td></tr>
+{% endfor %}
+</table></div>
+{% else %}
 <div class="card tbl"><table>
 <tr><th>{{ title }}</th><th class="n">Ilość</th><th class="n">Cena</th><th class="n">VAT</th><th class="n">Netto</th><th class="n">VAT zł</th><th class="n">Brutto</th></tr>
 {% for it in items %}
@@ -49,6 +59,7 @@
 <td class="n">{{ it.gross|money }}</td></tr>
 {% endfor %}
 </table></div>
+{% endif %}
 {% endmacro %}
 {% if inv.kind == 'correction' %}
 {{ rows(inv.before_items, 'Przed korektą') }}
@@ -62,9 +73,10 @@
 {% endif %}
 <div class="card tbl"><table>
 <tr><th>{{ 'Różnica wg stawek' if inv.kind == 'correction' else ('Zaliczka wg stawek' if inv.kind == 'advance' else ('Do zapłaty wg stawek' if inv.kind == 'final' else 'Wg stawek')) }}</th><th class="n">Netto</th><th class="n">VAT</th><th class="n">Brutto</th></tr>
-{% for s in summary %}<tr><td>{{ s.rate }}{{ '%' if s.rate.isdigit() }}</td><td class="n">{{ s.net|money }}</td><td class="n">{{ s.vat|money }}</td><td class="n">{{ s.gross|money }}</td></tr>{% endfor %}
+{% for s in summary %}<tr><td>{{ s.rate|rate }}</td><td class="n">{{ s.net|money }}</td><td class="n">{{ s.vat|money }}</td><td class="n">{{ s.gross|money }}</td></tr>{% endfor %}
 <tr><td><b>Razem</b></td><td class="n">{{ inv.total_net|money }}</td><td class="n">{{ inv.total_vat|money }}</td><td class="n"><b>{{ inv.total_gross|money }}</b></td></tr>
 </table></div>
+{% if inv.margin_procedure %}<p class="muted">{{ inv.margin_note|capitalize }}. Marża {{ inv.margin_total|money }} zł, VAT od marży {{ inv.total_vat|money }} zł, podstawa opodatkowania (netto) {{ inv.total_net|money }} zł: tylko do Twojej ewidencji. Na fakturze dla nabywcy jest kwota do zapłaty i adnotacja „{{ inv.margin_note }}”, bez kwoty VAT.</p>{% endif %}
 {% if inv.status == 'issued' and inv.kind != 'proforma' %}
 {% include "_online_pay.html" %}
 <div class="card"><div class="muted">Wpłaty{% if inv.days_overdue %} · <span style="color:var(--danger)">{{ inv.days_overdue }} dni po terminie</span>{% endif %}

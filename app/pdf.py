@@ -14,6 +14,7 @@ _env.filters["money"] = calc.format_money
 _env.filters["qty"] = calc.format_qty
 _env.filters["plnwords"] = calc.amount_in_words
 _env.filters["date"] = lambda d: d.strftime("%d.%m.%Y") if d else ""
+_env.filters["rate"] = calc.rate_label
 _env.globals["country_name"] = countries.name
 
 

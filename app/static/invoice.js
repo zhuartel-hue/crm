@@ -6,9 +6,14 @@
   const fmt = (v) => v.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const grossBox = document.getElementById('prices_gross');
 
+  const form = document.getElementById('invoice-form');
+  const marginSel = document.getElementById('margin_procedure');
+  const isMargin = () => form.classList.contains('is-margin');
+
   function recalc() {
-    let net = 0, vat = 0, gross = 0;
-    const isGross = grossBox && grossBox.checked;
+    let net = 0, vat = 0, gross = 0, margin = 0;
+    const mrg = isMargin();
+    const isGross = mrg || (grossBox && grossBox.checked);
     items.querySelectorAll('.item').forEach((row) => {
       const q = num(row.querySelector('[name=item_qty]').value);
       const p = num(row.querySelector('[name=item_price]').value);
@@ -16,20 +21,45 @@
       let n, v, g, info;
       const rate = row.querySelector('[name=item_rate]').value;
       const pct = /^\d+$/.test(rate) ? +rate : 0;
-      if (isGross) { g = value; v = r2(g * pct / (100 + pct)); n = r2(g - v); }
+      if (mrg) {
+        // Procedura marzy: VAT "w srodku" marzy (marza * s / (100 + s)), przy marzy ujemnej 0.
+        const pp = row.querySelector('[name=item_purchase]');
+        const m = r2(value - num(pp ? pp.value : 0));
+        g = value; v = m > 0 ? r2(m * pct / (100 + pct)) : 0; n = m > 0 ? r2(m - v) : 0; margin += m;
+        info = `Marża ${fmt(m)} zł · VAT od marży ${fmt(v)} zł (nie drukuje się na fakturze)`;
+      } else if (isGross) { g = value; v = r2(g * pct / (100 + pct)); n = r2(g - v); }
       else { n = value; v = r2(n * pct / 100); g = r2(n + v); }
-      info = `Netto ${fmt(n)} · VAT ${fmt(v)} · Brutto ${fmt(g)}`;
+      if (!mrg) info = `Netto ${fmt(n)} · VAT ${fmt(v)} · Brutto ${fmt(g)}`;
       row.querySelector('.calc').textContent = info;
       net += n; vat += v; gross += g;
     });
-    document.getElementById('totals').innerHTML = `Netto ${fmt(net)} · VAT ${fmt(vat)} · <b>Brutto ${fmt(gross)} zł</b>`;
+    document.getElementById('totals').innerHTML = mrg
+      ? `Do zapłaty: <b>${fmt(gross)} zł</b> · marża razem ${fmt(margin)} zł · VAT od marży ${fmt(vat)} zł`
+      : `Netto ${fmt(net)} · VAT ${fmt(vat)} · <b>Brutto ${fmt(gross)} zł</b>`;
     document.querySelectorAll('.price-label').forEach((l) => { l.textContent = isGross ? 'Cena brutto' : 'Cena netto'; });
+    document.querySelectorAll('.rate-label').forEach((l) => { l.textContent = mrg ? 'VAT od marży' : 'VAT'; });
   }
+
+  // Wybor procedury marzy: pokazuje cene nabycia, wymusza ceny brutto i stawki 23/8/5.
+  function applyMargin() {
+    const mrg = !!(marginSel && marginSel.value);
+    if (marginSel) form.classList.toggle('is-margin', mrg);
+    const carSel = document.getElementById('car');
+    const opt = carSel && carSel.selectedOptions[0];
+    const first = items.querySelector('[name=item_purchase]');
+    if (isMargin() && opt && opt.dataset.purchase && first && !first.value) first.value = opt.dataset.purchase;
+    items.querySelectorAll('[name=item_rate]').forEach((sel) => {
+      sel.querySelectorAll('option').forEach((o) => { o.disabled = isMargin() && !o.hasAttribute('data-margin-ok'); });
+      if (isMargin() && sel.selectedOptions[0] && sel.selectedOptions[0].disabled) sel.value = '23';
+    });
+    recalc();
+  }
+  if (marginSel) marginSel.addEventListener('change', applyMargin);
 
   document.getElementById('add').addEventListener('click', () => {
     const tpl = items.querySelector('.item').cloneNode(true);
     tpl.querySelectorAll('input').forEach((i) => { i.value = i.name === 'item_qty' ? '1' : i.name === 'item_unit' ? 'szt.' : ''; });
-    items.appendChild(tpl); recalc();
+    items.appendChild(tpl); applyMargin();
   });
   items.addEventListener('click', (e) => {
     if (!e.target.classList.contains('remove')) return;
@@ -81,8 +111,10 @@
   const isNew = !/\/edytuj$/.test(location.pathname);
   car.addEventListener('change', () => {
     if (isNew && car.value) {
-      const u = new URL(location.href); u.searchParams.set('auto', car.value); location.href = u;
+      const u = new URL(location.href); u.searchParams.set('auto', car.value);
+      if (marginSel) { if (marginSel.value) u.searchParams.set('marza', marginSel.value); else u.searchParams.delete('marza'); }
+      location.href = u;
     }
   });
-  recalc();
+  applyMargin();
 })();

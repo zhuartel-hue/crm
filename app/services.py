@@ -11,6 +11,9 @@ from . import address, calc, countries, numbering, search
 from .models import (
     CAR_STATUSES,
     INVOICE_KINDS,
+    MARGIN_KINDS,
+    MARGIN_PROCEDURES,
+    MARGIN_RATES,
     NEW_KINDS,
     PAYMENT_METHODS,
     VAT_RATES,
@@ -204,6 +207,12 @@ def invoice_dict(inv: Invoice, base_url: str = "", with_items: bool = True) -> d
     if inv.status == "issued" and inv.kind != "proforma":
         d["ksef"] = dict(status=inv.ksef_status or "not_sent", number=inv.ksef_number or None,
                          environment=inv.ksef_env or None, message=inv.ksef_message or None)
+    if inv.margin_procedure:
+        # Marza i VAT od marzy tylko do ewidencji sprzedawcy; na fakturze dla nabywcy jest sama kwota brutto.
+        d["margin_procedure"] = inv.margin_procedure
+        d["margin_note"] = inv.margin_note
+        d["margin_total"] = _money(inv.margin_total)
+        d["vat_from_margin"] = _money(inv.total_vat)
     if inv.kind == "correction":
         d["correction_reason"] = inv.correction_reason
     if inv.kind in ("advance", "final"):
@@ -219,7 +228,9 @@ def invoice_dict(inv: Invoice, base_url: str = "", with_items: bool = True) -> d
     if with_items:
         row = lambda i: dict(name=i.name, quantity=str(i.quantity.normalize()), unit=i.unit,  # noqa: E731
                              unit_price=_money(i.unit_price), vat_rate=i.vat_rate, net=_money(i.net),
-                             vat=_money(i.vat), gross=_money(i.gross))
+                             vat=_money(i.vat), gross=_money(i.gross),
+                             **({"purchase_price": _money(i.purchase_price), "margin": _money(i.margin)}
+                                if inv.margin_procedure else {}))
         d["items"] = [row(i) for i in inv.after_items]
         if inv.kind == "correction":
             d["items_before_correction"] = [row(i) for i in inv.before_items]
@@ -262,7 +273,7 @@ def list_invoices(db: Session, company=None, kind: str = "", month: str = "", st
 
 
 def _parse_items(items: list, is_before: bool = False, db: Session | None = None, prices_gross: bool = True,
-                 company_id: int | None = None) -> list[InvoiceItem]:
+                 company_id: int | None = None, margin: bool = False) -> list[InvoiceItem]:
     """Pozycje z JSON. product_id bierze z katalogu nazwe, jednostke, cene (brutto/netto) i VAT, chyba ze podano."""
     out = []
     for n, it in enumerate(items, start=1):
@@ -285,10 +296,17 @@ def _parse_items(items: list, is_before: bool = False, db: Session | None = None
         price = _dec(it.get("unit_price"), f"items[{n}].unit_price", default_price)
         if price is None:
             raise ServiceError(f"Pozycja {n}: brak ceny.")
+        purchase = _dec(it.get("purchase_price"), f"items[{n}].purchase_price")
+        if margin:
+            if purchase is None:
+                raise ServiceError(f"Pozycja {n}: faktura VAT marża wymaga ceny nabycia (purchase_price, łącznie).")
+            if rate not in MARGIN_RATES:
+                raise ServiceError(f"Pozycja {n}: w procedurze marży stawka VAT od marży to 23, 8 albo 5.")
         out.append(InvoiceItem(
             name=name, quantity=_dec(it.get("quantity"), "quantity", Decimal("1")),
             unit=it.get("unit") or (product.unit if product else "szt."),
             unit_price=price, vat_rate=rate, is_before=is_before, product_id=product.id if product else None,
+            purchase_price=purchase if margin else None,
         ))
     return out
 
@@ -306,6 +324,12 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
         raise ServiceError("Płatność: " + ", ".join(PAYMENT_METHODS) + ".")
     due_days = data.get("due_days")
     due_days = company.default_payment_days if due_days in (None, "") else int(due_days)
+    margin = (data.get("margin_procedure") or "").strip()
+    if margin:
+        if margin not in MARGIN_PROCEDURES:
+            raise ServiceError("margin_procedure: " + ", ".join(f"{k} ({v})" for k, v in MARGIN_PROCEDURES.items()) + ".")
+        if kind not in MARGIN_KINDS:
+            raise ServiceError("Procedura marży: tylko faktura VAT (kind=vat) albo proforma.")
 
     inv = Invoice(
         company_id=company.id, kind=kind, status="draft", issue_date=issue_date,
@@ -316,7 +340,10 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
         paid=Decimal("0"), notes=(data.get("notes") or "").strip(),
         buyer_name="", buyer_nip="", buyer_address="", correction_reason="",
         exemption_basis=(data.get("exemption_basis") or "").strip()[:256], split_payment=bool(data.get("split_payment")),
+        margin_procedure=margin,
     )
+    if margin:
+        inv.prices_gross = True
     inv.company = company
     if kind == "advance":
         inv.advance_gross = _dec(data.get("advance_gross"), "advance_gross")
@@ -371,10 +398,14 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
         if price is None:
             raise ServiceError("Auto nie ma ceny sprzedaży: podaj price (brutto).")
         items = [dict(name=car_item_name(car), quantity=1, unit="szt.", unit_price=price, vat_rate="23")]
+        if margin:
+            if car.purchase_price is None:
+                raise ServiceError("Auto nie ma ceny zakupu: uzupełnij kartę auta albo podaj items z purchase_price.")
+            items[0]["purchase_price"] = car.purchase_price
         inv.prices_gross = True
     if not items:
         raise ServiceError("Podaj pozycje (items) albo car_id.")
-    inv.items = _parse_items(items, db=db, prices_gross=inv.prices_gross, company_id=company.id)
+    inv.items = _parse_items(items, db=db, prices_gross=inv.prices_gross, company_id=company.id, margin=bool(margin))
     calc.recalculate(inv)
     db.add(inv)
     db.flush()
@@ -386,7 +417,7 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
 
 def _copy_item(i: InvoiceItem, is_before: bool = False) -> InvoiceItem:
     return InvoiceItem(name=i.name, quantity=i.quantity, unit=i.unit, unit_price=i.unit_price, vat_rate=i.vat_rate,
-                       is_before=is_before, product_id=i.product_id)
+                       is_before=is_before, product_id=i.product_id, purchase_price=i.purchase_price)
 
 
 def _derived_draft(src: Invoice, kind: str) -> Invoice:
@@ -398,6 +429,8 @@ def _derived_draft(src: Invoice, kind: str) -> Invoice:
         contractor_id=src.contractor_id, buyer_name=src.buyer_name, buyer_nip=src.buyer_nip,
         buyer_address=src.buyer_address, buyer_country=src.buyer_country, car_id=src.car_id, notes="", paid=Decimal("0"), correction_reason="",
         exemption_basis=src.exemption_basis or "", split_payment=bool(src.split_payment),
+        # Korekta i faktura z proformy zostaja w procedurze marzy zrodla (koncowa z zaliczkowej: marza nie dotyczy).
+        margin_procedure=(src.margin_procedure or "") if kind in MARGIN_KINDS else "",
     )
     inv.company = src.company
     inv.car = src.car
@@ -424,7 +457,8 @@ def start_correction(db: Session, actor: str, invoice_id: int, reason: str = "",
     inv.sale_date = src.sale_date
     inv.correction_reason = (reason or "").strip()
     state = current_items(db, src)
-    after = _parse_items(items, db=db, prices_gross=src.prices_gross, company_id=src.company_id) if items else [_copy_item(i) for i in state]
+    after = (_parse_items(items, db=db, prices_gross=src.prices_gross, company_id=src.company_id, margin=src.is_margin)
+             if items else [_copy_item(i) for i in state])
     inv.items = [_copy_item(i, is_before=True) for i in state] + after
     calc.recalculate(inv)
     db.add(inv)
@@ -545,7 +579,11 @@ def sales_summary(db: Session, company, month: str) -> dict:
     cars = []
     for i in invoices:
         if i.car is not None and i.kind in ("vat", "final"):
-            net = sum((it.net for it in i.after_items), Decimal("0"))  # koncowa: cale zamowienie
+            if i.margin_procedure:
+                # Marza: sprzedaz bez VAT = brutto minus VAT od marzy; zysk = marza minus VAT od marzy.
+                net = sum((it.gross - it.vat for it in i.after_items), Decimal("0"))
+            else:
+                net = sum((it.net for it in i.after_items), Decimal("0"))  # koncowa: cale zamowienie
             cars.append(dict(car=i.car.label, vin=i.car.vin, invoice=i.number, net=_money(net),
                              purchase_price=_money(i.car.purchase_price),
                              profit=_money(net - (i.car.purchase_price or Decimal("0")))))

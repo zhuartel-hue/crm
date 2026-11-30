@@ -57,7 +57,8 @@ def test_car_sale_invoice_and_pdf(client):
     assert r.status_code == 303
     page = client.get("/faktury/nowa?auto=1").text
     assert "VIN: WF0XXXTTGXKA12345" in page and "przebieg: 184 000 km" in page
-    assert "marż" not in page.lower()
+    # zwykla faktura VAT domyslnie (procedura marzy tylko po wyborze albo ?marza=)
+    assert 'class="is-margin"' not in page and '<option value="">zwykła faktura VAT</option>' in page
 
     inv_id = _new_invoice(client, "vat", car_id="1",
                           item_name=["Samochód Ford Transit 2019, VIN: WF0XXXTTGXKA12345"],

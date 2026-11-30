@@ -116,7 +116,7 @@ def sales(db: Session, company_id: int, start: dt.date, end: dt.date, basis: str
             _add(rates[key], r["rate"], r["net"], r["vat"], r["gross"])
             _add(rates["total"], r["rate"], r["net"], r["vat"], r["gross"])
         sections[key].append(dict(
-            inv=inv, number=inv.number or "", kind=KIND_SHORT.get(inv.kind, inv.kind), issue_date=inv.issue_date,
+            inv=inv, number=inv.number or "", kind=KIND_SHORT.get(inv.kind, inv.kind) + (" marża" if inv.margin_procedure else ""), issue_date=inv.issue_date,
             sale_date=inv.sale_date, buyer=inv.buyer_name, nip=inv.buyer_nip, net=inv.total_net, vat=inv.total_vat,
             gross=inv.total_gross, paid=inv.paid, paid_state=_paid_state(inv), ksef=inv.ksef_number,
             related=inv.related.number if inv.kind == "correction" and inv.related else "",
@@ -130,7 +130,8 @@ def sales(db: Session, company_id: int, start: dt.date, end: dt.date, basis: str
             t["unpaid"] += max(inv.total_gross - inv.paid, ZERO)
             t["count"] += 1
     return dict(sections=sections, rates={k: _rates_sorted(v) for k, v in rates.items()}, totals=totals,
-                start=start, end=end, basis=basis, label=period_label(start, end))
+                start=start, end=end, basis=basis, label=period_label(start, end),
+                has_margin=any(i.margin_procedure for i in rows))
 
 
 def costs(db: Session, company_id: int, start: dt.date, end: dt.date, scope: str = "all") -> dict:

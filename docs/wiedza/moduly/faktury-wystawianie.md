@@ -1,8 +1,8 @@
 # Wystawianie faktury
-Aktualizacja: 2026-11-27
+Aktualizacja: 2026-11-30
 
 ## Do czego służy
-Faktura VAT, proforma i zaliczkowa. Korektę i fakturę końcową robisz z istniejącej faktury.
+Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i fakturę końcową robisz z istniejącej faktury.
 
 ## Jak wystawić fakturę (krok po kroku)
 1. Menu **Sprzedaż → Faktury**, kliknij **+ Faktura**. Proformę albo zaliczkową wybierzesz obok, w **+ inna…**.
@@ -22,6 +22,25 @@ Faktura VAT, proforma i zaliczkowa. Korektę i fakturę końcową robisz z istni
    **+ Pozycja**. **ceny brutto** przełącza wpisywanie cen netto/brutto.
 5. Kliknij **Wystaw fakturę**: faktura dostaje numer. **Zapisz szkic** zapisuje bez numeru, do dokończenia później.
    ![Formularz faktury](../zrzuty/faktura-formularz.png)
+
+## Faktura VAT marża (komis, towary używane)
+Dla sprzedaży w procedurze marży (art. 120 ustawy o VAT: towary używane, dzieła sztuki, przedmioty kolekcjonerskie
+i antyki; art. 119: biura podróży).
+1. **Sprzedaż → Faktury → + inna… → VAT marża**, albo na karcie auta **Wystaw VAT marża** (na liście aut **Marża**).
+   Na każdej fakturze VAT i proformie możesz też wybrać **Procedura** na górze formularza.
+2. W pozycji wpisz **cenę brutto** dla nabywcy i **cenę nabycia (łącznie)**. Przy aucie z placu cena nabycia
+   wpisuje się sama z karty auta. **VAT od marży** to stawka towaru (zwykle 23%).
+3. Program liczy: marża = cena brutto − cena nabycia, VAT od marży = marża × 23/123. Gdy marża jest ujemna,
+   VAT wynosi 0 (nie zmniejsza VAT z innych pozycji).
+4. Na PDF dla klienta jest tylko cena i kwota do zapłaty oraz adnotacja, np. **„procedura marży – towary używane”**.
+   Marża, VAT od marży i cena nabycia są tylko na podglądzie w programie (do Twojej ewidencji).
+- Numeracja: osobna seria, domyślnie **FM/{nr}/{MM}/{RRRR}**, zmienisz w [Ustawieniach firmy](ustawienia-firmy.md).
+- Korekta faktury marży zostaje w procedurze marży (cena nabycia przechodzi z faktury).
+- KSeF: faktura idzie jako zwykła faktura VAT z oznaczeniem procedury marży (P_PMarzy) i kwotą sprzedaży
+  w polu P_13_11, bez stawki i kwoty VAT w wierszach.
+- Raport sprzedaży pokazuje marżę osobno („marża 23%”): netto = podstawa opodatkowania (marża bez VAT),
+  VAT = podatek od marży, brutto = kwota od nabywcy.
+- Faktury marży nie da się ustawić jako cyklicznej.
 
 ## Co dalej z wystawioną fakturą
 Na podglądzie faktury: **PDF**, **Wyślij e-mailem**, **Wyślij do KSeF**, **Oznacz jako zapłaconą**,

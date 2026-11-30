@@ -80,6 +80,9 @@ from .models import (
     Offer,
     OfferTemplate,
     INVOICE_KINDS,
+    MARGIN_KINDS,
+    MARGIN_PROCEDURES,
+    MARGIN_RATES,
     INVOICE_TEMPLATES,
     OFFER_PDF_TEMPLATES,
     NEW_KINDS,
@@ -128,10 +131,11 @@ if not log.handlers:  # pod uvicornem: wlasny wypis na stderr (docker logs), z d
 templates = Jinja2Templates(directory=HERE / "templates")
 templates.env.filters["money"] = calc.format_money
 templates.env.filters["qty"] = calc.format_qty
+templates.env.filters["rate"] = calc.rate_label
 templates.env.filters["plnwords"] = calc.amount_in_words
 templates.env.filters["date"] = lambda d: d.strftime("%d.%m.%Y") if d else ""
 templates.env.globals.update(
-    INVOICE_KINDS=INVOICE_KINDS, NEW_KINDS=NEW_KINDS, PAYMENT_METHODS=PAYMENT_METHODS, VAT_RATES=VAT_RATES, CAR_STATUSES=CAR_STATUSES
+    INVOICE_KINDS=INVOICE_KINDS, NEW_KINDS=NEW_KINDS, MARGIN_PROCEDURES=MARGIN_PROCEDURES, MARGIN_RATES=MARGIN_RATES, PAYMENT_METHODS=PAYMENT_METHODS, VAT_RATES=VAT_RATES, CAR_STATUSES=CAR_STATUSES
 )
 
 templates.env.globals["ksef_cert_info"] = ksef.cert_info
@@ -743,9 +747,10 @@ def _form_context(db: Session, company: Company) -> dict:
 
 @app.get("/faktury/nowa", response_class=HTMLResponse)
 def invoice_new(request: Request, rodzaj: str = "vat", auto: int | None = None, kontrahent: int = 0,
-                db: Session = Depends(get_db)):
+                marza: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
     kind = rodzaj if rodzaj in NEW_KINDS else "vat"
+    margin = marza if marza in MARGIN_PROCEDURES and kind in MARGIN_KINDS else ""
     today = dt.date.today()
     inv = Invoice(
         company_id=company.id,
@@ -762,6 +767,7 @@ def invoice_new(request: Request, rodzaj: str = "vat", auto: int | None = None, 
         notes="",
         paid=Decimal("0"),
         correction_reason="",
+        margin_procedure=margin,
     )
     inv.items = []
     buyer = _own(db, request, Contractor, kontrahent) if kontrahent else None
@@ -778,7 +784,7 @@ def invoice_new(request: Request, rodzaj: str = "vat", auto: int | None = None, 
                 unit="szt.",
                 unit_price=car.asking_price or Decimal("0"),
                 vat_rate="23",
-                purchase_price=car.purchase_price,
+                purchase_price=car.purchase_price if margin else None,
             )
         )
     return render(request, db, "invoice_form.html", inv=inv, **_form_context(db, company))
@@ -796,13 +802,20 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     if inv.id is None:  # rodzaj ustala sie przy zakladaniu; korekta i koncowa powstaja z innych faktur
         kind = form.get("kind") or inv.kind or "vat"
         inv.kind = kind if kind in NEW_KINDS else "vat"
+    # Procedura marzy: wybierana na fakturze VAT i proformie; korekta dziedziczy ja z faktury korygowanej.
+    if inv.kind in ("vat", "proforma") and "margin_procedure" in form:
+        mp = form.get("margin_procedure") or ""
+        inv.margin_procedure = mp if mp in MARGIN_PROCEDURES else ""
+    elif inv.kind not in MARGIN_KINDS:
+        inv.margin_procedure = ""
+    margin = bool(inv.margin_procedure)
     inv.issue_date = date("issue_date")
     inv.sale_date = date("sale_date")
     inv.due_date = date("due_date", required=False)
     inv.issue_place = form.get("issue_place", "").strip()
     inv.payment_method = form.get("payment_method", "transfer")
     if inv.kind != "correction":  # korekta liczy ceny tak jak faktura korygowana
-        inv.prices_gross = form.get("prices_gross") == "1"
+        inv.prices_gross = margin or form.get("prices_gross") == "1"
     inv.paid = calc.parse_decimal(form.get("paid"), Decimal("0"))
     inv.notes = form.get("notes", "").strip()
     inv.buyer_name = form.get("buyer_name", "").strip()
@@ -850,6 +863,7 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     units = form.getlist("item_unit")
     prices = form.getlist("item_price")
     rates = form.getlist("item_rate")
+    purchases = form.getlist("item_purchase")
     product_ids = form.getlist("item_product")
     valid_products = set(db.scalars(select(Product.id).where(Product.company_id == inv.company_id)).all()) if any(product_ids) else set()
     # Pozycje "przed korekta" sa kopia faktury korygowanej i nie zmieniaja sie w formularzu.
@@ -863,6 +877,13 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
         if price is None:
             raise ValueError(f"Brak ceny w pozycji „{name}”.")
         rate = rates[i] if i < len(rates) and rates[i] in VAT_RATES else "23"
+        purchase = None
+        if margin:
+            purchase = calc.parse_decimal(purchases[i] if i < len(purchases) else "", None)
+            if purchase is None:
+                raise ValueError(f"Podaj cenę nabycia w pozycji „{name}” (procedura marży).")
+            if rate not in MARGIN_RATES:
+                raise ValueError(f"Pozycja „{name}”: w procedurze marży stawka VAT od marży to 23%, 8% albo 5%.")
         pid = product_ids[i] if i < len(product_ids) else ""
         pid = int(pid) if pid.isdigit() and int(pid) in valid_products else None
         inv.items.append(
@@ -873,6 +894,7 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
                 unit_price=price,
                 vat_rate=rate,
                 product_id=pid,
+                purchase_price=purchase,
             )
         )
     calc.recalculate(inv)
@@ -1114,11 +1136,11 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
         issue_place=src.issue_place, due_date=today + dt.timedelta(days=src.company.default_payment_days),
         payment_method=src.payment_method, prices_gross=src.prices_gross, contractor_id=src.contractor_id,
         buyer_name=src.buyer_name, buyer_nip=src.buyer_nip, buyer_address=src.buyer_address, buyer_country=src.buyer_country, notes=src.notes,
-        paid=Decimal("0"),
+        paid=Decimal("0"), margin_procedure=src.margin_procedure or "",
     )
     inv.items = [
         InvoiceItem(name=i.name, quantity=i.quantity, unit=i.unit, unit_price=i.unit_price, vat_rate=i.vat_rate,
-                    product_id=i.product_id)
+                    product_id=i.product_id, purchase_price=i.purchase_price)
         for i in src.after_items
     ]
     inv.company = src.company
@@ -2089,7 +2111,7 @@ def product_photo(photo_id: int, request: Request, mini: int = 0, db: Session = 
 
 COMPANY_FIELDS = ["short_name", "name", "nip", "street", "postal_code", "city", "bank_name", "bank_account",
                   "email", "phone", "issue_place", "pattern_vat", "pattern_proforma", "pattern_advance", "pattern_wz",
-                  "pattern_pz", "pattern_correction", "pattern_offer"]
+                  "pattern_pz", "pattern_correction", "pattern_offer", "pattern_margin"]
 
 
 @app.get("/ustawienia", response_class=HTMLResponse)
@@ -2270,7 +2292,7 @@ async def settings_save(request: Request, db: Session = Depends(get_db)):
     company.numbering_reset = "year" if form.get("numbering_reset") == "year" else "month"
     days = form.get("default_payment_days") or "7"
     company.default_payment_days = int(days) if days.isdigit() else 7
-    for p in (company.pattern_vat, company.pattern_correction, company.pattern_advance, company.pattern_proforma, company.pattern_wz,
+    for p in (company.pattern_vat, company.pattern_margin, company.pattern_correction, company.pattern_advance, company.pattern_proforma, company.pattern_wz,
               company.pattern_pz, company.pattern_offer, form.get("pattern_order") or "{nr}"):
         if "{nr}" not in p and "{NNN}" not in p:
             db.rollback()
@@ -5350,7 +5372,11 @@ def _recurring_form(request: Request, db: Session, r: RecurringInvoice, error: s
 def recurring_new(request: Request, faktura: int = 0, kontrahent: int = 0, db: Session = Depends(get_db)):
     company = current_company(request, db)
     if faktura:
-        r = recurring.from_invoice(get_invoice(db, request, faktura))
+        src = get_invoice(db, request, faktura)
+        if src.margin_procedure:
+            flash(request, "Faktury VAT marża nie powtarza się cyklicznie (każda sprzedaż ma swoją cenę nabycia).")
+            return redirect(f"/faktury/{src.id}")
+        r = recurring.from_invoice(src)
     else:
         r = RecurringInvoice(company_id=company.id, name="", buyer_name="", buyer_nip="", buyer_address="", items_json="[]",
                              prices_gross=False, payment_method="transfer", due_days=company.default_payment_days,
