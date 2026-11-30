@@ -123,4 +123,11 @@ def test_recurring_template_field_always_visible(client, fake_mail):  # noqa: F8
     page = client.get("/umowy/nowa").text
     send_opts = page.split('id="send-opts"', 1)[1]
     assert 'name="template_id"' in page and 'name="template_id"' not in send_opts
-    assert re.search(rf'data-acc="{a2}"[^>]*data-def="1"', page)
+    t = [x for x in re.findall(r'"(\d+)": (\d+)', page.split("const EFF = ", 1)[1].split(";", 1)[0])]
+    eff = dict(t)
+    from app.db import SessionLocal
+    from app.models import EmailTemplate
+    with SessionLocal() as db:
+        own = db.query(EmailTemplate).filter_by(name="Decor cykliczna").one().id
+    assert eff[str(a2)] == str(own) and len(set(eff)) == len(eff)
+    assert "(domyślny)" not in page.split('id="tpl"', 1)[1].split("</select>", 1)[0]

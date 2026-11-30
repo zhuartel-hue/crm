@@ -5593,7 +5593,8 @@ def templates_list(request: Request, db: Session = Depends(get_db)):
     db.commit()
     rows = db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id)
                       .order_by(EmailTemplate.kind, EmailTemplate.is_default.desc(), EmailTemplate.name)).all()
-    return render(request, db, "templates_list.html", rows=rows, KINDS=TEMPLATE_KINDS)
+    return render(request, db, "templates_list.html", rows=rows, KINDS=TEMPLATE_KINDS,
+                  mail_multi=len(_company_accounts(db, current_company(request, db).id)) > 1)
 
 
 def _same_account(account_id):
@@ -5750,6 +5751,20 @@ def recurring_list(request: Request, q: str = "", status: str = "", db: Session 
                   CSTATUSES=ost.visible(db, company.id, kind="contract"))
 
 
+def _recurring_effective_defaults(tpls, accounts) -> dict:
+    """Jeden domyslny szablon na skrzynke: wlasny domyslny "Faktura cykliczna" skrzynki, potem wspolny cykliczny,
+    potem (wlasny/wspolny) domyslny "Wysylka faktury". Klucz: id skrzynki jako tekst."""
+    out = {}
+    for a in accounts:
+        for kind in ("recurring", "invoice"):
+            hit = next((t for t in tpls if t.kind == kind and t.is_default and t.account_id == a.id), None) or \
+                next((t for t in tpls if t.kind == kind and t.is_default and t.account_id is None), None)
+            if hit:
+                out[str(a.id)] = hit.id
+                break
+    return out
+
+
 def _recurring_form(request: Request, db: Session, r: RecurringInvoice, error: str | None = None):
     company = current_company(request, db)
     products = prod.search(db, current_company(request, db).id, "", active_only=True)
@@ -5767,7 +5782,7 @@ def _recurring_form(request: Request, db: Session, r: RecurringInvoice, error: s
                        .order_by(ContractFile.doc_date.desc().nulls_last(), ContractFile.id.desc())).all() if r.id else []
     return render(request, db, "recurring_form.html", r=r, accounts=accounts, files=files, FILE_KINDS=CONTRACT_FILE_KINDS,
                   default_tpl_id=default_tpl.id if default_tpl else None, rows=recurring.items(r) or [None], products=products,
-                  mail_label=_mail_label,
+                  mail_label=_mail_label, eff_default_json=script_json(_recurring_effective_defaults(tpls, accounts)),
                   products_json=script_json(prod.picker_json(products)), contractors=contractors, tpls=tpls,
                   INTERVALS=RECURRING_INTERVALS, MODES=RECURRING_MODES,
                   totals=recurring.totals(r), history=history, has_mail=has_mail, error=error,
