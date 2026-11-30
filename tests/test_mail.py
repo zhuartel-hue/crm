@@ -533,3 +533,13 @@ def test_mail_view_without_invoice_field(client, fake_mail):
     view = client.get(f"/poczta/{mid}").text
     # Wlasciciel 2026-11-29: bez pola "numer faktury / Przypisz" w podgladzie maila (powiazanie automatyczne zostaje).
     assert "numer faktury" not in view and "Przypisz" not in view and "/przypisz" not in view
+
+
+def test_password_pasted_with_spaces_is_trimmed(client, fake_mail):
+    from app import secretbox
+    from app.db import SessionLocal
+    from app.models import MailAccount
+
+    _account(client, password=" tajne-haslo-123 \n")
+    with SessionLocal() as db:
+        assert secretbox.open_(db.query(MailAccount).one().password_enc) == "tajne-haslo-123"
