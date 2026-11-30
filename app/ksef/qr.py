@@ -18,5 +18,5 @@ def svg(url: str, scale: int = 3) -> str:
     """Kod QR jako SVG do PDF (ISO/IEC 18004, korekcja bledow M)."""
     out = io.BytesIO()
     segno.make(url, error="m", micro=False).save(out, kind="svg", scale=scale, border=2, xmldecl=False,
-                                                  svgns=True, nl=False)
+                                                  svgns=True, nl=False, omitsize=True)
     return out.getvalue().decode()

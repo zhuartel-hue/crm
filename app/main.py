@@ -30,6 +30,7 @@ from . import offer_statuses as ost
 from . import calls, orders, reports, search, start_panel, themes
 from . import assistant, features, jobs, tenancy
 from . import operator_panel as operator_mod
+from . import invoice_delete as invoice_delete_mod
 from . import users as users_mod
 from . import sms as sms_mod
 from . import api, auth, calc, config, firmao_import, mail_templates, mcp_server, migrate, nip_lookup, numbering, offers, password, payments, pdf, recurring, secretbox, wz
@@ -746,6 +747,7 @@ def invoice_list(request: Request, rodzaj: str = "", od: str = "", do: str = "",
     if not wszystkie:
         stmt = stmt.limit(LIST_LIMIT)
     invoices = db.scalars(stmt).all()
+    del_actions = {i.id: invoice_delete_mod.action(db, i) for i in invoices}
     # parametry filtrow bez zakladki zaplaty (do linkow zakladek) i pelne (do zestawienia)
     base = {k: v for k, v in (("od", f["start"] and f["start"].isoformat()), ("do", f["end"] and f["end"].isoformat()),
                               ("rodzaj", rodzaj if rodzaj in INVOICE_KINDS else ""), ("q", q),
@@ -755,7 +757,8 @@ def invoice_list(request: Request, rodzaj: str = "", od: str = "", do: str = "",
                   total=total, to_pay=to_pay, ksef_f=ksef_f, count=count, limited=len(invoices) < count,
                   ksef_select=True, ksef_on=ksef.enabled(company), sorter=sorter, zaplata=f["zaplata"],
                   PAY_TABS=INVOICE_PAY_TABS, pay_counts=f["counts"], tab_qs=urlencode(base),
-                  statement_qs=urlencode(full), presets=reports.presets(dt.date.today()))
+                  statement_qs=urlencode(full), presets=reports.presets(dt.date.today()),
+                  del_actions=del_actions, list_url=str(request.url.path) + ("?" + request.url.query if request.url.query else ""))
 
 
 @app.get("/faktury/zestawienie/{fmt}")
@@ -1049,7 +1052,8 @@ def invoice_view(invoice_id: int, request: Request, db: Session = Depends(get_db
                   bank_payments=bank_payments, mails=mails, deliveries=deliveries, has_mail=_company_accounts(db, inv.company_id) != [],
                   ksef_enabled=ksef.enabled(inv.company), ksef_can_send=ksef.can_send(inv),
                   ksef_label=ksef.status_label(inv), ksef_url=url, ksef_qr=ksef_qr.svg(url) if url else "",
-                  pay=online_pay.view_info(db, auth.base_url(request), invoice=inv))
+                  pay=online_pay.view_info(db, auth.base_url(request), invoice=inv),
+                  del_action=invoice_delete_mod.action(db, inv))
 
 
 @app.get("/faktury/{invoice_id}/edytuj", response_class=HTMLResponse)
@@ -1172,16 +1176,34 @@ def receivables_view(request: Request, filtr: str = "", q: str = "", db: Session
                   has_mail=_company_accounts(db, company.id) != [], sorter=sorter)
 
 
+def _list_back(form, default: str = "/faktury") -> str:
+    """Powrot na liste faktur z tymi samymi filtrami (tylko wlasne sciezki /faktury)."""
+    back = str(form.get("back") or "")
+    return back if back.startswith("/faktury") and not back.startswith("//") else default
+
+
 @app.post("/faktury/{invoice_id}/usun")
-def invoice_delete(invoice_id: int, request: Request, db: Session = Depends(get_db)):
+async def invoice_delete(invoice_id: int, request: Request, db: Session = Depends(get_db)):
     inv = get_invoice(db, request, invoice_id)
+    form = await request.form()
+    back = _list_back(form)
     try:
-        services.delete_draft(db, web_actor(request), inv)
+        if inv.status == "draft":
+            services.delete_draft(db, web_actor(request), inv)
+            flash(request, "Usunięto szkic.")
+        else:
+            number = invoice_delete_mod.delete_issued(db, web_actor(request), inv)
+            flash(request, f"Usunięto fakturę {number}. Wpis jest w dzienniku zmian.")
     except ServiceError as e:
         flash(request, str(e))
-        return redirect(f"/faktury/{inv.id}")
-    flash(request, "Usunięto szkic.")
-    return redirect("/faktury")
+        return redirect(f"/faktury/{invoice_id}")
+    return redirect(back)
+
+
+@app.post("/faktury/{invoice_id}/korekta-zero")
+def invoice_zero_correction(invoice_id: int, request: Request, db: Session = Depends(get_db)):
+    return _derive(request, db, invoice_id, invoice_delete_mod.zero_correction,
+                   "Szkic korekty do zera: wszystkie pozycje po korekcie mają ilość 0. Sprawdź i kliknij Wystaw.")
 
 
 def _derive(request: Request, db: Session, invoice_id: int, fn, done: str):
