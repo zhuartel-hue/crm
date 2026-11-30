@@ -39,14 +39,30 @@
     var c = table.querySelector('td.cut[data-ci]');
     return c ? c.dataset.ci : null;
   }
+  var FLEX_MIN = 140, FLEX_FLOOR = 72;
   function setFixed(table) {
-    var h = headRow(table), sum = 0, flex = flexCi(table), hasFlex = false;
+    // Uklad liczony do szerokosci karty: suma kolumn = dostepne miejsce, nigdy wiecej (o ile tresci sie mieszcza).
+    // Za malo miejsca: najpierw zweza sie nazwa (do FLEX_MIN), potem kolumny z wlasna szerokoscia (najwyzej do
+    // szerokosci tresci), na koncu nazwa do FLEX_FLOOR; dopiero gdy i to za malo, karta przewija sie w bok.
+    var h = headRow(table), flex = flexCi(table), card = table.parentElement, cs = getComputedStyle(card);
+    var avail = Math.floor(card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+    var cols = [], fth = null, sum = 0, minSum = 0;
     cells(h).forEach(function (c) {
-      if (flex !== null && c.dataset.ci === flex) { c.style.width = ''; hasFlex = true; return; }
-      c.style.width = c.dataset.w + 'px'; sum += +c.dataset.w;
+      if (flex !== null && c.dataset.ci === flex) { fth = c; return; }
+      var w = +c.dataset.w, m = Math.min(+c.dataset.min || w, w);
+      cols.push({ c: c, w: w, m: m }); sum += w; minSum += m;
     });
+    var room = avail - (fth ? FLEX_MIN : 0);
+    if (sum > room && sum > minSum) {
+      var k = Math.max(0, Math.min(1, (sum - Math.max(room, minSum)) / (sum - minSum)));
+      sum = 0;
+      cols.forEach(function (x) { x.w = Math.round(x.w - (x.w - x.m) * k); sum += x.w; });
+    }
+    cols.forEach(function (x) { x.c.style.width = x.w + 'px'; });
+    var fw = fth ? Math.max(FLEX_FLOOR, avail - sum) : 0;
+    if (fth) fth.style.width = fw + 'px';
     table.style.tableLayout = 'fixed'; table.style.width = '100%';
-    table.style.minWidth = (sum + (hasFlex ? 160 : 0)) + 'px'; table.classList.add('cols-fixed');
+    table.style.minWidth = (sum + fw) + 'px'; table.classList.add('cols-fixed');
   }
   function applyWidths(table, widths) {
     widths = widths || {};
@@ -57,6 +73,7 @@
     if (!own.length) return;
     // pomiar w ukladzie automatycznym = najmniejsza szerokosc, przy ktorej kwota, data czy status sie mieszcza;
     // wezej nie zmniejszamy (uciete kwoty "1 000,…" sa mylace), wezsza robi sie tylko kolumna z nazwa
+    table.style.width = 'auto';  // szerokosc tresci (bez rozkladania wolnego miejsca na kolumny)
     cells(h).forEach(function (c) {
       if (c.dataset.ci === flex) return;
       var auto = Math.ceil(c.getBoundingClientRect().width) + 1;  // w gore: ulamek piksela tez ucina kwote

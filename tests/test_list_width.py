@@ -65,15 +65,19 @@ def test_invoice_list_fills_window_with_saved_column_widths(tmp_path):
                 "item_rate": ["23"], "item_purchase": [""], "prices_gross": "1", "action": "issue"})
             assert r.status_code in (200, 303)
         # zapis jak u wlasciciela: szerokosci WSZYSTKICH kolumn w px (stary zapis), takze kolumny Nabywca
-        c.post("/ustawienia/kolumny", json={"t": "/faktury#0", "order": list(range(9)),
-                                            "widths": {str(i): w for i, w in enumerate([113, 94, 486, 94, 82, 82, 82, 90, 73])}})
-        res = subprocess.run(["node", str(ROOT / "tests" / "js" / "list_width.js"), base, "test-haslo", "/faktury",
-                              "1100,1440,1920,2560"], cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
-        assert res.returncode == 0, res.stderr
-        for m in json.loads(res.stdout):
-            assert abs(m["table"] - m["card"]) <= 16, m   # wypelnia karte (szerokosc okna)
-            assert m["overflow"] <= 0, m                   # ostatnia kolumna (KSeF) nie wystaje poza ekran
-            assert not m["truncated"], m                   # kwoty i daty nie sa uciete („1 000,…”)
+        # dwa zapisy jak u wlasciciela: waskie kolumny ze starego zamrozenia oraz szerokie (suma > okno przy 1280 px,
+        # tak bylo na panelu testowym z kopia produkcji: tabela 1006 px w karcie 992 px)
+        for widths in ([113, 94, 486, 94, 82, 82, 82, 90, 73, 35], [130, 100, 400, 100, 110, 100, 110, 110, 60, 35]):
+            c.post("/ustawienia/kolumny", json={"t": "/faktury#0", "order": list(range(10)),
+                                                "widths": {str(i): w for i, w in enumerate(widths)}})
+            res = subprocess.run(["node", str(ROOT / "tests" / "js" / "list_width.js"), base, "test-haslo", "/faktury",
+                                  "1100,1280,1440,1920,2560"], cwd=ROOT / "tests" / "js", capture_output=True, text=True,
+                                 timeout=120)
+            assert res.returncode == 0, res.stderr
+            for m in json.loads(res.stdout):
+                assert abs(m["table"] - m["card"]) <= 16, (widths, m)   # wypelnia karte (szerokosc okna)
+                assert m["overflow"] <= 0, (widths, m)                   # ostatnia kolumna nie wystaje poza ekran
+                assert not m["truncated"], (widths, m)                   # kwoty i daty nie sa uciete („1 000,…”)
     finally:
         srv.terminate()
         srv.wait(10)
