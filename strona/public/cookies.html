@@ -48,7 +48,7 @@
 <article class="doc">
  <div class="eyebrow">Dokument</div>
  <h1>Polityka plików cookies Sygnavo</h1>
- <p class="sub">PROJEKT z 29.11.2026, do sprawdzenia przez prawnika przed publikacją</p>
+ <p class="sub">PROJEKT z 30.11.2026, do sprawdzenia przez prawnika przed publikacją</p>
  <div class="draft"><b>Projekt.</b> Ten dokument czeka na sprawdzenie przez prawnika i jeszcze nie obowiązuje. Treść może się zmienić przed startem sprzedaży.</div>
  <nav class="toc"><a href="#kogo-dotyczy">1. Kogo dotyczy</a><a href="#czym-są-pliki-cookies">2. Czym są pliki cookies</a><a href="#zasada-najpierw-zgoda">3. Zasada: najpierw zgoda</a><a href="#rodzaje-cookies">4. Rodzaje cookies</a><a href="#meta-pixel-i-conversions-api">5. Meta Pixel i Conversions API</a><a href="#lista-cookies">6. Lista cookies</a><a href="#jak-zarządzać-cookies-w-przeglądarce">7. Jak zarządzać cookies w przeglądarce</a><a href="#zmiany">8. Zmiany</a></nav>
  <h2 id="kogo-dotyczy">1. Kogo dotyczy</h2>
@@ -69,7 +69,9 @@ w Twoim urządzeniu tylko cookies <strong>niezbędne</strong> do działania
 strony i programu. Cookies <strong>analityczne</strong> i
 <strong>marketingowe</strong>, w tym Meta Pixel, włączamy dopiero po
 Twojej zgodzie wyrażonej w okienku cookies. Domyślnie są wyłączone.
-Odmowa jest tak samo łatwa jak zgoda (przycisk „Tylko niezbędne”).</p>
+Odmowa jest tak samo łatwa jak zgoda (przyciski „Zgadzam się” i „Nie
+zgadzam się” wyglądają tak samo). Twój wybór pamiętamy przez 12
+miesięcy, potem zapytamy ponownie.</p>
 <p>Zgodę możesz w każdej chwili zmienić lub wycofać przez link
 <strong>„Ustawienia cookies”</strong> w stopce strony. Wycofanie zgody
 nie wpływa na zgodność z prawem przetwarzania przed jej wycofaniem.</p>
@@ -92,8 +94,8 @@ nie wpływa na zgodność z prawem przetwarzania przed jej wycofaniem.</p>
 <tbody>
 <tr class="odd">
 <td>Niezbędne</td>
-<td>logowanie i sesja, bezpieczeństwo (CSRF, 2FA), wybór firmy,
-ustawienia widoku, zapamiętanie decyzji o cookies</td>
+<td>logowanie i sesja, bezpieczeństwo (np. 2FA), wybór firmy i skrzynki
+pocztowej, zapamiętanie decyzji o cookies</td>
 <td>bez zgody (art. 399 ust. 3 PKE), art. 6 ust. 1 lit. f RODO</td>
 <td>my</td>
 </tr>
@@ -102,8 +104,8 @@ ustawienia widoku, zapamiętanie decyzji o cookies</td>
 <td>liczba odwiedzin, z jakich stron przychodzisz, które podstrony są
 czytane</td>
 <td>zgoda</td>
-<td>[my / dostawca narzędzia, np. Plausible, Matomo; obecnie nie
-używamy]</td>
+<td>obecnie nie używamy; jeśli zaczniemy, wpiszemy tu dostawcę i
+poprosimy o zgodę</td>
 </tr>
 <tr class="odd">
 <td>Marketingowe</td>
@@ -144,14 +146,16 @@ używamy</strong> Meta Pixel ani innych cookies marketingowych.</li>
 <h2 id="lista-cookies">6. Lista cookies</h2>
 <div class="tbl"><table>
 <colgroup>
-<col style="width: 18%" />
-<col style="width: 18%" />
-<col style="width: 44%" />
-<col style="width: 18%" />
+<col style="width: 15%" />
+<col style="width: 15%" />
+<col style="width: 15%" />
+<col style="width: 37%" />
+<col style="width: 15%" />
 </colgroup>
 <thead>
 <tr class="header">
 <th>Nazwa</th>
+<th>Gdzie</th>
 <th>Kategoria</th>
 <th>Cel</th>
 <th>Ważność</th>
@@ -159,37 +163,50 @@ używamy</strong> Meta Pixel ani innych cookies marketingowych.</li>
 </thead>
 <tbody>
 <tr class="odd">
-<td>[sygnavo_session]</td>
+<td>session</td>
+<td>app.sygnavo.com (cookie)</td>
 <td>niezbędny</td>
-<td>sesja zalogowanego Użytkownika (app.sygnavo.com)</td>
-<td>do wylogowania / [X dni]</td>
+<td>sesja zalogowanego Użytkownika, wybór firmy</td>
+<td>30 dni lub do wylogowania</td>
 </tr>
 <tr class="even">
-<td>[csrf_token]</td>
+<td>poczta_konto</td>
+<td>app.sygnavo.com (cookie)</td>
 <td>niezbędny</td>
-<td>ochrona formularzy</td>
-<td>sesja</td>
+<td>zapamiętanie ostatnio wybranej skrzynki w module Poczta</td>
+<td>12 miesięcy</td>
 </tr>
 <tr class="odd">
-<td>[sygnavo_cookies]</td>
+<td>syg-pomoc-show</td>
+<td>app.sygnavo.com (pamięć sesji przeglądarki)</td>
+<td>niezbędny</td>
+<td>stan okienka pomocy</td>
+<td>do zamknięcia karty</td>
+</tr>
+<tr class="even">
+<td>sygnavo-zgoda</td>
+<td>sygnavo.com (pamięć przeglądarki, localStorage)</td>
 <td>niezbędny</td>
 <td>zapamiętanie Twojego wyboru zgód</td>
 <td>12 miesięcy</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>_fbp</td>
+<td>sygnavo.com (cookie), tylko po zgodzie</td>
 <td>marketingowy (Meta)</td>
 <td>identyfikator przeglądarki do pomiaru reklam</td>
 <td>90 dni</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>_fbc</td>
+<td>sygnavo.com (cookie), tylko po zgodzie, gdy wejdziesz z reklamy</td>
 <td>marketingowy (Meta)</td>
 <td>zapamiętanie kliknięcia w reklamę</td>
 <td>90 dni</td>
 </tr>
-<tr class="even">
-<td>fr, datr i inne w domenie facebook.com</td>
+<tr class="odd">
+<td>fr, datr i inne</td>
+<td>facebook.com (cookies Meta), tylko po zgodzie</td>
 <td>marketingowy (Meta)</td>
 <td>reklama i bezpieczeństwo Meta, gdy jesteś zalogowany na
 Facebooku</td>
@@ -197,9 +214,9 @@ Facebooku</td>
 </tr>
 </tbody>
 </table></div>
-<p><em>(Przed publikacją listę trzeba porównać z cookies faktycznie
-zapisywanymi przez stronę i program, np. w narzędziach
-przeglądarki.)</em></p>
+<p>Bez Twojej zgody strona sygnavo.com nie zapisuje w przeglądarce
+żadnych cookies i nie łączy się z serwerami innych firm. Po wycofaniu
+zgody usuwamy cookies _fbp i _fbc ze strony sygnavo.com.</p>
 <h2 id="jak-zarządzać-cookies-w-przeglądarce">7. Jak zarządzać cookies w
 przeglądarce</h2>
 <p>Cookies możesz też usunąć lub zablokować w ustawieniach przeglądarki

@@ -1,9 +1,9 @@
 ---
 title: "Polityka plików cookies Sygnavo"
-subtitle: "PROJEKT z 29.11.2026, do sprawdzenia przez prawnika przed publikacją"
+subtitle: "PROJEKT z 30.11.2026, do sprawdzenia przez prawnika przed publikacją"
 ---
 
-> **PROJEKT.** Dokument nie jest jeszcze obowiązujący. Przed publikacją musi go sprawdzić radca prawny lub adwokat. Pola w nawiasach kwadratowych trzeba uzupełnić faktycznymi danymi ze strony i programu.
+> **PROJEKT.** Dokument nie jest jeszcze obowiązujący. Przed publikacją musi go sprawdzić radca prawny lub adwokat. Lista cookies w punkcie 6 jest zgodna ze stanem strony i programu z 30.11.2026.
 
 # 1. Kogo dotyczy
 
@@ -15,7 +15,7 @@ Pliki cookies to małe pliki tekstowe zapisywane w przeglądarce. Podobnie dzia�
 
 # 3. Zasada: najpierw zgoda
 
-Zgodnie z art. 399 ustawy Prawo komunikacji elektronicznej zapisujemy w Twoim urządzeniu tylko cookies **niezbędne** do działania strony i programu. Cookies **analityczne** i **marketingowe**, w tym Meta Pixel, włączamy dopiero po Twojej zgodzie wyrażonej w okienku cookies. Domyślnie są wyłączone. Odmowa jest tak samo łatwa jak zgoda (przycisk „Tylko niezbędne”).
+Zgodnie z art. 399 ustawy Prawo komunikacji elektronicznej zapisujemy w Twoim urządzeniu tylko cookies **niezbędne** do działania strony i programu. Cookies **analityczne** i **marketingowe**, w tym Meta Pixel, włączamy dopiero po Twojej zgodzie wyrażonej w okienku cookies. Domyślnie są wyłączone. Odmowa jest tak samo łatwa jak zgoda (przyciski „Zgadzam się” i „Nie zgadzam się” wyglądają tak samo). Twój wybór pamiętamy przez 12 miesięcy, potem zapytamy ponownie.
 
 Zgodę możesz w każdej chwili zmienić lub wycofać przez link **„Ustawienia cookies”** w stopce strony. Wycofanie zgody nie wpływa na zgodność z prawem przetwarzania przed jej wycofaniem.
 
@@ -23,8 +23,8 @@ Zgodę możesz w każdej chwili zmienić lub wycofać przez link **„Ustawienia
 
 | Kategoria | Po co | Podstawa | Kto zapisuje |
 |-------------|-----------------------|-------------|-------------|
-| Niezbędne | logowanie i sesja, bezpieczeństwo (CSRF, 2FA), wybór firmy, ustawienia widoku, zapamiętanie decyzji o cookies | bez zgody (art. 399 ust. 3 PKE), art. 6 ust. 1 lit. f RODO | my |
-| Analityczne | liczba odwiedzin, z jakich stron przychodzisz, które podstrony są czytane | zgoda | [my / dostawca narzędzia, np. Plausible, Matomo; obecnie nie używamy] |
+| Niezbędne | logowanie i sesja, bezpieczeństwo (np. 2FA), wybór firmy i skrzynki pocztowej, zapamiętanie decyzji o cookies | bez zgody (art. 399 ust. 3 PKE), art. 6 ust. 1 lit. f RODO | my |
+| Analityczne | liczba odwiedzin, z jakich stron przychodzisz, które podstrony są czytane | zgoda | obecnie nie używamy; jeśli zaczniemy, wpiszemy tu dostawcę i poprosimy o zgodę |
 | Marketingowe | pomiar skuteczności reklam na Facebooku i Instagramie, kierowanie reklam do osób, które odwiedziły stronę | zgoda | Meta Platforms Ireland Ltd. |
 
 # 5. Meta Pixel i Conversions API
@@ -38,16 +38,17 @@ Zgodę możesz w każdej chwili zmienić lub wycofać przez link **„Ustawienia
 
 # 6. Lista cookies
 
-| Nazwa | Kategoria | Cel | Ważność |
-|---------|---------|----------------------|---------|
-| [sygnavo_session] | niezbędny | sesja zalogowanego Użytkownika (app.sygnavo.com) | do wylogowania / [X dni] |
-| [csrf_token] | niezbędny | ochrona formularzy | sesja |
-| [sygnavo_cookies] | niezbędny | zapamiętanie Twojego wyboru zgód | 12 miesięcy |
-| _fbp | marketingowy (Meta) | identyfikator przeglądarki do pomiaru reklam | 90 dni |
-| _fbc | marketingowy (Meta) | zapamiętanie kliknięcia w reklamę | 90 dni |
-| fr, datr i inne w domenie facebook.com | marketingowy (Meta) | reklama i bezpieczeństwo Meta, gdy jesteś zalogowany na Facebooku | do 13 miesięcy wg Meta |
+| Nazwa | Gdzie | Kategoria | Cel | Ważność |
+|---------|---------|---------|----------------------|---------|
+| session | app.sygnavo.com (cookie) | niezbędny | sesja zalogowanego Użytkownika, wybór firmy | 30 dni lub do wylogowania |
+| poczta_konto | app.sygnavo.com (cookie) | niezbędny | zapamiętanie ostatnio wybranej skrzynki w module Poczta | 12 miesięcy |
+| syg-pomoc-show | app.sygnavo.com (pamięć sesji przeglądarki) | niezbędny | stan okienka pomocy | do zamknięcia karty |
+| sygnavo-zgoda | sygnavo.com (pamięć przeglądarki, localStorage) | niezbędny | zapamiętanie Twojego wyboru zgód | 12 miesięcy |
+| _fbp | sygnavo.com (cookie), tylko po zgodzie | marketingowy (Meta) | identyfikator przeglądarki do pomiaru reklam | 90 dni |
+| _fbc | sygnavo.com (cookie), tylko po zgodzie, gdy wejdziesz z reklamy | marketingowy (Meta) | zapamiętanie kliknięcia w reklamę | 90 dni |
+| fr, datr i inne | facebook.com (cookies Meta), tylko po zgodzie | marketingowy (Meta) | reklama i bezpieczeństwo Meta, gdy jesteś zalogowany na Facebooku | do 13 miesięcy wg Meta |
 
-*(Przed publikacją listę trzeba porównać z cookies faktycznie zapisywanymi przez stronę i program, np. w narzędziach przeglądarki.)*
+Bez Twojej zgody strona sygnavo.com nie zapisuje w przeglądarce żadnych cookies i nie łączy się z serwerami innych firm. Po wycofaniu zgody usuwamy cookies _fbp i _fbc ze strony sygnavo.com.
 
 # 7. Jak zarządzać cookies w przeglądarce
 
