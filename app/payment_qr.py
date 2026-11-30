@@ -44,12 +44,13 @@ def transfer_string(inv) -> str:
 def svg(data: str, scale: int = 3) -> str:
     buf = io.BytesIO()
     segno.make(data, error="l", micro=False, encoding="utf-8").save(buf, kind="svg", scale=scale, border=4,
-                                                                    xmldecl=False, svgns=True, nl=False)
+                                                                    xmldecl=False, svgns=True, nl=False,
+                                                                    omitsize=True)
     return buf.getvalue().decode()
 
 
 def url_svg(url: str, scale: int = 3) -> str:
     buf = io.BytesIO()
-    segno.make(url, error="m", micro=False).save(buf, kind="svg", scale=scale, border=2, xmldecl=False,
-                                                 svgns=True, nl=False)
+    segno.make(url, error="m", micro=False).save(buf, kind="svg", scale=scale, border=4, xmldecl=False,
+                                                 svgns=True, nl=False, omitsize=True)
     return buf.getvalue().decode()

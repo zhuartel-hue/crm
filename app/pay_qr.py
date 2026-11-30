@@ -45,8 +45,8 @@ def svg(text: str, scale: int = 3) -> str:
     if not text:
         return ""
     out = io.BytesIO()
-    segno.make(text, error="m", micro=False).save(out, kind="svg", scale=scale, border=2, xmldecl=False,
-                                                  svgns=True, nl=False)
+    segno.make(text, error="m", micro=False).save(out, kind="svg", scale=scale, border=4, xmldecl=False,
+                                                  svgns=True, nl=False, omitsize=True)
     return out.getvalue().decode()
 
 
