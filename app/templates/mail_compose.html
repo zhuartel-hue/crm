@@ -73,7 +73,12 @@
     const box = document.createElement('div'); box.innerHTML = ta.value;
     const old = box.querySelector('[data-podpis]');
     const html = sel.value && F[sel.value] ? (F[sel.value][from ? from.value : ''] || Object.values(F[sel.value])[0] || '') : '';
-    if (old) { if (html) old.outerHTML = html; else old.remove(); } else if (html) box.insertAdjacentHTML('beforeend', '<br>' + html);
+    if (old) { if (html) old.outerHTML = html; else old.remove(); }
+    else if (html) {
+      // Podpis ma wlasne "Pozdrawiam": koncowe pozdrowienie z szablonu znika, zeby nie bylo dwa razy.
+      box.innerHTML = box.innerHTML.replace(/(?:<br\s*\/?>|\s|&nbsp;)*(?:Pozdrawiam|Z poważaniem)[,.!]?(?:<br\s*\/?>|\s|&nbsp;)*$/i, '');
+      box.insertAdjacentHTML('beforeend', '<br><br>' + html);
+    }
     if (ta._hed) ta._hed.set(box.innerHTML); else ta.value = box.innerHTML;
   }
   sel.addEventListener('change', put);
