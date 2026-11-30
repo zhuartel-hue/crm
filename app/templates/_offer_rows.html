@@ -1,0 +1,13 @@
+{# Wiersze listy ofert: lista Oferty i zakladka Oferty na karcie kontrahenta (in_card=True: bez kolumny Klient). Zmienne: rows, STATUSES, back_suffix. #}
+<div class="card tbl"><table class="one-line">
+<tr>{{ sth('numer', 'Numer') }}{{ sth('tytul', 'Tytuł') }}{{ sth('data', 'Data', 'hide-md') }}{% if not in_card %}{{ sth('klient', 'Klient') }}{% endif %}{{ sth('wazna', 'Ważna do', '' if in_card else 'hide-sm') }}{{ sth('netto', 'Netto', 'n hide-md') }}{{ sth('vat', 'VAT', 'n hide-md') }}{{ sth('brutto', 'Brutto', 'n') }}<th>Status</th></tr>
+{% for o in rows %}
+<tr><td style="white-space:nowrap"><a href="/oferty/{{ o.id }}">{{ o.display_number }}</a></td>
+<td class="cut cut-title" title="{{ o.title }}"><form method="post" action="/oferty/{{ o.id }}/tytul" style="margin:0"><input type="hidden" name="back" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}{{ back_suffix or '' }}"><input name="title" value="{{ o.title }}" maxlength="300" placeholder="dodaj tytuł…" aria-label="Tytuł oferty {{ o.display_number }}" onchange="this.form.submit()" style="padding:5px 8px;font-size:14px"></form></td>
+<td class="hide-md">{{ o.issue_date|date }}</td>{% if not in_card %}<td class="cut" title="{{ o.recipient_name }}">{{ klink(o.contractor_id, o.recipient_name) }}</td>{% endif %}
+<td{% if not in_card %} class="hide-sm"{% endif %}>{% if o.expired %}<span class="date-late" title="Ważność oferty minęła">{{ o.valid_until|date }}</span>{% else %}{{ o.valid_until|date }}{% endif %}</td>
+<td class="n hide-md">{{ o.total_net|money }}</td><td class="n hide-md">{{ o.total_vat|money }}</td><td class="n">{{ o.total_gross|money }}</td>
+<td><form method="post" action="/oferty/{{ o.id }}/status" style="margin:0"><input type="hidden" name="back" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}{{ back_suffix or '' }}"><select name="status" class="searchable status-pick {{ o.status_class }}" data-placeholder="szukaj statusu" aria-label="Status oferty {{ o.display_number }}" onchange="this.form.submit()">
+{% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if o.status == k }}>{{ v }}</option>{% endfor %}{% if o.status not in STATUSES %}<option value="{{ o.status }}" selected>{{ o.status_label }}</option>{% endif %}</select></form></td></tr>
+{% else %}<tr><td colspan="9" class="muted">Brak ofert. <a href="/oferty/nowa{{ '?kontrahent=%d' % c.id if in_card }}">Dodaj pierwszą</a></td></tr>{% endfor %}
+</table></div>

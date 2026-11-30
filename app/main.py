@@ -1505,6 +1505,8 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
         _contractor_registry(db, c)
         reg = nip_lookup.cached(db, c.nip)
     return render(request, db, "contractor_form.html", c=c, invoices=invoices, mails=mails, offers=offer_rows,
+                  OFFER_ST=ost.visible(db, company_id), ORDER_ST=ost.visible(db, company_id, kind="order"),
+                  CSTATUSES=ost.visible(db, company_id, kind="contract"), totals={r.id: recurring.totals(r) for r in contracts},
                   reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files, CONTRACT_FILE_KINDS=CONTRACT_FILE_KINDS,
                   mail_files=mail_files, timeline=timeline, accounts=accounts, phones=phones,
                   emails=emails, CUSTOMER_TYPES=CUSTOMER_TYPES, sms_ready=sms_mod.provider_configured(None),
@@ -4292,6 +4294,11 @@ def _get_task(db: Session, request: Request, tid: int) -> Task:
     return t
 
 
+def _list_back(back: str, prefix: str) -> bool:
+    """Powrot po zmianie statusu/tytulu z listy: sama lista albo karta kontrahenta (ten sam wiersz listy w zakladce)."""
+    return not back.startswith("//") and (back.startswith(prefix) or back.startswith("/kontrahenci/"))
+
+
 def _safe_back(back: str, default: str) -> str:
     return back if back.startswith("/") and not back.startswith("//") else default
 
@@ -4708,8 +4715,8 @@ async def offer_status(oid: int, request: Request, db: Session = Depends(get_db)
           company_id=o.company_id, entity="offer", entity_id=o.id)
     db.commit()
     back = form.get("back") or ""
-    if back.startswith("/oferty"):
-        return redirect(back)  # zmiana prosto z listy
+    if _list_back(back, "/oferty"):
+        return redirect(back)  # zmiana prosto z listy (albo z karty kontrahenta)
     flash(request, f"Status oferty: {o.status_label}.")
     return redirect(f"/oferty/{o.id}")
 
@@ -4726,7 +4733,7 @@ async def offer_title(oid: int, request: Request, db: Session = Depends(get_db))
               company_id=o.company_id, entity="offer", entity_id=o.id)
         db.commit()
     back = form.get("back") or "/oferty"
-    return redirect(back if back.startswith("/oferty") else "/oferty")
+    return redirect(back if _list_back(back, "/oferty") else "/oferty")
 
 
 @app.post("/oferty/{oid}/faktura")
@@ -4964,7 +4971,7 @@ async def order_status(zid: int, request: Request, db: Session = Depends(get_db)
           company_id=z.company_id, entity="order", entity_id=z.id)
     db.commit()
     back = form.get("back") or ""
-    if back.startswith("/zamowienia"):
+    if _list_back(back, "/zamowienia"):
         return redirect(back)
     flash(request, f"Status zamówienia: {z.status_label}.")
     return redirect(f"/zamowienia/{z.id}")
@@ -4979,7 +4986,7 @@ async def order_title(zid: int, request: Request, db: Session = Depends(get_db))
         z.title = title
         db.commit()
     back = form.get("back") or "/zamowienia"
-    return redirect(back if back.startswith("/zamowienia") else "/zamowienia")
+    return redirect(back if _list_back(back, "/zamowienia") else "/zamowienia")
 
 
 @app.post("/zamowienia/{zid}/faktura")
@@ -5772,7 +5779,7 @@ def recurring_list(request: Request, q: str = "", status: str = "", db: Session 
     rows = db.scalars(base.where(*cond).order_by(RecurringInvoice.active.desc(), *sorter.order_by())).all()
     monthly = sum((recurring.totals(r)["gross"] / r.interval_months for r in every if r.invoicing), Decimal("0"))
     return render(request, db, "recurring_list.html", sorter=sorter, rows=rows, totals={r.id: recurring.totals(r) for r in rows},
-                  monthly=calc.money(monthly), active_count=len(every), q=q, status=status,
+                  monthly=calc.money(monthly), active_count=len(every), q=q, status=status, today=dt.date.today(),
                   CSTATUSES=ost.visible(db, company.id, kind="contract"))
 
 
@@ -6057,7 +6064,7 @@ async def recurring_status(rid: int, request: Request, db: Session = Depends(get
               company_id=r.company_id, entity="recurring", entity_id=r.id)
         db.commit()
     back = form.get("back") or ""
-    return redirect(back if back.startswith("/umowy") else f"/umowy/{rid}")
+    return redirect(back if _list_back(back, "/umowy") else f"/umowy/{rid}")
 
 
 @app.post("/umowy/{rid}/wznow")

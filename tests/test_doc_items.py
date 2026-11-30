@@ -137,3 +137,28 @@ def test_recurring_history_is_table(client):
     page = client.get(f"/umowy/{rid}").text
     assert '<table class="mini"><tr><th>Numer</th><th>Data</th><th class="n">Brutto</th><th>Zapłata</th><th>KSeF</th></tr>' in page
     assert '<span class="badge warn">szkic</span>' in page
+
+
+def test_contractor_card_offer_and_order_tables(client):
+    """Karta kontrahenta: oferty i zamowienia to te same wiersze co listy glowne (tytul, zmiana statusu),
+    wygasla oferta bez napisu 'minela' (kolor daty)."""
+    import datetime as dt
+
+    from app.db import SessionLocal
+    from app.models import Contractor
+
+    with SessionLocal() as db:
+        k = Contractor(company_id=1, name="Hurt Sp. z o.o.")
+        db.add(k)
+        db.commit()
+        kid = k.id
+    old = (dt.date.today() - dt.timedelta(days=20)).isoformat()
+    oid = _offer(client, contractor_id=str(kid), title="Kamery hala B", issue_date=old, valid_until=old)
+    page = client.get(f"/kontrahenci/{kid}").text
+    assert 'value="Kamery hala B"' in page and f'action="/oferty/{oid}/status"' in page
+    assert f'name="back" value="/kontrahenci/{kid}#oferty"' in page
+    assert 'class="date-late" title="Ważność oferty minęła"' in page and ">minęła<" not in page
+    assert ">minęła<" not in client.get("/oferty").text
+    r = client.post(f"/oferty/{oid}/status", data={"status": "accepted", "back": f"/kontrahenci/{kid}#oferty"},
+                    follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/kontrahenci/{kid}#oferty"

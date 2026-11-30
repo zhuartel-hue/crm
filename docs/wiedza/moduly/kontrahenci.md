@@ -93,3 +93,10 @@ w bazie danych firmy, więc wchodzą do kopii zapasowej i widzi je tylko ta firm
 Sekcja **Pliki**: dodajesz skany, zdjęcia i dokumenty (kilka naraz, do 25 MB każdy, z opcjonalnym opisem). W tej samej
 liście widać też skany umów tego kontrahenta i załączniki z jego maili. PDF i zdjęcia otwierają się w przeglądarce,
 resztę pobierasz. Pliki są w bazie, więc wchodzą do kopii zapasowej.
+
+## Dokumenty na karcie kontrahenta (Oferty, Zamówienia, WZ/PZ, Umowy, Faktury)
+Zakładki z dokumentami pokazują te same wiersze co główne listy: nagłówki kolumn, **tytuł** (można go wpisać
+lub poprawić od razu w wierszu) i **status** do zmiany z listy rozwijanej. Po zmianie zostajesz na karcie,
+w tej samej zakładce. Kolumny Klient nie ma, bo to zawsze ten kontrahent. Pozostałe tabelki karty (oś czasu,
+SMS, rozmowy, sprzęt, koszty, osoby, pliki, historia) też mają nagłówki kolumn.
+Oferta po terminie ważności i zamówienie po terminie mają datę w kolorze (bez napisu „minęła”), opis w dymku.
