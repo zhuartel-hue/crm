@@ -50,6 +50,8 @@ DEFAULTS = [
     ("recurring", "Faktura cykliczna", "{rodzaj} {numer} – {firma}",
      "Dzień dobry,\n\nw załączniku przesyłam {rodzaj} {numer} za bieżący okres na kwotę {kwota} zł brutto.\n"
      "Termin płatności: {termin}, konto: {konto}.\n\nPozdrawiam\n{firma}"),
+    # Zwykly mail (bez dokumentu): podpis i nazwa marki ida ze stopki skrzynki.
+    ("general", "Ogólny mail", "", "Dzień dobry,\n\n\n\nPozdrawiam"),
 ]
 
 _TAG = re.compile(r"\{([a-z_]+)\}")

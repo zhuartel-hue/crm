@@ -79,11 +79,26 @@ kilka minut (w Gmailu także maile zarchiwizowane). Postęp widać w **Poczta �
 starszą historię…” albo „cała historia pobrana”). Dzięki temu na karcie kontrahenta i osoby kontaktowej widać też
 dawną korespondencję. Załączniki starych maili pobierają się z serwera poczty dopiero przy pierwszym otwarciu.
 
+## Kilka skrzynek w jednej firmie
+- W Poczcie po lewej jest **Wszystkie skrzynki**, a pod nim każda skrzynka z własnym kolorem, nazwą i adresem.
+  Kliknij skrzynkę, żeby zobaczyć tylko jej foldery (Odebrane, Wysłane, Spam, Kosz…) z licznikiem nieprzeczytanych.
+- W widoku „Wszystkie skrzynki” przy każdym mailu jest kolorowa etykieta skrzynki (na telefonie kolorowy pasek z lewej).
+- Program pamięta ostatnio otwartą skrzynkę. **Nowa wiadomość** wysyła z tej skrzynki, którą masz otwartą.
+
+## Usuwanie, kosz i zaznaczanie ptaszkami
+- W mailu przycisk **🗑 Usuń** przenosi go do folderu **Kosz** w Sygnavo i do kosza na serwerze poczty (jak „Usuń” w Gmailu).
+- W Koszu: **Przywróć** odkłada mail na miejsce (też na serwerze), **Usuń na zawsze** kasuje go z Sygnavo i z kosza
+  na serwerze. Tego nie da się cofnąć. Gmail sam opróżnia kosz po 30 dniach.
+- Na liście zaznacz maile ptaszkami (ptaszek u góry zaznacza wszystkie) i wybierz: Usuń, Archiwizuj, Przeczytane albo
+  Nieprzeczytane. Przeczytane/nieprzeczytane zmienia się też na serwerze, więc Gmail i telefon pokazują to samo.
+- Gdy serwer poczty nie przyjmie zmiany, w Sygnavo nic się nie zmienia i pokaże się komunikat z przyczyną.
+
 ## Szablony maili
 Wszystkie szablony są w **Poczta → Szablony** (zakładki u góry: Wiadomości, Szablony, Skrzynki). Rodzaje: ogólny mail,
 wysyłka faktury, przypomnienie o płatności, WZ, oferta, **zamówienie do dostawcy** i **faktura cykliczna** (automatyczny mail z umowy).
 - W **Nowej wiadomości** u góry jest pole **Szablon**: wybierz szablon, a temat i treść wypełnią się same. W zwykłym mailu
-  nic nie podstawia się bez wyboru; przy wysyłce faktury, oferty albo zamówienia od razu wchodzi szablon domyślny.
+  lista pokazuje szablony ogólne (np. „Ogólny mail”); szablony faktury czy oferty pojawiają się przy wysyłce tego dokumentu,
+  bo potrzebują jego numeru i kwoty. Przy dokumencie od razu wchodzi szablon domyślny.
 - Gwiazdka ★ oznacza szablon domyślny danego rodzaju; kliknij ☆ przy innym, żeby był domyślny.
 - Domyślny szablon faktury cyklicznej wysyła się sam; w umowie (pole „Szablon maila”) możesz wybrać inny.
 - Szablon może mieć **markę**: jej logo wstawi się w miejscu {logo}, gdy dokument nie ma własnej marki.

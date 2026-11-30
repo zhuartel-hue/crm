@@ -2634,7 +2634,10 @@ def mail_unread_counts(request: Request, db: Session = Depends(get_db)):
 
 
 MAIL_FOLDERS = {"odebrane": "Odebrane", "wyslane": "Wysłane", "zaplanowane": "Zaplanowane", "robocze": "Robocze",
-                "archiwum": "Archiwum", "spam": "Spam"}
+                "archiwum": "Archiwum", "spam": "Spam", "kosz": "Kosz"}
+# Kolory skrzynek w Poczcie (kropka w menu i etykieta przy mailu w widoku "Wszystkie skrzynki").
+MAIL_COLORS = ("#2f6bed", "#c0398a", "#1f9d6b", "#e07a12", "#7a4ddb", "#0f8fa8")
+MAIL_KONTO_COOKIE = "poczta_konto"
 
 
 def _folder_cond(f: str):
@@ -2645,19 +2648,39 @@ def _folder_cond(f: str):
         "robocze": MailMessage.direction == "drf",
         "archiwum": MailMessage.box == "archiwum",
         "spam": MailMessage.box == "spam",
+        "kosz": MailMessage.box == "kosz",
     }[f]
 
 
+def _mail_label(a: MailAccount) -> str:
+    """Krotka nazwa skrzynki: marka, nazwa nadawcy albo adres."""
+    return (a.brand.name if a.brand else "") or a.display_name or a.email
+
+
 @app.get("/poczta", response_class=HTMLResponse)
-def mail_list(request: Request, konto: int = 0, q: str = "", kierunek: str = "", f: str = "odebrane",
+def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek: str = "", f: str = "odebrane",
               db: Session = Depends(get_db)):
     company = current_company(request, db)
     accounts = _company_accounts(db, company.id)
+    acc_ids = {a.id for a in accounts}
+    chosen = konto is not None
+    if konto is None:
+        # Program pamieta ostatnio otwarta skrzynke (osobno dla kazdej firmy).
+        raw = request.cookies.get(MAIL_KONTO_COOKIE, "")
+        prev = dict(x.split(":", 1) for x in raw.split(",") if x.count(":") == 1)
+        try:
+            konto = int(prev.get(str(company.id), 0))
+        except ValueError:
+            konto = 0
+    if konto not in acc_ids:
+        konto = 0
     if kierunek == "out" and f == "odebrane":
         f = "wyslane"
     f = f if f in MAIL_FOLDERS else "odebrane"
     ids = [a.id for a in accounts if not konto or a.id == konto]
     rows, counts = [], {}
+    meta = {a.id: {"color": MAIL_COLORS[i % len(MAIL_COLORS)], "label": _mail_label(a), "unread": 0,
+                   "counts": {}} for i, a in enumerate(accounts)}
     if ids:
         stmt = select(MailMessage).where(MailMessage.account_id.in_(ids), _folder_cond(f))
         if q:
@@ -2667,20 +2690,142 @@ def mail_list(request: Request, konto: int = 0, q: str = "", kierunek: str = "",
             (MailMessage.date.desc(), MailMessage.id.desc())
         rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.data))
                           .order_by(*order).limit(200)).all()
-        base = select(func.count()).select_from(MailMessage).where(MailMessage.account_id.in_(ids))
-        # Licznik nieprzeczytanych jak przy nazwie firmy: bez nieaktywnych archiwow, chyba ze wybrano te skrzynke.
-        unread_ids = ids if konto else [a.id for a in accounts if a.active]
-        counts["odebrane"] = db.scalar(select(func.count()).select_from(MailMessage).where(
-            MailMessage.account_id.in_(unread_ids or [-1]), _folder_cond("odebrane"), MailMessage.seen.is_(False)))
-        counts["robocze"] = db.scalar(base.where(_folder_cond("robocze")))
-        counts["zaplanowane"] = db.scalar(base.where(_folder_cond("zaplanowane")))
-        counts["spam"] = db.scalar(base.where(_folder_cond("spam")))
+        all_ids = [a.id for a in accounts]
+        # Liczniki dla kazdej skrzynki: nieprzeczytane w Odebranych, robocze, zaplanowane, spam.
+        for key in ("odebrane", "robocze", "zaplanowane", "spam"):
+            cond = _folder_cond(key)
+            if key == "odebrane":
+                cond = and_(cond, MailMessage.seen.is_(False))
+            for acc_id, n in db.execute(select(MailMessage.account_id, func.count()).where(
+                    MailMessage.account_id.in_(all_ids), cond).group_by(MailMessage.account_id)).all():
+                meta[acc_id]["counts"][key] = n
+        for a in accounts:
+            meta[a.id]["unread"] = meta[a.id]["counts"].get("odebrane", 0)
+        # Licznik "Wszystkie" jak przy nazwie firmy: bez nieaktywnych archiwow, chyba ze wybrano te skrzynke.
+        scope = [a for a in accounts if a.id == konto] if konto else [a for a in accounts if a.active]
+        for key in ("odebrane", "robocze", "zaplanowane", "spam"):
+            src = scope if key == "odebrane" else [a for a in accounts if a.id in ids]
+            counts[key] = sum(meta[a.id]["counts"].get(key, 0) for a in src)
     resp = render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
-                  FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today(), when_label=mail_schedule.label)
+                  FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today(), when_label=mail_schedule.label,
+                  meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if a.active))
     # Po powrocie z wiadomosci (przycisk Wstecz) przegladarka nie moze pokazac starej listy z pamieci:
     # wiadomosc jest juz przeczytana, a licznik mniejszy.
     resp.headers["Cache-Control"] = "no-store"
+    if chosen:
+        raw = request.cookies.get(MAIL_KONTO_COOKIE, "")
+        prev = {k: v for k, v in (x.split(":", 1) for x in raw.split(",") if x.count(":") == 1)
+                if k.isdigit() and v.isdigit()}
+        prev[str(company.id)] = str(konto)
+        resp.set_cookie(MAIL_KONTO_COOKIE, ",".join(f"{k}:{v}" for k, v in list(prev.items())[-20:]),
+                        max_age=365 * 86400, httponly=True, samesite="lax", secure=request.url.scheme == "https")
     return resp
+
+
+def _mail_back(form_or_query, default: str = "odebrane") -> str:
+    f = form_or_query.get("f") or default
+    f = f if f in MAIL_FOLDERS else default
+    konto = str(form_or_query.get("konto") or "")
+    q = form_or_query.get("q") or ""
+    url = f"/poczta?f={f}" + (f"&konto={konto}" if konto.isdigit() else "")
+    return url + (f"&q={quote(q)}" if q else "")
+
+
+def _flash_mail_errors(request: Request, done: str, errors: list[str]) -> None:
+    if errors:
+        flash(request, (done + " " if done else "") + "Nie udało się na serwerze poczty, w Sygnavo bez zmian dla: "
+              + "; ".join(errors))
+    elif done:
+        flash(request, done)
+
+
+@app.post("/poczta/zaznaczone")
+async def mail_bulk(request: Request, db: Session = Depends(get_db)):
+    """Akcje na zaznaczonych mailach z listy (ptaszki): usun, przywroc, usun na zawsze, archiwum, przeczytane."""
+    company = current_company(request, db)
+    form = await request.form()
+    action = form.get("akcja") or ""
+    back = _mail_back(form)
+    ids = [int(x) for x in form.getlist("ids") if str(x).isdigit()]
+    accs = select(MailAccount.id).where(MailAccount.company_id == company.id)
+    msgs = list(db.scalars(select(MailMessage).where(MailMessage.id.in_(ids or [-1]),
+                                                     MailMessage.account_id.in_(accs))))
+    if not msgs:
+        flash(request, "Zaznacz wiadomości ptaszkami.")
+        return redirect(back)
+    n, errors, done = len(msgs), [], ""
+    if action == "usun":
+        drafts = [m for m in msgs if m.direction == "drf"]
+        planned = [m for m in msgs if m.direction == "sch"]
+        for m in drafts:
+            db.delete(m)
+        errors = mail.move_to_trash(db, [m for m in msgs if m.direction in ("in", "out")])
+        done = f"Przeniesiono do kosza: {n - len(planned) - len(drafts)}." if n - len(planned) - len(drafts) else ""
+        if drafts:
+            done += f" Usunięto wersje robocze: {len(drafts)}."
+        if planned:
+            done += f" Zaplanowanych ({len(planned)}) nie usunięto: najpierw anuluj ich wysyłkę."
+    elif action == "przywroc":
+        errors = mail.restore_from_trash(db, msgs)
+        done = f"Przywrócono: {sum(1 for m in msgs if m.box == '')}."
+    elif action == "usun_na_zawsze":
+        errors = mail.delete_forever(db, msgs)
+        done = "Usunięto na zawsze." if not errors else ""
+    elif action == "archiwum":
+        for m in msgs:
+            if m.direction in ("in", "out") and m.box in ("", "archiwum"):
+                m.box = "" if form.get("f") == "archiwum" else "archiwum"
+                mail.mark_seen(m)
+        done = "Przywrócono z archiwum." if form.get("f") == "archiwum" else "Przeniesiono do archiwum."
+    elif action == "przeczytane":
+        for m in msgs:
+            mail.mark_seen(m)
+        done = "Oznaczono jako przeczytane."
+    elif action == "nieprzeczytane":
+        errors = mail.mark_unseen(db, msgs)
+        done = "Oznaczono jako nieprzeczytane."
+    else:
+        raise HTTPException(400)
+    audit(db, web_actor(request), "mail.bulk", f"Poczta: {action} ({n} wiad.)", company_id=company.id)
+    db.commit()
+    _flash_mail_errors(request, done.strip(), errors)
+    return redirect(back)
+
+
+@app.post("/poczta/{mid}/usun")
+async def mail_delete(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _get_message(db, request, mid)
+    form = await request.form()
+    back = _mail_back(form, "wyslane" if m.direction == "out" else "odebrane")
+    if m.direction not in ("in", "out"):
+        raise HTTPException(400)
+    errors = mail.move_to_trash(db, [m])
+    audit(db, web_actor(request), "mail.trash", f"Do kosza: {m.subject or '(bez tematu)'}", company_id=m.account.company_id)
+    db.commit()
+    _flash_mail_errors(request, "" if errors else "Przeniesiono do kosza. Cofniesz w folderze Kosz → Przywróć.", errors)
+    return redirect(back if not errors else f"/poczta/{mid}")
+
+
+@app.post("/poczta/{mid}/przywroc")
+def mail_restore(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _get_message(db, request, mid)
+    errors = mail.restore_from_trash(db, [m])
+    db.commit()
+    _flash_mail_errors(request, "" if errors else "Przywrócono z kosza.", errors)
+    return redirect(f"/poczta/{mid}")
+
+
+@app.post("/poczta/{mid}/usun-na-zawsze")
+def mail_delete_forever(mid: int, request: Request, db: Session = Depends(get_db)):
+    m = _get_message(db, request, mid)
+    if m.box != "kosz":
+        raise HTTPException(400)
+    company_id, subject = m.account.company_id, m.subject
+    errors = mail.delete_forever(db, [m])
+    audit(db, web_actor(request), "mail.delete", f"Usunięto na zawsze: {subject or '(bez tematu)'}", company_id=company_id)
+    db.commit()
+    _flash_mail_errors(request, "" if errors else "Usunięto na zawsze.", errors)
+    return redirect("/poczta?f=kosz" if not errors else f"/poczta/{mid}")
 
 
 @app.post("/poczta/{mid}/archiwum")
@@ -2732,10 +2877,12 @@ def mail_refresh(request: Request, db: Session = Depends(get_db)):
 @app.get("/poczta/nowa", response_class=HTMLResponse)
 def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrahent: int = 0, do: str = "",
                  przypomnienie: int = 0, szablon: int = 0, oferta: int = 0, kontakt: int = 0, robocza: int = 0,
-                 zamowienie: int = 0, db: Session = Depends(get_db)):
+                 zamowienie: int = 0, konto: int = 0, db: Session = Depends(get_db)):
     company = current_company(request, db)
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
-    draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0, "account_id": 0,
+    # "Nowa wiadomosc" z otwartej skrzynki wysyla z tej skrzynki.
+    draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0,
+             "account_id": konto if any(a.id == konto for a in accounts) else 0,
              "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0}
     kept = []
     if robocza:
@@ -2780,6 +2927,10 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         mail_templates.ensure_defaults(db, company)
         tpls = db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id)
                           .order_by(EmailTemplate.kind, EmailTemplate.is_default.desc(), EmailTemplate.name)).all()
+        if not (faktura or oferta or zamowienie):
+            # Bez dokumentu tylko szablony ogolne: w szablonach faktury/oferty znaczniki {numer}, {kwota}
+            # zostalyby puste i psulyby tekst.
+            tpls = [t for t in tpls if t.kind == "general"]
         tpl = next((t for t in tpls if t.id == szablon), None)
         if tpl is None and (faktura or oferta or zamowienie):
             tpl = mail_templates.default_for(db, company, tpl_kind)
@@ -3070,6 +3221,7 @@ def mail_view(mid: int, request: Request, db: Session = Depends(get_db)):
         back = "/poczta" + (f"?{ref.query}" if ref.query else "")
     else:
         back = "/poczta?f=" + ("spam" if m.box == "spam" else "archiwum" if m.box == "archiwum"
+                               else "kosz" if m.box == "kosz"
                                else "wyslane" if m.direction == "out" else "odebrane")
     has_html = bool((m.body_html or "").strip())
     trusted = _images_trusted(db, m)
