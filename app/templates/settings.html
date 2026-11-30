@@ -7,14 +7,16 @@
 <h2 style="margin-top:0">Dane na fakturze</h2>
 <div class="grid">
   <div><label>Nazwa krótka (przełącznik)</label><input name="short_name" value="{{ company.short_name }}" required></div>
-  <div style="grid-column:1/-1"><label>Pełna nazwa</label><input name="name" value="{{ company.name }}" required></div>
-  <div><label>NIP</label><input name="nip" value="{{ company.nip }}" inputmode="numeric"></div>
-  <div style="grid-column:1/-1"><label>Ulica i numer</label><input name="street" value="{{ company.street }}"></div>
-  <div><label>Kod pocztowy</label><input name="postal_code" value="{{ company.postal_code }}"></div>
-  <div><label>Miasto</label><input name="city" value="{{ company.city }}"></div>
+  <div style="grid-column:1/-1"><label>Pełna nazwa</label><input id="f_name" name="name" value="{{ company.name }}" required></div>
+  <div><label>NIP</label><div class="row" style="flex-wrap:nowrap"><input id="f_nip" name="nip" value="{{ company.nip }}" inputmode="numeric">
+    <button type="button" class="btn small" data-nip-lookup='{"nip":"f_nip","name":"f_name","street":"f_street","postal":"f_postal","city":"f_city","account":"f_account","info":"f_nip_info"}'>Pobierz z GUS</button></div>
+    <div class="muted" id="f_nip_info" style="font-size:12px"></div></div>
+  <div style="grid-column:1/-1"><label>Ulica i numer</label><input id="f_street" name="street" value="{{ company.street }}"></div>
+  <div><label>Kod pocztowy</label><input id="f_postal" name="postal_code" value="{{ company.postal_code }}"></div>
+  <div><label>Miasto</label><input id="f_city" name="city" value="{{ company.city }}"></div>
   <div><label>Miejsce wystawienia</label><input name="issue_place" value="{{ company.issue_place }}" placeholder="domyślnie miasto"></div>
   <div><label>Bank</label><input name="bank_name" value="{{ company.bank_name }}"></div>
-  <div style="grid-column:span 2"><label>Numer konta</label><input name="bank_account" value="{{ company.bank_account }}"></div>
+  <div style="grid-column:span 2"><label>Numer konta</label><input id="f_account" name="bank_account" value="{{ company.bank_account }}"></div>
   <div><label>E-mail</label><input name="email" value="{{ company.email }}"></div>
   <div><label>Telefon</label><input name="phone" value="{{ company.phone }}"></div>
 </div>
@@ -49,6 +51,24 @@
 </div>
 <p><button class="btn primary">Zapisz wygląd</button></p>
 </form>
+{% set bl = brands() %}
+<div class="card" id="marki">
+<h2 style="margin-top:0">Marki · {{ company.short_name }}</h2>
+<p class="muted">Gdy firma ma kilka marek, każda może mieć swoje logo. Markę wybierasz na fakturze, ofercie, umowie cyklicznej, przy skrzynce pocztowej i przy wysyłce maila.
+Bez wybranej marki jest logo firmy z sekcji wyżej. W mailu logo pojawia się tam, gdzie w szablonie wstawisz znacznik <b>{logo}</b>, np. w stopce.</p>
+{% if bl %}<div class="tbl"><table>
+{% for b in bl %}<tr><td>{% if b.logo %}<img src="/ustawienia/marki/{{ b.id }}/logo" alt="" style="max-height:36px;max-width:160px;display:block">{% else %}<span class="muted">bez logo</span>{% endif %}</td>
+<td><form method="post" action="/ustawienia/marki" enctype="multipart/form-data" class="row" style="margin:0;gap:6px;flex-wrap:wrap">
+<input type="hidden" name="id" value="{{ b.id }}"><input name="name" value="{{ b.name }}" style="max-width:220px" aria-label="Nazwa marki">
+<input type="file" name="logo" accept="image/png,image/jpeg" aria-label="Nowe logo" style="max-width:220px"><button class="btn small">Zapisz</button></form></td>
+<td><form method="post" action="/ustawienia/marki/{{ b.id }}/usun" onsubmit="return confirm('Usunąć markę? Dokumenty z tą marką dostaną logo firmy.')" style="margin:0"><button class="btn small danger">Usuń</button></form></td></tr>{% endfor %}
+</table></div>{% endif %}
+<form method="post" action="/ustawienia/marki" enctype="multipart/form-data" class="grid" style="margin-top:8px">
+  <div><label>Nowa marka: nazwa</label><input name="name" required></div>
+  <div><label>Logo (PNG albo JPG)</label><input type="file" name="logo" accept="image/png,image/jpeg"></div>
+  <div style="align-self:end"><button class="btn primary">Dodaj markę</button></div>
+</form>
+</div>
 <form method="post" action="/ustawienia/ksef" class="card" autocomplete="off" enctype="multipart/form-data">
 <h2 id="ksef" style="margin-top:0">KSeF · {{ company.short_name }}</h2>
 <p class="muted">Faktury wysyła się przyciskiem „Wyślij do KSeF” na wystawionej fakturze. Logowanie do KSeF dla NIP {{ company.nip }}:
@@ -77,3 +97,4 @@ w bazie w postaci zaszyfrowanej i nigdzie się nie wyświetlają; hasła do kluc
 </form>
 <form method="post" action="/logout"><button class="btn">Wyloguj</button></form>
 {% endblock %}
+{% block scripts %}<script src="/static/nip.js?v=4"></script>{% endblock %}

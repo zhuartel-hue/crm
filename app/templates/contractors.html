@@ -2,13 +2,13 @@
 {% block title %}Kontrahenci{% endblock %}
 {% block content %}
 <form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Kontrahenci</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
-  <input type="search" name="q" value="{{ q }}" placeholder="nazwa, NIP, miasto" style="max-width:320px" aria-label="Szukaj">
+  <input type="search" name="q" data-suggest="kontrahent" data-suggest-pick="karta" value="{{ q }}" placeholder="nazwa, NIP, miasto" style="max-width:320px" aria-label="Szukaj">
   <select name="widok" style="max-width:200px" aria-label="Widok" onchange="this.form.submit()"><option value="">wszyscy</option>
     <option value="kontakt" {{ 'selected' if widok == 'kontakt' }}>skontaktować się dziś</option>
     {% for k, v in CUSTOMER_TYPES.items() %}<option value="{{ k }}" {{ 'selected' if widok == k }}>{{ v }}</option>{% endfor %}</select>
   <span class="spacer"></span><a class="btn primary small" href="/kontrahenci/nowy">+ Kontrahent</a></form>
-<div class="card tbl"><table>
-<tr><th title="KSeF: zielony ptaszek = faktury idą automatycznie, czerwona firma = czekają na zatwierdzenie" style="width:40px">KSeF</th><th>Nazwa</th><th>NIP</th><th class="hide-sm">Miasto</th><th class="hide-sm">Telefon</th></tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
+<tr><th title="KSeF: zielony ptaszek = faktury idą automatycznie, czerwona firma = czekają na zatwierdzenie" style="width:40px">KSeF</th>{{ sth('nazwa', 'Nazwa') }}{{ sth('nip', 'NIP') }}{{ sth('miasto', 'Miasto', 'hide-sm') }}{{ sth('telefon', 'Telefon', 'hide-sm') }}</tr>
 {% for c in contractors %}
 <tr><td><form method="post" action="/kontrahenci/{{ c.id }}/ksef-auto" style="margin:0"><input type="hidden" name="back" value="{{ request.url.path }}{{ '?' + request.url.query if request.url.query }}">
   <button class="icon-btn" title="{{ 'Zatwierdzony: faktury idą do KSeF automatycznie (kliknij, aby wyłączyć)' if c.ksef_auto else 'Niezatwierdzony: faktury czekają na ptaszek na liście faktur (kliknij, aby zatwierdzić)' }}" aria-label="KSeF automatycznie: {{ 'tak' if c.ksef_auto else 'nie' }}">

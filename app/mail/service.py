@@ -3,10 +3,19 @@
 - Odbior: INBOX i folder wyslanych (flaga \\Sent z LIST, inaczej typowe nazwy). Pierwsze pobranie
   bierze wiadomosci z ostatnich FIRST_SYNC_DAYS dni (najwyzej FIRST_SYNC_MAX), potem tylko nowe UID.
   Na serwerze niczego nie zmieniamy (BODY.PEEK, folder otwarty tylko do odczytu).
+- Starsza historia: przy kazdym pobraniu dociagamy w tle kolejna paczke (BACKFILL_BATCH) starszych maili, az do
+  poczatku skrzynki. Gdy serwer ma folder "wszystkie" (Gmail: [Gmail]/All Mail), bierzemy go zamiast INBOX i
+  wyslanych, bo w Gmailu zarchiwizowane maile nie sa w INBOX; kierunek ustalamy po nadawcy. Zalaczniki starych
+  maili zapisujemy bez tresci i pobieramy z serwera dopiero przy otwarciu (fetch_attachment).
 - Wysylka: SMTP (SSL albo STARTTLS); kopia trafia do folderu wyslanych przez IMAP APPEND
   (Gmail robi to sam, wiec dla Gmaila pomijamy).
 - Kontrahent: po adresie e-mail (pole e-mail kontrahenta moze miec kilka adresow po przecinku).
   Faktura: numer faktury tej firmy w temacie.
+- Alias (np. Google Workspace: info@sygnavo.com jako alias konta info@margotsystem.com): skrzynka, w ktorej
+  adres e-mail rozni sie od loginu (login tez jest adresem), jest osobna skrzynka w Sygnavo. Pobiera tylko
+  maile wyslane na ten adres (To/Cc/Delivered-To/X-Original-To...) i wyslane z tego adresu; wysyla z tym
+  adresem w polu Od (w Gmailu wymaga aliasu "Wyslij jako"). Skrzynka glowna z tym samym loginem pomija
+  maile, ktore trafily tylko na alias, wiec kazdy mail jest w jednym miejscu.
 """
 from __future__ import annotations
 
@@ -27,8 +36,9 @@ from html.parser import HTMLParser
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import config, secretbox
-from ..models import Company, Contact, Contractor, Invoice, MailAccount, MailAttachment, MailMessage
+from .. import brands, config, secretbox
+from ..mail_templates import LOGO_MARK
+from ..models import Company, Contact, Contractor, Invoice, MailAccount, MailAttachment, MailBlock, MailMessage
 
 from zoneinfo import ZoneInfo
 
@@ -36,6 +46,8 @@ LOCAL_TZ = ZoneInfo("Europe/Warsaw")
 FIRST_SYNC_DAYS = 60
 FIRST_SYNC_MAX = 300
 BATCH_MAX = 200
+BACKFILL_BATCH = 150
+ALL_NAMES = ("[Gmail]/All Mail", "[Gmail]/Wszystkie", "[Google Mail]/All Mail")
 MAX_ATTACHMENT = 15 * 1024 * 1024
 SENT_NAMES = ("Sent", "INBOX.Sent", "Sent Items", "Sent Messages", "Wysłane", "INBOX.Wysłane", "[Gmail]/Sent Mail")
 
@@ -139,8 +151,9 @@ def contractor_for(db: Session, emails: list[str], company_id: int) -> Contracto
     wanted = {e.lower() for e in emails}
     if not wanted:
         return None
-    for c in db.scalars(select(Contractor).where(Contractor.company_id == company_id, Contractor.email != "")):
-        if wanted & set(_emails_of(c.email)):
+    for c in db.scalars(select(Contractor).where(Contractor.company_id == company_id,
+                                                 (Contractor.email != "") | (Contractor.invoice_email != ""))):
+        if wanted & set(_emails_of(c.email) + _emails_of(c.invoice_email)):
             return c
     # Adres osoby kontaktowej tez wskazuje jej firme.
     for p in db.scalars(select(Contact).where(Contact.company_id == company_id, Contact.email != "", Contact.contractor_id.is_not(None))):
@@ -190,7 +203,22 @@ def connect_imap(acc: MailAccount):
         raise MailError(f"IMAP {acc.imap_host}: {e}") from e
 
 
+SPAM_NAMES = ("[Gmail]/Spam", "Spam", "Junk", "INBOX.Spam", "INBOX.Junk", "Junk E-mail", "Junk Email")
+
+
 def sent_folder(m) -> str | None:
+    return _special_folder(m, "\\sent", SENT_NAMES)
+
+
+def all_folder(m) -> str | None:
+    return _special_folder(m, "\\all", ALL_NAMES)
+
+
+def spam_folder(m) -> str | None:
+    return _special_folder(m, "\\junk", SPAM_NAMES)
+
+
+def _special_folder(m, flag: str, fallback: tuple[str, ...]) -> str | None:
     typ, data = m.list()
     if typ != "OK":
         return None
@@ -204,14 +232,24 @@ def sent_folder(m) -> str | None:
         if name.startswith('"') and name.endswith('"'):
             name = name[1:-1].replace('\\"', '"').replace("\\\\", "\\")
         name = _imap_utf7_decode(name)
-        if "\\sent" in mm.group("flags").lower():
+        if flag in mm.group("flags").lower():
             return name
         names.append(name)
-    for cand in SENT_NAMES:
+    for cand in fallback:
         for n in names:
             if n.lower() == cand.lower():
                 return n
     return None
+
+
+def _content_id(part) -> str:
+    """Content-ID czesci maila bez nawiasow <> (do odnosnikow cid: w tresci HTML)."""
+    v = str(part.get("Content-ID") or "").strip()
+    return v[1:-1].strip()[:300] if v.startswith("<") and v.endswith(">") else v[:300]
+
+
+def _inline(cid: str, html_body: str) -> bool:
+    return bool(cid) and ("cid:" + cid).lower() in (html_body or "").lower()
 
 
 def _parse(raw: bytes):
@@ -223,11 +261,13 @@ def _parse(raw: bytes):
             continue
         disp = part.get_content_disposition()
         ctype = part.get_content_type()
+        cid = _content_id(part)
         if disp == "attachment" or (disp == "inline" and part.get_filename()) or (
-                part.get_filename() and ctype not in ("text/plain", "text/html")):
+                part.get_filename() and ctype not in ("text/plain", "text/html")) or (
+                cid and part.get_content_maintype() not in ("text", "multipart", "message")):
             payload = part.get_payload(decode=True) or b""
-            atts.append((part.get_filename() or "zalacznik", ctype, len(payload),
-                         payload if len(payload) <= MAX_ATTACHMENT else None))
+            name = part.get_filename() or ("obraz." + (part.get_content_subtype() or "bin") if cid else "zalacznik")
+            atts.append((name, ctype, len(payload), payload if len(payload) <= MAX_ATTACHMENT else None, cid))
             continue
         try:
             content = part.get_content()
@@ -257,9 +297,156 @@ def _hdr(msg, name: str) -> str:
         return ""
 
 
+RECIPIENT_HEADERS = ("To", "Cc", "Delivered-To", "X-Original-To", "Envelope-To", "X-Envelope-To",
+                     "X-Forwarded-To", "X-Gm-Original-To", "Resent-To")
+
+
+def alias_address(acc: MailAccount) -> str | None:
+    """Adres aliasu, gdy skrzynka loguje sie na inne konto (login jest innym adresem e-mail)."""
+    login = (acc.username or "").strip().lower()
+    addr = (acc.email or "").strip().lower()
+    if "@" in login and "@" in addr and login != addr:
+        return addr
+    return None
+
+
+def _header_addrs(msg, names) -> set[str]:
+    out: set[str] = set()
+    for name in names:
+        try:
+            values = msg.get_all(name) or []
+        except Exception:  # noqa: BLE001
+            values = []
+        for v in values:
+            for _, a in email.utils.getaddresses([str(v)]):
+                if a:
+                    out.add(a.strip().lower())
+    return out
+
+
+def sibling_aliases(db: Session, acc: MailAccount) -> set[str]:
+    """Aliasy z tym samym kontem logowania (ten sam serwer IMAP i login) co skrzynka glowna."""
+    if alias_address(acc) or not acc.imap_host:
+        return set()
+    login = (acc.username or acc.email or "").strip().lower()
+    # Tylko firmy tej samej organizacji (to samo konto pocztowe moze obslugiwac dwie firmy jednego wlasciciela).
+    company = db.get(Company, acc.company_id) if acc.company_id else None
+    if company is not None and company.organisation_id:
+        companies = select(Company.id).where(Company.organisation_id == company.organisation_id)
+    else:
+        companies = select(Company.id).where(Company.id == acc.company_id)
+    out = set()
+    for other in db.scalars(select(MailAccount).where(MailAccount.id != (acc.id or 0),
+                                                      MailAccount.imap_host == acc.imap_host,
+                                                      MailAccount.company_id.in_(companies))):
+        a = alias_address(other)
+        if a and (other.username or "").strip().lower() == login:
+            out.add(a)
+    return out
+
+
+def belongs_to(db: Session, acc: MailAccount, msg, direction: str, aliases: set[str] | None = None) -> bool:
+    """Czy wiadomosc z tego konta pokazujemy w tej skrzynce (rozdzielenie aliasu od skrzynki glownej)."""
+    alias = alias_address(acc)
+    frm = {a.lower() for _, a in addresses(_hdr(msg, "From"))}
+    if alias:
+        if direction == "out":
+            return alias in frm
+        return alias in _header_addrs(msg, RECIPIENT_HEADERS)
+    aliases = sibling_aliases(db, acc) if aliases is None else aliases
+    if not aliases:
+        return True
+    if direction == "out":
+        return not (frm & aliases)
+    own = (acc.email or "").strip().lower()
+    if not (_header_addrs(msg, RECIPIENT_HEADERS) & aliases):
+        return True
+    return own in _header_addrs(msg, ("To", "Cc"))
+
+
+def block_pattern(value: str) -> str:
+    """Adres (jan@x.pl) albo cala domena (@x.pl) do listy blokad; pusty napis, gdy niepoprawny."""
+    v = (value or "").strip().lower()
+    if re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", v) or re.fullmatch(r"@[^@\s<>]+\.[^@\s<>]+", v):
+        return v[:200]
+    if re.fullmatch(r"[^@\s<>]+\.[^@\s<>]+", v):
+        return "@" + v[:199]
+    return ""
+
+
+def is_blocked(db: Session, company_id: int, addr: str) -> bool:
+    a = (addr or "").strip().lower()
+    if "@" not in a:
+        return False
+    pats = {a, "@" + a.split("@", 1)[1]}
+    return db.scalar(select(MailBlock.id).where(MailBlock.company_id == company_id, MailBlock.pattern.in_(pats))
+                     .limit(1)) is not None
+
+
+def report_spam(db: Session, m: MailMessage) -> str:
+    """Przenosi wiadomosc do folderu spamu na serwerze (Gmail uczy sie filtra); w Sygnavo trafia do folderu Spam."""
+    acc = m.account
+    note = ""
+    if m.direction == "in" and m.uid and m.folder:
+        try:
+            im = connect_imap(acc)
+            try:
+                target = spam_folder(im)
+                if not target:
+                    note = "Na serwerze nie znalazłem folderu spamu; przeniosłem tylko w Sygnavo."
+                else:
+                    typ, _ = im.select(_quote(m.folder))
+                    if typ != "OK":
+                        raise MailError(f"nie mogę otworzyć folderu {m.folder}")
+                    typ, _ = im.uid("MOVE", str(m.uid), _quote(target))
+                    if typ != "OK":
+                        typ, _ = im.uid("COPY", str(m.uid), _quote(target))
+                        if typ == "OK":
+                            im.uid("STORE", str(m.uid), "+FLAGS", "(\\Deleted)")
+                    note = f"Przeniesiono do folderu {target} na serwerze." if typ == "OK" else \
+                        "Serwer nie przyjął przeniesienia do spamu; przeniosłem tylko w Sygnavo."
+            finally:
+                try:
+                    im.logout()
+                except Exception:  # noqa: BLE001
+                    pass
+        except (MailError, imaplib.IMAP4.error, OSError) as e:
+            note = f"Nie udało się połączyć z serwerem ({e}); przeniosłem tylko w Sygnavo."
+    m.box = "spam"
+    m.seen = True
+    return note
+
+
+def _subject_key(s: str) -> str:
+    return " ".join((s or "").split()).lower()
+
+
+def _firmao_twin(db: Session, acc: MailAccount, direction: str, sender: str, subject: str,
+                 date: dt.datetime | None) -> MailMessage | None:
+    """Mail przeniesiony z Firmao (folder "firmao", app/firmao_mails.py) o tym samym nadawcy, temacie i czasie.
+    Temat porownujemy bez wielkosci liter i nadmiarowych spacji (Firmao i naglowek IMAP roznia sie zawijaniem)."""
+    if date is None:
+        return None
+    window = dt.timedelta(minutes=3)
+    key = _subject_key(subject)
+    for m in db.scalars(select(MailMessage).where(
+            MailMessage.account_id == acc.id, MailMessage.folder == "firmao", MailMessage.message_id == "",
+            MailMessage.direction == direction, MailMessage.from_addr == sender,
+            MailMessage.date.between(date - window, date + window)).order_by(MailMessage.id)):
+        if _subject_key(m.subject) == key:
+            return m
+    return None
+
+
 def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | None, direction: str,
-          seen: bool = False) -> MailMessage | None:
+          seen: bool = False, aliases: set[str] | None = None, keep_data: bool = True) -> MailMessage | None:
     msg, text, html_body, atts, date = _parse(raw)
+    if not belongs_to(db, acc, msg, direction, aliases):
+        return None
+    if direction == "in":
+        frm0 = addresses(_hdr(msg, "From"))
+        if frm0 and is_blocked(db, acc.company_id, frm0[0][1]):
+            return None
     msgid = _hdr(msg, "Message-ID").strip()[:300]
     if msgid and db.scalar(select(MailMessage.id).where(MailMessage.account_id == acc.id,
                                                        MailMessage.message_id == msgid,
@@ -269,6 +456,22 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
     to = _hdr(msg, "To")
     cc = _hdr(msg, "Cc")
     subject = _hdr(msg, "Subject")[:500]
+    twin = _firmao_twin(db, acc, direction, frm[0][1] if frm else "", subject, date)
+    if twin is not None:
+        # Ta sama wiadomosc jest juz z historii Firmao: uzupelnij ja (tresc, zalaczniki), zamiast dublowac.
+        twin.message_id = msgid
+        twin.in_reply_to = _hdr(msg, "In-Reply-To").strip()[:300]
+        twin.to_addrs, twin.cc_addrs = to or twin.to_addrs, cc or twin.cc_addrs
+        if text:
+            twin.body_text = text
+        if html_body:
+            twin.body_html = html_body
+        if not twin.attachments:
+            for name, ctype, size, data, cid in atts:
+                twin.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size,
+                                                       data=data, content_id=cid,
+                                                       inline=_inline(cid, html_body)))
+        return twin
     if direction == "in":
         people = [a for _, a in frm]
     else:
@@ -283,8 +486,11 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
     m.contractor_id = c.id if c else None
     inv = invoice_for(db, acc.company_id, subject)
     m.invoice_id = inv.id if inv else None
-    for name, ctype, size, data in atts:
-        m.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size, data=data))
+    for name, ctype, size, data, cid in atts:
+        inl = _inline(cid, html_body)
+        # Obrazki w tresci (kody QR, logo) zapisujemy zawsze, bo bez nich mail nie wyglada jak w oryginale.
+        m.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size,
+                                            data=data if keep_data or inl else None, content_id=cid, inline=inl))
     db.add(m)
     return m
 
@@ -311,6 +517,7 @@ def _sync_folder(db: Session, acc: MailAccount, m, folder: str, direction: str, 
         uids = uids[-FIRST_SYNC_MAX:]
     uids = uids[:BATCH_MAX]
     count = 0
+    aliases = sibling_aliases(db, acc)
     for uid in uids:
         typ, data = m.uid("FETCH", str(uid), "(FLAGS BODY.PEEK[])")
         if typ != "OK" or not data:
@@ -323,7 +530,7 @@ def _sync_folder(db: Session, acc: MailAccount, m, folder: str, direction: str, 
         if raw is None:
             continue
         seen = b"\\Seen" in (flags or b"")
-        if store(db, acc, raw, folder, uid, direction, seen=seen) is not None:
+        if store(db, acc, raw, folder, uid, direction, seen=seen, aliases=aliases) is not None:
             count += 1
         last = max(last, uid)
     if not uids and not last:
@@ -346,7 +553,11 @@ def sync_account(db: Session, acc: MailAccount) -> int:
             sent = sent_folder(m)
             if sent:
                 total += _sync_folder(db, acc, m, sent, "out", state)
+            total += _backfill(db, acc, m, sent, state)
             acc.sync_state = json.dumps(state)
+            db.flush()
+            push_seen(db, acc, m)
+            pull_seen(db, acc, m)
         finally:
             try:
                 m.logout()
@@ -357,6 +568,230 @@ def sync_account(db: Session, acc: MailAccount) -> int:
         acc.last_error = str(e)[:500]
     acc.last_sync = _utcnow()
     return total
+
+
+def mark_seen(m: MailMessage) -> None:
+    """Przeczytany w Sygnavo. Mail z serwera poczty (ma folder IMAP i UID) czeka na oznaczenie \\Seen
+    w skrzynce; zrobi to zadanie poczty przy najblizszym pobraniu (push_seen), bez czekania w zapytaniu."""
+    if m.seen:
+        return
+    m.seen = True
+    if m.direction == "in" and m.uid and m.folder and m.folder != "firmao" and m.account.active:
+        m.seen_push = True
+
+
+def push_seen(db: Session, acc: MailAccount, im) -> int:
+    """Ustawia \\Seen na serwerze dla maili przeczytanych w Sygnavo. Zwraca liczbe oznaczonych."""
+    pending = list(db.scalars(select(MailMessage).where(MailMessage.account_id == acc.id,
+                                                       MailMessage.seen_push.is_(True))))
+    done = 0
+    by_folder: dict[str, list[MailMessage]] = {}
+    for m in pending:
+        by_folder.setdefault(m.folder, []).append(m)
+    for folder, msgs in by_folder.items():
+        typ, _ = im.select(_quote(folder))
+        if typ != "OK":
+            continue  # folderu juz nie ma na serwerze: sprobujemy przy nastepnym pobraniu
+        for i in range(0, len(msgs), 200):
+            part = msgs[i:i + 200]
+            typ, _ = im.uid("STORE", ",".join(str(m.uid) for m in part), "+FLAGS", "(\\Seen)")
+            if typ == "OK":
+                for m in part:
+                    m.seen_push = False
+                done += len(part)
+    return done
+
+
+def pull_seen(db: Session, acc: MailAccount, im, folder: str = "INBOX") -> int:
+    """Maile przeczytane w innym programie (np. Gmail na telefonie) oznacza jako przeczytane w Sygnavo.
+    Tylko w jedna strone: przeczytanego w Sygnavo nie cofamy na nieprzeczytany."""
+    unread = list(db.scalars(select(MailMessage).where(
+        MailMessage.account_id == acc.id, MailMessage.folder == folder, MailMessage.direction == "in",
+        MailMessage.seen.is_(False), MailMessage.uid.is_not(None))))
+    if not unread:
+        return 0
+    typ, _ = im.select(_quote(folder), readonly=True)
+    if typ != "OK":
+        return 0
+    typ, data = im.uid("SEARCH", None, "UNSEEN")
+    if typ != "OK":
+        return 0
+    server_unseen = {int(x) for x in (data[0].split() if data and data[0] else [])}
+    n = 0
+    for m in unread:
+        if m.uid not in server_unseen:
+            m.seen = True
+            n += 1
+    return n
+
+
+def _own_addresses(db: Session, acc: MailAccount) -> set[str]:
+    own = {(acc.email or "").strip().lower(), (acc.username or "").strip().lower()} - {""}
+    return own | sibling_aliases(db, acc)
+
+
+def _backfill(db: Session, acc: MailAccount, m, sent: str | None, state: dict) -> int:
+    """Dociaga paczke starszych maili (od najnowszych do najstarszych). Stan w state["_hist"]."""
+    hist = state.get("_hist") or {}
+    if hist.get("done"):
+        return 0
+    allf = all_folder(m)
+    folders = [(allf, None)] if allf else [("INBOX", "in")] + ([(sent, "out")] if sent else [])
+    own = _own_addresses(db, acc)
+    aliases = sibling_aliases(db, acc)
+    budget, count, done = BACKFILL_BATCH, 0, True
+    for folder, direction in folders:
+        fst = hist.get(folder) or {}
+        if fst.get("done"):
+            continue
+        if budget <= 0:
+            done = False
+            continue
+        typ, _ = m.select(_quote(folder), readonly=True)
+        if typ != "OK":
+            fst["done"] = True
+            hist[folder] = fst
+            continue
+        _, data = m.response("UIDVALIDITY")
+        v = data[0] if data else None
+        validity = v.decode() if isinstance(v, bytes) else str(v or "")
+        if fst.get("validity") and validity and fst["validity"] != validity:
+            fst = {}
+        first = fst.get("first")
+        if first is None:
+            # start: od najstarszego juz pobranego w tym folderze, a dla folderu "wszystkie" od jego konca
+            if direction is not None:
+                low = db.scalar(select(MailMessage.uid).where(MailMessage.account_id == acc.id,
+                                                              MailMessage.folder == folder,
+                                                              MailMessage.uid.is_not(None))
+                                .order_by(MailMessage.uid.asc()).limit(1))
+                first = low if low is not None else int((state.get(folder) or {}).get("last") or 0) + 1
+            else:
+                typ, data = m.uid("SEARCH", None, "ALL")
+                ids = [int(x) for x in (data[0].split() if typ == "OK" and data and data[0] else [])]
+                first = (max(ids) + 1) if ids else 1
+        uids = []
+        if first > 1:
+            typ, data = m.uid("SEARCH", None, f"UID 1:{first - 1}")
+            uids = sorted((int(x) for x in (data[0].split() if typ == "OK" and data and data[0] else [])
+                           if int(x) < first), reverse=True)
+        batch = uids[:budget]
+        for uid in batch:
+            typ, data = m.uid("FETCH", str(uid), "(FLAGS BODY.PEEK[])")
+            first = uid
+            raw = flags = None
+            for item in data or []:
+                if isinstance(item, tuple) and len(item) >= 2:
+                    flags, raw = item[0], item[1]
+                    break
+            if typ != "OK" or raw is None or b"\\Draft" in (flags or b""):
+                continue
+            d = direction
+            if d is None:
+                msg = email.message_from_bytes(raw, policy=email.policy.default)
+                frm = {a for _, a in addresses(_hdr(msg, "From"))}
+                d = "out" if frm & own else "in"
+            seen = b"\\Seen" in (flags or b"")
+            if store(db, acc, raw, folder, uid, d, seen=seen, aliases=aliases, keep_data=False) is not None:
+                count += 1
+        budget -= len(batch)
+        fst.update(validity=validity, first=first)
+        if len(batch) == len(uids):
+            fst["done"] = True
+        else:
+            done = False
+        hist[folder] = fst
+    hist["done"] = done and all((hist.get(f) or {}).get("done") for f, _ in folders)
+    state["_hist"] = hist
+    return count
+
+
+def history_status(acc: MailAccount) -> str:
+    hist = _state(acc).get("_hist") or {}
+    if hist.get("done"):
+        return "done"
+    return "running" if hist else "waiting"
+
+
+def _fetch_raw(db: Session, msg: MailMessage) -> bytes | None:
+    """Caly mail z serwera IMAP (tylko odczyt, bez zmiany flag). None, gdy skrzynka nie ma IMAP (np. archiwum Firmao)."""
+    acc = db.get(MailAccount, msg.account_id) if msg else None
+    if acc is None or not acc.imap_host or not msg.uid or not msg.folder or msg.folder == "firmao":
+        return None
+    m = connect_imap(acc)
+    try:
+        typ, _ = m.select(_quote(msg.folder), readonly=True)
+        if typ != "OK":
+            return None
+        typ, data = m.uid("FETCH", str(msg.uid), "(BODY.PEEK[])")
+        raw = next((it[1] for it in data or [] if isinstance(it, tuple) and len(it) >= 2), None)
+    finally:
+        try:
+            m.logout()
+        except Exception:  # noqa: BLE001
+            pass
+    if typ != "OK" or raw is None:
+        return None
+    return raw
+
+
+def _same_part(parsed: list, msg: MailMessage, att: MailAttachment):
+    """Czesc maila z serwera odpowiadajaca zapisanemu zalacznikowi: ta sama nazwa pliku, ta sama kolejnosc."""
+    same = [p for p in parsed if p[0][:300] == att.filename]
+    mine = [a for a in sorted(msg.attachments, key=lambda a: a.id) if a.filename == att.filename]
+    k = mine.index(att) if att in mine else -1
+    return same[k] if 0 <= k < len(same) else None
+
+
+def fetch_attachment(db: Session, att: MailAttachment) -> bytes | None:
+    """Tresc zalacznika, ktorego nie zapisalismy (stary mail): pobiera mail z serwera i zapisuje zalacznik."""
+    msg = att.message
+    raw = _fetch_raw(db, msg)
+    if raw is None:
+        return None
+    p = _same_part(_parse(raw)[3], msg, att)
+    if p is None or p[3] is None:
+        return None
+    att.data = p[3]
+    db.commit()
+    return att.data
+
+
+def needs_inline(msg: MailMessage) -> bool:
+    """Tresc HTML odwoluje sie do obrazkow cid:, ktorych nie mamy (mail pobrany przed obsluga obrazkow osadzonych)."""
+    html_body = (msg.body_html or "").lower()
+    if "cid:" not in html_body:
+        return False
+    have = {a.content_id.lower() for a in msg.attachments if a.content_id and a.data is not None}
+    refs = set(re.findall(r"cid:([^\s\"'>)]+)", html_body))
+    return bool(refs - have)
+
+
+def ensure_inline(db: Session, msg: MailMessage) -> bool:
+    """Uzupelnia obrazki osadzone (cid:) starego maila: jednorazowo czyta mail z serwera IMAP (tylko odczyt)."""
+    raw = _fetch_raw(db, msg)
+    if raw is None:
+        return False
+    _, _, html_body, parsed, _ = _parse(raw)
+    changed = False
+    for p in parsed:
+        name, ctype, size, data, cid = p
+        if not cid:
+            continue
+        att = next((a for a in msg.attachments if a.content_id == cid), None)
+        if att is None:
+            att = next((a for a in msg.attachments if not a.content_id and _same_part(parsed, msg, a) is p), None)
+        if att is None:
+            att = MailAttachment(filename=name[:300], content_type=ctype[:100], size=size)
+            msg.attachments.append(att)
+        att.content_id = cid
+        att.inline = _inline(cid, msg.body_html or html_body)
+        if att.data is None:
+            att.data = data
+        changed = True
+    if changed:
+        db.commit()
+    return changed
 
 
 def sync_all(db: Session) -> int:
@@ -402,7 +837,7 @@ def _valid_list(value: str) -> list[str]:
 
 def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: str = "",
          attachments: list[tuple[str, str, bytes]] | None = None, in_reply_to: str = "",
-         invoice_id: int | None = None) -> MailMessage:
+         invoice_id: int | None = None, brand=None) -> MailMessage:
     to_list = _valid_list(to)
     cc_list = _valid_list(cc)
     if not to_list:
@@ -419,20 +854,29 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         msg["In-Reply-To"] = in_reply_to
         msg["References"] = in_reply_to
     text = body or ""
-    if acc.signature and acc.signature.strip() not in text:
-        text = text.rstrip() + "\n\n-- \n" + acc.signature.strip()
+    sig = (acc.signature or "").replace("{logo}", LOGO_MARK).strip()
+    if sig and sig not in text:
+        text = text.rstrip() + "\n\n-- \n" + sig
     msg.set_content(text)
+    # Logo tylko tam, gdzie uzytkownik wstawil {logo} w szablonie (albo [logo firmy] w tresci), np. w stopce.
     company = db.get(Company, acc.company_id) if acc.company_id else None
-    if company is not None and company.logo:
-        # Wersja HTML z logo firmy pod trescia (tekst ten sam; programy bez HTML pokazuja wersje tekstowa).
-        cid = email.utils.make_msgid(domain=acc.email.split("@")[-1])
-        body_html = html.escape(text).replace("\n", "<br>\n")
-        msg.add_alternative(
-            '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
-            f'{body_html}<br><br><img src="cid:{cid[1:-1]}" alt="{html.escape(company.name)}" '
-            'style="max-height:56px;max-width:220px;border:0"></div>', subtype="html")
-        main, _, sub = (company.logo_type or "image/png").partition("/")
-        msg.get_payload()[1].add_related(company.logo, maintype=main, subtype=sub or "png", cid=cid)
+    # Marka: wybrana przy wysylce (np. marka faktury) albo domyslna marka skrzynki; inaczej logo firmy.
+    if brand is None or (company is not None and brand.company_id != company.id):
+        brand = acc.brand
+    logo_data, logo_type = brands.logo(company, brand)
+    if LOGO_MARK in text:
+        plain = re.sub(r"[ \t]*" + re.escape(LOGO_MARK) + r"[ \t]*\n?", "", text)
+        msg.set_content(plain)
+        if logo_data:
+            cid = email.utils.make_msgid(domain=acc.email.split("@")[-1])
+            img = (f'<img src="cid:{cid[1:-1]}" alt="{html.escape(brands.alt(company, brand))}" '
+                   'style="max-height:56px;max-width:220px;border:0">')
+            body_html = html.escape(text).replace("\n", "<br>\n").replace(html.escape(LOGO_MARK), img)
+            msg.add_alternative(
+                '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
+                f'{body_html}</div>', subtype="html")
+            main, _, sub = (logo_type or "image/png").partition("/")
+            msg.get_payload()[1].add_related(logo_data, maintype=main, subtype=sub or "png", cid=cid)
     for name, ctype, data in attachments or []:
         main, _, sub = (ctype or "application/octet-stream").partition("/")
         msg.add_attachment(data, maintype=main, subtype=sub or "octet-stream", filename=name)

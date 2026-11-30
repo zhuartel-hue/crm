@@ -2,8 +2,9 @@
 Aktualizacja: 2026-11-27
 
 Menu po lewej (na telefonie: **Więcej** na dolnym pasku). Co widzisz, zależy od roli użytkownika.
+**+** po prawej stronie pozycji menu (Faktury, Oferty, Zamówienia, Koszty, Magazyn WZ, Produkty, Kontrahenci, Zadania i inne) od razu otwiera nowy dokument lub wpis, np. nową fakturę.
 
-- **Start** (`/`): pulpit z kafelkami: zadania, ostatnie faktury, maile, WZ, należności, oferty. **Dostosuj** zmienia układ.
+- **Start** (`/`): sprzedaż dnia z wykresem (Dziś / 7 dni / 30 dni), alert z przyciskiem i lista „Czeka na Ciebie” (koszty do zatwierdzenia, nowe zamówienia, faktury po terminie); niżej kafelki: zadania, ostatnie faktury, maile, WZ, oferty. **Dostosuj** zmienia układ kafelków. Opis: [start.md](start.md).
 - **Sprzedaż**
   - **Faktury** (`/faktury`): faktury VAT, proformy, zaliczkowe, korekty. [Wystawianie](faktury-wystawianie.md)
   - **Należności** (`/naleznosci`): kto ile winien i co jest po terminie.
@@ -13,14 +14,17 @@ Menu po lewej (na telefonie: **Więcej** na dolnym pasku). Co widzisz, zależy o
 - **Zakupy i magazyn**
   - **Koszty (KSeF)** (`/koszty`): faktury kosztowe. [Koszty](koszty.md)
   - **Magazyn WZ / PZ** (`/wz`). [Magazyn](magazyn-wz.md)
-  - **Produkty** (`/produkty`). [Produkty](produkty.md)
+  - **Produkty** (`/produkty`). [Produkty](produkty.md). [Czytnik kodów kreskowych](czytnik-kodow.md)
 - **Klienci**: **Kontrahenci** (`/kontrahenci`), **Osoby kontaktowe** (`/kontakty`), **Auta** (`/auta`),
   **Sprzęt i serwis** (`/sprzet`), **Poczta** (`/poczta`), **Połączenia** (`/polaczenia`).
 - **Organizacja**: **Zadania** (`/zadania`), **Kalendarz** (`/kalendarz`), **Raporty** (`/raporty`). [Raporty](raporty.md)
 - **Finanse**: **Bank** (`/bank`): wczytanie wyciągu MT940 i dopasowanie wpłat do faktur.
+  **Płatności online** (`/ustawienia/platnosci`): konto PayU, link „Zapłać online” (BLIK, szybki przelew, karta) w mailu z fakturą.
 - **System**: **Ustawienia** (`/ustawienia`), **Szablony maili** (`/szablony`), **Import z Firmao** (`/import/firmao`),
   **Claude** (`/dostep`: połączenie z Claude), **Dziennik zmian** (`/dziennik`), **Użytkownicy** (`/ustawienia/uzytkownicy`),
+  **Powiadomienia** (`/konto/powiadomienia`: powiadomienia na telefon i komputer, [powiadomienia.md](powiadomienia.md)),
   **Konto** (`/konto`: hasło i weryfikacja dwuetapowa).
 
-Przełącznik firm jest u góry menu. Nowy kontrahent: **Kontrahenci → + Kontrahent**.
+Na karcie kontrahenta przyciski Oś czasu, Notatki, Maile, Faktury, WZ/PZ, Oferty, Zamówienia i inne działają jak zakładki: treść zmienia się pod nimi, strona się nie przewija.
+Przełącznik firm jest u góry menu. Nowy kontrahent: **Kontrahenci → + Kontrahent**. Dane firmy pobierają się po NIP z GUS i białej listy VAT: [Dane firmy po NIP](gus-biala-lista.md).
 ![Nowy kontrahent](../zrzuty/kontrahent-nowy.png)

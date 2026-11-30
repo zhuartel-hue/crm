@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<style>
+@page { size: A4; margin: 16mm 14mm 18mm; @bottom-right { content: "Strona " counter(page) " z " counter(pages); font-family: "DejaVu Sans", sans-serif; font-size: 7pt; color: #777; } }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 9pt; color: #111; }
+h1 { font-size: 15pt; margin: 0 0 2mm; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6mm; }
+.logo { max-height: 16mm; max-width: 60mm; margin-bottom: 3mm; }
+.parties { display: flex; gap: 8mm; margin-bottom: 6mm; }
+.party { flex: 1; border-top: 2px solid #111; padding-top: 2mm; }
+.party .h { font-size: 8pt; text-transform: uppercase; color: #555; letter-spacing: .05em; margin-bottom: 1mm; }
+.party b { font-size: 10pt; }
+table.items { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+table.items th { background: #f0f0f0; font-size: 7.5pt; text-align: left; padding: 2mm 1.5mm; border-bottom: 1px solid #999; }
+table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-align: top; }
+table.items th.n { text-align: right; }
+.n { text-align: right; white-space: nowrap; }
+.notes { margin-top: 4mm; white-space: pre-line; }
+.sign { margin-top: 18mm; display: flex; justify-content: flex-end; color: #555; font-size: 7.5pt; }
+.sign div { width: 42%; text-align: center; border-top: 1px solid #999; padding-top: 1mm; }
+</style></head><body>
+<div class="top">
+  <div>{% if logo_uri %}<img class="logo" src="{{ logo_uri }}" alt=""><br>{% endif %}<h1>Zamówienie {{ 'do dostawcy' if o.direction == 'purchase' else '' }}</h1><b>{{ o.display_number }}</b></div>
+  <div>Data: <b>{{ o.issue_date|date }}</b>{% if o.due_date %}<br>Termin realizacji: <b>{{ o.due_date|date }}</b>{% endif %}{% if o.customer_ref %}<br>Nr zamówienia klienta: {{ o.customer_ref }}{% endif %}</div>
+</div>
+<div class="parties">
+  <div class="party"><div class="h">Zamawiający</div><b>{{ o.company.name }}</b><br>{% for l in o.company.address_lines %}{{ l }}<br>{% endfor %}{% if o.company.nip %}NIP {{ o.company.nip }}{% endif %}</div>
+  <div class="party"><div class="h">{{ 'Dostawca' if o.direction == 'purchase' else 'Klient' }}</div><b>{{ o.recipient_name }}</b><br><span style="white-space:pre-line">{{ o.recipient_address }}</span>{% if o.recipient_country and o.recipient_country != 'PL' %}<br>{{ country_name(o.recipient_country) }}{% endif %}
+    {% if o.contractor and o.contractor.nip %}<br>NIP {{ o.contractor.nip }}{% endif %}{% if o.contact_person %}<br>{{ o.contact_person }}{% endif %}</div>
+</div>
+{% if o.delivery_address %}<p><b>Adres dostawy:</b> <span style="white-space:pre-line">{{ o.delivery_address }}</span></p>{% endif %}
+<table class="items">
+<tr><th>Lp.</th><th>Nazwa</th><th class="n">Ilość</th><th>J.m.</th>{% if prices %}<th class="n">Cena {{ 'brutto' if o.prices_gross else 'netto' }}</th><th class="n">VAT</th><th class="n">Netto</th><th class="n">Brutto</th>{% endif %}</tr>
+{% for it in o.items %}<tr><td>{{ it.position }}</td><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }}</td><td>{{ it.unit }}</td>
+{% if prices %}<td class="n">{{ it.unit_price|money if it.unit_price is not none }}</td><td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.net|money }}</td><td class="n">{{ it.gross|money }}</td>{% endif %}</tr>{% endfor %}
+{% if prices %}<tr><td colspan="6" class="n"><b>Razem</b></td><td class="n"><b>{{ o.total_net|money }}</b></td><td class="n"><b>{{ o.total_gross|money }}</b></td></tr>{% endif %}
+</table>
+{% if o.notes %}<div class="notes">{{ o.notes }}</div>{% endif %}
+<div class="sign"><div>Zamawiający</div></div>
+</body></html>

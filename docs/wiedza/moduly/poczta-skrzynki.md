@@ -1,5 +1,5 @@
 # Skrzynki pocztowe
-Aktualizacja: 2026-11-27
+Aktualizacja: 2026-11-30
 
 ## Do czego służy
 Podłączona skrzynka pozwala wysyłać faktury, oferty i maile z adresu firmy, a odebrane maile pokazują się
@@ -17,6 +17,103 @@ w **Poczta** i na kartach kontrahentów. Każda skrzynka należy do jednej firmy
 ## Gmail
 Dla Gmaila potrzebne jest „hasło aplikacji” z ustawień konta Google. Serwery: imap.gmail.com port 993,
 smtp.gmail.com port 465.
+
+## Foldery poczty
+W **Poczta → Wiadomości** po lewej (na telefonie u góry) są foldery: **Odebrane**, **Wysłane**, **Zaplanowane**, **Robocze**,
+**Archiwum** i **Spam**. Lista pokazuje jeden mail w wierszu: nadawca, temat z początkiem treści i godzina
+(starsze: data). Nieprzeczytane są pogrubione, a liczba przy Odebranych to nieprzeczytane.
+- Otwarcie maila oznacza go jako przeczytany: po powrocie (**← Wróć do listy** albo Wstecz w przeglądarce) nie jest
+  już pogrubiony, a licznik Odebranych jest mniejszy. Rozwinięcie maila na karcie kontrahenta też go oznacza.
+- Przeczytanie przenosi się na skrzynkę na serwerze (np. w Gmailu mail też będzie przeczytany) przy najbliższym
+  pobraniu poczty, a mail przeczytany w innym programie (np. Gmail na telefonie) staje się przeczytany w Sygnavo.
+  Maile z historii Firmao są tylko w Sygnavo, więc tam nic się nie zmienia na serwerze.
+- **Archiwizuj** przy mailu przenosi go do Archiwum w Sygnavo (na serwerze poczty nic się nie zmienia); **Przywróć z archiwum** cofa.
+- **Zapisz roboczą** w nowej wiadomości zapisuje ją w Robocze (bez załączników z dysku); po wysłaniu robocza znika.
+- **Spam** przenosi mail do folderu Spam (w Sygnavo i na serwerze). **To nie spam** przywraca go do Odebranych w Sygnavo.
+
+## Zaplanowana wysyłka (Zaplanuj)
+Mail napisany wieczorem może wyjść rano. Piszesz całą wiadomość jak zwykle, a na końcu obok **Wyślij** klikasz
+**🕓 Zaplanuj**. W okienku „Kiedy wysłać?” wpisujesz **datę i godzinę** albo klikasz gotowy termin (Jutro 8:00,
+Jutro 13:00, Pon. 8:00, Za 1 godz.; po północy zamiast „Jutro” jest „Dziś”). Przycisk **Zaplanuj: pt. 4 gru, 8:00**
+zapisuje wysyłkę.
+- Działa wszędzie, gdzie wysyłasz maila: nowa wiadomość, odpowiedź, faktura (**Wyślij e-mailem**, **Przypomnij
+  o płatności**), oferta (**Wyślij mailem**), zamówienie (**Wyślij do dostawcy**) i szybki mail na karcie kontrahenta.
+- Godziny są w czasie polskim. Mail wychodzi ze skrzynki wybranej w polu **Od**, z jej podpisem i logo marki.
+- Załączniki (też PDF faktury, oferty, zamówienia) zapisują się w chwili planowania: wyjdzie dokładnie to, co widzisz.
+- Zaplanowane maile są w folderze **Zaplanowane** z terminem przy każdym. Po otwarciu: **Wyślij teraz**,
+  **Zmień termin**, **Edytuj** (treść, adresy, załączniki) albo **Anuluj wysyłkę** (mail wraca do Roboczych).
+- Na fakturze, ofercie i zamówieniu widać pasek „E-mail do … zaplanowany na …”.
+- Mail wychodzi najpóźniej pół minuty po terminie i trafia do Wysłanych. Oferta dostaje status „wysłana”,
+  a przypomnienie o płatności liczy się dopiero w chwili wysyłki.
+- Gdy wysyłka się nie uda (np. złe hasło skrzynki), mail zostaje w Zaplanowanych z czerwonym „nie wysłano” i opisem
+  błędu. Sygnavo nie ponawia sam, żeby mail nie poszedł dwa razy: popraw skrzynkę i kliknij **Wyślij teraz**.
+
+## Maile z grafiką (newslettery, powiadomienia o paczkach)
+Mail, który nadawca wysłał z grafiką (np. InPost, Allegro, hurtownie), pokazuje się od razu tak jak u nadawcy:
+z kolorami, układem, przyciskami i obrazkami wysłanymi w samym mailu (np. **kod QR do odbioru paczki**).
+- **Obrazy z internetu** (logo, ikony, zdjęcia produktów) są na początku ukryte. Nadawca nie dowie się wtedy, że mail
+  został otwarty. Nad mailem jest pasek z przyciskiem **Pokaż obrazy**.
+- **Zawsze pokazuj od …** zapamiętuje nadawcę (osobno dla każdej firmy): od niego obrazy pokazują się od razu. Cofniesz
+  to przyciskiem **Nie pokazuj automatycznie od …** przy mailu albo w **Poczta → Skrzynki**, sekcja **Zawsze pokazuj obrazy od**.
+- Obrazy pobiera serwer Sygnavo, a nie Twój komputer czy telefon. Nadawca nie widzi Twojego adresu IP ani urządzenia.
+  Niewidoczne „piksele śledzące” (obrazki 1×1, którymi nadawcy liczą otwarcia) Sygnavo zawsze usuwa.
+- **Pokaż jako tekst** nad mailem pokazuje samą treść bez grafiki, a **Pokaż wygląd oryginalny** wraca do grafiki.
+- Mail dopasowuje się do szerokości telefonu. W ciemnym motywie zostaje na białym tle, tak jak go zaprojektował nadawca.
+- Skrypty, formularze i ukryte przekierowania z maili są zawsze wyłączone. Linki otwierają się w nowej karcie.
+- Obrazki z treści maila nie są pokazywane na liście **Załączniki**, bo widać je w samym mailu.
+- Starsze maile pobrane przed tą zmianą: przy pierwszym otwarciu Sygnavo raz doczytuje z serwera poczty brakujące
+  obrazki z treści (tylko odczyt, nic się nie zmienia w skrzynce). Maile z historii Firmao mają zwykle sam tekst,
+  bo Firmao nie przechowuje grafiki.
+
+## Historia starszych maili
+Po podłączeniu skrzynki Sygnavo najpierw pobiera ostatnie maile, a potem w tle dociąga całą starszą historię, paczka co
+kilka minut (w Gmailu także maile zarchiwizowane). Postęp widać w **Poczta → Skrzynki** przy dacie pobrania („pobieram
+starszą historię…” albo „cała historia pobrana”). Dzięki temu na karcie kontrahenta i osoby kontaktowej widać też
+dawną korespondencję. Załączniki starych maili pobierają się z serwera poczty dopiero przy pierwszym otwarciu.
+
+## Szablony maili
+Wszystkie szablony są w **Poczta → Szablony** (zakładki u góry: Wiadomości, Szablony, Skrzynki). Rodzaje: ogólny mail,
+wysyłka faktury, przypomnienie o płatności, WZ, oferta, **zamówienie do dostawcy** i **faktura cykliczna** (automatyczny mail z umowy).
+- Gwiazdka ★ oznacza szablon domyślny danego rodzaju; kliknij ☆ przy innym, żeby był domyślny.
+- Domyślny szablon faktury cyklicznej wysyła się sam; w umowie (pole „Szablon maila”) możesz wybrać inny.
+- Szablon może mieć **markę**: jej logo wstawi się w miejscu {logo}, gdy dokument nie ma własnej marki.
+
+## Stopka maila i logo
+- Pole **Stopka maila** przy skrzynce dopisuje się pod każdym mailem z tej skrzynki.
+- Logo nie dochodzi do maili samo. Wpisz znacznik **{logo}** w stopce albo w szablonie maila (Szablony),
+  a w tym miejscu pojawi się logo. W treści pisanego maila ten sam znacznik wygląda tak: **[logo firmy]**.
+- Które logo: wybrana przy wysyłce **marka**, inaczej marka skrzynki (pole „Marka” przy skrzynce), inaczej logo firmy
+  z Ustawień. Marka faktury lub oferty podpowiada się sama przy wysyłce.
+
+## Alias jako osobna skrzynka (Google Workspace)
+Gdy firma ma drugą domenę jako alias na tym samym koncie Google (np. info@druga-domena.pl przychodzi do
+info@pierwsza-domena.pl), alias może być osobną skrzynką w Sygnavo:
+1. W Gmailu dodaj alias w **Ustawienia → Konta → Wyślij pocztę jako** (inaczej Gmail podmieni nadawcę).
+2. W Sygnavo dodaj nową skrzynkę: **Adres e-mail** = alias, **Login** = główny adres konta, **Hasło** = to samo
+   hasło aplikacji, serwery Gmaila jak wyżej.
+3. Na liście skrzynek alias ma plakietkę „alias konta …”.
+
+W skrzynce aliasu są tylko maile wysłane na alias (oraz wysłane z aliasu), a odpowiedzi idą z aliasu.
+Skrzynka główna pomija maile, które trafiły tylko na alias, więc każdy mail jest w jednym miejscu
+(mail wysłany na oba adresy widać w obu). Skrzynka główna i alias mogą należeć do różnych firm tej samej organizacji.
+
+## Spam i blokowanie nadawców
+- Sygnavo pobiera tylko **Odebrane** i **Wysłane**. Filtr spamu dostawcy poczty (np. Gmaila) działa więc przed Sygnavo.
+- Przycisk **Spam** przy mailu przenosi go do folderu spamu na serwerze poczty (Gmail uczy się na tym filtra) i usuwa z Sygnavo.
+- **Blokuj nadawcę** lub **Blokuj domenę**: kolejne maile od tego adresu albo z tej domeny nie są pobierane,
+  a dotychczasowe znikają z Sygnavo (na serwerze poczty zostają). Listę blokad i **Odblokuj** znajdziesz w Poczta → Skrzynki.
+
+## Historia maili z poprzedniego programu (Firmao)
+- Dawne maile z Firmao (odebrane i wysłane, z treścią) można przenieść do Sygnavo. Trafiają do skrzynki o tym
+  samym adresie. Jeśli takiej skrzynki jeszcze nie ma, powstaje **skrzynka-archiwum**: widać w niej historię,
+  ale nic się z niej nie wysyła ani nie pobiera.
+- Maile od razu widać na karcie kontrahenta w zakładce **Maile**: z jego adresów, od jego osób kontaktowych
+  i od wszystkich ludzi z jego domeny (cała firma). Osoba kontaktowa pokazuje tylko swoje maile.
+- Powiązanie z kontrahentem bierze się z Firmao, a gdy go nie ma, z adresu e-mail.
+- Przeniesienie można powtarzać: niczego nie dubluje. Maile oznaczone w Firmao jako spam trafiają do folderu Spam,
+  wersje robocze są pomijane.
+- Załączników Firmao nie udostępnia. Gdy później podłączysz tę skrzynkę (Poczta → Skrzynki, ten sam adres),
+  Sygnavo dopisze treść i załączniki z serwera poczty do tych samych wiadomości, bez duplikatów.
 
 ## Dobrze wiedzieć
 - Sygnavo pobiera pocztę co kilka minut i niczego nie usuwa ani nie zmienia na serwerze poczty.

@@ -1,15 +1,14 @@
 {% extends "base.html" %}
+{% from "_doc_items.html" import inline_items with context %}
 {% block title %}Oferta {{ o.display_number }}{% endblock %}
 {% block content %}
 <div class="row"><h1>Oferta {{ o.display_number }}</h1>
 <span class="badge {{ o.status_class }}">{{ o.status_label }}</span>
 {% if o.expired %}<span class="badge warn">ważność minęła</span>{% endif %}</div>
-<form method="post" action="/oferty/{{ o.id }}/wyglad" class="row" style="margin-bottom:8px">
-  <label style="margin:0">Wygląd PDF</label>
-  <select name="pdf_template" style="max-width:300px" onchange="this.form.submit()">{% for k, v in OFFER_PDF_TEMPLATES.items() %}<option value="{{ k }}" {{ 'selected' if o.pdf_template == k }}>{{ v }}</option>{% endfor %}</select>
-</form>
-<div class="row" style="margin-bottom:16px">
-  <a class="btn" href="/oferty/{{ o.id }}/pdf" target="_blank">PDF</a>
+<div class="row" style="margin-bottom:8px">
+  <span class="btn-group"><a class="btn" href="/oferty/{{ o.id }}/pdf" target="_blank">PDF</a><form method="post" action="/oferty/{{ o.id }}/wyglad" style="margin:0">
+  <select name="pdf_template" class="pdf-look" aria-label="Wygląd PDF" title="Wygląd PDF (szablon)" onchange="this.form.submit()">{% for k, v in OFFER_PDF_TEMPLATES.items() %}<option value="{{ k }}" {{ 'selected' if o.pdf_template == k }}>{{ v }}</option>{% endfor %}</select></form></span>
+  {% set bl = brands() %}{% if bl %}<form method="post" action="/oferty/{{ o.id }}/marka" style="margin:0"><select name="brand_id" class="pdf-look" aria-label="Marka (logo)" title="Marka (logo na PDF)" onchange="this.form.submit()"><option value="">logo firmy</option>{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if o.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></form>{% endif %}
   <a class="btn primary" href="/poczta/nowa?oferta={{ o.id }}">Wyślij mailem</a>
   <a class="btn" href="/oferty/{{ o.id }}/edytuj">Edytuj</a>
   {% if not o.invoice_id %}<form method="post" action="/oferty/{{ o.id }}/faktura"><button class="btn">Faktura z oferty</button></form>{% endif %}
@@ -21,8 +20,9 @@
   <form method="post" action="/oferty/{{ o.id }}/usun" onsubmit="return confirm('Usunąć ofertę {{ o.display_number }}? Tego nie da się cofnąć.')"><button class="btn danger">Usuń</button></form>
   {% else %}<button class="btn" disabled title="Z oferty jest faktura albo WZ, więc zostaje w historii. Możesz zmienić jej status.">Usuń</button>{% endif %}
 </div>
+{% with sk="offer", sid=o.id %}{% include "_scheduled_note.html" %}{% endwith %}
 <div class="grid">
-  <div class="card"><div class="muted">Klient</div><b>{{ klink(o.contractor_id, o.recipient_name) }}</b><br><span style="white-space:pre-line">{{ o.recipient_address }}</span>
+  <div class="card"><div class="muted">Klient</div><b>{{ klink(o.contractor_id, o.recipient_name) }}</b><br><span style="white-space:pre-line">{{ o.recipient_address }}</span>{% if o.recipient_country and o.recipient_country != 'PL' %}<br>{{ country_name(o.recipient_country) }}{% endif %}
     {% if o.contact_person %}<br>{{ o.contact_person }}{% endif %}{% if o.email %}<br>{{ o.email }}{% endif %}
     {% if o.contractor_id %}<br><a href="/kontrahenci/{{ o.contractor_id }}">Karta kontrahenta</a>{% endif %}</div>
   <div class="card">{% if o.title %}<b>{{ o.title }}</b><br>{% endif %}
@@ -40,13 +40,11 @@
   {% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if o.status == k }}>{{ v }}</option>{% endfor %}</select></div>
   <a class="muted" style="font-size:13px" href="/ustawienia/statusy-ofert">Edytuj listę statusów</a>
 </form>
-<div class="card tbl"><table>
-<tr><th>Lp.</th><th>Pozycja</th><th class="n">Ilość</th><th>Jedn.</th><th class="n">Cena {{ 'brutto' if o.prices_gross else 'netto' }}</th><th class="n hide-sm">VAT</th><th class="n">Brutto</th></tr>
-{% for it in o.items %}<tr><td>{{ it.position }}</td><td>{{ it.name }}{% if it.code %}<br><span class="muted">{{ it.code }}</span>{% endif %}</td>
-<td class="n">{{ it.quantity|qty }}</td><td>{{ it.unit }}</td><td class="n">{{ it.unit_price|money if it.unit_price is not none }}</td>
-<td class="n hide-sm">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.gross|money }}</td></tr>{% endfor %}
-<tr><td colspan="4"></td><td class="n" colspan="2">Netto {{ o.total_net|money }} · VAT {{ o.total_vat|money }}</td><td class="n"><b>{{ o.total_gross|money }} zł</b></td></tr>
-</table></div>
+{{ inline_items("/oferty/%d/pozycje" % o.id, o.items, o.prices_gross, require_price=True) }}
 {% if o.notes %}<div class="card"><div class="muted">Uwagi dla klienta</div><span style="white-space:pre-line">{{ o.notes }}</span></div>{% endif %}
 {% if o.internal_notes %}<div class="card"><div class="muted">Notatka wewnętrzna</div><span style="white-space:pre-line">{{ o.internal_notes }}</span></div>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>const PRODUCTS = {{ products_json|safe }};</script>
+<script src="/static/docitems.js?v=1"></script>
 {% endblock %}

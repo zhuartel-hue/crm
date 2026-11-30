@@ -1,5 +1,5 @@
 # Umowy: statusy, faktury cykliczne i dokumenty
-Aktualizacja: 2026-11-26 · wersja: 737b428
+Aktualizacja: 2026-11-29 · wersja: 737b428
 
 Umowa w Sygnavo ma trzy niezależne części.
 
@@ -16,6 +16,10 @@ W umowie, w sekcji **Faktury cykliczne**, włączasz „Wystawiaj faktury cyklic
 - co program robi w tym dniu: tylko szkic, wystawia, albo wystawia i wysyła mailem,
 - pozycje faktury i treść maila.
 
+Po prawej stronie formularza jest **Podgląd faktury**: nabywca, pozycje, netto, VAT, brutto, termin płatności i data
+pierwszej faktury. Odświeża się przy każdej zmianie. Pierwsza faktura nigdy nie wypada przed „Obowiązuje od”
+(np. umowa od 02.12, faktura 1. dnia miesiąca, więc pierwsza faktura 01.01) ani po „Obowiązuje do”.
+
 Na liście umów kolumna „Faktury” pokazuje „nie wystawia faktur”, gdy umowa trwa, ale faktury są wyłączone.
 **Zakończ umowę** zatrzymuje faktury i ustawia status „wygasła”. **Wznów** robi odwrotnie.
 
@@ -23,3 +27,8 @@ Na liście umów kolumna „Faktury” pokazuje „nie wystawia faktur”, gdy u
 Po prawej stronie umowy, w sekcji **Dokumenty umowy**, dodajesz skany: umowę, aneksy, wypowiedzenie, protokół.
 Każdy plik ma rodzaj, datę dokumentu i opis. Możesz dodać kilka plików naraz albo zdjęcie z telefonu (PDF, JPG, PNG,
 Word, do 25 MB). Pliki są w bazie, więc wchodzą do kopii zapasowej. Widzi je tylko firma, do której należy umowa.
+
+## 4. Umowa PDF prosto z karty kontrahenta
+Na karcie kontrahenta, w zakładce **Umowy**, przycisk **+ Umowa PDF** tworzy umowę bez faktur z podpisanym plikiem
+(numer, data zawarcia, od, do) albo dołącza aneks do istniejącej umowy. Opis: [kontrahenci.md](kontrahenci.md).
+Przypomnienie push 30 i 7 dni przed końcem umowy: [powiadomienia.md](powiadomienia.md).

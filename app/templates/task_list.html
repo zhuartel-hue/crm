@@ -7,7 +7,7 @@
   <a class="btn small {{ 'primary' if widok == 'zrobione' }}" href="/zadania?widok=zrobione">Zrobione</a>
   <a class="btn small {{ 'primary' if widok == 'wszystkie' }}" href="/zadania?widok=wszystkie">Wszystkie</a>
 <input type="hidden" name="widok" value="{{ widok if widok != 'dzis' else 'wszystkie' }}">
-    <input type="search" name="q" value="{{ q }}" placeholder="szukaj: tytuł, opis, klient, adres" style="max-width:240px" aria-label="Szukaj">
+    <input type="search" name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="szukaj: tytuł, opis, klient, adres" style="max-width:240px" aria-label="Szukaj">
   <span class="spacer"></span><a class="btn small" href="/kalendarz">Kalendarz</a><a class="btn primary small" href="/zadania/nowe">+ Zadanie</a></form>
 <form class="row" method="post" action="/zadania/szybkie" style="margin-bottom:6px">
   <input type="hidden" name="back" value="{{ request.url.path }}{{ '?' + request.url.query if request.url.query }}">

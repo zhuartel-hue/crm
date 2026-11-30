@@ -5,9 +5,10 @@ import io
 from decimal import Decimal
 
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import search as textsearch
 from .models import VAT_RATES, Product, ProductPhoto
 
 MAX_SIDE = 1600
@@ -79,14 +80,13 @@ def set_main_photo(product: Product, photo_id: int) -> None:
 
 
 def search(db: Session, company_id: int, query: str = "", active_only: bool = False,
-           limit: int | None = None) -> list[Product]:
+           limit: int | None = None, order: list | None = None) -> list[Product]:
     stmt = select(Product).where(Product.company_id == company_id)
     if active_only:
         stmt = stmt.where(Product.active.is_(True))
-    for word in (query or "").split():
-        like = f"%{word}%"
-        stmt = stmt.where(or_(Product.code.ilike(like), Product.name.ilike(like), Product.ean.ilike(like)))
-    stmt = stmt.order_by(Product.active.desc(), Product.code, Product.name)
+    if (query or "").strip():
+        stmt = stmt.where(textsearch.match(query, Product.code, Product.name, Product.ean))
+    stmt = stmt.order_by(Product.active.desc(), *(order or (Product.code, Product.name)))
     if limit:
         stmt = stmt.limit(limit)
     return list(db.scalars(stmt).all())
@@ -107,8 +107,37 @@ def product_dict(p: Product, base_url: str = "", with_description: bool = True) 
 
 def picker_json(products: list[Product]) -> dict:
     """Dane do podpowiedzi na formularzu faktury: klucz = tekst opcji w liscie."""
-    return {p.label: dict(id=p.id, name=p.name, unit=p.unit, vat=p.vat_rate,
+    return {p.label: dict(id=p.id, name=p.name, unit=p.unit, vat=p.vat_rate, code=p.code or "", ean=p.ean or "",
                           net=_m(p.price_net), gross=_m(p.price_gross)) for p in products}
+
+
+def clean_code(code: str | None) -> str:
+    """Kod z czytnika: bez spacji i znakow sterujacych, wielkie litery (EAN to cyfry, kody wlasne bywaja literowe)."""
+    return "".join(ch for ch in (code or "") if ch.isprintable() and not ch.isspace()).upper()[:20]
+
+
+def ean_owner(db: Session, company_id: int, ean: str, exclude_id: int | None = None) -> Product | None:
+    """Inny produkt tej firmy z tym samym EAN (jeden kod = jeden produkt, inaczej skaner nie wie, co dodac)."""
+    c = clean_code(ean)
+    if not c:
+        return None
+    stmt = select(Product).where(Product.company_id == company_id, func.upper(Product.ean) == c)
+    if exclude_id:
+        stmt = stmt.where(Product.id != exclude_id)
+    return db.scalars(stmt.limit(1)).first()
+
+
+def find_by_code(db: Session, company_id: int, code: str) -> Product | None:
+    """Produkt firmy po zeskanowanym kodzie: najpierw EAN, potem kod produktu (dokladnie, bez wielkosci liter)."""
+    c = clean_code(code)
+    if not c:
+        return None
+    for col in (Product.ean, Product.code):
+        stmt = select(Product).where(Product.company_id == company_id, func.upper(col) == c)
+        p = db.scalars(stmt.order_by(Product.active.desc(), Product.id).limit(1)).first()
+        if p is not None:
+            return p
+    return None
 
 
 def validate(p: Product) -> None:

@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Użytkownicy</h1>
 <p class="muted">Każda osoba loguje się swoim adresem e-mail i hasłem. Rola decyduje, co widzi w programie. Wszyscy użytkownicy widzą firmy tej organizacji.</p>
-{% if error %}<p class="card" style="border-color:#c0392b;color:#c0392b">{{ error }}</p>{% endif %}
+{% if error %}<p class="card" style="border-color:var(--danger);color:var(--danger)">{{ error }}</p>{% endif %}
 <div class="card">
 <table class="tbl">
 <thead><tr><th>Login</th><th>Imię i nazwisko</th><th>E-mail (do logowania)</th><th>Rola</th><th>Aktywny</th><th>Ostatnie logowanie</th><th></th></tr></thead>
@@ -24,6 +24,9 @@
 <form method="post" action="/ustawienia/uzytkownicy/{{ u.id }}/haslo" class="row" style="gap:6px">
   <input type="password" name="password" placeholder="nowe hasło dla {{ u.login }} (min. 10 znaków)" minlength="10" autocomplete="new-password" style="max-width:320px">
   <button class="btn">Ustaw hasło</button>
+</form>
+<form method="post" action="/ustawienia/uzytkownicy/{{ u.id }}/link" class="row" style="gap:6px;margin-top:4px">
+  <button class="btn">Wyślij link do zmiany hasła</button><span class="muted" style="font-size:12px">osoba sama ustawi nowe hasło</span>
 </form>
 {% if u.totp_secret_enc %}<form method="post" action="/ustawienia/uzytkownicy/{{ u.id }}/2fa-reset" class="row" style="gap:6px;margin-top:4px">
   <span class="muted">Weryfikacja dwuetapowa włączona.</span><button class="btn">Wyłącz (zgubiony telefon)</button>

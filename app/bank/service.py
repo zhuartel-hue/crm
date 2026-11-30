@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from .. import calc
 from ..models import BankTransaction, Company, Invoice
+from .. import notify
 from ..services import audit
 from . import mt940
 
@@ -131,6 +132,8 @@ def _apply(db: Session, actor: str, tx: BankTransaction, inv: Invoice, state: st
     audit(db, actor, "invoice.paid",
           f"{inv.number}: wpłata z banku {calc.format_money(amount)} zł ({tx.booking_date:%d.%m.%Y}, {tx.counterparty[:60]})",
           company_id=inv.company_id, entity="invoice", entity_id=inv.id)
+    if state == "auto" and amount > 0:
+        notify.payment(db, inv, amount, f"{tx.fingerprint}:{inv.id}")
 
 
 def store(db: Session, actor: str, target: Company, rows: list[dict], source: str) -> dict:

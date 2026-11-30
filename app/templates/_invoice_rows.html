@@ -1,5 +1,5 @@
-<div class="card tbl"><table>
-<tr><th>Numer</th><th>Data</th><th>Nabywca</th><th class="hide-sm">Termin</th><th class="n">Netto</th><th class="n">VAT</th><th class="n">Brutto</th><th>Status</th>{% if ksef_select %}<th style="white-space:nowrap" title="KSeF: zielony ptaszek = przyjęta, czerwony = do wysłania albo odrzucona">KSeF <input type="checkbox" title="zaznacz wszystkie niezatwierdzone" onclick="document.querySelectorAll('input[name=ids]').forEach(x => x.checked = this.checked)"></th>{% endif %}</tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
+<tr>{{ sth('numer', 'Numer') }}{{ sth('data', 'Data') }}{{ sth('nabywca', 'Nabywca') }}{{ sth('termin', 'Termin', 'hide-sm') }}{{ sth('netto', 'Netto', 'n') }}{{ sth('vat', 'VAT', 'n') }}{{ sth('brutto', 'Brutto', 'n') }}<th>Status</th>{% if ksef_select %}<th style="white-space:nowrap" title="KSeF: zielony ptaszek = przyjęta, czerwony = do wysłania albo odrzucona">KSeF <input type="checkbox" title="zaznacz wszystkie niezatwierdzone" onclick="document.querySelectorAll('input[name=ids]').forEach(x => x.checked = this.checked)"></th>{% endif %}</tr>
 {% for i in invoices %}
 <tr>
   <td><a href="/faktury/{{ i.id }}">{{ i.display_number }}</a></td>

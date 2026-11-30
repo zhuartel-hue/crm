@@ -13,7 +13,7 @@
 </nav>
 <form class="row" method="get" style="margin-bottom:8px">
   <input type="hidden" name="status" value="{{ folder }}">
-  <input name="q" value="{{ q }}" type="search" placeholder="Szukaj: numer, sprzedawca, NIP" style="max-width:280px" aria-label="Szukaj">
+  <input name="q" data-suggest="kontrahent" value="{{ q }}" type="search" placeholder="Szukaj: numer, sprzedawca, NIP" style="max-width:280px" aria-label="Szukaj">
   {% if counts['nieoplacone'] %}<span class="muted">Nieopłacone: {{ counts['nieoplacone'] }} na {{ unpaid_sum|money }} zł</span>{% endif %}
   <span class="spacer"></span>
   {% if ksef_on %}
@@ -34,15 +34,15 @@
 <p class="muted" style="margin:0 0 8px;font-size:13px">KSeF jest wyłączony dla tej firmy (czekamy na certyfikat). Do tego czasu dodawaj koszty przyciskiem <b>Dodaj koszt</b> ze skanem. Po włączeniu KSeF w <a href="/ustawienia">Ustawieniach</a> faktury będą spływać same.</p>
 {% endif %}
 
-<div class="card tbl"><table>
-<tr><th>Faktura</th><th>Sprzedawca</th><th class="hide-sm">Termin</th><th class="n">Netto</th><th class="n hide-sm">VAT</th><th class="n">Brutto</th><th>Status</th><th title="Faktura w KSeF">KSeF</th><th title="Załączniki (skan, PDF)">Zał.</th><th title="Zaznacz, gdy zapłacona (np. zapłaciłeś sam, poza kontem firmy)">Zapłacona</th></tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
+<tr>{{ sth('data', 'Faktura') }}{{ sth('sprzedawca', 'Sprzedawca') }}{{ sth('termin', 'Termin', 'hide-sm') }}{{ sth('netto', 'Netto', 'n') }}{{ sth('vat', 'VAT', 'n hide-sm') }}{{ sth('brutto', 'Brutto', 'n') }}<th>Status</th><th title="Faktura w KSeF">KSeF</th><th title="Załączniki (skan, PDF)">Zał.</th><th title="Zaznacz, gdy zapłacona (np. zapłaciłeś sam, poza kontem firmy)">Zapłacona</th></tr>
 {% for pi in rows %}
 <tr>
 <td><a href="/koszty/{{ pi.id }}">{{ pi.invoice_number or pi.ksef_number }}</a><br><span class="muted">{{ pi.issue_date|date if pi.issue_date }}{% if pi.invoice_type and pi.invoice_type != 'Vat' %} · {{ pi.invoice_type }}{% endif %}</span></td>
 <td>{{ klink(pi.contractor_id, pi.seller_name) }}<br><span class="muted">{% if pi.seller_nip %}NIP {{ pi.seller_nip }}{% endif %}</span></td>
-<td class="hide-sm">{% if pi.due_date %}{{ pi.due_date|date }}{% if not pi.paid_at and pi.due_date < today and pi.status != 'rejected' %} <span class="badge" style="color:#b42318">po terminie</span>{% endif %}{% else %}—{% endif %}</td>
+<td class="hide-sm">{% if pi.due_date %}{{ pi.due_date|date }}{% if not pi.paid_at and pi.due_date < today and pi.status != 'rejected' %} <span class="badge" style="color:var(--danger)">po terminie</span>{% endif %}{% else %}—{% endif %}</td>
 <td class="n">{{ pi.net|money }}</td><td class="n hide-sm">{{ pi.vat|money }}</td>
-<td class="n" style="white-space:nowrap">{{ pi.gross|money }} {{ 'zł' if pi.currency == 'PLN' else pi.currency }}</td>
+<td class="n" style="white-space:nowrap">{% if pi.wl_status in ('brak', 'nievat') %}<span class="wl-warn" title="{{ 'Konta nie ma na białej liście VAT' if pi.wl_status == 'brak' else 'Sprzedawca nie jest czynnym podatnikiem VAT' }}">⚠</span> {% endif %}{{ pi.gross|money }} {{ 'zł' if pi.currency == 'PLN' else pi.currency }}</td>
 <td><span class="badge {{ 'warn' if pi.status == 'new' else ('ok' if pi.status == 'accepted' else '') }}">{{ pi.status_label }}</span></td>
 <td>{% if pi.in_ksef %}<span title="W KSeF: {{ pi.ksef_number }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a9b4b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span>{% else %}<span title="{{ 'Dodana ręcznie, spoza KSeF' if pi.is_manual else 'Brak numeru KSeF' }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d33" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>{% endif %}</td>
 <td>{% if pi.files %}<span title="{{ pi.files|map(attribute='filename')|join(', ') }}">{{ icon('clip') }}{{ pi.files|length if pi.files|length > 1 }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>

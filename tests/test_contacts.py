@@ -124,15 +124,23 @@ def test_contractor_mail_history_per_contact(client):
             MailMessage(account_id=acc.id, direction="in", subject="Zamówienie od Anny", from_addr="anna@hurt.pl", date=now),
             MailMessage(account_id=acc.id, direction="out", subject="Oferta dla Bartka", to_addrs="Bartek <bartek@hurt.pl>",
                         date=now),
-            MailMessage(account_id=acc.id, direction="in", subject="Obcy mail", from_addr="ktos@inny.pl", date=now)])
+            MailMessage(account_id=acc.id, direction="in", subject="Obcy mail", from_addr="ktos@inny.pl", date=now),
+            MailMessage(account_id=acc.id, direction="in", subject="Od księgowej", from_addr="ksiegowa@hurt.pl", date=now),
+            MailMessage(account_id=acc.id, direction="in", subject="Z gmaila", from_addr="ktos@gmail.com", date=now)])
         db.commit()
         aid = a.id
     page = client.get(f"/kontrahenci/{cid}/maile").text
     assert "Zamówienie od Anny" in page and "Oferta dla Bartka" in page and "Obcy mail" not in page
+    assert "Od księgowej" in page and "Z gmaila" not in page  # cała domena firmy, bez darmowych poczt
     page = client.get(f"/kontrahenci/{cid}/maile?osoba={aid}").text
     assert "Zamówienie od Anny" in page and "Oferta dla Bartka" not in page
     card = client.get(f"/kontrahenci/{cid}").text
     assert "Cała historia" in card and "Oferta dla Bartka" in card
+    person = client.get(f"/kontakty/{aid}").text
+    assert "Maile z tą osobą (1)" in person and "Zamówienie od Anny" in person
+    assert "Oferta dla Bartka" not in person and "Obcy mail" not in person and "Od księgowej" not in person
+    assert f'href="/kontrahenci/{cid}"' in person  # firma jako link do karty
+    assert "wroc=/kontakty/" in person
 
 
 def test_contractor_links_and_full_card(client):
@@ -178,3 +186,41 @@ def test_contractor_files(client):
     assert client.get(f"/kontrahenci/{cid}/pliki/{fid}").status_code == 404
     client.post("/firma/1")
     assert "Plik usunięty" in client.post(f"/kontrahenci/{cid}/pliki/{fid}/usun").text
+
+
+def test_contact_edit_form_shows_person(client):
+    """Klik w osobę na liście otwiera jej dane, nie pusty formularz nowej osoby."""
+    from app.db import SessionLocal
+    from app.models import Contact
+
+    cid = _contractor(client)
+    client.post("/kontakty/nowy", data={"first_name": "Andrzej", "last_name": "Bruski", "position": "Prezes",
+                                       "email": "andrzej@hurt.pl", "phone": "600300400", "contractor_id": str(cid)})
+    with SessionLocal() as db:
+        pid = db.query(Contact).one().id
+    assert f'href="/kontakty/{pid}"' in client.get("/kontakty").text
+    page = client.get(f"/kontakty/{pid}").text
+    assert "Nowa osoba kontaktowa</h1>" not in page
+    assert "<h1>Andrzej Bruski</h1>" in page
+    assert 'value="Andrzej"' in page and 'value="Bruski"' in page and 'value="600300400"' in page
+    assert f'action="/kontakty/{pid}"' in page and "Usuń osobę" in page
+    r = client.post(f"/kontakty/{pid}", data={"first_name": "Andrzej", "last_name": "Bruski", "position": "Dyrektor",
+                                            "contractor_id": str(cid)}, follow_redirects=False)
+    assert r.status_code in (302, 303)
+    with SessionLocal() as db:
+        assert db.query(Contact).count() == 1 and db.get(Contact, pid).position == "Dyrektor"
+
+
+def test_contractor_tabs_mails_after_notes(client):
+    """Zakładka Maile stoi zaraz za Notatkami, przed Fakturami."""
+    cid = _contractor(client)
+    card = client.get(f"/kontrahenci/{cid}").text
+    tabs = card[card.index('id="ktabs"'):]
+    assert tabs.index('href="#notatki"') < tabs.index('href="#maile"') < tabs.index('href="#faktury"')
+
+
+def test_klink_inside_row_link_is_span():
+    from app.main import _klink
+    s = str(_klink(7, "Hurt & Co", inner=True))
+    assert s.startswith('<span class="klink"') and 'data-href="/kontrahenci/7"' in s and "Hurt &amp; Co" in s
+    assert str(_klink(None, "X", inner=True)) == "X"

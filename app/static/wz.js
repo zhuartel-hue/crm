@@ -1,6 +1,20 @@
 // Formularz WZ: pozycje z listy produktow, kontrahent z bazy.
 (function () {
   const items = document.getElementById('items');
+  // Oferta, zamowienie i WZ maja pozycje w jednej linii (docitems.js); tu zostaje tylko kontrahent.
+  if (items && !items.closest('.di')) itemsForm(items);
+  const sel = document.getElementById('contractor');
+  if (sel) sel.addEventListener('change', () => {
+    const o = sel.selectedOptions[0];
+    if (!o || !o.value) return;
+    document.getElementById('recipient_name').value = o.dataset.name || '';
+    const nip = document.querySelector('input[data-client-nip="' + sel.id + '"]');
+    if (nip && o.dataset.nip !== undefined) nip.value = o.dataset.nip;
+    window.sygAddr.fill('recipient_address', o.dataset.address || '', o.dataset.country);
+  });
+})();
+
+function itemsForm(items) {
   const gross = document.getElementById('prices_gross');
   const num = (s) => { const v = parseFloat(String(s || '').replace(/\s/g, '').replace(',', '.')); return isNaN(v) ? null : v; };
   const fmt = (v) => v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -54,11 +68,4 @@
     else if (!el.value) hidden.value = '';
   });
   total();
-  const sel = document.getElementById('contractor');
-  sel.addEventListener('change', () => {
-    const o = sel.selectedOptions[0];
-    if (!o || !o.value) return;
-    document.getElementById('recipient_name').value = o.dataset.name || '';
-    document.getElementById('recipient_address').value = o.dataset.address || '';
-  });
-})();
+}

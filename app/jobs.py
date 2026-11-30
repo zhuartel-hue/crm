@@ -33,6 +33,11 @@ def _mail(db):
     mail.sync_all(db)
 
 
+def _mail_scheduled(db):
+    from .mail import schedule
+    schedule.run_due(db)
+
+
 def _recurring(db):
     from . import recurring
     recurring.run_due(db)
@@ -53,6 +58,18 @@ def _integrations(db):
     integrations.sync_all(db)
 
 
+def _push(db):
+    from . import notify
+    notify.run_job(db)
+
+
+def _account_mail(db):
+    from . import recovery
+    recovery.send_pending(db)
+    from . import signup
+    signup.send_pending(db)
+
+
 def all_jobs() -> list[Job]:
     return [
         Job("mail-sync", config.MAIL_SYNC_MINUTES * 60, None, _mail),
@@ -60,6 +77,9 @@ def all_jobs() -> list[Job]:
         Job("ksef-purchases", config.KSEF_PURCHASE_SYNC_HOURS * 3600, None, _purchases),
         Job("bank-sync", config.BANK_SYNC_HOURS * 3600, 120, _bank),
         Job("integrations-sync", config.INTEGRATIONS_SYNC_MINUTES * 60, 180, _integrations),
+        Job("account-mail", config.ACCOUNT_MAIL_SECONDS, 5, _account_mail),
+        Job("push-send", config.PUSH_SEND_SECONDS, 30, _push),
+        Job("mail-scheduled", config.MAIL_SCHEDULED_SECONDS, 15, _mail_scheduled),
     ]
 
 

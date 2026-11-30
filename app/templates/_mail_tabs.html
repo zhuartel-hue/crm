@@ -1,0 +1,5 @@
+<div class="row ktabs" style="gap:4px;margin-bottom:8px">
+  <a class="btn small {{ 'on' if request.url.path.startswith('/poczta') }}" href="/poczta">Wiadomości</a>
+  <a class="btn small {{ 'on' if request.url.path.startswith('/szablony') }}" href="/szablony">Szablony</a>
+  {% if can_open is not defined or can_open('/ustawienia/poczta') %}<a class="btn small {{ 'on' if request.url.path.startswith('/ustawienia/poczta') }}" href="/ustawienia/poczta">Skrzynki</a>{% endif %}
+</div>

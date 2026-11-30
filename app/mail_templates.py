@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import calc
-from .models import Company, Delivery, EmailTemplate, Invoice, Offer
+from .models import Company, Delivery, EmailTemplate, Invoice, Offer, Order
 
 PLACEHOLDERS = {
     "firma": "nazwa Twojej firmy",
@@ -23,7 +23,12 @@ PLACEHOLDERS = {
     "dni_po_terminie": "ile dni po terminie",
     "okres": "okres faktury cyklicznej, np. 11/2026",
     "miesiac": "miesiąc faktury cyklicznej, np. listopad 2026",
+    "link_platnosci": "link do zapłaty online (BLIK, przelew, karta); gdy go nie wpiszesz, dopiszemy go sam",
+    "logo": "logo firmy (obrazek w tym miejscu maila, np. w stopce)",
 }
+
+# Znacznik logo w tresci maila; przy wysylce zamieniany na obrazek (mail/service.py), w wersji tekstowej usuwany.
+LOGO_MARK = "[logo firmy]"
 
 DEFAULTS = [
     ("invoice", "Wysyłka faktury", "{rodzaj} {numer} – {firma}",
@@ -39,6 +44,9 @@ DEFAULTS = [
     ("offer", "Wysyłka oferty", "Oferta {numer} – {firma}",
      "Dzień dobry,\n\nw załączniku przesyłam ofertę {numer} na kwotę {kwota} zł brutto.\n"
      "Oferta jest ważna do {termin}. Chętnie odpowiem na pytania.\n\nPozdrawiam\n{firma}"),
+    ("order", "Zamówienie do dostawcy", "Zamówienie {numer} – {firma}",
+     "Dzień dobry,\n\nw załączniku przesyłam zamówienie {numer}.\nProszę o potwierdzenie przyjęcia zamówienia "
+     "i terminu realizacji.\n\nPozdrawiam\n{firma}"),
     ("recurring", "Faktura cykliczna", "{rodzaj} {numer} – {firma}",
      "Dzień dobry,\n\nw załączniku przesyłam {rodzaj} {numer} za bieżący okres na kwotę {kwota} zł brutto.\n"
      "Termin płatności: {termin}, konto: {konto}.\n\nPozdrawiam\n{firma}"),
@@ -71,9 +79,10 @@ def default_for(db: Session, company: Company, kind: str) -> EmailTemplate | Non
 
 
 def context(company: Company, inv: Invoice | None = None, delivery: Delivery | None = None,
-            offer: Offer | None = None) -> dict:
+            offer: Offer | None = None, order: Order | None = None) -> dict:
     ctx = {"firma": company.name, "konto": company.bank_account or "", "nabywca": "", "numer": "", "rodzaj": "",
-           "data_wystawienia": "", "kwota": "", "do_zaplaty": "", "termin": "", "dni_po_terminie": "0"}
+           "data_wystawienia": "", "kwota": "", "do_zaplaty": "", "termin": "", "dni_po_terminie": "0",
+           "link_platnosci": "", "logo": LOGO_MARK}
     if inv is not None:
         ctx.update(nabywca=inv.buyer_name, numer=inv.display_number, rodzaj=inv.kind_label.lower(),
                    data_wystawienia=f"{inv.issue_date:%d.%m.%Y}", kwota=calc.format_money(inv.total_gross),
@@ -87,6 +96,10 @@ def context(company: Company, inv: Invoice | None = None, delivery: Delivery | N
         ctx.update(nabywca=offer.recipient_name, numer=offer.display_number, rodzaj="oferta",
                    data_wystawienia=f"{offer.issue_date:%d.%m.%Y}", kwota=calc.format_money(offer.total_gross),
                    termin=f"{offer.valid_until:%d.%m.%Y}" if offer.valid_until else "")
+    if order is not None:
+        ctx.update(nabywca=order.recipient_name, numer=order.display_number, rodzaj="zamówienie",
+                   data_wystawienia=f"{order.issue_date:%d.%m.%Y}", kwota=calc.format_money(order.total_gross),
+                   termin=f"{order.due_date:%d.%m.%Y}" if order.due_date else "")
     return ctx
 
 
@@ -95,7 +108,8 @@ def sample_context(company: Company) -> dict:
     return {"firma": company.name, "konto": company.bank_account or "00 0000 0000 0000 0000 0000 0000",
             "nabywca": "Przykładowy Klient Sp. z o.o.", "numer": f"FV/7/{today:%m/%Y}", "rodzaj": "faktura VAT",
             "data_wystawienia": f"{today - dt.timedelta(days=21):%d.%m.%Y}", "kwota": "1 230,00",
-            "do_zaplaty": "1 230,00", "termin": f"{today - dt.timedelta(days=7):%d.%m.%Y}", "dni_po_terminie": "7"}
+            "do_zaplaty": "1 230,00", "termin": f"{today - dt.timedelta(days=7):%d.%m.%Y}", "dni_po_terminie": "7",
+            "link_platnosci": "https://app.sygnavo.com/zaplac/przyklad"}
 
 
 def render(text: str, ctx: dict) -> str:

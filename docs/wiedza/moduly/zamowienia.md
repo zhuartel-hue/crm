@@ -24,6 +24,13 @@ W ofercie kliknij **Zamówienie z oferty**. Pozycje, klient i tytuł przechodzą
 - Status zmieniasz prosto z listy (pole z wyszukiwarką). Listę statusów edytujesz w **Ustawienia → Statusy zamówień**.
 - Zamówienia, z którego jest faktura albo WZ, nie usuniesz (zostaje w historii). Zmień mu status, np. na „anulowane”.
 
+## Wysyłka zamówienia do dostawcy
+Na karcie zamówienia kliknij **Wyślij do dostawcy** (przy zamówieniu sprzedaży: **Wyślij mailem**). Otworzy się mail
+z domyślnym szablonem „Zamówienie do dostawcy” (zmienisz go w **Poczta → Szablony**, ★ = domyślny) i załączonym PDF.
+- Zamówienia do dostawców zwykle wysyła się **bez cen**, więc przy zamówieniu zakupu pole „z cenami” jest odznaczone.
+- Sam PDF pobierzesz przyciskami **PDF** albo **PDF bez cen**.
+- Wysłany mail zostaje w historii kontrahenta.
+
 ## Kafelek na Start
 „Zamówienia z terminem” pokazuje otwarte zamówienia na najbliższe 3 dni i te po terminie. Kafelek dodasz w **Start →
 Dostosuj**.

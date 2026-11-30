@@ -1,27 +1,69 @@
 {% extends "base.html" %}
 {% block title %}{{ m.subject or 'Wiadomość' }}{% endblock %}
 {% block content %}
+<div class="row" style="margin-bottom:4px"><a class="btn" href="{{ back }}">← Wróć do listy</a></div>
 <div class="row"><h1>{{ m.subject or '(bez tematu)' }}</h1></div>
 <div class="row" style="margin-bottom:12px">
   <a class="btn primary" href="/poczta/nowa?odpowiedz={{ m.id }}">Odpowiedz</a>
-  <a class="btn" href="/poczta">← Poczta</a>
+  {% if m.box != 'spam' %}<form method="post" action="/poczta/{{ m.id }}/archiwum" style="margin:0"><button class="btn">{{ 'Przywróć z archiwum' if m.box == 'archiwum' else 'Archiwizuj' }}</button></form>{% endif %}
+  {% if m.box == 'spam' %}<form method="post" action="/poczta/{{ m.id }}/nie-spam" style="margin:0"><button class="btn">To nie spam</button></form>{% endif %}
+  {% if m.direction == 'in' and m.box != 'spam' %}<span class="spacer"></span>
+  <form method="post" action="/poczta/{{ m.id }}/spam" style="margin:0" onsubmit="return confirm('Oznaczyć jako spam? Mail trafi do folderu spamu na serwerze poczty i do folderu Spam w Sygnavo.')"><button class="btn">Spam</button></form>
+  <form method="post" action="/poczta/{{ m.id }}/blokuj" style="margin:0" onsubmit="return confirm('Blokować {{ m.from_addr }}? Kolejne maile od niego nie będą pobierane.')"><button class="btn">Blokuj nadawcę</button></form>
+  <form method="post" action="/poczta/{{ m.id }}/blokuj" style="margin:0" onsubmit="return confirm('Blokować całą domenę nadawcy? Kolejne maile z tej domeny nie będą pobierane.')"><input type="hidden" name="domena" value="1"><button class="btn">Blokuj domenę</button></form>{% endif %}
 </div>
 <div class="card">
   <b>{{ m.from_name or m.from_addr }}</b> &lt;{{ m.from_addr }}&gt;<br>
   <span class="muted">do {{ m.to_addrs }}{% if m.cc_addrs %}, dw {{ m.cc_addrs }}{% endif %} · {{ m.date.strftime('%d.%m.%Y %H:%M') if m.date }} · skrzynka {{ m.account.email }}</span>
-  {% if m.contractor %}<br>Kontrahent: <a href="/kontrahenci/{{ m.contractor_id }}">{{ m.contractor.name }}</a>{% endif %}
-  <form method="post" action="/poczta/{{ m.id }}/przypisz" class="row" style="gap:4px;margin-top:6px">
-    Faktura: {% if m.invoice %}<a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number }}</a>{% endif %}
-    <input name="invoice" placeholder="numer faktury" value="" style="max-width:160px">
-    <button class="btn small">{{ 'Zmień' if m.invoice else 'Przypisz' }}</button>
-  </form>
+  {% if m.contractor %}<br>Kontrahent: {{ klink(m.contractor_id, m.contractor.name) }}{% endif %}
+  {% if m.invoice %}<br>Faktura: <a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number }}</a>{% endif %}
 </div>
-{% if m.attachments %}<div class="card"><div class="muted">Załączniki</div>
-{% for a in m.attachments %}{% if a.data is not none %}<a href="/poczta/zalacznik/{{ a.id }}">{{ a.filename }}</a>{% else %}{{ a.filename }} <span class="muted">(za duży, otwórz w poczcie)</span>{% endif %}
+{% if m.files %}<div class="card"><div class="muted">Załączniki</div>
+{% for a in m.files %}{% if a.data is not none %}<a href="/poczta/zalacznik/{{ a.id }}">{{ a.filename }}</a>{% else %}{{ a.filename }} <span class="muted">(za duży, otwórz w poczcie)</span>{% endif %}
  <span class="muted">{{ (a.size / 1024)|round|int }} KB</span><br>{% endfor %}</div>{% endif %}
-<div class="card"><div style="white-space:pre-wrap;word-break:break-word">{{ m.body_text }}</div>
-{% if m.body_html %}<details style="margin-top:12px"><summary>Pokaż oryginalny wygląd (HTML)</summary>
-<iframe src="/poczta/{{ m.id }}/html" sandbox="allow-popups" style="width:100%;height:70vh;border:1px solid #ddd;background:#fff"></iframe>
-<p class="muted">Obrazki z internetu są zablokowane, żeby nadawca nie wiedział, że wiadomość została otwarta.</p></details>{% endif %}
+{% if as_text %}
+<div class="card">{% if has_html %}<div class="row" style="margin:-4px 0 8px;font-size:13px"><span class="muted">Tekst maila</span><span class="spacer"></span><a href="/poczta/{{ m.id }}">Pokaż wygląd oryginalny</a></div>{% endif %}
+<div style="white-space:pre-wrap;word-break:break-word">{{ m.body_text }}</div>
+{% if not m.body_text and m.folder == 'firmao' %}<p class="muted">Firmao nie oddaje treści maili. Treść i załączniki pojawią się po pobraniu historii skrzynki {{ m.account.email }} z serwera poczty.</p>{% endif %}
 </div>
+{% else %}
+{% if remote_images and not show_images %}
+<div class="card mail-img-bar"><span>Obrazy z internetu są ukryte, żeby nadawca nie wiedział, że mail został otwarty.</span><span class="spacer"></span>
+  <a class="btn small" href="/poczta/{{ m.id }}?obrazy=1">Pokaż obrazy</a>
+  {% if m.from_addr %}<form method="post" action="/poczta/{{ m.id }}/obrazy" style="margin:0"><button class="btn small">Zawsze pokazuj od {{ m.from_addr }}</button></form>{% endif %}
+</div>
+{% elif remote_images %}
+<div class="card mail-img-bar muted"><span>Obrazy pokazane przez serwer Sygnavo (nadawca nie widzi Twojego adresu IP). Piksele śledzące usunięte.</span><span class="spacer"></span>
+  {% if trusted %}<form method="post" action="/poczta/{{ m.id }}/obrazy" style="margin:0"><input type="hidden" name="usun" value="1"><button class="btn small">Nie pokazuj automatycznie od {{ m.from_addr }}</button></form>
+  {% else %}<a class="btn small" href="/poczta/{{ m.id }}">Ukryj obrazy</a>
+  {% if m.from_addr %}<form method="post" action="/poczta/{{ m.id }}/obrazy" style="margin:0"><button class="btn small">Zawsze pokazuj od {{ m.from_addr }}</button></form>{% endif %}{% endif %}
+</div>
+{% endif %}
+<div class="card mail-html">
+<div class="row mail-html-head"><span class="muted">Wygląd oryginalny</span><span class="spacer"></span><a href="/poczta/{{ m.id }}?tekst=1">Pokaż jako tekst</a></div>
+<iframe id="mail-frame" title="Treść maila" src="/poczta/{{ m.id }}/html{{ '?obrazy=1' if show_images and not trusted else '' }}"
+  sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" scrolling="no"></iframe>
+</div>
+<script>
+// Ramka ma wysokość treści maila (bez drugiego paska przewijania); szeroki mail zmniejszamy do szerokości ekranu.
+(function () {
+  var f = document.getElementById('mail-frame');
+  function fit() {
+    var d = f.contentDocument; if (!d || !d.documentElement) return;
+    var de = d.documentElement; de.style.zoom = '';
+    f.style.height = '40px';  // mierzymy samą treść (maile często mają html{height:100%})
+    var w = f.clientWidth, sw = Math.max(de.scrollWidth, d.body ? d.body.scrollWidth : 0);
+    if (sw > w + 2) de.style.zoom = (w / sw).toFixed(3);
+    f.style.height = Math.max(de.scrollHeight, 40) + 'px';
+  }
+  f.addEventListener('load', function () {
+    fit();
+    var d = f.contentDocument;
+    if (d) Array.prototype.forEach.call(d.images, function (i) { if (!i.complete) i.addEventListener('load', fit); });
+    setTimeout(fit, 400); setTimeout(fit, 1500);
+  });
+  var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(fit, 150); });
+})();
+</script>
+{% endif %}
 {% endblock %}

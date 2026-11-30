@@ -22,6 +22,14 @@ echo "APP_DOMAIN=$APP_DOMAIN" >> "$APP_DIR/.env"
 echo "APP_VERSION=$WERSJA" >> "$APP_DIR/.env"
 mkdir -p /var/lib/sygnavo/stan
 install -D -m 644 "$SERWER_DIR/Caddyfile" /etc/sygnavo/caddy/Caddyfile
+# Strona sygnavo.com: pliki kopiowane do stalego katalogu (Caddy montuje go raz; montowanie katalogu
+# w /opt/crm wskazywaloby po podmianie kodu na stary katalog). Podmieniamy zawartosc, nie katalog.
+STRONA=/var/lib/sygnavo/strona
+mkdir -p "$STRONA"
+if [ -d "$APP_DIR/strona/public" ]; then
+  if command -v rsync >/dev/null 2>&1; then rsync -a --delete "$APP_DIR/strona/public/" "$STRONA/"
+  else find "$STRONA" -mindepth 1 -delete && cp -a "$APP_DIR/strona/public/." "$STRONA/"; fi
+fi
 
 if dc ps --status running --services 2>/dev/null | grep -qx db; then
   log "Kopia bazy przed zmiana"

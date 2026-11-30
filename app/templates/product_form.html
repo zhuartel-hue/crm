@@ -10,7 +10,7 @@
   <div><label>VAT</label><select name="vat_rate" id="vat_rate">{% for r in VAT_RATES %}<option value="{{ r }}" {{ 'selected' if product.vat_rate == r }}>{{ r }}{{ '%' if r.isdigit() }}</option>{% endfor %}</select></div>
   <div><label>Cena netto</label><input name="price_net" id="price_net" inputmode="decimal" value="{{ product.price_net|money if product.price_net is not none else '' }}"></div>
   <div><label>Cena brutto</label><input name="price_gross" id="price_gross" inputmode="decimal" value="{{ product.price_gross|money if product.price_gross is not none else '' }}"></div>
-  <div><label>EAN</label><input name="ean" value="{{ product.ean or '' }}" inputmode="numeric"></div>
+  <div><label>EAN (kod kreskowy)</label><input name="ean" value="{{ new_ean or product.ean or '' }}" inputmode="numeric" autocomplete="off" placeholder="zeskanuj czytnikiem"{% if new_ean %} class="hl" autofocus{% endif %}>{% if new_ean %}<span class="muted" style="font-size:12px">Nowy kod z czytnika. Kliknij Zapisz, żeby go przypisać.</span>{% endif %}</div>
   <div style="grid-column:1/-1"><label>Opis</label><textarea name="description" rows="8">{{ product.description or '' }}</textarea></div>
   <div style="grid-column:1/-1"><label>Dodaj zdjęcia (JPG, PNG, WEBP; zmniejszane do 1600 px)</label><input type="file" name="photos" accept="image/*" multiple></div>
   <div><label><input type="checkbox" name="active" value="1" {{ 'checked' if product.active }}> Aktywny (widoczny na fakturze)</label></div>
@@ -44,7 +44,7 @@
 <h2>Ruchy magazynowe</h2>
 <div class="card tbl"><table>
 <tr><th>Data</th><th>Dokument / opis</th><th class="n">Ilość</th></tr>
-{% for m in moves %}<tr><td>{{ m.date|date }}</td><td>{% if m.delivery %}<a href="/wz/{{ m.delivery_id }}">{{ m.delivery.display_number }}</a> · {{ m.delivery.recipient_name }}{% else %}{{ m.note }}{% endif %}</td>
+{% for m in moves %}<tr><td>{{ m.date|date }}</td><td>{% if m.delivery %}<a href="/wz/{{ m.delivery_id }}">{{ m.delivery.display_number }}</a> · {{ klink(m.delivery.contractor_id, m.delivery.recipient_name) }}{% else %}{{ m.note }}{% endif %}</td>
 <td class="n">{{ '+' if m.quantity > 0 }}{{ m.quantity|qty }}</td></tr>{% endfor %}
 </table></div>
 {% endif %}

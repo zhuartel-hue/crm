@@ -51,6 +51,17 @@ def contractors(company: str = "", q: str = "", limit: int = 20, p: Principal = 
     return {"contractors": run(lambda: svc.search_contractors(db, company, q, limit))}
 
 
+@router.get("/nip/{nip}")
+def nip(nip: str, p: Principal = Depends(principal), db: Session = Depends(get_db)):
+    """Dane firmy po NIP: GUS (REGON) + biala lista VAT (status i rachunki)."""
+    from . import nip_lookup
+    need(p, "read")
+    try:
+        return nip_lookup.lookup(nip, db)
+    except nip_lookup.NipLookupError as e:
+        raise HTTPException(422, str(e))
+
+
 @router.post("/contractors", status_code=201)
 async def contractor_create(request: Request, p: Principal = Depends(principal), db: Session = Depends(get_db)):
     need(p, "write")
@@ -78,6 +89,17 @@ def products(request: Request, company: str = "", q: str = "", include_inactive:
     need(p, "read")
     rows = run(lambda: prod.search(db, svc.resolve_company(db, company).id, q, active_only=not include_inactive, limit=limit))
     return {"products": [prod.product_dict(x, base_url(request)) for x in rows]}
+
+
+@router.get("/products/by-code/{code}")
+def product_by_code(code: str, request: Request, company: str = "", p: Principal = Depends(principal),
+                    db: Session = Depends(get_db)):
+    """Produkt po zeskanowanym kodzie (EAN albo kod produktu) - dla czytnika i aplikacji mobilnej."""
+    need(p, "read")
+    found = run(lambda: prod.find_by_code(db, svc.resolve_company(db, company).id, code))
+    if found is None:
+        raise HTTPException(404, "Nie ma produktu z tym kodem.")
+    return {"product": prod.product_dict(found, base_url(request))}
 
 
 @router.get("/invoices")

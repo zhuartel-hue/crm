@@ -59,6 +59,14 @@ def _t_companies(db, p, a, base):
     return {"companies": svc.list_companies(db)}
 
 
+def _t_lookup_nip(db, p, a, base):
+    from . import nip_lookup
+    try:
+        return nip_lookup.lookup(a.get("nip", ""), db)
+    except nip_lookup.NipLookupError as e:
+        raise svc.ServiceError(str(e)) from None
+
+
 def _t_search_contractors(db, p, a, base):
     return {"contractors": svc.search_contractors(db, a.get("company"), a.get("query", ""), a.get("limit", 20))}
 
@@ -143,10 +151,15 @@ TOOLS = [
          "Szuka kontrahentów podanej firmy (każda firma ma swoich) po nazwie, NIP, mieście, telefonie lub e-mailu.", "read",
          _obj({"company": COMPANY, "query": {"type": "string"}, "limit": {"type": "integer", "default": 20}}, ["company"]),
          _t_search_contractors),
+    Tool("lookup_nip", "Dane firmy po NIP",
+         "Dane firmy z rejestru REGON (GUS) i białej listy VAT MF: nazwa, adres, REGON, KRS, status VAT, rachunki bankowe.",
+         "read", _obj({"nip": {"type": "string"}}, ["nip"]), _t_lookup_nip),
     Tool("create_contractor", "Nowy kontrahent", "Dodaje kontrahenta do podanej firmy. Dla osoby prywatnej bez NIP.", "write",
          _obj({"company": COMPANY, "name": {"type": "string"}, "nip": {"type": "string"}, "is_company": {"type": "boolean"},
                "street": {"type": "string"}, "postal_code": {"type": "string"}, "city": {"type": "string"},
-               "email": {"type": "string"}, "phone": {"type": "string"}, "notes": {"type": "string"}}, ["company", "name"]),
+               "email": {"type": "string", "description": "E-mail kontaktowy."},
+               "invoice_email": {"type": "string", "description": "Osobny e-mail do faktur (pusty = faktury na e-mail kontaktowy)."},
+               "phone": {"type": "string"}, "notes": {"type": "string"}}, ["company", "name"]),
          _t_create_contractor, read_only=False),
     Tool("search_cars", "Szukaj aut",
          "Szuka aut po marce, modelu, VIN lub numerze rejestracyjnym (kilka słów = wszystkie muszą pasować).", "read",
@@ -184,7 +197,11 @@ TOOLS = [
                       "description": "vat, proforma albo advance (zaliczkowa: items = całe zamówienie)."},
              "advance_gross": {**MONEY, "description": "Tylko advance: otrzymana zaliczka brutto."},
              "buyer": _obj({"contractor_id": {"type": "integer"}, "name": {"type": "string"}, "nip": {"type": "string"},
-                            "address": {"type": "string", "description": "Ulica, w drugiej linii kod i miasto."},
+                            "street": {"type": "string", "description": "Ulica i numer."},
+                            "postal_code": {"type": "string", "description": "Kod pocztowy, np. 00-001."},
+                            "city": {"type": "string", "description": "Miejscowość."},
+                            "country": {"type": "string", "description": "Kod kraju ISO, np. PL, DE (domyślnie PL)."},
+                            "address": {"type": "string", "description": "Stary sposób: ulica, w drugiej linii kod i miasto (gdy nie podajesz street/postal_code/city)."},
                             "save_as_contractor": {"type": "boolean"}}),
              "car_id": {"type": "integer"},
              "price": {**MONEY, "description": "Cena brutto auta, gdy nie podajesz items."},

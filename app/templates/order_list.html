@@ -7,19 +7,19 @@
     {% for k, v in ALL_STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v }}</option>{% endfor %}</select>
   <select name="kierunek" style="max-width:160px" onchange="this.form.submit()"><option value="">od klientów i do dostawców</option>
     {% for k, v in DIRECTIONS.items() %}<option value="{{ k }}" {{ 'selected' if kierunek == k }}>{{ v }}</option>{% endfor %}</select>
-  <input name="q" value="{{ q }}" placeholder="Numer, klient, tytuł albo nr klienta" type="search" style="max-width:260px" aria-label="Szukaj">
+  <input name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="Numer, klient, tytuł albo nr klienta" type="search" style="max-width:260px" aria-label="Szukaj">
   <span class="spacer"></span>
   <a class="btn small" href="/zamowienia/nowe?kierunek=purchase">+ Do dostawcy</a>
   <a class="btn primary small" href="/zamowienia/nowe">+ Zamówienie</a>
 </form>
-<div class="grid stats">
-  <div class="card stat"><div class="l">W toku</div><div class="v"><a href="/zamowienia?status=otwarte">{{ stats.open_count }}</a></div></div>
-  <div class="card stat"><div class="l">Wartość w toku (brutto)</div><div class="v">{{ stats.open_gross|money }} zł</div></div>
-  <div class="card stat"><div class="l">Po terminie</div><div class="v">{% if stats.overdue %}<span style="color:var(--due,#c0262d)">{{ stats.overdue }}</span>{% else %}0{% endif %}</div></div>
+<div class="kstats">
+  <a class="kstat" href="/zamowienia?status=otwarte"><span class="l">W toku</span><b>{{ stats.open_count }}</b></a>
+  <span class="kstat"><span class="l">Wartość w toku</span><b>{{ stats.open_gross|money }} zł</b></span>
+  <span class="kstat"><span class="l">Po terminie</span><b{% if stats.overdue %} style="color:var(--due,#c0262d)"{% endif %}>{{ stats.overdue }}</b></span>
 </div>
 
-<div class="card tbl"><table>
-<tr><th>Numer</th><th>Tytuł</th><th>Data</th><th>Klient</th><th>Termin</th><th class="n">Netto</th><th class="n">VAT</th><th class="n">Brutto</th><th>Status</th></tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
+<tr>{{ sth('numer', 'Numer') }}{{ sth('tytul', 'Tytuł') }}{{ sth('data', 'Data') }}{{ sth('klient', 'Klient') }}{{ sth('termin', 'Termin') }}{{ sth('netto', 'Netto', 'n') }}{{ sth('vat', 'VAT', 'n') }}{{ sth('brutto', 'Brutto', 'n') }}<th>Status</th></tr>
 {% for z in rows %}
 <tr><td style="white-space:nowrap"><a href="/zamowienia/{{ z.id }}">{{ z.display_number }}</a>{% if z.direction != 'sale' %}<br><span class="badge">do dostawcy</span>{% endif %}{% if z.channel %}<br><span class="badge m">{{ z.channel_label }}</span>{% if z.payment_status %} <span class="badge {{ 'ok' if z.payment_status == 'paid' }}">{{ z.payment_label }}</span>{% endif %}{% endif %}</td>
 <td style="min-width:160px"><form method="post" action="/zamowienia/{{ z.id }}/tytul" style="margin:0"><input type="hidden" name="back" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}"><input name="title" value="{{ z.title }}" maxlength="300" placeholder="dodaj tytuł…" aria-label="Tytuł zamówienia {{ z.display_number }}" onchange="this.form.submit()" style="padding:5px 8px;font-size:14px"></form></td>

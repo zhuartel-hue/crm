@@ -1,35 +1,57 @@
 {% extends "base.html" %}
 {% block title %}Nowa wiadomość{% endblock %}
 {% block content %}
-<h1>Nowa wiadomość</h1>
+<div class="row" style="margin-bottom:8px"><h1 style="margin-bottom:0">{{ 'Zaplanowana wiadomość' if draft.scheduled else 'Wersja robocza' if draft.draft_id else 'Nowa wiadomość' }}</h1><span class="spacer"></span>
+{% if draft.draft_id and not draft.scheduled %}<form method="post" action="/poczta/robocze/{{ draft.draft_id }}/usun" style="margin:0" onsubmit="return confirm('Usunąć tę wersję roboczą? Tego nie da się cofnąć.')"><button class="btn small danger">Usuń roboczą</button></form>{% endif %}</div>
+{% if draft.scheduled %}<div class="sched-note">🕓 Zaplanowana na <b>{{ draft.scheduled }}</b> (czas polski). Po zmianach kliknij „Zaplanuj”, żeby zapisać, albo „Wyślij”, żeby wysłać od razu.</div>{% endif %}
 {% if not accounts %}
 <div class="card">Brak aktywnej skrzynki dla {{ company.short_name }}. <a href="/ustawienia/poczta">Dodaj skrzynkę →</a></div>
 {% else %}
-<form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card">
+<form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card compose">
 <input type="hidden" name="in_reply_to" value="{{ draft.in_reply_to }}">
 <input type="hidden" name="back" value="{{ (query or {}).get('wroc', '') }}">
 <input type="hidden" name="invoice_id" value="{{ draft.invoice_id or '' }}">
 <input type="hidden" name="offer_id" value="{{ draft.offer_id or '' }}">
 <input type="hidden" name="reminder" value="{{ draft.reminder or '' }}">
+<input type="hidden" name="draft_id" value="{{ draft.draft_id or '' }}">
+<input type="hidden" name="order_id" value="{{ draft.order_id or '' }}">
 <div class="grid">
   {% if tpls %}<div style="grid-column:1/-1"><label>Szablon (<a href="/szablony">zarządzaj</a>)</label>
     <select id="tpl-pick">{% for t in tpls %}<option value="{{ t.id }}" {{ 'selected' if tpl and t.id == tpl.id }}>{{ t.kind_label }} · {{ t.name }}</option>{% endfor %}</select></div>{% endif %}
   <div style="grid-column:1/-1"><label>Od</label><select name="account_id">
     {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == draft.account_id }}>{{ a.label }}</option>{% endfor %}</select></div>
-  <div style="grid-column:1/-1"><label>Do (kilka adresów po przecinku)</label><input name="to" value="{{ draft.to }}" required inputmode="email"></div>
-  <div style="grid-column:1/-1"><label>DW</label><input name="cc" value="{{ draft.cc }}" inputmode="email"></div>
+  {% set bl = brands() %}{% if bl %}<div style="grid-column:1/-1"><label>Logo w mailu (w miejscu znacznika [logo firmy])</label><select name="brand_id">
+    <option value="">jak w skrzynce</option>{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if (draft.brand_id|string) == (b.id|string) }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
+  <div><label>Do (kilka adresów po przecinku)</label><input name="to" value="{{ draft.to }}" required inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
+  <div><label>DW</label><input name="cc" value="{{ draft.cc }}" inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
   <div style="grid-column:1/-1"><label>Temat</label><input name="subject" value="{{ draft.subject }}"></div>
-  <div style="grid-column:1/-1"><label>Treść</label><textarea name="body" rows="12">{{ draft.body }}</textarea></div>
+  <div style="grid-column:1/-1"><label>Treść</label><textarea name="body" rows="6" id="c-body">{{ draft.body }}</textarea></div>
   {% if inv %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_invoice" value="1" checked style="width:auto"> Załącz PDF: {{ inv.kind_label }} {{ inv.display_number }}</label></div>{% endif %}
+  {% if order is defined and order %}<div style="grid-column:1/-1" class="row"><label style="margin:0"><input type="checkbox" name="attach_order" value="1" checked style="width:auto"> Załącz PDF: zamówienie {{ order.display_number }}</label>
+    <label style="margin:0"><input type="checkbox" name="order_prices" value="1" {{ 'checked' if order.direction != 'purchase' }} style="width:auto"> z cenami</label></div>{% endif %}
   {% if offer %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_offer" value="1" checked style="width:auto"> Załącz PDF: oferta {{ offer.display_number }}</label></div>{% endif %}
-  <div style="grid-column:1/-1"><label>Załączniki</label><input type="file" name="files" multiple></div>
+  {% for a in kept %}<div style="grid-column:1/-1"><label style="margin:0"><input type="checkbox" name="keep_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ (a.size / 1024)|round|int }} kB)</span></label></div>{% endfor %}
 </div>
-<p><button class="btn primary">Wyślij</button></p>
+<div class="compose-bar">
+  <label class="btn" for="c-files">📎 Załączniki</label><input type="file" name="files" id="c-files" multiple hidden>
+  <span class="muted" id="c-files-list"></span>
+  <span class="spacer"></span>
+  <button class="btn" name="action" value="draft" formnovalidate>Zapisz roboczą</button>
+  {% with sd=draft.send_date, st=draft.send_time, sched_open=sched_open %}{% include "_mail_schedule.html" %}{% endwith %}
+  <button class="btn primary" name="action" value="send">Wyślij</button>
+</div>
 </form>
 {% endif %}
 {% endblock %}
 {% block scripts %}
 <script>
+(function () {
+  const ta = document.getElementById('c-body');
+  if (ta) { const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, window.innerHeight * 0.6) + 'px'; };
+    ta.addEventListener('input', fit); fit(); }
+  const f = document.getElementById('c-files'), fl = document.getElementById('c-files-list');
+  if (f) f.addEventListener('change', () => { fl.textContent = Array.from(f.files).map(x => x.name).join(', '); });
+})();
 (function () {
   const sel = document.getElementById('tpl-pick'); if (!sel) return;
   sel.addEventListener('change', () => {

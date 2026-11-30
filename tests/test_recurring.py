@@ -30,7 +30,7 @@ def test_recurring_draft_and_catch_up(client):
     assert r.status_code == 303, r.text
     rid = int(r.headers["location"].rsplit("/", 1)[1])
     page = client.get(f"/umowy/{rid}").text
-    assert "123,00 zł" in page and "10.10.2026" in page and "10.11.2026" in page
+    assert "Podgląd faktury" in page and "2026-10-10" in page and "Najbliższe terminy" not in page
     assert "Serwis X" in client.get("/umowy").text
     from app import recurring
     from app.db import SessionLocal
@@ -154,3 +154,17 @@ def test_contract_files(client):
     client.post(f"/umowy/{rid}/pliki/{fid}/usun")
     with SessionLocal() as db:
         assert db.query(ContractFile).filter_by(recurring_id=rid).count() == 1
+
+
+def test_first_invoice_not_before_start(client):
+    """Pierwsza faktura nie wypada przed 'Obowiazuje od'; formularz pokazuje podglad faktury zamiast listy dat."""
+    form = client.get("/umowy/nowa").text
+    assert "Podgląd faktury" in form and "Najbliższe terminy" not in form
+    r = client.post("/umowy/nowa", data=_form(number="10/2026", start_date="2026-12-02", next_date="2026-12-01",
+                                              day_of_month="1"), follow_redirects=False)
+    assert r.status_code == 303, r.text
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    from app.db import SessionLocal
+    from app.models import RecurringInvoice
+    with SessionLocal() as db:
+        assert db.get(RecurringInvoice, rid).next_date == dt.date(2027, 1, 1)

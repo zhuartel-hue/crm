@@ -68,3 +68,15 @@
     if (confirm('Przywrócić domyślny układ strony Start?')) send({ reset: true });
   });
 })();
+// Kolejka "Czeka na Ciebie": Enter = pierwsza akcja pierwszej sprawy, Esc = odrzuc (tylko koszt).
+(function () {
+  var q = document.getElementById('st-queue'); if (!q) return;
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    if (document.querySelector('.dash.editing') || document.querySelector('.pz.open')) return;
+    var first = q.querySelector('.st-item.first'); if (!first) return;
+    var b = first.querySelector(e.key === 'Enter' ? '[data-key="ok"]' : e.key === 'Escape' ? '[data-key="no"]' : null);
+    if (b) { e.preventDefault(); b.click(); }
+  });
+})();

@@ -1,7 +1,36 @@
 {
- "generated": "2026-11-28",
- "commit": "c60ef0e",
+ "generated": "2026-11-29",
+ "commit": "0598823",
  "screens": [
+  {
+   "id": "start-pulpit",
+   "title": "Start: sprzedaż dnia i sprawy do załatwienia",
+   "page": "/",
+   "steps": [
+    {
+     "css": ".st-seg a",
+     "text": "7 dni",
+     "label": "okres: Dziś, 7 dni albo 30 dni (liczba i wykres)"
+    },
+    {
+     "css": ".st-alert .btn",
+     "label": "najważniejszy alert z przyciskiem akcji"
+    },
+    {
+     "css": ".st-queue .st-count",
+     "label": "Czeka na Ciebie: ile spraw czeka na decyzję"
+    },
+    {
+     "css": ".st-item.first button[data-key=ok]",
+     "label": "Zatwierdź (albo klawisz Enter)"
+    },
+    {
+     "css": ".st-item.first button[data-key=no]",
+     "label": "Odrzuć (albo klawisz Esc)"
+    }
+   ],
+   "image": "start-pulpit.png"
+  },
   {
    "id": "pomoc-okienko",
    "title": "Przycisk Pomoc",
@@ -51,7 +80,15 @@
     {
      "css": "button",
      "text": "Pobierz po NIP",
-     "label": "Pobierz po NIP (dane z białej listy VAT)"
+     "label": "Pobierz po NIP (dane z GUS i białej listy VAT; po wpisaniu NIP-u pobierają się same)"
+    },
+    {
+     "css": "#buyer_address_street",
+     "label": "adres w trzech polach: ulica i numer, kod pocztowy, miejscowość"
+    },
+    {
+     "css": "#buyer_phone",
+     "label": "telefon nabywcy (zapisuje się na karcie kontrahenta, tak jak e-mail)"
     },
     {
      "css": "#add",
@@ -72,6 +109,11 @@
     {
      "css": "input[name=nip]",
      "label": "NIP firmy"
+    },
+    {
+     "css": "button",
+     "text": "Pobierz z GUS",
+     "label": "Pobierz z GUS: nazwa, adres i konto z rejestrów"
     },
     {
      "css": "input[name=bank_account]",
@@ -207,6 +249,78 @@
    "image": "kontrahent-notatki.png"
   },
   {
+   "id": "kontrahent-umowa-pdf",
+   "title": "Karta kontrahenta: podpisana umowa PDF",
+   "page": "/kontrahenci/1#umowy",
+   "steps": [
+    {
+     "css": "#umowa-pdf input[name=file]",
+     "label": "wybierz plik umowy (PDF albo zdjęcie, do 25 MB)"
+    },
+    {
+     "css": "#umowa-pdf input[name=number]",
+     "label": "numer, data zawarcia i okres umowy (od, do)"
+    },
+    {
+     "css": "#umowa-pdf button",
+     "text": "Dodaj umowę",
+     "label": "Dodaj umowę: umowa trafia też do modułu Umowy"
+    }
+   ],
+   "image": "kontrahent-umowa-pdf.png"
+  },
+  {
+   "id": "kontrahent-gus",
+   "title": "Nowy kontrahent: dane z GUS po NIP",
+   "page": "/kontrahenci/nowy",
+   "steps": [
+    {
+     "css": "#c_nip",
+     "label": "wpisz NIP: nazwa, adres, REGON i KRS uzupełnią się same"
+    },
+    {
+     "css": "button",
+     "text": "Pobierz z GUS",
+     "label": "Pobierz z GUS (nadpisuje pola danymi z rejestru)"
+    }
+   ],
+   "image": "kontrahent-gus.png"
+  },
+  {
+   "id": "kontrahent-biala-lista",
+   "title": "Karta kontrahenta: status VAT i rachunki z białej listy",
+   "page": "/kontrahenci/1",
+   "steps": [
+    {
+     "css": "#dane-rejestry .badge",
+     "label": "status VAT z wykazu MF i czy konto z karty jest na białej liście"
+    },
+    {
+     "css": "#dane-rejestry button",
+     "text": "Sprawdź teraz",
+     "label": "Sprawdź teraz (odświeża dane z MF i GUS)"
+    }
+   ],
+   "image": "kontrahent-biala-lista.png"
+  },
+  {
+   "id": "koszt-biala-lista",
+   "title": "Koszt: ostrzeżenie, gdy konta nie ma na białej liście",
+   "page": "/koszty/1",
+   "steps": [
+    {
+     "css": ".error",
+     "label": "ostrzeżenie: konta z faktury nie ma w wykazie sprzedawcy"
+    },
+    {
+     "css": "button",
+     "text": "Sprawdź na białej liście",
+     "label": "Sprawdź na białej liście (najlepiej w dniu przelewu)"
+    }
+   ],
+   "image": "koszt-biala-lista.png"
+  },
+  {
    "id": "produkt-nowy",
    "title": "Produkty: nowy produkt",
    "page": "/produkty",
@@ -292,6 +406,27 @@
     }
    ],
    "image": "bank-polaczenie.png"
+  },
+  {
+   "id": "powiadomienia-wlacz",
+   "title": "Powiadomienia: włączenie na urządzeniu i wybór",
+   "page": "/konto/powiadomienia",
+   "steps": [
+    {
+     "css": "#push-on",
+     "label": "Włącz powiadomienia na tym urządzeniu (potem Zezwól w okienku)"
+    },
+    {
+     "css": "input[type=checkbox]",
+     "label": "zaznacz, które powiadomienia chcesz, osobno dla każdej firmy"
+    },
+    {
+     "css": "button",
+     "text": "Zapisz",
+     "label": "Zapisz"
+    }
+   ],
+   "image": "powiadomienia-wlacz.png"
   }
  ]
 }

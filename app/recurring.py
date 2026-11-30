@@ -142,7 +142,7 @@ def generate(db: Session, actor: str, r: RecurringInvoice, advance: bool = True)
     """Tworzy fakture za termin r.next_date. advance=True przesuwa harmonogram na kolejny termin."""
     when = r.next_date
     buyer = {"contractor_id": r.contractor_id} if r.contractor_id else \
-        {"name": r.buyer_name, "nip": r.buyer_nip, "address": r.buyer_address}
+        {"name": r.buyer_name, "nip": r.buyer_nip, "address": r.buyer_address, "country": r.buyer_country}
     rows = []
     for it in items(r):
         row = dict(it, name=fill(it["name"], when))
@@ -154,6 +154,7 @@ def generate(db: Session, actor: str, r: RecurringInvoice, advance: bool = True)
         payment_method=r.payment_method, due_days=r.due_days, issue_date=max(when, dt.date.today()).isoformat(),
         sale_date=when.isoformat(), notes=invoice_notes(r, when)))
     inv.recurring_id = r.id
+    inv.brand_id = r.brand_id
     db.commit()
     if r.mode in ("issue", "send"):
         inv = issue_invoice(db, actor, inv.id)
@@ -182,7 +183,8 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
     ctx.update(period_ctx(inv.issue_date or dt.date.today()))
     name = (inv.number or f"faktura-{inv.id}").replace("/", "-") + ".pdf"
     mail.send(db, acc, r.email_to, mail_templates.render(tpl.subject, ctx), mail_templates.render(tpl.body, ctx),
-              attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id)
+              attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id,
+              brand=inv.brand or tpl.brand)
     audit(db, actor, "mail.send", f"Faktura cykliczna {inv.number} wysłana do {r.email_to}",
           company_id=r.company_id, entity="invoice", entity_id=inv.id)
 
@@ -219,7 +221,8 @@ def from_invoice(inv: Invoice) -> RecurringInvoice:
     return RecurringInvoice(
         company_id=inv.company_id, name=f"{inv.buyer_name} – co miesiąc", contractor_id=inv.contractor_id,
         buyer_name=inv.buyer_name, buyer_nip=inv.buyer_nip, buyer_address=inv.buyer_address,
+        buyer_country=inv.buyer_country or "PL",
         items_json=json.dumps(rows, ensure_ascii=False), prices_gross=inv.prices_gross, payment_method=inv.payment_method,
         due_days=max(0, due), interval_months=1, day_of_month=min(inv.issue_date.day, 28), next_date=start,
-        mode="draft", email_to=(contractor.email.split(",")[0].strip() if contractor and contractor.email else ""),
+        mode="draft", email_to=(contractor.invoice_to if contractor else ""),
         notes="", active=True, last_error="", invoicing=True, number="", contract_notes="", start_date=start)

@@ -7,12 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Integration, Shipment
+from .. import notify
 from ..services import audit
-from . import allegro, apaczka, shopify
+from . import allegro, apaczka, meta_leads, shopify
 from .common import IntegrationError, now
 
 log = logging.getLogger("sygnavo.integrations")
-ORDER_SOURCES = {"shopify": shopify, "allegro": allegro}
+ORDER_SOURCES = {"shopify": shopify, "allegro": allegro, "meta_leads": meta_leads}
 
 
 def sync_one(db: Session, integ: Integration, actor: str = "system") -> dict:
@@ -25,9 +26,14 @@ def sync_one(db: Session, integ: Integration, actor: str = "system") -> dict:
         if integ.state == "error":
             integ.state = "active"
         integ.last_sync = now()
-        if res.get("new"):
+        if res.get("new") and integ.kind == "meta_leads":
+            audit(db, actor, "integration.sync", f"{integ.kind_label}: {res['new']} nowych zgłoszeń",
+                  company_id=integ.company_id, entity="integration", entity_id=integ.id)
+            notify.leads(db, integ.company_id, int(res["new"]), res.get("last"))
+        elif res.get("new"):
             audit(db, actor, "integration.sync", f"{integ.kind_label}: {res['new']} nowych zamówień",
                   company_id=integ.company_id, entity="integration", entity_id=integ.id)
+            notify.shop_orders(db, integ.company_id, integ.kind_label, int(res["new"]))
         db.commit()
         return res
     except IntegrationError as e:
