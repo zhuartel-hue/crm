@@ -99,3 +99,42 @@ def test_badge_hidden_when_zero_and_for_role_without_mail(client):
     client.post("/login", data={"login": "mag@x.pl", "password": "haslo-magazynu-1"})
     assert "data-mnew-co" not in client.get("/wz").text
     assert client.get("/poczta/nieprzeczytane").status_code == 403
+
+
+def test_unread_follows_server_inbox_also_for_history_folders(client):
+    """Mail dociagniety z folderu "Wszystkie" (Gmail) i nieobecny jako nieprzeczytany w Odebranych na serwerze
+    nie moze wisiec jako nieprzeczytany w Sygnavo (wlasciciel: 99+, a w skrzynce 1 nieprzeczytany)."""
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import Company, MailMessage
+
+    class Im:
+        def select(self, name, readonly=False):
+            self.cur = name.strip('"')
+            return "OK", [b"1"]
+
+        def uid(self, cmd, *args):
+            if cmd == "SEARCH":
+                assert self.cur == "INBOX" and args[-1] == "UNSEEN"
+                return "OK", [b"7 9"]
+            if cmd == "FETCH":
+                assert args[0] == "7,9" and "MESSAGE-ID" in args[1] and "PEEK" in args[1]
+                return "OK", [(b"7 (UID 7 BODY[HEADER.FIELDS (MESSAGE-ID)] {30}", b"Message-ID: <nowy@x.pl>\r\n\r\n"), b")",
+                              (b"9 (UID 9 BODY[HEADER.FIELDS (MESSAGE-ID)] {30}", b"Message-ID: <inny@x.pl>\r\n\r\n"), b")"]
+            raise AssertionError(cmd)
+
+    with SessionLocal() as db:
+        a = db.scalars(sa.select(Company).order_by(Company.id)).first()
+        acc = _box(db, a.id, "a@x.pl")
+        keep = [_mail(db, acc, folder="INBOX", uid=7, message_id="<nowy@x.pl>").id,              # nieprzecz. w INBOX
+                _mail(db, acc, folder="[Gmail]/Wszystkie", uid=500, message_id="<inny@x.pl>").id]  # ten sam co UID 9
+        gone = [_mail(db, acc, folder="INBOX", uid=8, message_id="<czytany@x.pl>").id,          # przeczytany gdzie indziej
+                _mail(db, acc, folder="[Gmail]/Wszystkie", uid=400, message_id="<stary@x.pl>").id,  # stary, poza Odebranymi
+                _mail(db, acc, folder="[Gmail]/Wszystkie", uid=401, message_id="").id]
+        firmao = _mail(db, acc, folder="firmao", uid=None).id                                     # bez serwera: bez zmian
+        db.commit()
+        assert service.pull_seen(db, acc, Im()) == 3
+        db.commit()
+        seen = {m.id: m.seen for m in db.query(MailMessage)}
+        assert [seen[i] for i in keep] == [False, False] and all(seen[i] for i in gone) and seen[firmao] is False
+    assert client.get("/poczta/nieprzeczytane").json()["firmy"][str(a.id)] == 3

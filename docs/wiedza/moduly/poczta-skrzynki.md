@@ -27,6 +27,8 @@ W **Poczta → Wiadomości** po lewej (na telefonie u góry) są foldery: **Odeb
 - Przeczytanie przenosi się na skrzynkę na serwerze (np. w Gmailu mail też będzie przeczytany) przy najbliższym
   pobraniu poczty, a mail przeczytany w innym programie (np. Gmail na telefonie) staje się przeczytany w Sygnavo.
   Maile z historii Firmao są tylko w Sygnavo, więc tam nic się nie zmienia na serwerze.
+- Nieprzeczytane w Sygnavo są tylko te maile, które są nieprzeczytane w Odebranych na serwerze poczty (tak liczy Gmail
+  i telefon). Stary mail dociągnięty z historii skrzynki albo zarchiwizowany w Gmailu nie wisi jako nieprzeczytany.
 - **Czerwona cyfra przy nazwie firmy** (u góry menu, na telefonie obok nazwy firmy w górnym pasku) to liczba
   nieprzeczytanych maili w Odebranych tej firmy, ta sama co licznik Odebranych. Kliknięcie otwiera Pocztę.
   Na przełączniku firm każda firma ma swoją cyfrę, więc widać nowe maile w drugiej firmie bez przełączania;

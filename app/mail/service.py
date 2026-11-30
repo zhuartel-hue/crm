@@ -603,11 +603,15 @@ def push_seen(db: Session, acc: MailAccount, im) -> int:
 
 
 def pull_seen(db: Session, acc: MailAccount, im, folder: str = "INBOX") -> int:
-    """Maile przeczytane w innym programie (np. Gmail na telefonie) oznacza jako przeczytane w Sygnavo.
-    Tylko w jedna strone: przeczytanego w Sygnavo nie cofamy na nieprzeczytany."""
+    """Stan "przeczytany" ze skrzynki na serwerze: nieprzeczytany w Sygnavo zostaje tylko mail, ktory jest
+    nieprzeczytany w Odebranych (INBOX) na serwerze, tak jak licznik w Gmailu czy na telefonie. Mail przeczytany
+    w innym programie, przeniesiony z Odebranych (np. zarchiwizowany w Gmailu) albo pobrany z folderu
+    "Wszystkie" przy dociaganiu historii, a w Odebranych nieobecny, staje sie przeczytany. Maile z folderu
+    innego niz INBOX porownujemy po Message-ID (UID jest inny w kazdym folderze). Tylko w jedna strone:
+    przeczytanego w Sygnavo nie cofamy na nieprzeczytany."""
     unread = list(db.scalars(select(MailMessage).where(
-        MailMessage.account_id == acc.id, MailMessage.folder == folder, MailMessage.direction == "in",
-        MailMessage.seen.is_(False), MailMessage.uid.is_not(None))))
+        MailMessage.account_id == acc.id, MailMessage.direction == "in", MailMessage.seen.is_(False),
+        MailMessage.uid.is_not(None), MailMessage.folder != "firmao")))
     if not unread:
         return 0
     typ, _ = im.select(_quote(folder), readonly=True)
@@ -616,10 +620,25 @@ def pull_seen(db: Session, acc: MailAccount, im, folder: str = "INBOX") -> int:
     typ, data = im.uid("SEARCH", None, "UNSEEN")
     if typ != "OK":
         return 0
-    server_unseen = {int(x) for x in (data[0].split() if data and data[0] else [])}
+    server_unseen = sorted({int(x) for x in (data[0].split() if data and data[0] else [])})
+    unseen_ids: set[str] = set()
+    if server_unseen and any(m.folder != folder for m in unread):
+        for i in range(0, len(server_unseen), 200):
+            part = ",".join(str(u) for u in server_unseen[i:i + 200])
+            typ, data = im.uid("FETCH", part, "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+            if typ != "OK":
+                return 0  # nie wiemy, ktore sa nieprzeczytane: nic nie zmieniamy
+            for item in data or []:
+                if isinstance(item, tuple) and len(item) >= 2 and item[1]:
+                    hdr = email.message_from_bytes(item[1], policy=email.policy.default)
+                    mid = _hdr(hdr, "Message-ID").strip()[:300]
+                    if mid:
+                        unseen_ids.add(mid)
+    in_inbox = set(server_unseen)
     n = 0
     for m in unread:
-        if m.uid not in server_unseen:
+        still = m.uid in in_inbox if m.folder == folder else bool(m.message_id) and m.message_id in unseen_ids
+        if not still:
             m.seen = True
             n += 1
     return n
