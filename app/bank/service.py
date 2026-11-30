@@ -3,10 +3,15 @@
 Zasady dopasowania (tylko wplywy, faktury wystawione z niezaplacona kwota):
 1. Numer faktury w tytule przelewu (bez spacji, bez wielkosci liter) i kwota <= do zaplaty
    -> zaksiegowane automatycznie ("auto").
+   Numer zapisany inaczej ("F-a:2026/09/07", "fakt.26/10/029", "10,11/09/2026", "2026/10/003,004") liczy sie
+   tylko, gdy kwota sie zgadza albo nadawca jest nabywca faktury.
+   Kilka numerow w tytule i kwota = suma -> przelew dzielony na wszystkie faktury (bank_allocations); faktury
+   z tytulu juz zaplacone wliczaja sie do sumy (np. "2026/10/003,004", gdy 003 byla oznaczona wczesniej).
+   Numer w tytule wskazuje fakture juz zaplacona -> nic nie proponujemy (nie szukamy innej faktury z ta kwota).
 2. Dokladnie jedna faktura z kwota do zaplaty rowna wplacie i nazwa albo NIP nabywcy pasuje
    do nadawcy/tytulu -> zaksiegowane automatycznie.
 3. Inaczej, jesli jest jedna faktura z ta sama kwota albo pasujacym nabywca -> propozycja
-   ("suggested") do potwierdzenia jednym kliknieciem.
+   ("suggested") do potwierdzenia jednym kliknieciem; nie, gdy nadawca to wyraznie inny nabywca.
 Zaksiegowanie dodaje kwote do Invoice.paid; cofniecie ja odejmuje.
 """
 from __future__ import annotations
@@ -21,7 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import calc
-from ..models import BankTransaction, Company, Invoice
+from ..models import BankAllocation, BankTransaction, Company, Invoice
 from .. import notify
 from ..services import audit
 from . import mt940
@@ -99,41 +104,161 @@ def _buyer_match(inv: Invoice, tx: BankTransaction) -> bool:
     return len(common) >= min(2, len(buyer))
 
 
-def find_match(tx: BankTransaction, invoices: list[Invoice]) -> tuple[Invoice | None, str]:
+# Numer faktury jako (rok, miesiac, kolejny): "2026/09/032" i "32/09/2026".
+def invoice_key(number: str | None) -> tuple[int, int, int] | None:
+    parts = re.findall(r"\d+", number or "")
+    if len(parts) != 3:
+        return None
+    a, b, c = parts
+    if len(a) == 4 and a.startswith("20"):
+        y, m, n = int(a), int(b), int(c)
+    elif len(c) == 4 and c.startswith("20"):
+        y, m, n = int(c), int(b), int(a)
+    else:
+        return None
+    return (y, m, n) if 1 <= m <= 12 and n > 0 else None
+
+
+_NUMS = r"\d{1,4}(?:\s*,\s*\d{1,4})*"
+# Po numerze kolejne po przecinku, ale nie poczatek nastepnego pelnego numeru ("057,2026/10/028").
+_YMN = re.compile(r"(?<!\d)(20\d{2}|\d{2})\s*\.?\s*/\s*(\d{1,2})\s*/\s*(\d{1,4}(?:\s*,\s*\d{1,4}(?![\d\s]*/))*)(?!\d)")
+_NMY = re.compile(r"(?<!\d)(" + _NUMS + r")\s*/\s*(\d{1,2})\s*/\s*(20\d{2})(?!\d)")
+
+
+_DOUBLED = re.compile(r"(\d{2,4}\s*/\s*\d{1,2}\s*/\s*\d{1,4})\1")
+
+
+_KSEF_NO = re.compile(r"\d{10}-\d{8}-[0-9A-F]{12}-[0-9A-F]{2}", re.I)
+
+
+def _clean_title(title: str) -> str:
+    """Numer KSeF bywa sklejony z numerem faktury ("...-A62026/11/006"), a niektore banki sklejaja numer dwa razy
+    ("2026/09/0082026/09/008"): rozdzielamy, zeby numer faktury byl czytelny."""
+    return _DOUBLED.sub(r"\1 ", _KSEF_NO.sub(" ", title or ""))
+
+
+def title_refs(title: str) -> set[tuple[int, int, int]]:
+    """Numery faktur w tytule przelewu, takze zapisane skrotowo: "2026/10/003,004", "10,11/09/2026", "26/10/029"."""
+    out: set[tuple[int, int, int]] = set()
+    text = _clean_title(title)
+    for y, m, ns in _YMN.findall(text):
+        year = int(y) + (2000 if len(y) == 2 else 0)
+        for n in re.findall(r"\d+", ns):
+            out.add((year, int(m), int(n)))
+    for ns, m, y in _NMY.findall(text):
+        for n in re.findall(r"\d+", ns):
+            out.add((int(y), int(m), int(n)))
+    # "11/09/2026" czytane od lewej daloby rok 2011 i numer 2026: takie odrzucamy.
+    return {k for k in out if 2015 <= k[0] <= 2099 and 1 <= k[1] <= 12 and 0 < k[2] < 1900}
+
+
+def _same_buyer(a: Invoice, b: Invoice) -> bool:
+    na, nb = re.sub(r"\D", "", a.buyer_nip or ""), re.sub(r"\D", "", b.buyer_nip or "")
+    if na and nb:
+        return na == nb
+    return _compact(a.buyer_name) == _compact(b.buyer_name)
+
+
+def known_invoices(db: Session, company_id: int) -> list[Invoice]:
+    """Wszystkie wystawione faktury firmy (takze zaplacone): do rozpoznania numeru z tytulu i nadawcy."""
+    return list(db.scalars(select(Invoice).where(Invoice.company_id == company_id, Invoice.status == "issued",
+                                                 Invoice.kind != "correction", Invoice.number.is_not(None))))
+
+
+def _referenced(tx: BankTransaction, invoices: list[Invoice]) -> tuple[list[Invoice], list[Invoice]]:
+    """(dokladnie wpisany numer, numer zapisany inaczej) dla faktur z listy."""
+    title_c = _compact(_clean_title(tx.title))
+    refs = title_refs(tx.title)
+    exact = [i for i in invoices if _number_in_title(i, title_c)]
+    fuzzy = [i for i in invoices if i not in exact and refs and invoice_key(i.number) in refs]
+    return exact, fuzzy
+
+
+def match(tx: BankTransaction, invoices: list[Invoice], known: list[Invoice] | None = None) \
+        -> tuple[list[Invoice], str, str]:
+    """Dopasowanie wplywu: (faktury, stan, po_czym). Stan: auto / suggested / none / out; po_czym: number / buyer / ''.
+    `invoices` = faktury do zaplaty, `known` = wszystkie wystawione (domyslnie tylko `invoices`)."""
     if tx.amount <= 0:
-        return None, "out"
-    title_c = _compact(tx.title)
-    by_number = [i for i in invoices if _number_in_title(i, title_c)]
-    # Najdluzszy numer wygrywa (FV/1/11/2026 vs FV/11/11/2026 rozstrzygniete wyzej, to dodatkowe zabezpieczenie).
-    if by_number:
-        by_number.sort(key=lambda i: -len(i.number or ""))
-        inv = by_number[0]
-        if tx.amount <= inv.to_pay + Decimal("0.01"):
-            return inv, "auto"
-        return inv, "suggested"
-    same_amount = [i for i in invoices if abs(i.to_pay - tx.amount) < Decimal("0.005")]
+        return [], "out", ""
+    eps = Decimal("0.01")
+    known = invoices if known is None else known
+    open_ids = {i.id for i in invoices if i.to_pay > 0}
+
+    # 1. Numer(y) faktury w tytule
+    k_exact, k_fuzzy = _referenced(tx, known)
+    referenced = k_exact + k_fuzzy
+    if referenced:
+        opened = [i for i in referenced if i.id in open_ids]
+        if not opened:
+            return [], "none", ""  # tytul wskazuje fakture juz zaplacona: nie szukamy innej
+        opened.sort(key=lambda i: (i.issue_date, i.id))
+        if len(referenced) > 1:
+            # Przelew na kilka faktur: kwota = suma do zaplaty (albo suma brutto, gdy czesc juz oznaczona)
+            if abs(sum((i.to_pay for i in opened), Decimal("0")) - tx.amount) <= eps or (
+                    len(opened) < len(referenced)
+                    and abs(sum((i.total_gross for i in referenced), Decimal("0")) - tx.amount) <= eps):
+                return opened, "auto", "number"
+        exact = [i for i in k_exact if i.id in open_ids]
+        if exact:
+            # Najdluzszy numer wygrywa (FV/1/11/2026 vs FV/11/11/2026).
+            inv = sorted(exact, key=lambda i: -len(i.number or ""))[0]
+            return [inv], ("auto" if tx.amount <= inv.to_pay + eps else "suggested"), "number"
+        if len(opened) == 1:
+            inv = opened[0]
+            buyer = _buyer_match(inv, tx)
+            if abs(inv.to_pay - tx.amount) <= eps or (buyer and tx.amount <= inv.to_pay + eps):
+                return [inv], "auto", "number"
+            if buyer:
+                return [inv], "suggested", "number"
+        return [], "none", ""
+
+    # 2. i 3. Bez numeru: kwota i nadawca; tylko faktury wystawione najpozniej w dniu wplaty
+    cands = [i for i in invoices if i.to_pay > 0 and i.issue_date <= tx.booking_date]
+    same_amount = [i for i in cands if abs(i.to_pay - tx.amount) < Decimal("0.005")]
     buyer = [i for i in same_amount if _buyer_match(i, tx)]
     if len(buyer) == 1:
-        return buyer[0], "auto"
+        return [buyer[0]], "auto", "buyer"
     if len(same_amount) == 1:
-        return same_amount[0], "suggested"
-    by_buyer = [i for i in invoices if _buyer_match(i, tx) and tx.amount <= i.to_pay + Decimal("0.01")]
+        cand = same_amount[0]
+        # Nadawca to wyraznie inny nasz nabywca (np. Wodnik, a faktura TEMIS): bez propozycji.
+        if not any(_buyer_match(k, tx) and not _same_buyer(k, cand) for k in known):
+            return [cand], "suggested", "amount"
+        return [], "none", ""
+    # Sam nabywca (wplata czesciowa bez numeru): tylko faktury z ostatnich 90 dni, nie sprzed lat.
+    recent = tx.booking_date - dt.timedelta(days=90)
+    by_buyer = [i for i in cands if _buyer_match(i, tx) and tx.amount <= i.to_pay + eps and i.issue_date >= recent]
     if len(by_buyer) == 1:
-        return by_buyer[0], "suggested"
-    return None, "none"
+        return [by_buyer[0]], "suggested", "buyer"
+    return [], "none", ""
 
 
-def _apply(db: Session, actor: str, tx: BankTransaction, inv: Invoice, state: str) -> None:
-    amount = min(tx.amount, inv.to_pay) if inv.to_pay > 0 else Decimal("0")
-    inv.paid = (inv.paid or Decimal("0")) + amount
-    tx.invoice_id = inv.id
-    tx.applied_amount = amount
+def find_match(tx: BankTransaction, invoices: list[Invoice]) -> tuple[Invoice | None, str]:
+    """Zgodnosc wstecz: pierwsza dopasowana faktura i stan."""
+    invs, state, _ = match(tx, invoices)
+    return (invs[0] if invs else None), state
+
+
+def _apply(db: Session, actor: str, tx: BankTransaction, invs: Invoice | list[Invoice], state: str) -> None:
+    invs = [invs] if isinstance(invs, Invoice) else list(invs)
+    left = tx.amount
+    tx.extra.clear()
+    for n, inv in enumerate(invs):
+        amount = max(Decimal("0"), min(left, inv.to_pay))
+        left -= amount
+        inv.paid = (inv.paid or Decimal("0")) + amount
+        if n == 0:
+            tx.invoice_id = inv.id
+            tx.applied_amount = amount
+        else:
+            tx.extra.append(BankAllocation(company_id=tx.company_id, invoice_id=inv.id, amount=amount))
+        others = f", razem z {', '.join(i.number for i in invs if i is not inv)}" if len(invs) > 1 else ""
+        audit(db, actor, "invoice.paid",
+              f"{inv.number}: wpłata z banku {calc.format_money(amount)} zł ({tx.booking_date:%d.%m.%Y}, "
+              f"{tx.counterparty[:60]}{others})",
+              company_id=inv.company_id, entity="invoice", entity_id=inv.id)
+        if state == "auto" and amount > 0:
+            notify.payment(db, inv, amount, f"{tx.fingerprint}:{inv.id}")
     tx.state = state
-    audit(db, actor, "invoice.paid",
-          f"{inv.number}: wpłata z banku {calc.format_money(amount)} zł ({tx.booking_date:%d.%m.%Y}, {tx.counterparty[:60]})",
-          company_id=inv.company_id, entity="invoice", entity_id=inv.id)
-    if state == "auto" and amount > 0:
-        notify.payment(db, inv, amount, f"{tx.fingerprint}:{inv.id}")
 
 
 def store(db: Session, actor: str, target: Company, rows: list[dict], source: str) -> dict:
@@ -141,6 +266,7 @@ def store(db: Session, actor: str, target: Company, rows: list[dict], source: st
     dopasowuje wplaty do faktur. Uzywane przez import MT940 i przez polaczenie z bankiem (PSD2)."""
     added = skipped = auto = suggested = 0
     invoices = open_invoices(db, target.id)
+    known = known_invoices(db, target.id)
     for row in rows:
         if db.scalar(select(BankTransaction.id).where(BankTransaction.company_id == target.id,
                                                      BankTransaction.fingerprint == row["fingerprint"])):
@@ -157,13 +283,13 @@ def store(db: Session, actor: str, target: Company, rows: list[dict], source: st
         )
         db.add(tx)
         added += 1
-        inv, state = find_match(tx, invoices)
-        if inv is not None and state == "auto":
-            _apply(db, actor, tx, inv, "auto")
+        invs, state, _ = match(tx, invoices, known)
+        if invs and state == "auto":
+            _apply(db, actor, tx, invs, "auto")
             auto += 1
             invoices = [i for i in invoices if i.to_pay > 0]
-        elif inv is not None:
-            tx.invoice_id = inv.id
+        elif invs:
+            tx.invoice_id = invs[0].id
             tx.state = "suggested"
             suggested += 1
         else:
@@ -177,31 +303,33 @@ REMATCH_DAYS = 120
 
 
 def rematch(db: Session, actor: str, company_id: int) -> tuple[int, int]:
-    """Wplywy bez faktury z ostatnich miesiecy sprawdza jeszcze raz, bo faktura mogla powstac po wplacie
-    (albo przyjsc z importu). Automatycznie ksieguje tylko, gdy w tytule jest numer faktury; dopasowanie
-    po kwocie lub nazwie zostaje propozycja do potwierdzenia, i tylko do faktury wystawionej przed wplata."""
+    """Wplywy bez faktury i propozycje z ostatnich miesiecy sprawdza jeszcze raz, bo faktura mogla powstac po wplacie
+    (albo przyjsc z importu), a zasady dopasowania mogly sie poprawic. Automatycznie ksieguje tylko, gdy w tytule jest
+    numer faktury; dopasowanie po kwocie lub nazwie zostaje propozycja do potwierdzenia. Propozycja, ktora wedlug
+    obecnych zasad nie pasuje, wraca do "bez dopasowania"."""
     since = dt.date.today() - dt.timedelta(days=REMATCH_DAYS)
     txs = list(db.scalars(select(BankTransaction).where(
-        BankTransaction.company_id == company_id, BankTransaction.state == "none", BankTransaction.amount > 0,
-        BankTransaction.invoice_id.is_(None), BankTransaction.booking_date >= since)
-        .order_by(BankTransaction.booking_date)))
+        BankTransaction.company_id == company_id, BankTransaction.state.in_(("none", "suggested")),
+        BankTransaction.amount > 0, BankTransaction.booking_date >= since)
+        .order_by(BankTransaction.booking_date, BankTransaction.id)))
     if not txs:
         return 0, 0
     invoices = open_invoices(db, company_id)
+    known = known_invoices(db, company_id)
     auto = suggested = 0
     for tx in txs:
-        if not invoices:
-            break
-        inv, state = find_match(tx, invoices)
-        if inv is None:
-            continue
-        if state == "auto" and _number_in_title(inv, _compact(tx.title)):
-            _apply(db, actor, tx, inv, "auto")
+        was = (tx.state, tx.invoice_id)
+        invs, state, by = match(tx, invoices, known)
+        if invs and state == "auto" and by == "number":
+            _apply(db, actor, tx, invs, "auto")
             auto += 1
             invoices = [i for i in invoices if i.to_pay > 0]
-        elif inv.issue_date <= tx.booking_date:
-            tx.invoice_id = inv.id
-            tx.state = "suggested"
+            continue
+        if invs and state in ("auto", "suggested"):
+            tx.invoice_id, tx.state = invs[0].id, "suggested"
+        else:
+            tx.invoice_id, tx.state = None, "none"
+        if (tx.state, tx.invoice_id) != was and tx.state == "suggested":
             suggested += 1
     db.flush()
     return auto, suggested
@@ -251,12 +379,15 @@ def confirm(db: Session, actor: str, company_id: int, tx_id: int, invoice_id: in
 
 def undo(db: Session, actor: str, company_id: int, tx_id: int) -> BankTransaction:
     tx = _get(db, company_id, tx_id)
-    if tx.state in ("auto", "manual") and tx.invoice is not None:
-        inv = tx.invoice
-        inv.paid = max(Decimal("0"), (inv.paid or Decimal("0")) - (tx.applied_amount or Decimal("0")))
-        audit(db, actor, "invoice.unpaid",
-              f"{inv.number}: cofnięto wpłatę z banku {calc.format_money(tx.applied_amount)} zł",
-              company_id=inv.company_id, entity="invoice", entity_id=inv.id)
+    if tx.state in ("auto", "manual"):
+        parts = ([(tx.invoice, tx.applied_amount)] if tx.invoice is not None else []) \
+            + [(a.invoice, a.amount) for a in tx.extra if a.invoice is not None]
+        for inv, amount in parts:
+            inv.paid = max(Decimal("0"), (inv.paid or Decimal("0")) - (amount or Decimal("0")))
+            audit(db, actor, "invoice.unpaid",
+                  f"{inv.number}: cofnięto wpłatę z banku {calc.format_money(amount)} zł",
+                  company_id=inv.company_id, entity="invoice", entity_id=inv.id)
+    tx.extra.clear()
     tx.invoice_id = None
     tx.applied_amount = Decimal("0")
     tx.state = "none" if tx.amount > 0 else "out"
@@ -287,11 +418,25 @@ def find_invoice_by_number(db: Session, company_id: int, text: str) -> Invoice |
     return None
 
 
+def invoice_bank_payments(db: Session, invoice_id: int) -> list[dict]:
+    """Wplaty z banku na fakture: przelewy z invoice_id i czesci przelewow na kilka faktur."""
+    rows = [dict(booking_date=t.booking_date, applied_amount=t.applied_amount, counterparty=t.counterparty,
+                 state=t.state)
+            for t in db.scalars(select(BankTransaction).where(BankTransaction.invoice_id == invoice_id))]
+    for a in db.scalars(select(BankAllocation).where(BankAllocation.invoice_id == invoice_id)):
+        t = a.transaction
+        rows.append(dict(booking_date=t.booking_date, applied_amount=a.amount, counterparty=t.counterparty,
+                         state=t.state))
+    return sorted(rows, key=lambda r: r["booking_date"])
+
+
 def tx_dict(tx: BankTransaction) -> dict:
     return {
         "id": tx.id, "booking_date": tx.booking_date.isoformat(), "amount": f"{tx.amount:.2f}", "currency": tx.currency,
         "title": tx.title, "counterparty": tx.counterparty, "counterparty_account": tx.counterparty_account,
         "state": tx.state, "state_label": STATES.get(tx.state, tx.state),
         "invoice": tx.invoice.number if tx.invoice else None, "invoice_id": tx.invoice_id,
+        "other_invoices": [{"invoice": a.invoice.number if a.invoice else None, "invoice_id": a.invoice_id,
+                            "amount": f"{a.amount:.2f}"} for a in tx.extra],
         "applied_amount": f"{(tx.applied_amount or 0):.2f}",
     }

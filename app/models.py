@@ -697,6 +697,25 @@ class BankTransaction(Base):
 
     company: Mapped[Company] = relationship()
     invoice: Mapped[Invoice | None] = relationship()
+    # Jeden przelew na kilka faktur: invoice_id/applied_amount to pierwsza faktura, pozostale tutaj.
+    extra: Mapped[list["BankAllocation"]] = relationship(back_populates="transaction", cascade="all, delete-orphan",
+                                                         order_by="BankAllocation.id")
+
+
+class BankAllocation(Base):
+    """Czesc przelewu zaksiegowana na kolejna fakture (przelew na kilka faktur naraz)."""
+
+    __tablename__ = "bank_allocations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("bank_transactions.id", ondelete="CASCADE"), index=True)
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[Decimal] = mapped_column(Money)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    transaction: Mapped[BankTransaction] = relationship(back_populates="extra")
+    invoice: Mapped[Invoice] = relationship()
 
 
 BANK_CONNECTION_STATES = ("pending", "active", "expired", "error", "closed")
