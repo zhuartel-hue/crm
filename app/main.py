@@ -2758,7 +2758,10 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
     f = f if f in MAIL_FOLDERS else "odebrane"
     ids = [a.id for a in accounts if not konto or a.id == konto]
     rows, counts = [], {}
-    meta = {a.id: {"color": MAIL_COLORS[i % len(MAIL_COLORS)], "label": _mail_label(a), "unread": 0,
+    labels = [_mail_label(a) for a in accounts]
+    # Dwie skrzynki z ta sama nazwa nadawcy (np. nazwa firmy) rozrozniamy adresem.
+    meta = {a.id: {"color": MAIL_COLORS[i % len(MAIL_COLORS)],
+                   "label": labels[i] if labels.count(labels[i]) == 1 else a.email, "unread": 0,
                    "counts": {}} for i, a in enumerate(accounts)}
     if ids:
         stmt = select(MailMessage).where(MailMessage.account_id.in_(ids), _folder_cond(f))

@@ -219,3 +219,13 @@ def test_delete_forever_keeps_foreign_deleted(client, fake_mail, monkeypatch):  
     im.select('"[Gmail]/Kosz"')
     service._expunge_uids(im, "1000")
     assert 1000 not in trash and 999 in trash
+
+
+def test_same_sender_name_shows_address(client, fake_mail):  # noqa: F811
+    _account(client, display_name="Firma")
+    client.post("/ustawienia/poczta", data={"email": "info@decor.test", "display_name": "Firma", "username": "",
+        "password": "x-haslo-2", "imap_host": "imap.test", "imap_port": "993", "smtp_host": "smtp.test",
+        "smtp_port": "465", "smtp_security": "ssl", "active": "1", "signature": ""})
+    page = client.get("/poczta?konto=0").text
+    assert '<span class="macc-t"><span>info@decor.test</span>' in page
+    assert '<span class="macc-t"><span>biuro@margot.test</span>' in page
