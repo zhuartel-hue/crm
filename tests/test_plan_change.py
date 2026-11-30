@@ -73,8 +73,9 @@ def test_prorated_upgrade(anon, client, seller, monkeypatch):  # noqa: F811
         o.plan, o.trial_ends_at, o.paid_until = "firma", None, dt.date.today() + dt.timedelta(days=14)
         db.commit()
         q = plan_change.quote(db, o, "handel")
+        keys = [x["key"] for x in plan_change.options(db, o)]
     assert q["prorated"] and q["days"] == 15 and q["amount"] == Decimal("25.00")  # (139-89) * 15/30
-    assert [x["key"] for x in plan_change.options(db, o)] == ["handel", "biznes"]
+    assert keys == ["handel", "biznes"]
 
 
 def test_no_seller_configured(anon, client, monkeypatch):  # noqa: F811
