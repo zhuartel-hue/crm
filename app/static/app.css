@@ -606,3 +606,8 @@ th.n .sort-link{flex-direction:row-reverse}
 .inv-tabs{margin:0 0 6px;align-items:flex-end}.inv-tabs .folders{margin:0;flex:1 1 auto}
 .inv-tabs .btn-group>.btn+.btn{border-left:0;border-radius:0}.inv-tabs .btn-group>.btn:last-child{border-radius:0 4px 4px 0}
 @media (max-width:900px){.inv-dates{flex:1 1 100%}.inv-dates input{flex:1;width:auto;max-width:none}.inv-tabs .folders{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.inv-tabs .folders a{padding:5px 8px}}
+.mquote summary{cursor:pointer;color:var(--muted);font-size:13px;list-style:none;display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:4px}
+.mquote summary::-webkit-details-marker{display:none}
+.mquote[open] summary{margin-bottom:6px}
+.mquote-h{font-size:13px;color:var(--muted);margin-bottom:4px}
+.mquote-b{border-left:2px solid var(--line);padding-left:10px;white-space:pre-wrap;font-size:13px;color:var(--muted);max-height:320px;overflow:auto}

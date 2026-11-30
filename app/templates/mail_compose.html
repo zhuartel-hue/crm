@@ -26,6 +26,11 @@
   <div><label>DW</label><input name="cc" value="{{ draft.cc }}" inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
   <div style="grid-column:1/-1"><label>Temat</label><input name="subject" value="{{ draft.subject }}"></div>
   <div style="grid-column:1/-1"><label>Treść</label><textarea name="body" rows="14" id="c-body">{{ draft.body }}</textarea></div>
+  {% if quote %}<div style="grid-column:1/-1"><input type="hidden" name="reply_id" value="{{ draft.reply_id }}">
+    <details class="mquote"><summary>… pokaż cytowaną wiadomość</summary>
+      <div class="mquote-h">{{ quote.header }}</div><div class="mquote-b">{{ quote.preview }}</div>
+      <label class="muted" style="font-size:12px;margin-top:6px"><input type="checkbox" name="quote_on" value="1" checked> Dołącz cytowaną wiadomość (odbiorca zobaczy ją pod Twoją odpowiedzią, z oryginalnym formatowaniem)</label>
+    </details></div>{% endif %}
   {% if inv %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_invoice" value="1" checked style="width:auto"> Załącz PDF: {{ inv.kind_label }} {{ inv.display_number }}</label></div>{% endif %}
   {% if order is defined and order %}<div style="grid-column:1/-1" class="row"><label style="margin:0"><input type="checkbox" name="attach_order" value="1" checked style="width:auto"> Załącz PDF: zamówienie {{ order.display_number }}</label>
     <label style="margin:0"><input type="checkbox" name="order_prices" value="1" {{ 'checked' if order.direction != 'purchase' }} style="width:auto"> z cenami</label></div>{% endif %}
