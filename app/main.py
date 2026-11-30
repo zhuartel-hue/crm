@@ -4316,7 +4316,7 @@ def _get_task(db: Session, request: Request, tid: int) -> Task:
     return t
 
 
-def _list_back(back: str, prefix: str) -> bool:
+def _row_back_ok(back: str, prefix: str) -> bool:
     """Powrot po zmianie statusu/tytulu z listy: sama lista albo karta kontrahenta (ten sam wiersz listy w zakladce)."""
     return not back.startswith("//") and (back.startswith(prefix) or back.startswith("/kontrahenci/"))
 
@@ -4737,7 +4737,7 @@ async def offer_status(oid: int, request: Request, db: Session = Depends(get_db)
           company_id=o.company_id, entity="offer", entity_id=o.id)
     db.commit()
     back = form.get("back") or ""
-    if _list_back(back, "/oferty"):
+    if _row_back_ok(back, "/oferty"):
         return redirect(back)  # zmiana prosto z listy (albo z karty kontrahenta)
     flash(request, f"Status oferty: {o.status_label}.")
     return redirect(f"/oferty/{o.id}")
@@ -4755,7 +4755,7 @@ async def offer_title(oid: int, request: Request, db: Session = Depends(get_db))
               company_id=o.company_id, entity="offer", entity_id=o.id)
         db.commit()
     back = form.get("back") or "/oferty"
-    return redirect(back if _list_back(back, "/oferty") else "/oferty")
+    return redirect(back if _row_back_ok(back, "/oferty") else "/oferty")
 
 
 @app.post("/oferty/{oid}/faktura")
@@ -4993,7 +4993,7 @@ async def order_status(zid: int, request: Request, db: Session = Depends(get_db)
           company_id=z.company_id, entity="order", entity_id=z.id)
     db.commit()
     back = form.get("back") or ""
-    if _list_back(back, "/zamowienia"):
+    if _row_back_ok(back, "/zamowienia"):
         return redirect(back)
     flash(request, f"Status zamówienia: {z.status_label}.")
     return redirect(f"/zamowienia/{z.id}")
@@ -5008,7 +5008,7 @@ async def order_title(zid: int, request: Request, db: Session = Depends(get_db))
         z.title = title
         db.commit()
     back = form.get("back") or "/zamowienia"
-    return redirect(back if _list_back(back, "/zamowienia") else "/zamowienia")
+    return redirect(back if _row_back_ok(back, "/zamowienia") else "/zamowienia")
 
 
 @app.post("/zamowienia/{zid}/faktura")
@@ -6086,7 +6086,7 @@ async def recurring_status(rid: int, request: Request, db: Session = Depends(get
               company_id=r.company_id, entity="recurring", entity_id=r.id)
         db.commit()
     back = form.get("back") or ""
-    return redirect(back if _list_back(back, "/umowy") else f"/umowy/{rid}")
+    return redirect(back if _row_back_ok(back, "/umowy") else f"/umowy/{rid}")
 
 
 @app.post("/umowy/{rid}/wznow")
