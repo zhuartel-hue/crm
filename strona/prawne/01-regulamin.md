@@ -6,7 +6,7 @@ subtitle: "Obowiązuje od 30 listopada 2026 r."
 
 # § 1. Postanowienia ogólne
 
-1. Regulamin określa zasady korzystania z programu Sygnavo dostępnego pod adresem app.sygnavo.com, w aplikacji mobilnej i przez API, a także zasady zawierania i rozwiązywania umowy o świadczenie usług drogą elektroniczną. Regulamin jest regulaminem, o którym mowa w art. 8 ustawy z dnia 18 lipca 2002 r. o świadczeniu usług drogą elektroniczną.
+1. Regulamin określa zasady korzystania z programu Sygnavo dostępnego pod adresem app.sygnavo.com i przez API, a po udostępnieniu także w aplikacji mobilnej, a także zasady zawierania i rozwiązywania umowy o świadczenie usług drogą elektroniczną. Regulamin jest regulaminem, o którym mowa w art. 8 ustawy z dnia 18 lipca 2002 r. o świadczeniu usług drogą elektroniczną.
 2. Usługi świadczy ARI ERDMANN WORLDS spółka z ograniczoną odpowiedzialnością z siedzibą w Chojnicach, ul. Prochowa 5, 89‑600 Chojnice, wpisana do rejestru przedsiębiorców Krajowego Rejestru Sądowego pod numerem KRS 0001179031 przez Sąd Rejonowy Gdańsk‑Północ w Gdańsku, VIII Wydział Gospodarczy Krajowego Rejestru Sądowego, NIP 5552144076, REGON 542019209, kapitał zakładowy 10 000,00 zł, e‑mail: info@sygnavo.com, zwany dalej **Usługodawcą**.
 3. Usługi są przeznaczone wyłącznie dla przedsiębiorców w rozumieniu art. 43¹ Kodeksu cywilnego, a także dla innych podmiotów prowadzących działalność zawodową lub gospodarczą (np. fundacji, stowarzyszeń prowadzących działalność gospodarczą). Usługodawca nie świadczy usług konsumentom.
 4. Regulamin jest udostępniony nieodpłatnie na stronie sygnavo.com w formie, która pozwala go pobrać, zapisać i wydrukować.
@@ -36,7 +36,7 @@ subtitle: "Obowiązuje od 30 listopada 2026 r."
 1. Usługodawca świadczy na rzecz Klienta następujące Usługi:
    a) udostępnienie Programu w zakresie wybranego Pakietu i Modułów,
    b) prowadzenie Konta Firmy i przechowywanie Danych Klienta,
-   c) udostępnienie aplikacji mobilnej i API, w zakresie określonym w Cenniku,
+   c) udostępnienie API oraz, po jej udostępnieniu, aplikacji mobilnej, w zakresie określonym w Cenniku,
    d) wsparcie techniczne w zakresie określonym w § 9 i w Zasadach wsparcia i SLA,
    e) na odrębne zamówienie: prace indywidualne (nowe funkcje, raporty, integracje, wdrożenie, import danych) na zasadach Zasad prac na zamówienie,
    f) bezpłatne usługi informacyjne: baza artykułów pomocy, formularz kontaktowy, newsletter (po zapisaniu się).
