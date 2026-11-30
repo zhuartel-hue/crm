@@ -100,7 +100,7 @@
 {% if deliveries %}<div class="card"><div class="muted">WZ do tej faktury</div>
 {% for dd in deliveries %}<a href="/wz/{{ dd.id }}">{{ dd.display_number }}</a> · {{ dd.issue_date|date }}{% if dd.signature_png %} · podpisana{% endif %}<br>{% endfor %}</div>{% endif %}
 {% if mails %}<div class="card"><div class="muted">Korespondencja</div>
-{% for mm in mails %}{{ mm.date.strftime('%d.%m.%Y') if mm.date }} · {{ '→' if mm.direction == 'out' else '←' }} <a href="/poczta/{{ mm.id }}">{{ mm.subject or '(bez tematu)' }}</a><br>{% endfor %}</div>{% endif %}
+{% for mm in mails %}{{ mm.date.strftime('%d.%m.%Y') if mm.date }} · {{ '→' if mm.direction == 'out' else '←' }} <a href="/poczta/{{ mm.id }}">{{ mm.subject or '(bez tematu)' }}</a> <span class="muted">{{ ('do ' ~ mm.to_addrs) if mm.direction == 'out' else ('od ' ~ mm.from_addr) }}</span><br>{% endfor %}</div>{% endif %}
 {% if inv.notes %}<div class="card"><div class="muted">Uwagi</div><span style="white-space:pre-line">{{ inv.notes }}</span></div>{% endif %}
 {% if inv.status == 'issued' and inv.kind != 'proforma' %}
 <div class="card ksef-card">
