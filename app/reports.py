@@ -134,6 +134,47 @@ def sales(db: Session, company_id: int, start: dt.date, end: dt.date, basis: str
                 has_margin=any(i.margin_procedure for i in rows))
 
 
+def invoice_statement(rows: list[Invoice], start: dt.date | None, end: dt.date | None, filters: str) -> dict:
+    """Zestawienie faktur z biezacego widoku listy (np. niezaplacone do wydruku). Sumy bez szkicow i proform."""
+    today = dt.date.today()
+    out, t = [], {"net": ZERO, "vat": ZERO, "gross": ZERO, "paid": ZERO, "to_pay": ZERO, "count": 0}
+    skipped = 0
+    for inv in rows:
+        counted = inv.status == "issued" and inv.kind != "proforma"
+        to_pay = max(inv.total_gross - inv.paid, ZERO) if counted and inv.kind != "correction" else ZERO
+        out.append(dict(inv=inv, number=inv.display_number, kind=inv.kind_label + (" marża" if inv.margin_procedure else ""),
+                        issue_date=inv.issue_date, due_date=inv.due_date, buyer=inv.buyer_name, nip=inv.buyer_nip,
+                        net=inv.total_net, vat=inv.total_vat, gross=inv.total_gross, paid=inv.paid, to_pay=to_pay,
+                        overdue=(today - inv.due_date).days if to_pay > 0 and inv.due_date and inv.due_date < today else 0,
+                        paid_state=_paid_state(inv) if counted and inv.kind != "correction" else "—", counted=counted))
+        if not counted:
+            skipped += 1
+            continue
+        t["count"] += 1
+        for k in ("net", "vat", "gross", "to_pay"):
+            t[k] += out[-1][k]
+        t["paid"] += min(inv.paid, inv.total_gross) if inv.total_gross > 0 and inv.kind != "correction" else ZERO
+    if start and end:
+        label = period_label(start, end)
+        period_text = f"Okres {start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')} (data wystawienia)"
+    elif start:
+        label = period_text = f"od {start.strftime('%d.%m.%Y')}"
+    elif end:
+        label = period_text = f"do {end.strftime('%d.%m.%Y')}"
+    else:
+        label, period_text = "cały okres", "Cały okres"
+    return dict(rows=out, totals=t, skipped=skipped, label=label, period_text=period_text, filters=filters,
+                start=start, end=end, today=today)
+
+
+def statement_csv(rep: dict) -> bytes:
+    lines = [[r["number"], r["kind"], _d(r["issue_date"]), _d(r["due_date"]), r["buyer"], r["nip"], _num(r["net"]),
+              _num(r["vat"]), _num(r["gross"]), _num(r["paid"]), _num(r["to_pay"]), r["overdue"] or "", r["paid_state"]]
+             for r in rep["rows"]]
+    return _csv(["Numer", "Rodzaj", "Data wystawienia", "Termin płatności", "Nabywca", "NIP", "Netto", "VAT", "Brutto",
+                 "Zapłacono", "Do zapłaty", "Dni po terminie", "Status zapłaty"], lines)
+
+
 def costs(db: Session, company_id: int, start: dt.date, end: dt.date, scope: str = "all") -> dict:
     stmt = select(PurchaseInvoice).where(PurchaseInvoice.company_id == company_id, PurchaseInvoice.issue_date >= start,
                                          PurchaseInvoice.issue_date <= end)

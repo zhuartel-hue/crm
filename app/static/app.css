@@ -588,3 +588,8 @@ th.n .sort-link{flex-direction:row-reverse}
 #menu-btn{position:relative}
 .mdot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#dc2626;box-shadow:0 0 0 2px var(--card)}
 .mdot[hidden]{display:none}
+/* Faktury: zakres dat, zakladki zaplaty, zestawienie */
+.inv-dates{display:inline-flex;align-items:center;gap:4px}.inv-dates input{width:142px;max-width:142px}
+.inv-tabs{margin:0 0 6px;align-items:flex-end}.inv-tabs .folders{margin:0;flex:1 1 auto}
+.inv-tabs .btn-group>.btn+.btn{border-left:0;border-radius:0}.inv-tabs .btn-group>.btn:last-child{border-radius:0 4px 4px 0}
+@media (max-width:900px){.inv-dates{flex:1 1 100%}.inv-dates input{flex:1;width:auto;max-width:none}.inv-tabs .folders{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.inv-tabs .folders a{padding:5px 8px}}
