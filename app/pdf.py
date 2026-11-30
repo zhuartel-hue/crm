@@ -29,11 +29,13 @@ def logo_uri(company, brand=None) -> str:
 
 
 def render_invoice_html(invoice, template: str | None = None) -> str:
+    from . import pay_qr
     from .ksef import qr, service as ksef_service
 
     url = ksef_service.qr_url(invoice)
     return _env.get_template("invoice_pdf.html").render(
         inv=invoice, summary=calc.invoice_summary(invoice), ksef_url=url, ksef_qr=qr.svg(url) if url else "",
+        pay_qr=pay_qr.invoice_svg(invoice),
         tpl=template or invoice.company.invoice_template or "klasyczny", logo_uri=logo_uri(invoice.company, invoice.brand),
     )
 

@@ -158,6 +158,9 @@ def _rozmiar(n) -> str:
 templates.env.filters["rozmiar"] = _rozmiar
 templates.env.globals["signup_open"] = lambda: config.SIGNUP_OPEN or config.TEST_PANEL
 templates.env.globals["THEMES"] = themes.THEMES
+from . import pay_qr as _pay_qr  # noqa: E402
+
+templates.env.globals["pay_qr_svg"] = _pay_qr.invoice_svg
 templates.env.globals["split_address"] = addr.split
 templates.env.globals["COUNTRIES"] = countries.COUNTRIES
 templates.env.globals["country_name"] = countries.name
@@ -268,6 +271,9 @@ app.include_router(recovery.router)
 from . import signup  # noqa: E402
 
 app.include_router(signup.router)
+from . import plan_change  # noqa: E402
+
+app.include_router(plan_change.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
 app.include_router(operator_mod.router)

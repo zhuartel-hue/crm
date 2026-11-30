@@ -25,6 +25,8 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
 .notes { margin-top: 4mm; white-space: pre-line; }
 .ksef { margin-top: 5mm; display: flex; gap: 4mm; align-items: center; font-size: 8.5pt; }
 .ksef .qr svg { width: 30mm; height: 30mm; display: block; }
+.payqr { display: flex; align-items: center; gap: 3mm; margin-top: 2mm; font-size: 7.5pt; color: #555; }
+.payqr .qr svg { width: 24mm; height: 24mm; display: block; }
 .sign { margin-top: 18mm; display: flex; justify-content: space-between; color: #555; font-size: 7.5pt; }
 .sign div { width: 40%; border-top: 1px solid #999; text-align: center; padding-top: 1mm; }
 .draft { color: #b42318; font-weight: bold; }
@@ -141,6 +143,7 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
     Sposób płatności: <b>{{ inv.payment_label }}</b>{% if inv.due_date and inv.payment_method == 'transfer' %}, termin: <b>{{ inv.due_date|date }}</b>{% endif %}<br>
     {% if inv.payment_method == 'transfer' and c.bank_account %}Nr konta: <b>{{ c.bank_account }}</b>{% if c.bank_name %} ({{ c.bank_name }}){% endif %}<br>{% endif %}
     {% if inv.paid and inv.paid > 0 %}Zapłacono: {{ inv.paid|money }} PLN<br>{% endif %}
+    {% if pay_qr %}<div class="payqr"><div class="qr">{{ pay_qr|safe }}</div><span>Zeskanuj w aplikacji banku,<br>żeby zapłacić przelewem</span></div>{% endif %}
   </div>
   <div style="text-align:right">
     {% if inv.kind == 'advance' and inv.to_pay <= 0 %}Zaliczka zapłacona: <span class="big">{{ inv.total_gross|money }} PLN</span><br>

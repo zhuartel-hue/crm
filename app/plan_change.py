@@ -1,0 +1,223 @@
+"""Plan i platnosc: klient sam przechodzi na wyzszy plan Sygnavo (Ustawienia -> Plan i platnosc).
+
+Zasady (decyzja wlasciciela 2026-11-30):
+- Mozna tylko w gore: w okresie probnym albo na darmowym Start dowolny plan platny, na oplaconym planie wyzszy.
+- Firma sprzedajaca Sygnavo (config.SYGNAVO_SELLER_NIP) od razu wystawia fakture VAT (marka "Sygnavo", termin
+  7 dni, numer konta firmy na fakturze) i daje link do zaplaty BLIKIEM / szybkim przelewem (PayU, gdy wlaczone).
+  Faktura idzie do KSeF tak, jak ustawiono w tej firmie.
+- Nowy plan dziala od razu. Bez oplaconego okresu: faktura za caly okres (miesiac albo rok, jak przy rejestracji),
+  oplacone do = dzis + okres. W trakcie oplaconego okresu: tylko doplata (roznica cen x osoby x pozostale dni),
+  oplacone do bez zmian.
+- Cena za osobe: liczba aktywnych kont w organizacji (co najmniej 1).
+- Umowa "Sygnavo" w firmie sprzedajacej dostaje nowy plan, status "aktywna" i date nastepnej platnosci;
+  fakturowanie cykliczne zostaje wylaczone (odnowienia wlacza wlasciciel).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from decimal import ROUND_HALF_UP, Decimal
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse, Response
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from . import features, services, signup, tenancy
+from .db import get_db
+from .models import Company, CompanyBrand, Contractor, Invoice, Organisation, RecurringInvoice, User
+from .recurring import add_months
+
+router = APIRouter()
+DUE_DAYS = 7
+
+
+def today() -> dt.date:
+    return dt.date.today()
+
+
+def users_count(db: Session, org: Organisation) -> int:
+    return max(1, db.scalar(select(func.count(User.id)).where(User.organisation_id == org.id,
+                                                             User.active.is_(True))) or 0)
+
+
+def _rank(db: Session) -> dict[str, int]:
+    return {p["key"]: i for i, p in enumerate(features.load_plans(db))}
+
+
+def paid_active(org: Organisation) -> bool:
+    return bool(org.paid_until and org.paid_until >= today() and org.plan not in (signup.FREE_PLAN, features.INTERNAL))
+
+
+def options(db: Session, org: Organisation) -> list[dict]:
+    """Plany, na ktore klient moze przejsc, z kwota do zaplaty teraz."""
+    if org.plan == features.INTERNAL:
+        return []
+    rank = _rank(db)
+    floor = rank.get(org.plan, -1) if paid_active(org) else rank.get(signup.FREE_PLAN, 0)
+    out = []
+    for p in signup.plan_choices(db):
+        if rank[p["key"]] <= floor or not p["month"]:
+            continue
+        out.append({**p, **quote(db, org, p["key"])})
+    return out
+
+
+def _price(p: dict, yearly: bool) -> Decimal:
+    return Decimal(p["year"] if yearly else p["month"])
+
+
+def quote(db: Session, org: Organisation, key: str) -> dict:
+    plans = {p["key"]: p for p in signup.plan_choices(db)}
+    new = plans[key]
+    yearly = org.billing_period == "rok"
+    users = users_count(db, org)
+    if paid_active(org) and org.plan in plans:
+        period = 365 if yearly else 30
+        left = min((org.paid_until - today()).days + 1, period)
+        diff = (_price(new, yearly) - _price(plans[org.plan], yearly)) * users * left / period
+        amount = max(Decimal("0"), diff.quantize(Decimal("0.01"), ROUND_HALF_UP))
+        return {"amount": amount, "users": users, "yearly": yearly, "prorated": True, "days": left,
+                "until": org.paid_until, "unit": (amount / users).quantize(Decimal("0.01"), ROUND_HALF_UP)}
+    until = add_months(today(), 12 if yearly else 1, today().day) - dt.timedelta(days=1)
+    unit = _price(new, yearly)
+    return {"amount": unit * users, "users": users, "yearly": yearly, "prorated": False, "days": 0,
+            "until": until, "unit": unit}
+
+
+def _contractor(db: Session, seller: Company, org: Organisation, company: Company, owner: User) -> Contractor:
+    ref = signup.source_ref(org.id)
+    r = db.scalar(select(RecurringInvoice).where(RecurringInvoice.source_ref == ref))
+    if r is None:
+        signup.create_contract(db, org, company, owner.name, owner.email)
+        db.flush()
+        r = db.scalar(select(RecurringInvoice).where(RecurringInvoice.source_ref == ref))
+    k = db.get(Contractor, r.contractor_id) if r and r.contractor_id else None
+    if k is None:
+        raise services.ServiceError("Brak kontrahenta dla tej firmy. Napisz do nas.")
+    return k
+
+
+def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
+    """Przechodzi na wyzszy plan i wystawia fakture w firmie sprzedajacej. Wywolujacy robi commit."""
+    allowed = {o["key"]: o for o in options(db, org)}
+    if key not in allowed:
+        raise services.ServiceError("Tego planu nie można teraz wybrać.")
+    q = allowed[key]
+    seller = signup.seller_company(db)
+    if seller is None:
+        raise services.ServiceError("Zmiana planu jest chwilowo niedostępna. Napisz do nas: info@sygnavo.com.")
+    with tenancy.scope(None):
+        company = db.scalar(select(Company).where(Company.organisation_id == org.id).order_by(Company.id))
+        k = _contractor(db, seller, org, company, owner)
+        period = "rok" if q["yearly"] else "miesiąc"
+        if q["prorated"]:
+            what = (f"Sygnavo – zmiana planu na {q['name']}, dopłata za {q['days']} dni do "
+                    f"{q['until']:%d.%m.%Y} (1 osoba)")
+        else:
+            what = (f"Sygnavo – plan {q['name']}, {period} {today():%d.%m.%Y}–{q['until']:%d.%m.%Y} (1 osoba)")
+        inv = services.create_invoice_draft(db, f"Sygnavo ({owner.login})", {
+            "company": seller.id, "kind": "vat", "payment_method": "transfer", "due_days": DUE_DAYS,
+            "prices_gross": False, "buyer": {"contractor_id": k.id},
+            "items": [{"name": what, "quantity": q["users"], "unit": "os.", "unit_price": str(q["unit"]),
+                       "vat_rate": "23"}],
+        })
+        brand = db.scalar(select(CompanyBrand).where(CompanyBrand.company_id == seller.id,
+                                                     func.lower(CompanyBrand.name).like("%sygnavo%")))
+        inv.brand_id = brand.id if brand else None
+        inv.source_ref = signup.source_ref(org.id)
+        db.flush()
+        old = org.plan
+        org.plan, org.chosen_plan, org.trial_ends_at = key, key, None
+        if not q["prorated"]:
+            org.paid_until = q["until"]
+        r = db.scalar(select(RecurringInvoice).where(RecurringInvoice.source_ref == signup.source_ref(org.id)))
+        if r is not None:
+            full = _price({"month": q["month"], "year": q["year"]}, q["yearly"])
+            r.items_json = json.dumps([{"name": f"Abonament Sygnavo – plan {q['name']} ({period})", "quantity": str(q["users"]),
+                                        "unit": "os.", "unit_price": f"{full}.00", "vat_rate": "23", "product_id": None}],
+                                      ensure_ascii=False)
+            r.contract_status = "active"
+            r.next_date = org.paid_until + dt.timedelta(days=1)
+            r.interval_months = 12 if q["yearly"] else 1
+        services.audit(db, f"www ({owner.login})", "org.plan_change",
+                       f"Zmiana planu {old} → {key}, faktura za {q['amount']} zł netto",
+                       company_id=company.id if company else None)
+        services.audit(db, f"Sygnavo ({owner.login})", "org.plan_change",
+                       f"{org.name}: zmiana planu na {q['name']}, {q['users']} os., {q['amount']} zł netto",
+                       company_id=seller.id, entity="invoice", entity_id=inv.id)
+        db.commit()
+        services.issue_invoice(db, f"Sygnavo ({owner.login})", inv.id)
+        return inv
+
+
+def invoices(db: Session, org: Organisation) -> list[dict]:
+    """Faktury Sygnavo dla tej organizacji (wystawione), z linkiem do zaplaty."""
+    from .online_pay import service as pay
+
+    out = []
+    with tenancy.scope(None):
+        rows = db.scalars(select(Invoice).where(Invoice.source_ref == signup.source_ref(org.id),
+                                               Invoice.status == "issued").order_by(Invoice.id.desc()).limit(24)).all()
+        for inv in rows:
+            company = db.get(Company, inv.company_id)
+            link = None
+            if pay.invoice_payable(inv) and pay.active(db, company) is not None:
+                link = pay.ensure_link(db, invoice=inv)
+            out.append({"inv": inv, "pay": f"/zaplac/{link.token}" if link else "",
+                        "bank": company.bank_account, "seller": company.name})
+        db.commit()
+    return out
+
+
+# --- strony ----------------------------------------------------------------------------------------
+
+
+def _ctx(request: Request, db: Session) -> tuple[Organisation, User]:
+    user = db.get(User, request.session.get("user_id") or 0)
+    if user is None or user.role != "wlasciciel":
+        raise HTTPException(403, "Plan i płatność zmienia właściciel firmy.")
+    org = db.get(Organisation, user.organisation_id)
+    return org, user
+
+
+@router.get("/ustawienia/plan")
+def plan_page(request: Request, db: Session = Depends(get_db)):
+    from .main import render
+
+    org, _ = _ctx(request, db)
+    names = features.plan_names(db)
+    return render(request, db, "plan.html", org=org, plan_name=names.get(features.effective_plan(org) or "", ("", ""))[0],
+                  base_name=names.get(org.plan, ("", ""))[0], chosen_name=names.get(org.chosen_plan or "", ("", ""))[0],
+                  in_trial=features.in_trial(org), paid=paid_active(org), options=options(db, org),
+                  invoices=invoices(db, org), internal=org.plan == features.INTERNAL,
+                  seller_ok=signup.seller_company(db) is not None)
+
+
+@router.post("/ustawienia/plan")
+def plan_change(request: Request, plan: str = Form(""), db: Session = Depends(get_db)):
+    org, user = _ctx(request, db)
+    try:
+        inv = change(db, org, plan, user)
+    except services.ServiceError as e:
+        db.rollback()
+        request.session["flash"] = str(e)
+        return RedirectResponse("/ustawienia/plan", status_code=303)
+    request.session["flash"] = (f"Gotowe: masz plan {features.plan_names(db)[plan][0]}. Faktura {inv.number} "
+                                f"jest poniżej, zapłać ją w ciągu {DUE_DAYS} dni.")
+    return RedirectResponse("/ustawienia/plan", status_code=303)
+
+
+@router.get("/ustawienia/plan/faktura/{invoice_id}.pdf")
+def plan_invoice_pdf(invoice_id: int, request: Request, db: Session = Depends(get_db)):
+    from .pdf import render_invoice
+
+    org, _ = _ctx(request, db)
+    with tenancy.scope(None):
+        inv = db.get(Invoice, invoice_id)
+        if inv is None or inv.status != "issued" or inv.source_ref != signup.source_ref(org.id):
+            raise HTTPException(404)
+        data = render_invoice(inv)
+        name = (inv.number or "faktura").replace("/", "-")
+    return Response(data, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="Sygnavo-{name}.pdf"'})

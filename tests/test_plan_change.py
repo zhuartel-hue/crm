@@ -1,0 +1,95 @@
+"""Plan i platnosc: klient przechodzi na wyzszy plan, firma sprzedajaca wystawia fakture; kod QR do przelewu."""
+import datetime as dt
+import json
+from decimal import Decimal
+
+import pytest
+import sqlalchemy as sa
+
+from tests.test_signup import _new_org_id, _register, anon  # noqa: F401
+
+
+@pytest.fixture()
+def seller(monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "SYGNAVO_SELLER_NIP", "5552144076")
+
+
+def _org(oid):
+    from app.db import SessionLocal
+    from app.models import Organisation
+
+    with SessionLocal() as db:
+        o = db.get(Organisation, oid)
+        db.expunge(o)
+        return o
+
+
+def test_upgrade_issues_invoice_and_switches_plan(anon, client, seller, monkeypatch):  # noqa: F811
+    from app.db import SessionLocal
+    from app.models import Company, Invoice, Organisation, RecurringInvoice
+
+    _register(anon, monkeypatch, plan="firma", okres="miesiac")
+    oid = _new_org_id()
+    page = anon.get("/ustawienia/plan").text
+    assert "okres próbny do" in page and "Przejdź na Biznes" in page and "Przejdź na Firma" in page
+    assert "Plan i płatność" in anon.get("/ustawienia").text
+    r = anon.post("/ustawienia/plan", data={"plan": "handel"}, follow_redirects=True)
+    assert "Gotowe: masz plan Handel" in r.text
+    o = _org(oid)
+    assert o.plan == "handel" and o.trial_ends_at is None and o.paid_until > dt.date.today()
+    with SessionLocal() as db:
+        ari = db.scalar(sa.select(Company).where(Company.nip == "5552144076"))
+        inv = db.scalar(sa.select(Invoice).where(Invoice.source_ref == f"sygnavo-org:{oid}"))
+        assert inv.company_id == ari.id and inv.status == "issued" and inv.number
+        assert inv.total_net == Decimal("139.00") and inv.total_gross == Decimal("170.97")
+        assert inv.ksef_status in ("", None)  # bez automatycznej wysylki do KSeF
+        r = db.scalar(sa.select(RecurringInvoice).where(RecurringInvoice.source_ref == f"sygnavo-org:{oid}"))
+        assert r.contract_status == "active" and not r.invoicing and not r.active
+        assert "Handel" in json.loads(r.items_json)[0]["name"]
+        iid = inv.id
+    page = anon.get("/ustawienia/plan").text
+    assert inv.number in page and "do zapłaty 170,97" in page.replace("\xa0", " ")
+    pdf = anon.get(f"/ustawienia/plan/faktura/{iid}.pdf")
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+    # Tylko wyzej: Firma juz niedostepna, Biznes jako doplata
+    page = anon.get("/ustawienia/plan").text
+    assert "Przejdź na Firma" not in page and "Dopłata za" in page
+    # Margot (plan wewnetrzny) nie widzi cudzej faktury Sygnavo
+    assert client.get(f"/ustawienia/plan/faktura/{iid}.pdf").status_code == 404
+    assert "plan wewnętrzny" in client.get("/ustawienia/plan").text
+
+
+def test_prorated_upgrade(anon, client, seller, monkeypatch):  # noqa: F811
+    from app import plan_change
+    from app.db import SessionLocal
+    from app.models import Organisation
+
+    _register(anon, monkeypatch, plan="firma", okres="miesiac")
+    oid = _new_org_id()
+    with SessionLocal() as db:
+        o = db.get(Organisation, oid)
+        o.plan, o.trial_ends_at, o.paid_until = "firma", None, dt.date.today() + dt.timedelta(days=14)
+        db.commit()
+        q = plan_change.quote(db, o, "handel")
+    assert q["prorated"] and q["days"] == 15 and q["amount"] == Decimal("25.00")  # (139-89) * 15/30
+    assert [x["key"] for x in plan_change.options(db, o)] == ["handel", "biznes"]
+
+
+def test_no_seller_configured(anon, client, monkeypatch):  # noqa: F811
+    _register(anon, monkeypatch)
+    assert "chwilowo niedostępna" in anon.get("/ustawienia/plan").text
+    r = anon.post("/ustawienia/plan", data={"plan": "biznes"}, follow_redirects=True)
+    assert "chwilowo niedostępna" in r.text or "nie można" in r.text
+
+
+def test_zbp_qr_payload():
+    from app import pay_qr
+
+    p = pay_qr.payload("5552144076", "71 1020 1491 0000 4602 0132 1918", Decimal("170.97"),
+                       "ARI ERDMANN WORLDS sp. z o.o.", "FV/12/11/2026")
+    assert p == "5552144076|PL|71102014910000460201321918|017097|ARI ERDMANN WORLDS s|FV/12/11/2026|||"
+    assert pay_qr.payload("", "123", Decimal("1"), "x", "y") == ""
+    assert pay_qr.payload("", "71102014910000460201321918", Decimal("10000.00"), "x", "y") == ""
+    assert pay_qr.svg(p).startswith("<svg")

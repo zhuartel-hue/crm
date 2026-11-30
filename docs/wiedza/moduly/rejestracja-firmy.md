@@ -52,3 +52,24 @@ Nowa firma dostaje pusty program: bez kontrahentów, faktur i ustawień innych k
 
 **Nie dostałem e-maila.** Sprawdź spam. Link działa 48 godzin; możesz zarejestrować się jeszcze raz tym samym
 adresem (poprzednie zgłoszenie przestaje działać).
+
+## Plan i płatność (zmiana planu)
+Właściciel firmy w **Ustawienia → Plan i płatność** widzi swój plan, okres próbny albo datę „opłacony do”,
+i może przejść na **wyższy plan**:
+- W okresie próbnym albo na darmowym Start: płacisz za cały okres (miesiąc albo rok, jak przy rejestracji)
+  za każdą aktywną osobę w firmie.
+- Na opłaconym planie: dopłacasz tylko różnicę cen za pozostałe dni opłaconego okresu.
+- Nowy plan działa od razu. Faktura VAT pojawia się na tej samej stronie (PDF). Zapłacisz ją BLIKIEM,
+  szybkim przelewem, kodem QR w aplikacji banku albo zwykłym przelewem, w ciągu 7 dni.
+- Zmniejszenie planu: przez obsługę Sygnavo (info@sygnavo.com).
+
+Dla obsługi Sygnavo: faktury wystawia firma z `SYGNAVO_SPRZEDAWCA_NIP` (marka „Sygnavo”, jeśli jest). Każdy klient
+ma tam umowę „Sygnavo – nazwa firmy” w zakładce Umowy (wyłączona, bez automatycznych faktur); po zmianie planu
+dostaje status „aktywna”, nowy plan i datę następnej płatności. Do KSeF faktura idzie tak jak inne faktury tej firmy
+(ręcznie albo automatycznie, jeśli kontrahent ma to włączone).
+
+## Kod QR do przelewu
+Na każdej wystawionej fakturze płatnej przelewem (PDF, podgląd i strona „Zapłać”) jest kod QR w standardzie
+banków polskich (ZBP): numer konta, kwota do zapłaty, tytuł (numer faktury) i odbiorca. Klient skanuje go
+w aplikacji banku i ma gotowy przelew. Kod nie pojawia się, gdy faktura jest zapłacona, firma nie ma polskiego
+numeru konta albo kwota przekracza 9 999,99 zł (ograniczenie standardu).
