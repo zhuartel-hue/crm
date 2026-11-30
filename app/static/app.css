@@ -598,6 +598,10 @@ th.n .sort-link{flex-direction:row-reverse}
 .sched-grid label{margin-bottom:3px}
 .sched-tz{font-size:12.5px;margin:6px 0 10px;overflow-wrap:anywhere}
 .sched-bar{display:flex;align-items:center;gap:6px}
+.aifix-head{display:flex;align-items:center;gap:8px;margin-bottom:3px}.aifix-head label{margin:0}
+.aifix-head .btn{margin:0;padding:2px 9px}.aifix-left{font-size:12px}
+.aifix-note{background:var(--ok-weak);color:var(--ok);border-radius:5px;padding:5px 9px;margin-bottom:6px;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.aifix-note[hidden]{display:none}.aifix-note.err{background:var(--danger-weak);color:var(--danger)}.aifix-note .btn{margin:0;padding:1px 8px}
 .sched-note{background:var(--warn-weak);color:var(--warn);border-radius:5px;padding:7px 10px;margin-bottom:8px;font-size:14px}
 .sched-note.err{background:var(--danger-weak);color:var(--danger)}
 .badge.sch{background:var(--warn-weak);color:var(--warn)}

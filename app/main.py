@@ -28,7 +28,7 @@ from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
 from . import calls, orders, reports, search, start_panel, themes
-from . import assistant, features, jobs, tenancy
+from . import ai_text, assistant, features, jobs, tenancy
 from . import operator_panel as operator_mod
 from . import invoice_delete as invoice_delete_mod
 from . import users as users_mod
@@ -279,6 +279,7 @@ from . import plan_change  # noqa: E402
 app.include_router(plan_change.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
+app.include_router(ai_text.router)
 app.include_router(operator_mod.router)
 from . import notify  # noqa: E402
 
@@ -3216,6 +3217,7 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
     kw["logos_json"] = script_json(_logo_uris(db, current_company(request, db)))
     kw["footers"], fj = mail_templates.footers_for_compose(db, current_company(request, db), list(accounts))
     kw["footers_json"] = script_json(fj)
+    kw["ai_left"] = ai_text.remaining(db, request) if ai_text.available(db, request) else None
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
                   sched_label=mail_schedule.label, **kw)
 
