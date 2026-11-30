@@ -166,3 +166,22 @@ def test_image_proxy_requires_signature_and_public_host(client, monkeypatch):
 
     with pytest.raises(html_view.ProxyError):
         html_view._public_host("10.0.0.5", 80)
+
+
+def test_image_trust_isolated_between_firms(client):
+    """Zaufani nadawcy obrazow jednej firmy nie sa widoczni ani usuwalni z drugiej."""
+    from app.db import SessionLocal
+    from app.models import MailImageTrust
+
+    with SessionLocal() as db:
+        t = MailImageTrust(company_id=1, pattern="newsletter@firma-a.test")
+        db.add(t)
+        db.commit()
+        tid = t.id
+    client.post("/firma/2")
+    assert "newsletter@firma-a.test" not in client.get("/ustawienia/poczta").text
+    assert client.post(f"/ustawienia/poczta/obrazy/{tid}/usun").status_code == 404
+    with SessionLocal() as db:
+        assert db.get(MailImageTrust, tid) is not None
+    client.post("/firma/1")
+    assert "newsletter@firma-a.test" in client.get("/ustawienia/poczta").text
