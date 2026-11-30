@@ -906,6 +906,8 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
         inv.prices_gross = margin or form.get("prices_gross") == "1"
     inv.paid = calc.parse_decimal(form.get("paid"), Decimal("0"))
     inv.notes = form.get("notes", "").strip()
+    if "internal_notes" in form:
+        inv.internal_notes = form.get("internal_notes", "").strip()
     inv.buyer_name = form.get("buyer_name", "").strip()
     inv.buyer_nip = form.get("buyer_nip", "").replace("-", "").replace(" ", "").strip()
     inv.buyer_address = addr.from_form(form, "buyer_address")
@@ -1224,7 +1226,7 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
         issue_place=src.issue_place, due_date=today + dt.timedelta(days=src.company.default_payment_days),
         payment_method=src.payment_method, prices_gross=src.prices_gross, contractor_id=src.contractor_id,
         buyer_name=src.buyer_name, buyer_nip=src.buyer_nip, buyer_address=src.buyer_address, buyer_country=src.buyer_country, notes=src.notes,
-        paid=Decimal("0"), margin_procedure=src.margin_procedure or "",
+        internal_notes=src.internal_notes or "", paid=Decimal("0"), margin_procedure=src.margin_procedure or "",
     )
     inv.items = [
         InvoiceItem(name=i.name, quantity=i.quantity, unit=i.unit, unit_price=i.unit_price, vat_rate=i.vat_rate,
@@ -2308,6 +2310,21 @@ def settings_brand_logo(bid: int, request: Request, db: Session = Depends(get_db
     if b is None or not b.logo:
         raise HTTPException(404)
     return Response(b.logo, media_type=b.logo_type or "image/png")
+
+
+@app.post("/faktury/{iid}/informacje-wewnetrzne")
+async def invoice_internal_notes(iid: int, request: Request, db: Session = Depends(get_db)):
+    """Informacje niewidoczne na dokumencie: mozna je zmienic takze na wystawionej fakturze (nie ma ich na PDF ani w KSeF)."""
+    inv = get_invoice(db, request, iid)
+    text = ((await request.form()).get("internal_notes") or "").strip()
+    if text != (inv.internal_notes or ""):
+        inv.internal_notes = text
+        audit(db, web_actor(request), "invoice.internal_notes",
+              f"{inv.display_number}: zmieniono informacje niewidoczne na dokumencie",
+              company_id=inv.company_id, entity="invoice", entity_id=inv.id)
+        db.commit()
+        flash(request, "Zapisano informacje niewidoczne na dokumencie.")
+    return redirect(f"/faktury/{iid}")
 
 
 @app.post("/faktury/{iid}/marka")
