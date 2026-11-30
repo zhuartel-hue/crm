@@ -89,6 +89,15 @@
     </div>
   {% endfor %}
   </div>{% endif %}
+  {% if r.self_signup %}
+  <details class="op-delete" style="margin-top:12px"><summary class="muted" style="font-size:13px">Usuń tę firmę całkowicie (firma z rejestracji)</summary>
+  <form method="post" action="/operator/{{ o.id }}/usun" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">
+    <p class="muted" style="font-size:12px;margin:0;width:100%">Usuwa organizację, jej firmy, konta, faktury, kontrahentów, maile i wszystkie inne dane. Nie da się tego cofnąć (zostaje tylko godzinowa kopia bazy). Wpisz dokładnie nazwę: <b>{{ o.name }}</b></p>
+    <input name="confirm" placeholder="Nazwa organizacji" style="max-width:260px" autocomplete="off" required>
+    {% if me_2fa %}<input name="code" placeholder="Kod 2FA" inputmode="numeric" style="max-width:110px" autocomplete="one-time-code" required>{% endif %}
+    <button class="btn danger">Usuń na zawsze</button>
+  </form></details>
+  {% endif %}
 </div>
 </details>
 {% endfor %}

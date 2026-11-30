@@ -536,6 +536,7 @@ th.n .sort-link{flex-direction:row-reverse}
 }
 /* Rejestracja firmy (/rejestracja) */
 .login.signup{max-width:560px;margin:5vh auto}
+@media (min-width:980px){.login.signup{max-width:940px}.signup #signup{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}.signup #signup>*{grid-column:1/-1}.signup #signup>fieldset:nth-of-type(1){grid-column:1}.signup #signup>fieldset:nth-of-type(2){grid-column:2}.signup .plans{grid-template-columns:repeat(5,1fr)}.signup #signup>fieldset:nth-of-type(2) .row2{grid-template-columns:1fr 1fr;align-items:end}}
 .signup-h{font-size:20px;margin:6px 0 4px;text-align:center}
 .signup fieldset{border:1px solid var(--line);border-radius:6px;padding:8px 12px 2px;margin:0 0 12px}
 .signup legend{font-size:13px;font-weight:600;padding:0 4px}
@@ -597,3 +598,8 @@ th.n .sort-link{flex-direction:row-reverse}
 #menu-btn{position:relative}
 .mdot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#dc2626;box-shadow:0 0 0 2px var(--card)}
 .mdot[hidden]{display:none}
+/* Faktury: zakres dat, zakladki zaplaty, zestawienie */
+.inv-dates{display:inline-flex;align-items:center;gap:4px}.inv-dates input{width:142px;max-width:142px}
+.inv-tabs{margin:0 0 6px;align-items:flex-end}.inv-tabs .folders{margin:0;flex:1 1 auto}
+.inv-tabs .btn-group>.btn+.btn{border-left:0;border-radius:0}.inv-tabs .btn-group>.btn:last-child{border-radius:0 4px 4px 0}
+@media (max-width:900px){.inv-dates{flex:1 1 100%}.inv-dates input{flex:1;width:auto;max-width:none}.inv-tabs .folders{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.inv-tabs .folders a{padding:5px 8px}}

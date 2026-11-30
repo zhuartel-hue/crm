@@ -155,6 +155,8 @@ def test_allegro_connect_orders_offers(client, fake):
         db.commit()
     iid = _new(client, "allegro")
     client.post(f"/ustawienia/integracje/{iid}/klucze", data={"client_id": "allegro-client-id", "client_secret": "sekret-allegro"})
+    # aplikacja z przegladarka: Allegro nie wyda kodu Device -> przekierowanie
+    fake.on("allegro.pl/auth/oauth/device", lambda m, u, kw: (400, {"error": "unauthorized_client"}))
     r = client.post(f"/ustawienia/integracje/{iid}/allegro", follow_redirects=False)
     loc = r.headers["location"]
     assert loc.startswith("https://allegro.pl/auth/oauth/authorize?") and "client_id=allegro-client-id" in loc
@@ -197,6 +199,61 @@ def test_allegro_connect_orders_offers(client, fake):
     # zly state z powrotu
     r = client.get("/ustawienia/integracje/allegro/powrot?code=x&state=zly", follow_redirects=False)
     assert r.headers["location"] == "/ustawienia/integracje"
+
+
+def test_allegro_device_app(client, fake):
+    """Aplikacja Allegro typu Device (np. stara z poprzedniego programu): kod do zatwierdzenia i sprawdzanie zgody."""
+    from app.db import SessionLocal
+    from app.integrations.common import secrets_of
+    from app.models import Integration
+
+    iid = _new(client, "allegro")
+    client.post(f"/ustawienia/integracje/{iid}/klucze", data={"client_id": " dev-id ", "client_secret": "dev-sekret"})
+    # zle klucze: czytelny komunikat zamiast bledu Allegro
+    fake.on("allegro.pl/auth/oauth/device", lambda m, u, kw: (401, {"error": "invalid_client"}))
+    r = client.post(f"/ustawienia/integracje/{iid}/allegro", follow_redirects=False)
+    assert r.headers["location"] == f"/ustawienia/integracje/{iid}"
+    assert "nie przyjęło Client ID" in client.get(f"/ustawienia/integracje/{iid}").text
+    fake.on("allegro.pl/auth/oauth/device", lambda m, u, kw: {
+        "user_code": "cbt3zdu4g", "device_code": "645629715", "expires_in": "3600", "interval": "5",
+        "verification_uri": "https://allegro.pl/skojarz-aplikacje",
+        "verification_uri_complete": "https://allegro.pl/skojarz-aplikacje?code=cbt3zdu4g"})
+    r = client.post(f"/ustawienia/integracje/{iid}/allegro", follow_redirects=False)
+    assert r.headers["location"] == f"/ustawienia/integracje/{iid}"
+    method, url, kw = fake.calls[-1]
+    assert kw["data"] == {"client_id": "dev-id"}
+    assert kw["headers"]["Authorization"] == "Basic " + base64.b64encode(b"dev-id:dev-sekret").decode()
+    page = client.get(f"/ustawienia/integracje/{iid}").text
+    assert "cbt3zdu4g" in page and "https://allegro.pl/skojarz-aplikacje?code=cbt3zdu4g" in page
+    with SessionLocal() as db:
+        assert secrets_of(db.get(Integration, iid))["device_code"] == "645629715"
+    answers = [(400, {"error": "authorization_pending"}), (400, {"error": "slow_down"}),
+               {"access_token": "at", "refresh_token": "rt", "expires_in": 43199}]
+    fake.on("allegro.pl/auth/oauth/token", lambda m, u, kw: answers.pop(0))
+    fake.on("api.allegro.pl/me", lambda m, u, kw: {"login": "MARGOT_DEVICE"})
+    assert client.post(f"/ustawienia/integracje/{iid}/allegro/sprawdz").json() == {"state": "pending"}
+    assert client.post(f"/ustawienia/integracje/{iid}/allegro/sprawdz").json() == {"state": "slow"}
+    assert client.post(f"/ustawienia/integracje/{iid}/allegro/sprawdz").json() == {"state": "ok"}
+    tok = [c for c in fake.calls if c[1].endswith("/auth/oauth/token")][-1][2]["data"]
+    assert tok == {"grant_type": "urn:ietf:params:oauth:grant-type:device_code", "device_code": "645629715"}
+    with SessionLocal() as db:
+        integ = db.get(Integration, iid)
+        sec = secrets_of(integ)
+        assert integ.state == "active" and integ.name == "MARGOT_DEVICE"
+        assert sec["refresh_token"] == "rt" and "device_code" not in sec and not integ.settings.get("device")
+    page = client.get(f"/ustawienia/integracje/{iid}").text
+    assert "cbt3zdu4g" not in page and "Połącz ponownie z Allegro" in page
+    # odmowa na Allegro
+    fake.on("allegro.pl/auth/oauth/device", lambda m, u, kw: {
+        "user_code": "abc", "device_code": "d2", "expires_in": 3600, "interval": 5,
+        "verification_uri_complete": "https://allegro.pl/skojarz-aplikacje?code=abc"})
+    client.post(f"/ustawienia/integracje/{iid}/allegro")
+    fake.on("allegro.pl/auth/oauth/token", lambda m, u, kw: (400, {"error": "access_denied"}))
+    assert client.post(f"/ustawienia/integracje/{iid}/allegro/sprawdz").json()["state"] == "error"
+    with SessionLocal() as db:
+        integ = db.get(Integration, iid)
+        assert "device_code" not in secrets_of(integ) and not integ.settings.get("device")
+        assert integ.state == "active"  # wczesniejsze polaczenie zostaje
 
 
 def test_apaczka_signature():

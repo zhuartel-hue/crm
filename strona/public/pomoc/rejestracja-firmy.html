@@ -38,7 +38,7 @@
   </nav>
   <div class="act">
    <a class="btn sm login" href="https://app.sygnavo.com/login">Zaloguj</a>
-   <a class="btn sm ink" href="mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj za darmo</a>
+   <a class="btn sm ink" href="https://app.sygnavo.com/rejestracja">Wypróbuj za darmo</a>
    <button class="btn menu-btn" aria-label="Menu" onclick="document.getElementById('top').classList.toggle('open')">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
    </button>
@@ -48,7 +48,7 @@
 <article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>Rejestracja nowej firmy i okres próbny</h1>
- <p class="sub">Aktualizacja: 2026-11-29</p>
+ <p class="sub">Aktualizacja: 2026-11-30</p>
  <h2 id="do-czego-służy">Do czego służy</h2>
 <p>Każda firma może sama założyć konto w Sygnavo przyciskiem
 <strong>Wypróbuj za darmo</strong> na sygnavo.com albo linkiem
@@ -100,6 +100,12 @@ zaakceptowała.</li>
 <ul>
 <li>W Panelu Sygnavo przy firmie widać „próbny do …” i plan wybrany przy
 rejestracji.</li>
+<li><strong>Usunięcie firmy z rejestracji</strong> (np. testowej): Panel
+Sygnavo → firma → „Usuń tę firmę całkowicie”. Trzeba wpisać dokładną
+nazwę i kod 2FA. Znika organizacja, jej firmy, konta i wszystkie dane
+(faktury, kontrahenci, maile, pliki). Działa tylko dla firm założonych
+przez rejestrację, nigdy dla planu wewnętrznego ani własnej organizacji.
+Po usunięciu ten sam NIP i e-mail mogą zarejestrować się od nowa.</li>
 <li>Rejestracja na produkcji działa dopiero po ustawieniu
 <code>REJESTRACJA=tak</code> w <code>.env</code> (gdy dokumenty prawne
 są gotowe). W panelu testowym działa zawsze, a link aktywacyjny pokazuje

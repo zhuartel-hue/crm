@@ -20,7 +20,7 @@ OUT = ROOT / "public"
 APP = "https://app.sygnavo.com"
 LOGIN = APP + "/login"
 # Samodzielnej rejestracji jeszcze nie ma: do tego czasu przycisk otwiera e-mail.
-TRIAL = "mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87"
+TRIAL = "https://app.sygnavo.com/rejestracja"
 SITE = "https://sygnavo.com"
 
 # Piksel Meta (Facebook/Instagram). Pusty = strona nie laduje niczego od Meta i nie pokazuje banera cookies.
@@ -200,6 +200,10 @@ def fill(text):
             .replace("{APP}", APP))
 
 
+# Dokumenty obowiazujace (bez banera „Projekt”, indeksowane, z PDF do pobrania). Pozostale to projekty.
+OBOWIAZUJE = {"regulamin": "/dokumenty/sygnavo-regulamin.pdf",
+              "polityka-prywatnosci": "/dokumenty/sygnavo-polityka-prywatnosci.pdf"}
+
 PRAWNE = [("01-regulamin.md", "regulamin"), ("02-polityka-prywatnosci.md", "polityka-prywatnosci"),
           ("03-polityka-cookies.md", "cookies"), ("04-umowa-powierzenia.md", "umowa-powierzenia"),
           ("06-regulamin-platnosci.md", "regulamin-platnosci"), ("07-wsparcie-sla.md", "wsparcie-sla"),
@@ -215,17 +219,27 @@ def legal(md_name, path):
                           input=body_md, capture_output=True, text=True, check=True).stdout
     frag = re.sub(r"<table", '<div class="tbl"><table', frag)
     frag = frag.replace("</table>", "</table></div>")
-    heads = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', frag)
-    toc = "".join(f'<a href="#{i}">{t}</a>' for i, t in heads)
+    heads = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', frag, re.S)
+    toc = "".join(f'<a href="#{i}">{" ".join(t.split())}</a>' for i, t in heads)
+    pdf = OBOWIAZUJE.get(path)
+    if pdf:
+        naglowek = f'<p><a class="btn sm ghost-d" href="{pdf}" download>Pobierz PDF</a></p>'
+    else:
+        naglowek = ('<div class="draft"><b>Projekt.</b> Ten dokument czeka na sprawdzenie przez prawnika i jeszcze '
+                    'nie obowiązuje. Treść może się zmienić przed startem sprzedaży.</div>')
     body = f"""<article class="doc">
  <div class="eyebrow">Dokument</div>
  <h1>{meta['title']}</h1>
  <p class="sub">{meta.get('subtitle', '')}</p>
- <div class="draft"><b>Projekt.</b> Ten dokument czeka na sprawdzenie przez prawnika i jeszcze nie obowiązuje. Treść może się zmienić przed startem sprzedaży.</div>
+ {naglowek}
  <nav class="toc">{toc}</nav>
  {frag}
 </article>"""
-    page(path, meta["title"] + " · Sygnavo", meta["title"], body, index=False)
+    opis = {"regulamin": "Regulamin usługi Sygnavo: zasady korzystania z programu, zawarcia i rozwiązania umowy, "
+                         "płatności, reklamacje i odpowiedzialność. Usługodawca ARI ERDMANN WORLDS sp. z o.o.",
+            "polityka-prywatnosci": "Polityka prywatności Sygnavo: kto przetwarza dane, w jakim celu, jak długo, "
+                                    "komu je przekazujemy i jakie masz prawa."}.get(path, meta["title"])
+    page(path, meta["title"] + " · Sygnavo", opis, body, index=bool(pdf))
 
 
 def podstrona(p):
@@ -261,7 +275,8 @@ def podstrona(p):
 
 
 WIEDZA = ROOT.parent / "docs" / "wiedza"
-POMOC_POMIN = {"strona-sygnavo-com", "claude-wysyla-maile", "dlaczego-stare-polaczenia-bez-numerow"}
+# allegro: wstrzymane do decyzji o wspolnej aplikacji Sygnavo na Allegro (2026-11-30)
+POMOC_POMIN = {"allegro", "strona-sygnavo-com", "claude-wysyla-maile", "dlaczego-stare-polaczenia-bez-numerow"}
 
 
 def _md_strony(katalog):

@@ -25,7 +25,7 @@ tr{break-inside:avoid}
 <div class="head">
   <div><h1>{{ title }}: {{ rep.label }}</h1>
     <div>{{ company.name }}{% if company.nip %}, NIP {{ company.nip }}{% endif %}</div></div>
-  <div class="muted" style="text-align:right">Okres {{ rep.start|date }} – {{ rep.end|date }}{% if subtitle %}<br>{{ subtitle }}{% endif %}<br>Wygenerowano {{ now.strftime('%d.%m.%Y %H:%M') }}</div>
+  <div class="muted" style="text-align:right">{% if rep.period_text is defined %}{{ rep.period_text }}{% else %}Okres {{ rep.start|date }} – {{ rep.end|date }}{% endif %}{% if subtitle %}<br>{{ subtitle }}{% endif %}<br>Wygenerowano {{ now.strftime('%d.%m.%Y %H:%M') }}</div>
 </div>
 {% include partial %}
 </body></html>

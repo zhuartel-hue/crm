@@ -29,20 +29,24 @@
       order.forEach(function (ci) { if (byCi[ci]) r.appendChild(byCi[ci]); });
     });
   }
-  function applyWidths(table, widths, force) {
+  // Szerokosci zapisane w px traktujemy jako PROPORCJE kolumn: tabela zawsze ma 100% szerokosci okna
+  // (procenty + table-layout auto), wiec lista dopasowuje sie do przegladarki takze po poszerzaniu kolumn.
+  function visible(c) { return c.getBoundingClientRect().width > 0; }
+  function applyWidths(table, widths) {
     widths = widths || {};
-    if (!force && !Object.keys(widths).length) return;
-    var h = headRow(table), total = 0;
+    var h = headRow(table), sum = 0;
+    table.style.tableLayout = ''; table.style.width = ''; table.classList.remove('cols-fixed');
     Array.prototype.forEach.call(h.cells, function (c) {
-      var w = widths[c.dataset.ci] || Math.round(c.getBoundingClientRect().width);
-      c.style.width = w + 'px'; total += w;
+      c.dataset.w = widths[c.dataset.ci] || '';
+      if (c.dataset.w && visible(c)) sum += +c.dataset.w;
     });
-    table.style.tableLayout = 'fixed'; table.style.width = total + 'px';
-    table.classList.add('cols-fixed');
+    Array.prototype.forEach.call(h.cells, function (c) {
+      c.style.width = c.dataset.w && sum && visible(c) ? (c.dataset.w / sum * 100).toFixed(2) + '%' : '';
+    });
   }
   function state(table) {
     var h = headRow(table), widths = {};
-    Array.prototype.forEach.call(h.cells, function (c) { if (c.style.width) widths[c.dataset.ci] = parseInt(c.style.width, 10); });
+    Array.prototype.forEach.call(h.cells, function (c) { if (c.dataset.w) widths[c.dataset.ci] = Math.round(+c.dataset.w); });
     return { order: Array.prototype.map.call(h.cells, function (c) { return +c.dataset.ci; }), widths: widths };
   }
   var timers = {};
@@ -66,14 +70,13 @@
       var g = document.createElement('span'); g.className = 'col-grip'; g.title = 'Przeciągnij, aby zmienić szerokość (dwuklik: układ domyślny)';
       th.appendChild(g);
     });
-    var mode = null, th0 = null, x0 = 0, w0 = 0, moved = false;
+    var mode = null, th0 = null, x0 = 0, w0 = 0, rest = 0, moved = false;
     h.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || e.target.closest('a,input,button,select')) return;
       th0 = e.target.closest('th'); if (!th0) return;
       x0 = e.clientX; moved = false;
       if (e.target.classList.contains('col-grip')) {
         mode = 'resize'; w0 = th0.getBoundingClientRect().width;
-        if (!table.classList.contains('cols-fixed')) applyWidths(table, {}, true);  // zamroz obecne szerokosci
         e.preventDefault();
       } else mode = 'move';
       h.setPointerCapture(e.pointerId);
@@ -82,8 +85,19 @@
       if (!mode) return;
       var dx = e.clientX - x0;
       if (mode === 'resize') {
-        var nw = Math.max(40, Math.round(w0 + dx)), old = parseInt(th0.style.width, 10) || w0;
-        th0.style.width = nw + 'px'; table.style.width = (parseInt(table.style.width, 10) + nw - old) + 'px'; moved = true;
+        if (Math.abs(dx) < 3 && !moved) return;  // zwykle klikniecie przy krawedzi niczego nie zmienia
+        // pozostale widoczne kolumny zachowuja obecne szerokosci jako proporcje; przeciagana kolumna rosnie
+        // albo maleje, a reszta dzieli miedzy siebie pozostale miejsce (tabela nadal ma 100% okna)
+        if (!moved) {
+          rest = 0;
+          Array.prototype.forEach.call(h.cells, function (c) {
+            if (visible(c) && c !== th0) { c.dataset.w = Math.round(c.getBoundingClientRect().width); rest += +c.dataset.w; }
+          });
+        }
+        // udzial kolumny tak dobrany, zeby jej krawedz szla za kursorem: t / (w0 + rest) = a / (a + rest)
+        var total = w0 + rest, t = Math.min(Math.max(40, w0 + dx), total * 0.85);
+        th0.dataset.w = Math.max(40, Math.round(t * rest / (total - t)));
+        applyWidths(table, state(table).widths); moved = true;
       } else if (Math.abs(dx) > 8) {
         moved = true; th0.classList.add('col-moving');
         var el = document.elementFromPoint(e.clientX, e.clientY), over = el && el.closest('th');

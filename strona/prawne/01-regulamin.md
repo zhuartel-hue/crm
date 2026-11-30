@@ -1,14 +1,13 @@
 ---
 title: "Regulamin świadczenia usług drogą elektroniczną Sygnavo"
-subtitle: "PROJEKT z 29.11.2026, do sprawdzenia przez prawnika przed publikacją"
+subtitle: "Obowiązuje od 30 listopada 2026 r."
 ---
 
-> **PROJEKT.** Dokument nie jest jeszcze obowiązujący. Przed publikacją musi go sprawdzić radca prawny lub adwokat. Pola w nawiasach kwadratowych, np. [E-MAIL KONTAKTOWY], trzeba uzupełnić.
 
 # § 1. Postanowienia ogólne
 
-1. Regulamin określa zasady korzystania z programu Sygnavo dostępnego pod adresem app.sygnavo.com, w aplikacji mobilnej i przez API, a także zasady zawierania i rozwiązywania umowy o świadczenie usług drogą elektroniczną. Regulamin jest regulaminem, o którym mowa w art. 8 ustawy z dnia 18 lipca 2002 r. o świadczeniu usług drogą elektroniczną.
-2. Usługi świadczy ARI ERDMANN WORLDS spółka z ograniczoną odpowiedzialnością z siedzibą w Chojnicach, ul. Prochowa 5, 89‑600 Chojnice, wpisana do rejestru przedsiębiorców Krajowego Rejestru Sądowego pod numerem KRS 0001179031 przez [SĄD REJESTROWY, prawdopodobnie Sąd Rejonowy Gdańsk‑Północ w Gdańsku, VII Wydział Gospodarczy KRS], NIP 5552144076, REGON [REGON], kapitał zakładowy [KWOTA] zł, e‑mail: [E-MAIL KONTAKTOWY], zwany dalej **Usługodawcą**.
+1. Regulamin określa zasady korzystania z programu Sygnavo dostępnego pod adresem app.sygnavo.com i przez API, a po udostępnieniu także w aplikacji mobilnej, a także zasady zawierania i rozwiązywania umowy o świadczenie usług drogą elektroniczną. Regulamin jest regulaminem, o którym mowa w art. 8 ustawy z dnia 18 lipca 2002 r. o świadczeniu usług drogą elektroniczną.
+2. Usługi świadczy ARI ERDMANN WORLDS spółka z ograniczoną odpowiedzialnością z siedzibą w Chojnicach, ul. Prochowa 5, 89‑600 Chojnice, wpisana do rejestru przedsiębiorców Krajowego Rejestru Sądowego pod numerem KRS 0001179031 przez Sąd Rejonowy Gdańsk‑Północ w Gdańsku, VIII Wydział Gospodarczy Krajowego Rejestru Sądowego, NIP 5552144076, REGON 542019209, kapitał zakładowy 10 000,00 zł, e‑mail: info@sygnavo.com, zwany dalej **Usługodawcą**.
 3. Usługi są przeznaczone wyłącznie dla przedsiębiorców w rozumieniu art. 43¹ Kodeksu cywilnego, a także dla innych podmiotów prowadzących działalność zawodową lub gospodarczą (np. fundacji, stowarzyszeń prowadzących działalność gospodarczą). Usługodawca nie świadczy usług konsumentom.
 4. Regulamin jest udostępniony nieodpłatnie na stronie sygnavo.com w formie, która pozwala go pobrać, zapisać i wydrukować.
 
@@ -37,7 +36,7 @@ subtitle: "PROJEKT z 29.11.2026, do sprawdzenia przez prawnika przed publikacją
 1. Usługodawca świadczy na rzecz Klienta następujące Usługi:
    a) udostępnienie Programu w zakresie wybranego Pakietu i Modułów,
    b) prowadzenie Konta Firmy i przechowywanie Danych Klienta,
-   c) udostępnienie aplikacji mobilnej i API, w zakresie określonym w Cenniku,
+   c) udostępnienie API oraz, po jej udostępnieniu, aplikacji mobilnej, w zakresie określonym w Cenniku,
    d) wsparcie techniczne w zakresie określonym w § 9 i w Zasadach wsparcia i SLA,
    e) na odrębne zamówienie: prace indywidualne (nowe funkcje, raporty, integracje, wdrożenie, import danych) na zasadach Zasad prac na zamówienie,
    f) bezpłatne usługi informacyjne: baza artykułów pomocy, formularz kontaktowy, newsletter (po zapisaniu się).
@@ -124,7 +123,7 @@ subtitle: "PROJEKT z 29.11.2026, do sprawdzenia przez prawnika przed publikacją
 
 # § 12. Reklamacje
 
-1. Reklamacje dotyczące Usług Klient może składać e‑mailem na adres [E-MAIL KONTAKTOWY] albo z poziomu Programu (Pomoc). Reklamacja powinna zawierać nazwę Klienta, NIP, opis problemu i datę jego wystąpienia.
+1. Reklamacje dotyczące Usług Klient może składać e‑mailem na adres info@sygnavo.com albo z poziomu Programu (Pomoc). Reklamacja powinna zawierać nazwę Klienta, NIP, opis problemu i datę jego wystąpienia.
 2. Usługodawca rozpatruje reklamację w ciągu 14 dni od jej otrzymania i odpowiada e‑mailem. Jeżeli reklamacja wymaga dodatkowych informacji, termin biegnie od ich otrzymania.
 
 # § 13. Rozwiązanie Umowy i eksport danych
@@ -153,4 +152,4 @@ subtitle: "PROJEKT z 29.11.2026, do sprawdzenia przez prawnika przed publikacją
 2. Do Umowy stosuje się prawo polskie.
 3. Spory rozstrzyga sąd właściwy dla siedziby Usługodawcy.
 4. Integralną częścią Regulaminu są: Załącznik nr 1 Cennik i warunki Pakietów; Załącznik nr 2 Umowa powierzenia przetwarzania danych osobowych; Załącznik nr 3 Regulamin płatności i Okresu Próbnego; Załącznik nr 4 Zasady wsparcia i SLA; Załącznik nr 5 Regulamin programu poleceń i partnerskiego (dotyczy uczestników programu); Załącznik nr 6 Zasady prac na zamówienie (dotyczy zamówionych prac). Polityka prywatności i Polityka plików cookies są dostępne na sygnavo.com.
-5. Regulamin obowiązuje od [DATA WEJŚCIA W ŻYCIE].
+5. Regulamin obowiązuje od 30 listopada 2026 r..
