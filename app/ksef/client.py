@@ -3,7 +3,7 @@
 Przebieg (uwierzytelnianie.md, sesja-interaktywna.md):
 1. POST /auth/challenge -> challenge, timestampMs
 2. POST /auth/ksef-token z "token|timestampMs" zaszyfrowanym RSA-OAEP (klucz KsefTokenEncryption)
-3. GET /auth/rev2/{ref} (Bearer authenticationToken) az status 200
+3. GET /auth/{ref} (Bearer authenticationToken) az status 200
 4. POST /auth/token/redeem -> accessToken
 5. POST /sessions/online (FA(3), klucz AES zaszyfrowany kluczem SymmetricKeyEncryption)
 6. POST /sessions/online/{ref}/invoices -> numer referencyjny faktury
@@ -136,7 +136,7 @@ class KsefClient:
     def _finish_auth(self, init: dict) -> str:
         auth_token = init["authenticationToken"]["token"]
         ref = init["referenceNumber"]
-        st = self._poll(lambda: self._call("GET", f"/auth/rev2/{ref}", bearer=auth_token),
+        st = self._poll(lambda: self._call("GET", f"/auth/{ref}", bearer=auth_token),
                         lambda d: d["status"]["code"] != 100)
         code = st["status"]["code"]
         if code != 200:
