@@ -29,7 +29,8 @@ i antyki; art. 119: biura podróży).
 1. **Sprzedaż → Faktury → + inna… → VAT marża**, albo na karcie auta **Wystaw VAT marża** (na liście aut **Marża**).
    Na każdej fakturze VAT i proformie możesz też wybrać **Procedura** na górze formularza.
 2. W pozycji wpisz **cenę brutto** dla nabywcy i **cenę nabycia (łącznie)**. Przy aucie z placu cena nabycia
-   wpisuje się sama z karty auta. **VAT od marży** to stawka towaru (zwykle 23%).
+   wpisuje się sama z karty auta (pole **Auto z placu** w sekcji Pozycje widać tylko w firmie, która ma auta).
+   **VAT od marży** to stawka towaru (zwykle 23%).
 3. Program liczy: marża = cena brutto − cena nabycia, VAT od marży = marża × 23/123. Gdy marża jest ujemna,
    VAT wynosi 0 (nie zmniejsza VAT z innych pozycji).
 4. Na PDF dla klienta jest tylko cena i kwota do zapłaty oraz adnotacja, np. **„procedura marży – towary używane”**.

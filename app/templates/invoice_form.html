@@ -78,12 +78,12 @@
   <div class="row"><h2 style="margin:0">{{ 'Po korekcie' if inv.kind == 'correction' else ('Zamówienie' if inv.kind in ('advance', 'final') else 'Pozycje') }}</h2><span class="spacer"></span>
   <label style="margin:0" class="no-margin"><input type="checkbox" name="prices_gross" value="1" id="prices_gross" {{ 'checked' if inv.prices_gross }}> ceny brutto</label>
   </div>
-  <div class="grid" style="margin:10px 0">
+  {% if cars or inv.car_id %}<div class="grid" style="margin:10px 0">
     <div><label>Auto z placu (wypełnia pozycję)</label><select name="car_id" id="car">
       <option value="">—</option>
       {% for c in cars %}<option value="{{ c.id }}" data-purchase="{{ c.purchase_price|money if c.purchase_price is not none }}" {{ 'selected' if inv.car_id == c.id }} {{ 'disabled' if c.status == 'sold' and inv.car_id != c.id }}>{{ c.label }} {{ c.vin }}{% if c.status == 'sold' %} (sprzedany){% endif %}</option>{% endfor %}
     </select></div>
-  </div>
+  </div>{% endif %}
   <div class="items" id="items">
     {% for it in (inv.after_items or [None]) %}
     <div class="item">
@@ -122,6 +122,6 @@
 const CONTRACTORS = {{ contractors_json|safe }};
 const PRODUCTS = {{ products_json|safe }};
 </script>
-<script src="/static/invoice.js?v=4"></script>
+<script src="/static/invoice.js?v=5"></script>
 <script src="/static/nip.js?v=4"></script>
 {% endblock %}

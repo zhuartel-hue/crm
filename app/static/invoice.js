@@ -117,7 +117,7 @@
   // Wybor auta na nowej fakturze przeladowuje formularz z danymi auta.
   const car = document.getElementById('car');
   const isNew = !/\/edytuj$/.test(location.pathname);
-  car.addEventListener('change', () => {
+  if (car) car.addEventListener('change', () => {
     if (isNew && car.value) {
       const u = new URL(location.href); u.searchParams.set('auto', car.value);
       if (marginSel) { if (marginSel.value) u.searchParams.set('marza', marginSel.value); else u.searchParams.delete('marza'); }
