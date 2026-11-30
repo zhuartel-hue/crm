@@ -136,6 +136,9 @@ img.thumb{width:56px;height:56px;object-fit:cover;border-radius:3px;border:1px s
 .picker-list button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:4px;font:inherit;color:var(--text);cursor:pointer}
 .picker-list button:hover,.picker-list button.on{background:var(--accent-weak)}
 .picker-list .muted{padding:8px 10px;font-size:13px}
+/* Podpowiedzi pod wyszukiwarkami list (livesearch.js) */
+.ls-list{z-index:60}.ls-list button{padding:6px 10px}.ls-list button small{display:block;color:var(--muted);font-size:12px;line-height:1.3}
+.ls-list .ls-firm{color:var(--accent);font-weight:600}
 a.card.stat{display:block;color:var(--text);text-decoration:none}a.card.stat:hover{border-color:var(--accent)}
 .tiles{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start}
 .tile{margin-bottom:0;padding:10px 12px}

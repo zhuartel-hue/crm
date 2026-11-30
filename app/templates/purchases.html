@@ -13,7 +13,7 @@
 </nav>
 <form class="row" method="get" style="margin-bottom:8px">
   <input type="hidden" name="status" value="{{ folder }}">
-  <input name="q" value="{{ q }}" type="search" placeholder="Szukaj: numer, sprzedawca, NIP" style="max-width:280px" aria-label="Szukaj">
+  <input name="q" data-suggest="kontrahent" value="{{ q }}" type="search" placeholder="Szukaj: numer, sprzedawca, NIP" style="max-width:280px" aria-label="Szukaj">
   {% if counts['nieoplacone'] %}<span class="muted">Nieopłacone: {{ counts['nieoplacone'] }} na {{ unpaid_sum|money }} zł</span>{% endif %}
   <span class="spacer"></span>
   {% if ksef_on %}

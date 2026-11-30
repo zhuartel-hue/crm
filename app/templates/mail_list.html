@@ -8,7 +8,7 @@
 {% else %}
 <form class="row mbar" method="get"><input type="hidden" name="f" value="{{ folder }}"><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
   <a class="btn primary" href="/poczta/nowa">+ Nowa wiadomość</a>
-  <input name="q" value="{{ q }}" type="search" placeholder="Szukaj: temat albo nadawca" aria-label="Szukaj" class="mbar-q">
+  <input name="q" data-suggest="kontrahent" data-suggest-pick="maile" value="{{ q }}" type="search" placeholder="Szukaj: temat albo nadawca" aria-label="Szukaj" class="mbar-q">
   {% if accounts|length > 1 %}<select name="konto" onchange="this.form.submit()" aria-label="Skrzynka" class="mbar-acc"><option value="0">Wszystkie skrzynki</option>
     {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == konto }}>{{ a.email }}</option>{% endfor %}</select>{% endif %}
   <button class="iconbtn" formaction="/poczta/odswiez" formmethod="post" title="Pobierz nową pocztę" aria-label="Pobierz nową pocztę">{{ icon('refresh') }}</button>

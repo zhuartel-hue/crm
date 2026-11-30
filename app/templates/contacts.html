@@ -2,7 +2,7 @@
 {% block title %}Osoby kontaktowe{% endblock %}
 {% block content %}
 <form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Osoby kontaktowe</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
-  <input type="search" name="q" value="{{ q }}" placeholder="imię, nazwisko, firma, e-mail, telefon" style="max-width:320px" aria-label="Szukaj">
+  <input type="search" name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="imię, nazwisko, firma, e-mail, telefon" style="max-width:320px" aria-label="Szukaj">
   <span class="spacer"></span><a class="btn primary small" href="/kontakty/nowy">+ Osoba</a></form>
 {% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
 <tr>{{ sth('osoba', 'Osoba') }}{{ sth('firma', 'Firma') }}{{ sth('stanowisko', 'Stanowisko', 'hide-sm') }}{{ sth('telefon', 'Telefon') }}{{ sth('email', 'E-mail', 'hide-sm') }}</tr>

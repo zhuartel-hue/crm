@@ -8,10 +8,10 @@ import datetime as dt
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import calc
+from . import calc, search
 from .models import PAYMENT_METHODS, Company, Invoice, InvoicePayment
 
 # Rodzaje, za ktore klient placi (proforma to tylko wezwanie, korekta rozlicza sie z faktura).
@@ -54,8 +54,7 @@ def receivables(db: Session, company: Company, filtr: str = "", q: str = "", ord
     elif filtr == "7-dni":
         stmt = stmt.where(Invoice.due_date >= today, Invoice.due_date <= today + dt.timedelta(days=7))
     if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(Invoice.number.ilike(like), Invoice.buyer_name.ilike(like), Invoice.buyer_nip.ilike(like)))
+        stmt = stmt.where(search.match(q, Invoice.number, Invoice.buyer_name, nip_cols=(Invoice.buyer_nip,)))
     if order:
         return list(db.scalars(stmt.order_by(*order)))
     return list(db.scalars(stmt.order_by(Invoice.due_date.is_(None), Invoice.due_date, Invoice.id)))

@@ -2,7 +2,7 @@
 {% block title %}Sprzęt i serwis{% endblock %}
 {% block content %}
 <form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Sprzęt i serwis</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
-  <input type="search" name="q" value="{{ q }}" placeholder="nazwa, nr seryjny, inwentarzowy, kod, klient, lokalizacja" style="max-width:320px" aria-label="Szukaj">
+  <input type="search" name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="nazwa, nr seryjny, inwentarzowy, kod, klient, lokalizacja" style="max-width:320px" aria-label="Szukaj">
   {% if categories %}<select name="kategoria" style="max-width:160px" aria-label="Rodzaj" onchange="this.form.submit()"><option value="">wszystkie rodzaje</option>
     {% for c in categories %}<option {{ 'selected' if c == kategoria }}>{{ c }}</option>{% endfor %}</select>{% endif %}
   <select name="widok" style="max-width:230px" aria-label="Pokaż" onchange="this.form.submit()">

@@ -7,7 +7,7 @@
     {% for k, v in ALL_STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v }}</option>{% endfor %}</select>
   <select name="kierunek" style="max-width:160px" onchange="this.form.submit()"><option value="">od klientów i do dostawców</option>
     {% for k, v in DIRECTIONS.items() %}<option value="{{ k }}" {{ 'selected' if kierunek == k }}>{{ v }}</option>{% endfor %}</select>
-  <input name="q" value="{{ q }}" placeholder="Numer, klient, tytuł albo nr klienta" type="search" style="max-width:260px" aria-label="Szukaj">
+  <input name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="Numer, klient, tytuł albo nr klienta" type="search" style="max-width:260px" aria-label="Szukaj">
   <span class="spacer"></span>
   <a class="btn small" href="/zamowienia/nowe?kierunek=purchase">+ Do dostawcy</a>
   <a class="btn primary small" href="/zamowienia/nowe">+ Zamówienie</a>
