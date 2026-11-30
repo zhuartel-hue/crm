@@ -59,6 +59,11 @@ def is_sandbox(integ: Integration) -> bool:
     return bool(integ.settings.get("sandbox", True))
 
 
+def for_clients(integ: Integration) -> bool:
+    """Czy link trafia do klientow (mail, PDF). Tryb testowy na produkcji: nie, tylko podglad z faktury."""
+    return not is_sandbox(integ) or config.TEST_PANEL
+
+
 # --- dokument i kwota
 
 def invoice_payable(inv: Invoice) -> bool:
@@ -110,7 +115,8 @@ def link_url(base_url: str, link: PayLink) -> str:
 def link_for_mail(db: Session, company: Company, base_url: str, *, invoice: Invoice | None = None,
                   order: Order | None = None) -> str:
     """Adres strony platnosci do wstawienia w mail, albo "" (firma bez platnosci online, dokument oplacony)."""
-    if active(db, company) is None:
+    integ = active(db, company)
+    if integ is None or not for_clients(integ):
         return ""
     if invoice is not None and not invoice_payable(invoice):
         return ""
@@ -130,6 +136,21 @@ def insert_into_body(body: str, url: str) -> str:
         if mark in body:
             return body.replace(mark, f"\n\n{line}{mark}", 1)
     return body.rstrip() + f"\n\n{line}\n"
+
+
+def pdf_pay_url(inv: Invoice) -> str:
+    """Link do zaplaty na PDF faktury: tylko istniejacy link (zalozony przy mailu), firma z wlaczonym PayU."""
+    from sqlalchemy.orm import object_session
+
+    db = object_session(inv)
+    if db is None or inv.id is None or not config.PUBLIC_URL or not invoice_payable(inv):
+        return ""
+    company = db.get(Company, inv.company_id)
+    integ = active(db, company) if company is not None else None
+    if integ is None or not for_clients(integ):
+        return ""
+    link = db.scalar(select(PayLink).where(PayLink.invoice_id == inv.id))
+    return link_url(config.PUBLIC_URL, link) if link else ""
 
 
 def view_info(db: Session, base_url: str, *, invoice: Invoice | None = None, order: Order | None = None) -> dict:

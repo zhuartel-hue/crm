@@ -184,8 +184,15 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
            or mail_templates.default_for(db, r.company, "invoice", acc.id))
     ctx = mail_templates.context(r.company, inv)
     ctx.update(period_ctx(inv.issue_date or dt.date.today()))
+    from . import config
+    from .online_pay import service as online_pay
+    pay_url = online_pay.link_for_mail(db, r.company, config.PUBLIC_URL, invoice=inv) if config.PUBLIC_URL else ""
+    ctx["link_platnosci"] = pay_url
+    body = mail_templates.render(tpl.body, ctx)
+    if "{link_platnosci}" not in (tpl.body or ""):
+        body = online_pay.insert_into_body(body, pay_url)
     name = (inv.number or f"faktura-{inv.id}").replace("/", "-") + ".pdf"
-    mail.send(db, acc, r.email_to, mail_templates.render_subject(tpl.subject, ctx), mail_templates.render(tpl.body, ctx),
+    mail.send(db, acc, r.email_to, mail_templates.render_subject(tpl.subject, ctx), body,
               attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id,
               brand=inv.brand or tpl.brand,
               body_html=mail_templates.render_html(tpl.body_html, ctx) if tpl.body_html else "")
