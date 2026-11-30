@@ -1,0 +1,45 @@
+# Umowy: statusy, faktury cykliczne i dokumenty
+Aktualizacja: 2026-11-29 · wersja: 737b428
+
+Umowa w Sygnavo ma trzy niezależne części.
+
+## 1. Status umowy (informacja dla zespołu)
+Statusy jak w Firmao: nowa, wysłana, zaakceptowana, aktywna, wygasła. Status zmieniasz prosto z listy umów albo
+w umowie. Listę statusów edytujesz pod przyciskiem **Statusy**.
+
+**Status nie zatrzymuje ani nie włącza faktur.** To wyłącznie informacja.
+
+## 2. Faktury cykliczne (osobno)
+W umowie, w sekcji **Faktury cykliczne**, włączasz „Wystawiaj faktury cykliczne z tej umowy” i ustawiasz:
+- od kiedy, co ile miesięcy i którego dnia,
+- datę końca (albo bezterminowo),
+- co program robi w tym dniu: tylko szkic, wystawia, albo wystawia i wysyła mailem,
+- pozycje faktury i treść maila.
+
+Gdy firma ma włączony KSeF (Ustawienia → KSeF), a kontrahent ma na karcie zaznaczone „wysyłaj faktury do KSeF
+automatycznie”, wystawiona faktura cykliczna od razu idzie do KSeF, a dopiero potem mailem do klienta. Bez tego
+ptaszka faktura idzie tylko mailem, a do KSeF wysyłasz ją ręcznie. Jeśli KSeF nie przyjmie faktury, mail do klienta nie wychodzi, a umowa pokazuje błąd: wyślij
+fakturę do KSeF ręcznie i potem mailem. Program nigdy nie tworzy drugiej faktury za ten sam termin.
+
+Po prawej stronie formularza jest **Podgląd faktury**: nabywca, pozycje, netto, VAT, brutto, termin płatności i data
+pierwszej faktury. Odświeża się przy każdej zmianie. Pierwsza faktura nigdy nie wypada przed „Obowiązuje od”
+(np. umowa od 02.12, faktura 1. dnia miesiąca, więc pierwsza faktura 01.01) ani po „Obowiązuje do”.
+
+Na liście umów kolumna „Faktury” pokazuje „faktury wstrzymane”, gdy umowa trwa, ale faktury są wyłączone.
+Filtr listy: trwające umowy (domyślnie), wystawiają faktury, faktury wstrzymane, zakończone, wszystkie, albo status umowy.
+**Zakończ umowę** zatrzymuje faktury i ustawia status „wygasła”. **Wznów** robi odwrotnie.
+
+## 3. Dokumenty umowy
+Po prawej stronie umowy, w sekcji **Dokumenty umowy**, dodajesz skany: umowę, aneksy, wypowiedzenie, protokół.
+Wybierz rodzaj, datę dokumentu i opis, potem kliknij **Dodaj plik**: otworzy się wybór plików, a po wybraniu pliki od razu się wgrywają. Możesz dodać kilka plików naraz albo zdjęcie z telefonu (PDF, JPG, PNG,
+Word, do 25 MB). Pliki są w bazie, więc wchodzą do kopii zapasowej. Widzi je tylko firma, do której należy umowa.
+
+## 4. Umowa PDF prosto z karty kontrahenta
+Na karcie kontrahenta, w zakładce **Umowy**, przycisk **+ Umowa PDF** tworzy umowę bez faktur z podpisanym plikiem
+(numer, data zawarcia, od, do) albo dołącza aneks do istniejącej umowy. Opis: [kontrahenci.md](kontrahenci.md).
+Przypomnienie push 30 i 7 dni przed końcem umowy: [powiadomienia.md](powiadomienia.md).
+
+## Wystawione z tej umowy
+Na stronie umowy, pod podglądem faktury, jest tabelka faktur wystawionych z tej umowy: **Numer** (kliknij, aby
+otworzyć fakturę), **Data**, **Brutto**, **Zapłata** (szkic / do zapłaty / zapłacona) i **KSeF** (✓ = przyjęta,
+czerwony napis = odrzucona, kreska = jeszcze nie wysłana). Od najnowszej.

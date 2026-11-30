@@ -1,0 +1,17 @@
+{# Ramka "Platnosc online" na fakturze i zamowieniu. pay = online_pay.view_info(...) #}
+{% if pay and pay.module and (pay.payable or pay.attempts) %}
+<div class="card"><div class="muted">Płatność online{% if pay.sandbox %} · tryb testowy{% endif %}</div>
+{% if pay.url and pay.integ and pay.integ.state == 'active' and pay.payable %}
+<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px">
+  <input readonly value="{{ pay.url }}" style="flex:1;min-width:220px" onclick="this.select()" id="paylink">
+  <button class="btn small" type="button" onclick="navigator.clipboard.writeText(document.getElementById('paylink').value);this.textContent='Skopiowano'">Kopiuj link</button>
+  <a class="btn small" href="{{ pay.url }}" target="_blank" rel="noopener">Otwórz stronę płatności</a>
+</div>
+<p class="muted" style="margin-bottom:0">Klient płaci BLIKIEM, szybkim przelewem albo kartą. Link dopisujemy sami do maila z dokumentem.</p>
+{% elif pay.payable %}
+<p style="margin-bottom:0"><a href="/ustawienia/platnosci">Włącz płatności online</a>, żeby klient mógł zapłacić BLIKIEM lub szybkim przelewem z linku w mailu.</p>
+{% endif %}
+{% for a in pay.attempts %}<div class="muted">{{ a.created_at.strftime('%d.%m.%Y %H:%M') if a.created_at }} · {{ a.amount|money }} zł · {{ 'BLIK' if a.method == 'blik' else 'dowolna metoda' }} ·
+<span class="badge {{ 'ok' if a.state == 'paid' else ('warn' if a.state in ('failed', 'cancelled') else '') }}">{{ a.state_label }}</span>{% if a.sandbox %} test{% endif %}</div>{% endfor %}
+</div>
+{% endif %}

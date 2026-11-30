@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ m.subject or 'Zaplanowana wiadomość' }}{% endblock %}
+{% block content %}
+<div class="row" style="margin-bottom:4px"><a class="btn" href="/poczta?f=zaplanowane">← Zaplanowane</a></div>
+{% if m.send_state == 'error' %}<div class="sched-note err">⚠ <b>Nie wysłano</b> (termin {{ when }}): {{ m.send_error }}<br>Popraw i kliknij „Wyślij teraz” albo ustaw nowy termin.</div>
+{% elif m.send_state == 'sending' %}<div class="sched-note">⏳ <b>Wysyłanie w toku</b> (termin {{ when }}). Jeśli trwa to dłużej niż kilka minut, sprawdź folder Wysłane, zanim wyślesz ponownie.</div>
+{% else %}<div class="sched-note">🕓 <b>Zaplanowano: {{ when }}</b> (czas polski)<br>Od: {{ m.account.email }}</div>{% endif %}
+
+<form method="post" action="/poczta/{{ m.id }}/termin" class="row" style="gap:6px;margin-bottom:8px">
+  <button class="btn primary" formaction="/poczta/{{ m.id }}/wyslij-teraz" formnovalidate onclick="return confirm('Wysłać teraz do {{ m.to_addrs|e }}?')">Wyślij teraz</button>
+  {% with sd=m.send_at.strftime('%Y-%m-%d') if m.send_at else '', st=m.send_at.strftime('%H:%M') if m.send_at else '', sched_open=open_sheet, sbtn='Zmień termin', sfrom=m.account.email %}{% include "_mail_schedule.html" %}{% endwith %}
+  <a class="btn" href="/poczta/nowa?robocza={{ m.id }}">Edytuj</a>
+  <button class="btn danger" formaction="/poczta/{{ m.id }}/anuluj-wysylke" formnovalidate>Anuluj wysyłkę</button>
+</form>
+<div class="card">
+  <div class="mail-subj">{{ m.subject or '(bez tematu)' }}</div>
+  <div class="muted" style="font-size:13px;margin-bottom:8px">Od: {{ m.from_name }} &lt;{{ m.account.email }}&gt; · Do: {{ m.to_addrs }}{% if m.cc_addrs %} · DW: {{ m.cc_addrs }}{% endif %}
+  {% if m.invoice %} · Faktura: <a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number or 'szkic' }}</a>{% endif %}</div>
+  {% if m.attachments %}<div class="row" style="gap:6px;margin-bottom:8px">{% for a in m.attachments %}<a class="btn small" href="/poczta/zalacznik/{{ a.id }}">📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></a>{% endfor %}</div>{% endif %}
+  <div class="mail-body" style="word-break:break-word">{{ m.body_text }}</div>
+</div>
+<p class="muted" style="font-size:13px">„Anuluj wysyłkę” przenosi mail do Roboczych. „Edytuj” otwiera go w edytorze (treść, adresy, załączniki).</p>
+{% endblock %}

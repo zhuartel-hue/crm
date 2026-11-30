@@ -1,0 +1,64 @@
+"""Wspolne wyszukiwanie: bez wielkosci liter i polskich znakow, fragment nazwy, cyfry NIP; podpowiedzi pod wyszukiwarkami."""
+from test_app import _new_invoice
+
+
+def test_fold():
+    from app import search
+
+    assert search.fold("MUŻYK Łódź Zażółć") == "muzyk lodz zazolc"
+    assert search.words("  Jan   KOWALSKI ") == ["jan", "kowalski"]
+
+
+def test_invoice_list_ignores_case_and_polish_letters(client):
+    _new_invoice(client, "vat", buyer_name="MUŻYK Spółka", buyer_nip="555-173-95-48")
+    _new_invoice(client, "vat", buyer_name="Muzeum w Łodzi")
+    _new_invoice(client, "vat", buyer_name="Jan Kowalski")
+    page = client.get("/faktury", params={"q": "muz"}).text
+    assert "MUŻYK Spółka" in page and "Muzeum w Łodzi" in page and "Jan Kowalski" not in page
+    page = client.get("/faktury", params={"q": "mużyk"}).text
+    assert "MUŻYK Spółka" in page and "Muzeum" not in page
+    page = client.get("/faktury", params={"q": "lodzi muzeum"}).text  # kazde slowo, dowolna kolejnosc
+    assert "Muzeum w Łodzi" in page and "MUŻYK" not in page
+    page = client.get("/faktury", params={"q": "5551739548"}).text  # NIP bez myslnikow
+    assert "MUŻYK Spółka" in page and "Muzeum" not in page
+    page = client.get("/faktury", params={"q": "173-95"}).text
+    assert "MUŻYK Spółka" in page
+    page = client.get("/faktury", params={"q": "100%"}).text  # znak % nie jest wieloznacznikiem
+    assert "MUŻYK" not in page and "Kowalski" not in page
+
+
+def test_contractor_suggestions_and_other_company_hint(client):
+    client.post("/kontrahenci/nowy", data={"name": "Muzeum Historyczne", "nip": "5551739548", "city": "Chojnice",
+                                           "is_company": "1", "email": "muzeum@example.com"})
+    client.post("/kontrahenci/nowy", data={"name": "Janka Muzolf", "is_company": "1"})
+    client.post("/kontrahenci/nowy", data={"name": "Ala Nowak", "is_company": "1"})
+    r = client.get("/szukaj/podpowiedzi", params={"q": "MUŻ"}).json()
+    names = [i["label"] for i in r["items"]]
+    assert names == ["Muzeum Historyczne", "Janka Muzolf"]  # najpierw trafienia od poczatku nazwy
+    assert r["items"][0]["nip"] == "5551739548" and r["items"][0]["url"].startswith("/kontrahenci/")
+    assert client.get("/szukaj/podpowiedzi", params={"q": "m"}).json()["items"] == []  # od 2 znakow
+    assert [i["label"] for i in client.get("/szukaj/podpowiedzi", params={"q": "555173"}).json()["items"]] == [
+        "Muzeum Historyczne"]
+    # Druga firma: nic nie ma, ale podpowiedz mowi, gdzie sa trafienia.
+    client.post("/firma/2")
+    r = client.get("/szukaj/podpowiedzi", params={"q": "muz"}).json()
+    assert r["items"] == [] and len(r["inne"]) == 1 and r["inne"][0]["id"] == 1 and r["inne"][0]["n"] == 2
+    # Pole "Do" w poczcie: tylko kontrahenci z e-mailem, z biezacej firmy.
+    client.post("/firma/1")
+    r = client.get("/szukaj/podpowiedzi", params={"q": "muz", "typ": "email"}).json()
+    assert [i["email"] for i in r["items"]] == ["muzeum@example.com"]
+
+
+def test_product_suggestions(client):
+    client.post("/produkty/nowy", data={"code": "ŻAR-1", "name": "Żarówka LED", "unit": "szt.", "vat_rate": "23",
+                                        "price_net": "1,00", "price_mode": "net", "active": "1"})
+    r = client.get("/szukaj/podpowiedzi", params={"q": "zaro", "typ": "produkt"}).json()
+    assert [i["label"] for i in r["items"]] == ["Żarówka LED"]
+    assert "Żarówka LED" in client.get("/produkty", params={"q": "zarowka"}).text
+
+
+def test_search_boxes_have_suggestions(client):
+    for path in ("/faktury", "/kontrahenci", "/oferty", "/zamowienia", "/wz", "/koszty", "/naleznosci", "/umowy",
+                 "/polaczenia", "/zadania", "/kontakty", "/sprzet", "/produkty"):
+        page = client.get(path).text
+        assert 'name="q" data-suggest=' in page, path

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Szablony{% endblock %}
+{% block content %}
+{% include "_mail_tabs.html" %}
+<div class="row"><h1>Szablony maili</h1><span class="spacer"></span><a class="btn primary" href="/szablony/nowy">+ Szablon</a></div>
+<p class="muted">Wszystkie treści maili w jednym miejscu: zwykły mail, faktura, przypomnienie o płatności, WZ, oferta i automatyczny mail z fakturą cykliczną (umowy).
+Domyślny szablon (gwiazdka) podstawia się sam, także przy automatycznej wysyłce faktur cyklicznych. W umowie możesz wybrać inny. Stopkę i logo wstawisz znacznikiem <code>{logo}</code>. Znaczniki w nawiasach,
+np. <code>{numer}</code> czy <code>{do_zaplaty}</code>, program wypełnia danymi dokumentu. Szablon „domyślny” podstawia się sam; przy wysyłce możesz wybrać inny.</p>
+{% for kind, label in KINDS.items() %}
+{% set items = rows|selectattr('kind', 'equalto', kind)|list %}
+<h2>{{ label }}</h2>
+<div class="card tbl"><table>
+{% for t in items %}
+<tr><td style="width:28px">{% if t.is_default %}<span title="Domyślny" aria-label="Domyślny" style="color:var(--accent,#d4a000)">★</span>{% else %}<form method="post" action="/szablony/{{ t.id }}/domyslny" style="margin:0"><button class="linkbtn" title="Ustaw jako domyślny" aria-label="Ustaw jako domyślny" style="background:none;border:0;cursor:pointer;color:var(--muted);padding:0">☆</button></form>{% endif %}</td>
+<td><a href="/szablony/{{ t.id }}">{{ t.name }}</a> {% if t.is_default %}<span class="badge ok">domyślny{{ ' w ' ~ t.account.email if t.account else (' (skrzynki bez własnego)' if mail_multi else '') }}</span>{% endif %}{% if t.brand %} <span class="badge">{{ t.brand.name }}</span>{% endif %}{% if t.account %} <span class="badge" title="Szablon tylko dla tej skrzynki">✉ {{ t.account.email }}</span>{% endif %}</td>
+<td class="muted hide-sm">{{ t.subject }}</td><td class="n"><a class="btn small" href="/szablony/{{ t.id }}">Edytuj</a></td></tr>
+{% else %}<tr><td class="muted">Brak. <a href="/szablony/nowy?rodzaj={{ kind }}">Dodaj szablon</a></td></tr>{% endfor %}
+</table></div>
+{% endfor %}
+{% endblock %}
