@@ -39,7 +39,10 @@
   let last = body;
   [subj, body].forEach((el) => el.addEventListener('focus', () => { last = el; }));
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const fillHtml = (t) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k === 'logo' ? '<span style="display:inline-block;padding:6px 10px;border:1px dashed #999;color:#666;font:12px Arial">LOGO</span>' : k in SAMPLE ? esc(SAMPLE[k]) : m));
+  const LOGO = '<span style="display:inline-block;padding:6px 10px;border:1px dashed #999;color:#666;font:12px Arial">LOGO</span>';
+  const stopka = () => { const P = {{ presets_json|safe }}, sel = document.querySelector('select[name="account_id"]');
+    const l = P[sel && sel.value ? sel.value : ''] || P[''] || []; return l.length ? l[0][1] : ''; };
+  const fillHtml = (t) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k === 'logo' ? LOGO : k === 'stopka' ? stopka().replace(/\{logo\}/g, LOGO) : k in SAMPLE ? esc(SAMPLE[k]) : m));
   function upd() {
     document.getElementById('p_subject').textContent = fill(subj.value);
     document.getElementById('p_body').srcdoc = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
@@ -65,7 +68,7 @@
       box.append(b);
     });
   }
-  if (accSel) accSel.addEventListener('change', drawPresets);
+  if (accSel) accSel.addEventListener('change', () => { drawPresets(); upd(); });
   drawPresets();
 })();
 </script>

@@ -12,6 +12,7 @@ from .models import Company, Delivery, EmailTemplate, Invoice, Offer, Order
 
 PLACEHOLDERS = {
     "firma": "nazwa Twojej firmy",
+    "stopka": "stopka skrzynki, z której wysyłasz: logo, nazwa, adres, kontakt (każda skrzynka i marka swoja)",
     "konto": "numer konta firmy",
     "nabywca": "nazwa klienta",
     "numer": "numer dokumentu",
@@ -113,7 +114,7 @@ def context(company: Company, inv: Invoice | None = None, delivery: Delivery | N
             offer: Offer | None = None, order: Order | None = None) -> dict:
     ctx = {"firma": company.name, "konto": company.bank_account or "", "nabywca": "", "numer": "", "rodzaj": "",
            "data_wystawienia": "", "kwota": "", "do_zaplaty": "", "termin": "", "dni_po_terminie": "0",
-           "link_platnosci": "", "logo": LOGO_MARK}
+           "link_platnosci": "", "logo": LOGO_MARK, "stopka": ""}
     if inv is not None:
         ctx.update(nabywca=inv.buyer_name, numer=inv.display_number, rodzaj=_nominative(inv.kind_label),
                    data_wystawienia=f"{inv.issue_date:%d.%m.%Y}", kwota=calc.format_money(inv.total_gross),
@@ -142,7 +143,8 @@ def sample_context(company: Company) -> dict:
             "rodzaj_b": "fakturę VAT",
             "data_wystawienia": f"{today - dt.timedelta(days=21):%d.%m.%Y}", "kwota": "1 230,00",
             "do_zaplaty": "1 230,00", "termin": f"{today - dt.timedelta(days=7):%d.%m.%Y}", "dni_po_terminie": "7",
-            "link_platnosci": "https://app.sygnavo.com/zaplac/przyklad"}
+            "link_platnosci": "https://app.sygnavo.com/zaplac/przyklad",
+            "stopka": footer_presets(company)[0][1]}
 
 
 def render(text: str, ctx: dict) -> str:
@@ -159,7 +161,22 @@ def render_html(text: str, ctx: dict) -> str:
     text = text or ""
     for old, new in _OLD_PHRASES:
         text = text.replace(old, new)
-    return _TAG.sub(lambda m: _h.escape(str(ctx[m.group(1)]), quote=False) if m.group(1) in ctx else m.group(0), text)
+    def sub(m):
+        k = m.group(1)
+        if k == "stopka" and "_stopka_html" in ctx:
+            return ctx["_stopka_html"]  # gotowy HTML stopki skrzynki (dane z bazy, juz escapowane)
+        return _h.escape(str(ctx[k]), quote=False) if k in ctx else m.group(0)
+    return _TAG.sub(sub, text)
+
+
+def with_account(ctx: dict, company: Company, acc) -> dict:
+    """Znacznik {stopka}: stopka (wzor A) skrzynki, z ktorej wysylamy. Jeden szablon dla wszystkich skrzynek,
+    a kazda marka dostaje swoje dane: nazwa, adres, e-mail, strona i logo marki skrzynki."""
+    html = footer_presets(company, acc)[0][1].replace("{logo}", LOGO_MARK)
+    from .mail.service import html_to_text
+    ctx["_stopka_html"] = html
+    ctx["stopka"] = html_to_text(html.replace(LOGO_MARK, ""))
+    return ctx
 
 
 def text_to_html(text: str) -> str:

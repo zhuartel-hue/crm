@@ -140,3 +140,45 @@ def test_seed_recurring_templates_per_mailbox(client, fake_mail):  # noqa: F811
         assert sorted(t.account_id for t in rows) == sorted([acc, a2]) and all(t.is_default for t in rows)
         assert all("{logo}" in t.body_html and "border-left:3px" in t.body_html for t in rows)
         assert mail_templates.default_for(db, c, "recurring", a2).account_id == a2
+
+
+def test_one_recurring_template_with_mailbox_footer(client, fake_mail):  # noqa: F811
+    """Jeden szablon "Faktura cykliczna" z {stopka}: kazda skrzynka wysyla swoja stopke (marki osobno)."""
+    acc = _account(client)
+    a2 = _second(email="info@decor.test", name="Decor Marka")
+    from app import mail_seed_templates, mail_templates, recurring
+    from app.db import SessionLocal
+    from app.models import Company, EmailTemplate, MailAccount, RecurringInvoice
+    client.get("/szablony")
+    with SessionLocal() as db:
+        c = db.query(Company).order_by(Company.id).first()
+        mail_seed_templates.seed(db, c)  # stan jak na produkcji: szablony per skrzynka
+        db.commit()
+        own = db.query(EmailTemplate).filter(EmailTemplate.account_id == a2).one()
+        own_id = own.id
+    from test_recurring import _form
+    r = client.post("/umowy/nowa", data=_form(mode="send", email_to="klient@x.pl", mail_account_id=str(a2),
+                                              template_id=str(own_id), next_date=dt.date.today().isoformat(),
+                                              day_of_month=str(min(dt.date.today().day, 28))), follow_redirects=False)
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    with SessionLocal() as db:
+        c = db.query(Company).order_by(Company.id).first()
+        dry = mail_seed_templates.merge(db, c, dry_run=True)
+        db.rollback()
+        assert any("usuwam" in x for x in dry)
+        mail_seed_templates.merge(db, c)
+        db.commit()
+        rows = db.query(EmailTemplate).filter_by(kind="recurring").all()
+        assert len(rows) == 1 and rows[0].is_default and rows[0].account_id is None and "{stopka}" in rows[0].body_html
+        assert db.get(RecurringInvoice, rid).template_id == rows[0].id
+        assert mail_seed_templates.merge(db, c) == ["już jeden szablon z {stopka}, nic do zmiany"]
+    r = client.post(f"/umowy/{rid}/teraz", follow_redirects=False)
+    assert r.status_code == 303, r.text
+    msg = FakeSmtp.sent[-1]
+    h = msg.get_body(("html",)).get_content()
+    p = msg.get_body(("plain",)).get_content()
+    assert "info@decor.test" in msg["From"] and "Decor Marka" in h and "info@decor.test" in h and "border-left:3px" in h
+    assert "{stopka}" not in h and "{stopka}" not in p and "Decor Marka" in p
+    assert "biuro@margot.test" not in h  # stopka innej skrzynki nie trafia do tego maila
+    page = client.get(f"/szablony/{rows[0].id}").text
+    assert "{stopka}" in page and "stopka skrzynki" in page

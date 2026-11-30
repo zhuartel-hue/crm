@@ -3073,6 +3073,9 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         db.commit()
         if tpl is not None:
             ctx = mail_templates.context(company, inv, offer=offer, order=order)
+            sender = next((a for a in accounts if a.id == acc_id), None)
+            if sender is not None:
+                mail_templates.with_account(ctx, company, sender)
             pay_url = online_pay.link_for_mail(db, company, auth.base_url(request), invoice=inv) if inv else ""
             ctx["link_platnosci"] = pay_url
             if not odpowiedz:
