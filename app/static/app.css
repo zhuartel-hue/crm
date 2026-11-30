@@ -80,6 +80,15 @@ tr:last-child td{border-bottom:0}
 .tbl tr:hover td{background:color-mix(in srgb,var(--accent-weak) 35%,transparent)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .card.tbl{padding:2px 6px;overflow-x:auto}
+/* Listy dokumentow: kazdy dokument w jednym wierszu. Dlugie nazwy (kontrahent, tytul) skracaja sie z "…",
+   pelna nazwa w dymku (title). max-width:0 = kolumna bierze reszte miejsca zamiast rozpychac tabele. */
+table.one-line td{white-space:nowrap;vertical-align:middle}
+table.one-line td.cut{max-width:0;min-width:72px;width:30%;overflow:hidden;text-overflow:ellipsis}
+table.one-line td.cut-title{width:22%}
+@media (max-width:1200px){table.one-line .hide-md{display:none}}
+/* Telefon: nazwy czytelne, tabela przewija sie w bok */
+@media (max-width:700px){table.one-line td.cut{min-width:150px}table.one-line td.cut-title{min-width:120px}}
+table.one-line td.cut input{width:100%;min-width:0;text-overflow:ellipsis}
 /* znaczniki i komunikaty */
 .badge{display:inline-block;font-size:12px;font-weight:550;padding:2px 7px;border-radius:4px;background:var(--line2);color:var(--muted);white-space:nowrap}
 .badge.ok{background:var(--ok-weak);color:var(--ok)}.badge.warn{background:var(--warn-weak);color:var(--warn)}.badge.m{background:var(--accent-weak);color:var(--accent)}.badge.due{background:var(--danger-weak);color:var(--danger)}
