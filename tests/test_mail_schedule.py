@@ -148,6 +148,9 @@ def test_reschedule_edit_cancel_and_send_now(client, fake_mail, monkeypatch):
         m = db.get(MailMessage, mid)
         assert m.direction == "drf" and m.send_at is None and len(m.attachments) == 1
     assert "Wycena" in client.get("/poczta?f=robocze").text
+    draft_form = client.get(f"/poczta/nowa?robocza={mid}").text
+    assert "Usuń roboczą" in draft_form and f"/poczta/robocze/{mid}/usun" in draft_form
+    assert "Usuń roboczą" not in form  # zaplanowany mail usuwa sie przez "Anuluj wysylke"
     assert "Wycena" not in client.get("/poczta?f=zaplanowane").text
     client.post("/poczta/nowa", data={"account_id": str(acc_id), "to": "k@test.pl", "cc": "", "subject": "Wycena",
                                       "body": "v2", "in_reply_to": "", "invoice_id": "", "draft_id": str(mid),
