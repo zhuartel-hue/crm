@@ -1707,6 +1707,8 @@ class Organisation(Base):
     terms_accepted_by: Mapped[str] = mapped_column(String(200), default="", server_default="")
     # Wyslane przypomnienia o koncu okresu probnego (dni przed koncem, np. "7,1").
     trial_reminded: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    # Do kiedy oplacony jest plan (zmiana planu w Ustawienia -> Plan i platnosc, app/plan_change.py).
+    paid_until: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 

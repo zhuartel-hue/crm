@@ -88,10 +88,11 @@ def test_full_signup_creates_empty_org(anon, client, monkeypatch):
         org = db.get(Organisation, u.organisation_id)
         assert u.role == "wlasciciel" and org.plan == "start" and org.chosen_plan == "firma"
         assert org.billing_period == "rok" and org.terms_version and org.terms_accepted_by == "jan@nowafirma.pl"
-        assert (org.trial_ends_at - dt.datetime.now(dt.UTC).replace(tzinfo=None)).days in (29, 30)
+        assert (org.trial_ends_at - dt.datetime.now(dt.UTC).replace(tzinfo=None)).days in (13, 14)
         from app import features
 
-        assert features.in_trial(org) and features.enabled(org, "api")  # pelna wersja w okresie probnym
+        assert features.in_trial(org) and features.enabled(org, "oferty")  # wybrany plan Firma w okresie probnym
+        assert not features.enabled(org, "api")  # API jest dopiero w Biznes
         org.trial_ends_at = dt.datetime(2020, 1, 1)
         db.commit()
         assert not features.enabled(org, "oferty") and features.enabled(org, "koszty")  # potem Start
@@ -185,7 +186,7 @@ def test_trial_reminders_once(client, monkeypatch):
     _system_mailbox()
     with SessionLocal() as db:
         org = Organisation(name="Próbna", plan="start", chosen_plan="handel",
-                           trial_ends_at=dt.datetime.now(dt.UTC).replace(tzinfo=None) + dt.timedelta(days=6, hours=3))
+                           trial_ends_at=dt.datetime.now(dt.UTC).replace(tzinfo=None) + dt.timedelta(days=2, hours=3))
         db.add(org)
         db.flush()
         db.add(User(organisation_id=org.id, login="w@probna.pl", email="w@probna.pl", role="wlasciciel",
@@ -193,7 +194,7 @@ def test_trial_reminders_once(client, monkeypatch):
         db.commit()
         oid = org.id
     assert _send(monkeypatch) == 1
-    assert "za 7 dni" in _FakeSMTP.sent[-1]["Subject"] and _FakeSMTP.sent[-1]["To"] == "w@probna.pl"
+    assert "za 3 dni" in _FakeSMTP.sent[-1]["Subject"] and _FakeSMTP.sent[-1]["To"] == "w@probna.pl"
     assert _send(monkeypatch) == 0
     with SessionLocal() as db:
         org = db.get(Organisation, oid)
@@ -288,3 +289,37 @@ def test_operator_deletes_signup_org_completely(anon, client, monkeypatch):
     # Usunieta firma moze sie zarejestrowac ponownie
     with TestClient(anon.app) as c2:
         _register(c2, monkeypatch)
+
+
+def test_contract_in_seller_company(anon, client, monkeypatch):
+    import json
+
+    from app import config
+    from app.db import SessionLocal
+    from app.models import Company, CompanyBrand, Contractor, RecurringInvoice
+
+    monkeypatch.setattr(config, "SYGNAVO_SELLER_NIP", "5552144076")
+    with SessionLocal() as db:
+        ari = db.scalar(sa.select(Company).where(Company.nip == "5552144076"))
+        db.add(CompanyBrand(company_id=ari.id, name="Sygnavo"))
+        db.commit()
+        ari_id = ari.id
+    _register(anon, monkeypatch)
+    oid = _new_org_id()
+    with SessionLocal() as db:
+        r = db.scalar(sa.select(RecurringInvoice).where(RecurringInvoice.source_ref == f"sygnavo-org:{oid}"))
+        assert r.company_id == ari_id and not r.active and not r.invoicing and r.mode == "draft"
+        assert r.interval_months == 12 and r.brand.name == "Sygnavo" and r.contract_status == "new"
+        item = json.loads(r.items_json)[0]
+        assert "Firma" in item["name"] and item["unit_price"] == "890.00"
+        k = db.get(Contractor, r.contractor_id)
+        assert k.company_id == ari_id and k.nip == NIP
+    # Usuniecie firmy testowej sprzata tez umowe i kontrahenta w ARI
+    with SessionLocal() as db:
+        from app.models import Organisation
+
+        name = db.get(Organisation, oid).name
+    assert "Usunięto" in client.post(f"/operator/{oid}/usun", data={"confirm": name}, follow_redirects=True).text
+    with SessionLocal() as db:
+        assert db.scalar(sa.select(RecurringInvoice).where(RecurringInvoice.source_ref == f"sygnavo-org:{oid}")) is None
+        assert db.scalar(sa.select(Contractor).where(Contractor.nip == NIP)) is None

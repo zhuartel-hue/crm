@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Plan i płatność{% endblock %}
+{% block content %}
+<h1>Plan i płatność</h1>
+{% if internal %}
+<div class="card"><p style="margin:0">Twoja organizacja ma plan wewnętrzny ze wszystkimi modułami. Nie ma tu nic do opłacenia.</p></div>
+{% else %}
+<div class="card">
+  <p style="margin:0 0 4px">Teraz działa: <b>{{ plan_name }}</b>
+  {% if in_trial %}<span class="badge">okres próbny do {{ org.trial_ends_at.strftime('%d.%m.%Y') }}</span>{% endif %}
+  {% if paid %}<span class="badge ok">opłacony do {{ org.paid_until.strftime('%d.%m.%Y') }}</span>{% endif %}</p>
+  {% if in_trial %}<p class="muted" style="margin:0">Po okresie próbnym konto przejdzie na darmowy plan Start, chyba że wybierzesz plan poniżej. Dane zostają.</p>
+  {% elif not paid %}<p class="muted" style="margin:0">Masz darmowy plan Start. Wybierz plan poniżej, żeby odblokować więcej modułów.</p>{% endif %}
+  <p class="muted" style="margin:4px 0 0">Płatność: {{ 'rocznie (10 miesięcy, 2 gratis)' if org.billing_period == 'rok' else 'miesięcznie' }}.</p>
+</div>
+
+<h2>Zmień plan</h2>
+{% if not seller_ok %}<p class="muted">Zmiana planu jest chwilowo niedostępna. Napisz do nas: info@sygnavo.com.</p>
+{% elif not options %}<p class="muted">Masz już najwyższy plan. Chcesz zmniejszyć plan? Napisz do nas: info@sygnavo.com.</p>
+{% else %}
+<div class="plan-grid">
+{% for o in options %}
+  <form method="post" action="/ustawienia/plan" class="card plan-opt" onsubmit="return confirm('Przejść na plan {{ o.name }}? Od razu wystawimy fakturę na {{ '%.2f'|format(o.amount) }} zł netto.')">
+    <input type="hidden" name="plan" value="{{ o.key }}">
+    <b style="font-size:16px">{{ o.name }}</b>
+    <span class="muted">{{ o.month }} zł / os. / mies.{% if o.yearly %} · rocznie {{ o.year }} zł / os.{% endif %}</span>
+    <span>Do zapłaty teraz: <b>{{ '%.2f'|format(o.amount) }} zł netto</b> + VAT</span>
+    <span class="muted" style="font-size:12px">{% if o.prorated %}Dopłata za {{ o.days }} dni do {{ o.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ o.until.strftime('%d.%m.%Y') }}{% endif %}, {{ o.users }} {{ 'osoba' if o.users == 1 else 'osoby' }}</span>
+    <button class="btn primary">Przejdź na {{ o.name }}</button>
+  </form>
+{% endfor %}
+</div>
+<p class="muted" style="font-size:13px">Nowy plan działa od razu. Faktura VAT pojawi się poniżej: zapłacisz ją BLIKIEM, szybkim przelewem, kodem QR w aplikacji banku albo zwykłym przelewem w ciągu 7 dni.</p>
+{% endif %}
+
+<h2>Faktury za Sygnavo</h2>
+{% if invoices %}
+<table class="table"><thead><tr><th>Numer</th><th>Data</th><th class="n">Brutto</th><th>Stan</th><th></th></tr></thead><tbody>
+{% for r in invoices %}{% set i = r.inv %}
+<tr><td><a href="/ustawienia/plan/faktura/{{ i.id }}.pdf" target="_blank">{{ i.number }}</a></td><td>{{ i.issue_date.strftime('%d.%m.%Y') }}</td>
+<td class="n">{{ i.total_gross|money }} zł</td>
+<td>{% if i.to_pay <= 0 %}<span class="badge ok">zapłacona</span>{% else %}do zapłaty {{ i.to_pay|money }} zł do {{ i.due_date.strftime('%d.%m.%Y') if i.due_date }}{% endif %}</td>
+<td>{% if i.to_pay > 0 %}{% if r.pay %}<a class="btn small primary" href="{{ r.pay }}" target="_blank">Zapłać BLIK / przelew</a>{% endif %}{% endif %}</td></tr>
+{% if i.to_pay > 0 %}{% set pq = pay_qr_svg(i) %}<tr><td colspan="5" class="muted" style="font-size:12px">Przelew: {{ r.seller }}, konto {{ r.bank }}, tytuł {{ i.number }}{% if pq %}<details style="display:inline-block;margin-left:8px"><summary style="cursor:pointer">kod QR</summary><div style="width:140px">{{ pq|safe }}</div></details>{% endif %}</td></tr>{% endif %}
+{% endfor %}</tbody></table>
+{% else %}<p class="muted">Nie ma jeszcze faktur.</p>{% endif %}
+{% endif %}
+<style>.plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.plan-opt{display:flex;flex-direction:column;gap:4px;margin:0}.plan-opt .btn{margin-top:6px;justify-content:center}</style>
+{% endblock %}
