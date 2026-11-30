@@ -1,13 +1,11 @@
 ---
 title: "Polityka plików cookies Sygnavo"
-subtitle: "PROJEKT z 30.11.2026, do sprawdzenia przez prawnika przed publikacją"
+subtitle: "Obowiązuje od 1 grudnia 2026 r."
 ---
-
-> **PROJEKT.** Dokument nie jest jeszcze obowiązujący. Przed publikacją musi go sprawdzić radca prawny lub adwokat. Lista cookies w punkcie 6 jest zgodna ze stanem strony i programu z 30.11.2026.
 
 # 1. Kogo dotyczy
 
-Polityka dotyczy strony sygnavo.com (z podstronami), programu Sygnavo (app.sygnavo.com) i aplikacji mobilnej. Administratorem danych zbieranych za pomocą plików cookies jest ARI ERDMANN WORLDS sp. z o.o. z siedzibą w Chojnicach (ul. Prochowa 5, 89‑600 Chojnice, NIP 5552144076, KRS 0001179031), kontakt: info@sygnavo.com. Więcej o danych osobowych w Polityce prywatności.
+Polityka dotyczy strony sygnavo.com (z podstronami), programu Sygnavo (app.sygnavo.com), a po jej udostępnieniu także aplikacji mobilnej. Administratorem danych zbieranych za pomocą plików cookies jest ARI ERDMANN WORLDS sp. z o.o. z siedzibą w Chojnicach (ul. Prochowa 5, 89‑600 Chojnice, NIP 5552144076, KRS 0001179031), kontakt: info@sygnavo.com. Więcej o danych osobowych w Polityce prywatności.
 
 # 2. Czym są pliki cookies
 
@@ -30,7 +28,7 @@ Zgodę możesz w każdej chwili zmienić lub wycofać przez link **„Ustawienia
 # 5. Meta Pixel i Conversions API
 
 1. Po Twojej zgodzie na cookies marketingowe strona sygnavo.com uruchamia **Meta Pixel** (kod Meta Platforms Ireland Ltd., 4 Grand Canal Square, Dublin 2, Irlandia). Pixel przekazuje Meta informacje o odwiedzonych podstronach i wykonanych działaniach (np. wyświetlenie cennika, kliknięcie „Wypróbuj za darmo”, rejestracja), wraz z identyfikatorami cookies, adresem IP i danymi przeglądarki.
-2. Możemy też przekazywać te zdarzenia z naszego serwera (**Conversions API**), także tylko po Twojej zgodzie. Jeżeli przekazujemy adres e‑mail lub telefon (np. przy rejestracji), są one wcześniej jednokierunkowo zaszyfrowane (hash SHA‑256).
+2. Obecnie nie przekazujemy zdarzeń z naszego serwera. Jeśli zaczniemy to robić (**Conversions API**), to też tylko po Twojej zgodzie. Jeżeli przekazujemy adres e‑mail lub telefon (np. przy rejestracji), są one wcześniej jednokierunkowo zaszyfrowane (hash SHA‑256).
 3. Meta może połączyć te informacje z Twoim kontem na Facebooku lub Instagramie i wykorzystać je do pokazywania reklam oraz do własnych celów, zgodnie ze swoją polityką prywatności (facebook.com/privacy/policy).
 4. W zakresie zbierania danych przez Pixel i ich przekazania do Meta jesteśmy z Meta **współadministratorami** (art. 26 RODO). Zasady współadministrowania opisuje dodatek Meta „Controller Addendum” (facebook.com/legal/controller_addendum). Za dalsze przetwarzanie odpowiada wyłącznie Meta.
 5. Meta może przekazywać dane do USA na podstawie EU‑US Data Privacy Framework lub standardowych klauzul umownych.
@@ -58,4 +56,4 @@ Cookies możesz też usunąć lub zablokować w ustawieniach przeglądarki (Chro
 
 O zmianach w liście dostawców lub celach poprosimy ponownie o zgodę, jeżeli będzie potrzebna. Aktualna wersja jest zawsze pod adresem sygnavo.com/cookies.
 
-Wersja z dnia [DATA WEJŚCIA W ŻYCIE].
+Wersja z dnia 1 grudnia 2026 r.

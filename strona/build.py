@@ -206,7 +206,8 @@ def fill(text):
 
 # Dokumenty obowiazujace (bez banera „Projekt”, indeksowane, z PDF do pobrania). Pozostale to projekty.
 OBOWIAZUJE = {"regulamin": "/dokumenty/sygnavo-regulamin.pdf",
-              "polityka-prywatnosci": "/dokumenty/sygnavo-polityka-prywatnosci.pdf"}
+              "polityka-prywatnosci": "/dokumenty/sygnavo-polityka-prywatnosci.pdf",
+              "cookies": "/dokumenty/sygnavo-polityka-cookies.pdf"}
 
 PRAWNE = [("01-regulamin.md", "regulamin"), ("02-polityka-prywatnosci.md", "polityka-prywatnosci"),
           ("03-polityka-cookies.md", "cookies"), ("04-umowa-powierzenia.md", "umowa-powierzenia"),
@@ -242,7 +243,9 @@ def legal(md_name, path):
     opis = {"regulamin": "Regulamin usługi Sygnavo: zasady korzystania z programu, zawarcia i rozwiązania umowy, "
                          "płatności, reklamacje i odpowiedzialność. Usługodawca ARI ERDMANN WORLDS sp. z o.o.",
             "polityka-prywatnosci": "Polityka prywatności Sygnavo: kto przetwarza dane, w jakim celu, jak długo, "
-                                    "komu je przekazujemy i jakie masz prawa."}.get(path, meta["title"])
+                                    "komu je przekazujemy i jakie masz prawa.",
+            "cookies": "Polityka cookies Sygnavo: jakie pliki cookies zapisuje strona i program, po co, "
+                       "jak długo i jak zmienić lub wycofać zgodę (Meta Pixel tylko po zgodzie)."}.get(path, meta["title"])
     page(path, meta["title"] + " · Sygnavo", opis, body, index=bool(pdf))
 
 
