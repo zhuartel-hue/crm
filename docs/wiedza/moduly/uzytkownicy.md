@@ -24,7 +24,7 @@ organizacji nie widzi jej danych.
 ## Najczęstsze pytania
 - **Ktoś odszedł z firmy.** Ustaw „Aktywny: nie” i zapisz. Dostęp znika od razu, także na
   otwartym telefonie czy komputerze. Historia jego pracy zostaje w dzienniku zmian.
-- **Ktoś zapomniał hasła.** Właściciel wpisuje nowe hasło przy tej osobie („Ustaw hasło”). Przy
+- **Ktoś zapomniał hasła.** Sam klika „Nie pamiętam hasła” na stronie logowania (zob. [Odzyskiwanie dostępu](odzyskiwanie-dostepu.md)). Albo właściciel wpisuje nowe hasło przy tej osobie („Ustaw hasło”). Przy
   następnym logowaniu ta osoba ustawi własne.
 - **Konto się zablokowało.** Po 5 błędnych hasłach logowanie jest zablokowane na 15 minut. Właściciel
   może od razu odblokować, ustawiając nowe hasło.

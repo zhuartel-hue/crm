@@ -62,12 +62,18 @@ jednorazowy nabywca), nazwa jest zwykłym tekstem.</p>
 <li>Na górze: nazwa, NIP, adres, telefon, e-mail i szybkie przyciski
 <strong>+ Faktura</strong>, <strong>+ WZ</strong>, <strong>+
 Oferta</strong>, <strong>E-mail</strong>.</li>
+<li>W danych kontrahenta są dwa adresy e-mail: <strong>E-mail
+kontaktowy</strong> (zwykła korespondencja) i <strong>E-mail do
+faktur</strong> (np. księgowość klienta). Faktury, przypomnienia o
+płatności i faktury cykliczne podpowiadają e-mail do faktur, a gdy jest
+pusty, kontaktowy. <strong>Kraj</strong> wybierasz z listy (domyślnie
+Polska); idzie na faktury i do KSeF.</li>
 <li>Podsumowanie: <strong>Do zapłaty</strong> (wszystkie nieopłacone
 faktury), <strong>Po terminie</strong>, <strong>Sprzedaż
 razem</strong>.</li>
-<li>Pasek skrótów z liczbami, który przenosi do sekcji: Notatki,
+<li>Pasek skrótów z liczbami, który przenosi do sekcji: Notatki, Maile,
 Faktury, WZ/PZ, Oferty, Zamówienia, Umowy, Zadania, Sprzęt, Koszty,
-Rozmowy, Maile, Osoby, Historia.</li>
+Rozmowy, SMS, Pliki, Osoby, Historia.</li>
 <li>Sekcje w kolejności: notatki, faktury, WZ i PZ (z kolumną zapłaty),
 maile, rozmowy telefoniczne, oferty, zamówienia, umowy, zadania, sprzęt,
 koszty (faktury od tego kontrahenta, także dopasowane po NIP), osoby
@@ -77,8 +83,12 @@ dokumenty tego kontrahenta).</li>
 (edycja)</strong>.</li>
 </ul>
 <h2 id="dane-jak-w-firmao">Dane jak w Firmao</h2>
-<p>Po wpisaniu NIP-u nazwa, adres, REGON i KRS pobierają się same z GUS,
-a karta pokazuje status VAT i rachunki z białej listy (<a
+<p>Przy wpisywaniu NIP-u nowego kontrahenta rozwija się lista „Już w
+bazie: …” z kontrahentami o pasującym NIP-ie; kliknięcie otwiera ich
+kartę, więc łatwo uniknąć dubla. Tak samo podpowiadają pola NIP na
+fakturze, w umowie cyklicznej i w koszcie (sprzedawca). Po wpisaniu
+NIP-u nazwa, adres, REGON i KRS pobierają się same z GUS, a karta
+pokazuje status VAT i rachunki z białej listy (<a
 href="/pomoc/gus-biala-lista">Dane firmy po NIP i biała lista</a>). Oprócz
 nazwy, NIP i adresu: <strong>typ</strong> (klient, dostawca, partner,
 podwykonawca, producent, inwestor, konkurencja, inny),
@@ -129,7 +139,23 @@ załączniki do pobrania i przycisk <strong>Odpowiedz</strong>. Wszystkie
 wiadomości są pod <strong>Cała historia</strong>.</li>
 <li>Maile pojawiają się, gdy firma ma podłączoną skrzynkę (Ustawienia →
 Poczta). Program łączy je z kontrahentem po adresach e-mail kontrahenta
-i jego osób kontaktowych.</li>
+i jego osób kontaktowych, a także po domenie firmy (np. każdy adres
+<span class="citation" data-cites="zremb.pl">@zremb.pl</span>). Darmowe
+poczty (gmail.com, wp.pl, onet.pl i podobne) nie łączą się po domenie,
+tylko po pełnym adresie.</li>
+<li>Zakładka Maile na karcie kontrahenta pokazuje maile z całą firmą.
+Maile z jedną osobą są na stronie tej osoby (Osoby → kliknij osobę):
+sekcja <strong>Maile z tą osobą</strong> pod jej danymi.</li>
+</ul>
+<h2 id="osoba-kontaktowa">Osoba kontaktowa</h2>
+<ul>
+<li>Kliknięcie osoby (lista Osoby kontaktowe albo sekcja Osoby na
+karcie) otwiera jej dane do edycji.</li>
+<li>Nazwa firmy przy polu <strong>Firma</strong> jest linkiem do karty
+kontrahenta.</li>
+<li>Pod danymi: <strong>Maile z tą osobą</strong>, tylko wiadomości z
+jej adresu i do niego, z podglądem, załącznikami i przyciskiem
+<strong>Odpowiedz</strong>.</li>
 </ul>
 <h2 id="sms">SMS</h2>
 <p>Sekcja <strong>SMS</strong>: numer (podpowiedzi z telefonów
@@ -138,6 +164,25 @@ Każdy SMS trafia do historii kontrahenta i na oś czasu. Dopóki bramka
 SMS (np. SMSAPI) nie jest podłączona, SMS ma status „czeka na bramkę
 SMS” i nie wychodzi do odbiorcy. Po podłączeniu bramki oczekujące SMS-y
 zostaną wysłane.</p>
+<h2 id="umowa-pdf-z-karty-kontrahenta">Umowa PDF z karty
+kontrahenta</h2>
+<p>W zakładce <strong>Umowy</strong> kliknij <strong>+ Umowa
+PDF</strong> (albo rozwiń „Dodaj podpisaną umowę (PDF)”). Wybierz plik
+(PDF, JPG, PNG, do 25 MB), wpisz numer, datę zawarcia i okres (od, do;
+puste „do” = bezterminowo) i kliknij <strong>Dodaj umowę</strong>.
+Program tworzy umowę w module Umowy, bez faktur cyklicznych (włączysz je
+później w umowie, jeśli trzeba), i podpina plik. Na liście umów przy
+kontrahencie jest przycisk <strong>PDF</strong>, który otwiera
+podgląd.</p>
+<p>Gdy kontrahent ma już umowę, w polu <strong>Do umowy</strong> wybierz
+ją i rodzaj dokumentu (aneks, wypowiedzenie, protokół): plik dołączy się
+do tej umowy zamiast tworzyć nową.</p>
+<p>Umowa z datą końca dostaje plakietkę „kończy się za N dni” (30 dni
+przed końcem) albo „wygasła”. Jeśli masz włączone powiadomienia,
+przychodzi też przypomnienie 30 i 7 dni przed końcem umowy.</p>
+<p>Przyjmowane są tylko prawdziwe pliki PDF i zdjęcia (program sprawdza
+zawartość, nie tylko nazwę). Pliki są w bazie danych firmy, więc wchodzą
+do kopii zapasowej i widzi je tylko ta firma.</p>
 <h2 id="pliki">Pliki</h2>
 <p>Sekcja <strong>Pliki</strong>: dodajesz skany, zdjęcia i dokumenty
 (kilka naraz, do 25 MB każdy, z opcjonalnym opisem). W tej samej liście

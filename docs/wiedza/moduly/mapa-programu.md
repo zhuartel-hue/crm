@@ -19,11 +19,12 @@ Menu po lewej (na telefonie: **Więcej** na dolnym pasku). Co widzisz, zależy o
   **Sprzęt i serwis** (`/sprzet`), **Poczta** (`/poczta`), **Połączenia** (`/polaczenia`).
 - **Organizacja**: **Zadania** (`/zadania`), **Kalendarz** (`/kalendarz`), **Raporty** (`/raporty`). [Raporty](raporty.md)
 - **Finanse**: **Bank** (`/bank`): wczytanie wyciągu MT940 i dopasowanie wpłat do faktur.
+  **Płatności online** (`/ustawienia/platnosci`): konto PayU, link „Zapłać online” (BLIK, szybki przelew, karta) w mailu z fakturą.
 - **System**: **Ustawienia** (`/ustawienia`), **Szablony maili** (`/szablony`), **Import z Firmao** (`/import/firmao`),
   **Claude** (`/dostep`: połączenie z Claude), **Dziennik zmian** (`/dziennik`), **Użytkownicy** (`/ustawienia/uzytkownicy`),
   **Powiadomienia** (`/konto/powiadomienia`: powiadomienia na telefon i komputer, [powiadomienia.md](powiadomienia.md)),
   **Konto** (`/konto`: hasło i weryfikacja dwuetapowa).
 
-Na karcie kontrahenta przyciski Oś czasu, Notatki, Faktury, WZ/PZ, Oferty, Zamówienia i inne działają jak zakładki: treść zmienia się pod nimi, strona się nie przewija.
+Na karcie kontrahenta przyciski Oś czasu, Notatki, Maile, Faktury, WZ/PZ, Oferty, Zamówienia i inne działają jak zakładki: treść zmienia się pod nimi, strona się nie przewija.
 Przełącznik firm jest u góry menu. Nowy kontrahent: **Kontrahenci → + Kontrahent**. Dane firmy pobierają się po NIP z GUS i białej listy VAT: [Dane firmy po NIP](gus-biala-lista.md).
 ![Nowy kontrahent](../zrzuty/kontrahent-nowy.png)

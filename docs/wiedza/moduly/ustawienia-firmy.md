@@ -12,7 +12,7 @@ najpierw wybierz firmę przełącznikiem u góry menu. Menu **System → Ustawie
 ![Dane firmy](../zrzuty/ustawienia-dane-firmy.png)
 
 ## Numeracja
-- Wzór numeru dla każdego rodzaju dokumentu: faktura VAT, korygująca, zaliczkowa, proforma, WZ, PZ, oferta.
+- Wzór numeru dla każdego rodzaju dokumentu: faktura VAT, faktura VAT marża (domyślnie `FM/{nr}/{MM}/{RRRR}`), korygująca, zaliczkowa, proforma, WZ, PZ, oferta.
 - `{nr}` to kolejny numer, `{MM}` miesiąc, `{RRRR}` rok. Przykład: `FV/{nr}/{MM}/{RRRR}` daje `FV/1/11/2026`.
 - **Numeracja od 1**: co miesiąc albo co rok.
 - **Domyślny termin płatności (dni)** podpowiada się na nowych fakturach.
@@ -30,3 +30,15 @@ najpierw wybierz firmę przełącznikiem u góry menu. Menu **System → Ustawie
 ## Co zrobić, gdy coś nie działa
 - Logo się nie wgrywa: użyj pliku PNG albo JPG (nie PDF, nie SVG).
 - Zła firma na fakturze: sprawdź, która firma jest wybrana w przełączniku u góry menu.
+
+## Marki (kilka logo w jednej firmie)
+Gdy firma sprzedaje pod kilkoma markami, w **Ustawienia → Marki** dodaj każdą markę z nazwą i logo.
+- Na fakturze i ofercie wybierz markę obok przycisku **PDF**; PDF pokaże jej logo.
+- W umowie cyklicznej pole **Marka** ustawia logo na wystawianych fakturach i w wysyłanych mailach.
+- Przy skrzynce pocztowej pole **Marka** ustawia domyślne logo w mailach z tej skrzynki.
+- Usunięcie marki przywraca na jej dokumentach logo firmy.
+
+## Logo firmy w programie
+Po zalogowaniu w lewym górnym rogu menu (na telefonie na górnym pasku) jest logo Twojej firmy z sekcji **Wygląd faktury**,
+a bez logo nazwa firmy. Logo Sygnavo jest tylko na stronie logowania i na ikonie aplikacji.
+

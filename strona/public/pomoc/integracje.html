@@ -48,7 +48,7 @@
 <article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>Integracje: sklep, Allegro, kurierzy</h1>
- <p class="sub">Aktualizacja: 2026-11-27</p>
+ <p class="sub">Aktualizacja: 2026-11-29</p>
  <h2 id="do-czego-służy">Do czego służy</h2>
 <p>Zamówienia ze sklepu internetowego (Shopify) i z Allegro wpadają same
 do <strong>Zamówień</strong> co kilka minut. Z każdego zamówienia nadasz
@@ -86,7 +86,8 @@ Pierwszy raz pobieramy zamówienia z ostatnich 30 dni.</li>
 <li><strong>Ustawienia → Integracje → + Allegro.</strong></li>
 <li>Na apps.developer.allegro.pl dodaj aplikację „Sygnavo” (z dostępem
 do przeglądarki) i wklej adres przekierowania podany w Sygnavo (przycisk
-<strong>Kopiuj</strong>).</li>
+<strong>Kopiuj</strong>). Co wpisać w każde pole formularza Allegro: <a
+href="/pomoc/allegro">Jak połączyć Allegro z Sygnavo</a>.</li>
 <li>Wklej <strong>Client ID</strong> i <strong>Client Secret</strong>,
 <strong>Zapisz</strong>, potem <strong>Połącz z Allegro</strong> i
 zatwierdź dostęp na Allegro.</li>
@@ -114,6 +115,29 @@ zamówieniu; status przesyłki odświeża się sam.</li>
 <img src="/pomoc/img/nadaj-paczke.webp" loading="lazy" alt="Nadawanie paczki" />
 
 </figure>
+<h3 id="formularze-z-reklam-na-facebooku-i-instagramie">Formularze z
+reklam na Facebooku i Instagramie</h3>
+<p>Ktoś wypełnia formularz w Twojej reklamie (Facebook albo Instagram),
+a Sygnavo co kilka minut: - szuka kontrahenta po e-mailu, potem po
+telefonie; gdy go nie ma, zakłada nowego (firma albo osoba), - dodaje na
+karcie notatkę „Zgłoszenie z formularza reklamy” ze wszystkimi
+odpowiedziami, kampanią i reklamą, - ustawia <strong>kontakt
+dziś</strong> i wysyła powiadomienie „Nowe zgłoszenie z reklamy”.</p>
+<p>Jak podłączyć: 1. <strong>Ustawienia → Integracje → + Formularze z
+reklam FB/IG.</strong> 2. Rozwiń <strong>Jak zdobyć token</strong> i w
+Meta Business dodaj użytkownika systemowego „Sygnavo” z dostępem do
+strony, wygeneruj token bez daty ważności z uprawnieniem
+<code>leads_retrieval</code> (i uprawnieniami strony podanymi w
+Sygnavo). 3. Wpisz <strong>ID strony</strong> (albo wklej adres strony)
+i <strong>token</strong>, kliknij <strong>Zapisz i sprawdź
+połączenie</strong>. Sygnavo pokaże nazwę strony i liczbę formularzy. 4.
+Kliknij <strong>Pobierz teraz</strong>. Pierwszy raz pobieramy
+zgłoszenia z ostatnich 30 dni (Meta trzyma je 90 dni).</p>
+<p>Sygnavo tylko odczytuje zgłoszenia: nie publikuje postów, nie
+odpisuje klientom i nie zmienia reklam. Dziś działa dla stron, których
+administrator sam generuje token. Logowanie „Połącz z Facebookiem”
+jednym kliknięciem dla wszystkich klientów będzie po weryfikacji Sygnavo
+przez Meta.</p>
 <h2 id="jak-wygląda-zamówienie-ze-sklepu">Jak wygląda zamówienie ze
 sklepu</h2>
 <ul>

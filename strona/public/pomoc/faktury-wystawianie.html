@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Wystawianie faktury · Sygnavo</title>
-<meta name="description" content="Faktura VAT, proforma i zaliczkowa. Korektę i fakturę końcową robisz z istniejącej faktury.">
+<meta name="description" content="Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i fakturę końcową robisz z istniejącej faktury.">
 <link rel="canonical" href="https://sygnavo.com/pomoc/faktury-wystawianie">
 <meta property="og:title" content="Wystawianie faktury · Sygnavo">
-<meta property="og:description" content="Faktura VAT, proforma i zaliczkowa. Korektę i fakturę końcową robisz z istniejącej faktury.">
+<meta property="og:description" content="Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i fakturę końcową robisz z istniejącej faktury.">
 <meta property="og:image" content="https://sygnavo.com/img/og-sygnavo-2.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -48,10 +48,10 @@
 <article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>Wystawianie faktury</h1>
- <p class="sub">Aktualizacja: 2026-11-27</p>
+ <p class="sub">Aktualizacja: 2026-11-30</p>
  <h2 id="do-czego-służy">Do czego służy</h2>
-<p>Faktura VAT, proforma i zaliczkowa. Korektę i fakturę końcową robisz
-z istniejącej faktury.</p>
+<p>Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i
+fakturę końcową robisz z istniejącej faktury.</p>
 <h2 id="jak-wystawić-fakturę-krok-po-kroku">Jak wystawić fakturę (krok
 po kroku)</h2>
 <ol type="1">
@@ -65,9 +65,20 @@ płatności</strong>.</li>
 bazy (szukaj)</strong> albo wpisz <strong>NIP</strong> i kliknij
 <strong>Pobierz po NIP</strong>: nazwa i adres uzupełnią się z GUS i
 białej listy VAT (zob. <a href="/pomoc/gus-biala-lista">Dane firmy po
-NIP</a>). Dla osoby prywatnej zostaw NIP pusty. Zaznaczone
-<strong>zapisz jako nowego kontrahenta</strong> doda nabywcę do
-bazy.</li>
+NIP</a>). Dla osoby prywatnej zostaw NIP pusty. Już przy wpisywaniu
+NIP-u (od 3 cyfr, myślniki i spacje nie mają znaczenia) rozwija się
+lista kontrahentów z bazy, tak jak przy nazwie. Wybór uzupełnia nazwę,
+adres i e-maile. GUS jest pytany tylko o NIP, którego nie ma w bazie.
+Zaznaczone <strong>zapisz jako nowego kontrahenta</strong> doda nabywcę
+do bazy. Adres wpisujesz w trzech polach: <strong>ulica i
+numer</strong>, <strong>kod pocztowy</strong> (myślnik dopisuje się sam,
+np. 89600 → 89-600) i <strong>miejscowość</strong>. Na fakturze i w KSeF
+adres drukuje się jak zwykle w dwóch liniach. Obok są
+<strong>E-mail</strong> i <strong>Telefon</strong> nabywcy. Zapisują się
+na karcie kontrahenta, więc zmiana na fakturze poprawia też kartę. Gdy
+stary dokument miał adres w jednym polu bez kodu pocztowego, program
+rozdziela go sam i pokazuje pod polami <strong>Sprawdź adres</strong> z
+dawnym zapisem.</li>
 <li><strong>Pozycje</strong>: wpisz nazwę (podpowiadają się produkty),
 ilość, jednostkę, cenę i VAT. Kolejna pozycja: <strong>+
 Pozycja</strong>. <strong>ceny brutto</strong> przełącza wpisywanie cen
@@ -77,6 +88,33 @@ netto/brutto.</li>
 później. <img src="/pomoc/img/faktura-formularz.webp" loading="lazy"
 alt="Formularz faktury" /></li>
 </ol>
+<h2 id="faktura-vat-marża-komis-towary-używane">Faktura VAT marża
+(komis, towary używane)</h2>
+<p>Dla sprzedaży w procedurze marży (art. 120 ustawy o VAT: towary
+używane, dzieła sztuki, przedmioty kolekcjonerskie i antyki; art. 119:
+biura podróży). 1. <strong>Sprzedaż → Faktury → + inna… → VAT
+marża</strong>, albo na karcie auta <strong>Wystaw VAT marża</strong>
+(na liście aut <strong>Marża</strong>). Na każdej fakturze VAT i
+proformie możesz też wybrać <strong>Procedura</strong> na górze
+formularza. 2. W pozycji wpisz <strong>cenę brutto</strong> dla nabywcy
+i <strong>cenę nabycia (łącznie)</strong>. Przy aucie z placu cena
+nabycia wpisuje się sama z karty auta. <strong>VAT od marży</strong> to
+stawka towaru (zwykle 23%). 3. Program liczy: marża = cena brutto − cena
+nabycia, VAT od marży = marża × 23/123. Gdy marża jest ujemna, VAT
+wynosi 0 (nie zmniejsza VAT z innych pozycji). 4. Na PDF dla klienta
+jest tylko cena i kwota do zapłaty oraz adnotacja, np.
+<strong>„procedura marży – towary używane”</strong>. Marża, VAT od marży
+i cena nabycia są tylko na podglądzie w programie (do Twojej ewidencji).
+- Numeracja: osobna seria, domyślnie
+<strong>FM/{nr}/{MM}/{RRRR}</strong>, zmienisz w <a
+href="/pomoc/ustawienia-firmy">Ustawieniach firmy</a>. - Korekta faktury
+marży zostaje w procedurze marży (cena nabycia przechodzi z faktury). -
+KSeF: faktura idzie jako zwykła faktura VAT z oznaczeniem procedury
+marży (P_PMarzy) i kwotą sprzedaży w polu P_13_11, bez stawki i kwoty
+VAT w wierszach. - Raport sprzedaży pokazuje marżę osobno („marża 23%”):
+netto = podstawa opodatkowania (marża bez VAT), VAT = podatek od marży,
+brutto = kwota od nabywcy. - Faktury marży nie da się ustawić jako
+cyklicznej.</p>
 <h2 id="co-dalej-z-wystawioną-fakturą">Co dalej z wystawioną
 fakturą</h2>
 <p>Na podglądzie faktury: <strong>PDF</strong>, <strong>Wyślij
