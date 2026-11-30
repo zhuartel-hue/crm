@@ -653,6 +653,18 @@ _Q_ON = re.compile(r"\s+on[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I)
 _Q_JS = re.compile(r"(href|src)\s*=\s*([\"']?)\s*javascript:", re.I)
 
 
+def clean_html(raw: str) -> str:
+    """HTML wpisany w edytorze (szablon, tresc maila): bez skryptow, <head>, zdarzen on*, linkow javascript:.
+    Style w atrybutach, obrazki z adresow https i tabelki (stopka) zostaja."""
+    raw = raw or ""
+    b = _Q_BODY.search(raw)
+    raw = b.group(1) if b else raw
+    raw = re.sub(r"<(script|head|title|xml|iframe|object|embed)\b.*?</\1\s*>|<!--.*?-->|<(?:meta|link|base|iframe|object|embed|form|input)\b[^>]*>",
+                 "", raw, flags=re.I | re.S)
+    raw = _Q_WRAP.sub("", raw)
+    return _Q_JS.sub(r"\1=\2#", _Q_ON.sub("", raw)).strip()
+
+
 def _quote_html_body(m: MailMessage) -> str:
     """Tresc oryginalu do <blockquote> w czesci HTML odpowiedzi (jak Gmail): formatowanie zostaje,
     bez <head>, stylow globalnych, skryptow i obrazkow cid: (ich zalacznikow nie wysylamy ponownie)."""
@@ -1118,7 +1130,7 @@ def _valid_list(value: str) -> list[str]:
 
 def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: str = "",
          attachments: list[tuple[str, str, bytes]] | None = None, in_reply_to: str = "",
-         invoice_id: int | None = None, brand=None, quote: dict | None = None) -> MailMessage:
+         invoice_id: int | None = None, brand=None, quote: dict | None = None, body_html: str = "") -> MailMessage:
     to_list = _valid_list(to)
     cc_list = _valid_list(cc)
     if not to_list:
@@ -1143,15 +1155,24 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
     # Marka: wybrana przy wysylce (np. marka faktury) albo domyslna marka skrzynki; inaczej logo firmy.
     if brand is None or (company is not None and brand.company_id != company.id):
         brand = acc.brand
-    has_mark = LOGO_MARK in text
+    body_html = clean_html(body_html) if (body_html or "").strip() else ""
+    if body_html and not (body or "").strip():
+        text = html_to_text(body_html)
+        if sig and sig not in text:
+            text = text.rstrip() + "\n\n-- \n" + sig
+    has_mark = LOGO_MARK in text or LOGO_MARK in body_html
     logo_data, logo_type = brands.logo(company, brand) if has_mark else (None, None)
     plain = re.sub(r"[ \t]*" + re.escape(LOGO_MARK) + r"[ \t]*\n?", "", text) if has_mark else text
     # Odpowiedz: w tekscie cytat "> ", w HTML oryginal w szarym blockquote (jak Gmail).
     if quote:
         plain = plain.rstrip() + "\n\n" + quote["header"] + "\n" + quote["text"] + "\n"
     msg.set_content(plain)
-    if (has_mark and logo_data) or quote:
-        body_html = html.escape(text).replace("\n", "<br>\n")
+    if body_html or (has_mark and logo_data) or quote:
+        if body_html:
+            if sig and sig not in html_to_text(body_html):
+                body_html += "<br>\n-- <br>\n" + html.escape(sig).replace("\n", "<br>\n")
+        else:
+            body_html = html.escape(text).replace("\n", "<br>\n")
         cid = None
         if has_mark and logo_data:
             cid = email.utils.make_msgid(domain=acc.email.split("@")[-1])
