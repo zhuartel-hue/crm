@@ -689,6 +689,20 @@ INVOICE_SORT = {
 INVOICE_PAY_TABS = {"": "Wszystkie", "nieoplacone": "Niezapłacone", "po-terminie": "Po terminie", "oplacone": "Zapłacone"}
 
 
+def _parse_day(v: str) -> dt.date | None:
+    """Data z pola tekstowego: 5.11.2026, 5,11,2026 (klawiatura iPhone), 05.11.2026, 5-11-2026, 5/11/2026 albo 2026-11-05. Zla = brak filtra."""
+    v = (v or "").strip()
+    if not v:
+        return None
+    m = re.fullmatch(r"(\d{1,2})[.,\-/ ](\d{1,2})[.,\-/ ](\d{4})", v)
+    try:
+        if m:
+            return dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+        return dt.date.fromisoformat(v)
+    except ValueError:
+        return None
+
+
 def _invoice_filters(request: Request, db: Session, rodzaj: str, od: str, do: str, miesiac: str, q: str, ksef_f: str,
                      zaplata: str) -> dict:
     """Warunki listy faktur (wspolne dla listy i zestawienia do druku/PDF/CSV)."""
@@ -703,11 +717,7 @@ def _invoice_filters(request: Request, db: Session, rodzaj: str, od: str, do: st
         except ValueError:
             pass
     else:
-        try:
-            start = dt.date.fromisoformat(od) if od else None
-            end = dt.date.fromisoformat(do) if do else None
-        except ValueError:
-            start = end = None
+        start, end = _parse_day(od), _parse_day(do)
         if start and end and start > end:
             start, end = end, start
     if start:
