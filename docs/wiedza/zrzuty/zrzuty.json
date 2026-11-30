@@ -1,6 +1,6 @@
 {
- "generated": "2026-11-29",
- "commit": "0598823",
+ "generated": "2026-11-30",
+ "commit": "4318b59",
  "screens": [
   {
    "id": "start-pulpit",
@@ -91,7 +91,7 @@
      "label": "telefon nabywcy (zapisuje się na karcie kontrahenta, tak jak e-mail)"
     },
     {
-     "css": "#items .item.blank [name=item_name]",
+     "css": "#items .item:last-of-type [name=item_name]",
      "label": "pusty wiersz na następną pozycję (pojawia się sam)"
     },
     {
@@ -145,11 +145,11 @@
    "page": "/ustawienia",
    "steps": [
     {
-     "css": "select[name=ksef_env]",
+     "css": "select[name=ksef_env] + .picker input",
      "label": "Środowisko KSeF (testowe albo produkcyjne)"
     },
     {
-     "css": "select[name=ksef_auth]",
+     "css": "select[name=ksef_auth] + .picker input",
      "label": "Logowanie: certyfikat albo token"
     },
     {
@@ -204,7 +204,7 @@
      "label": "e-mail nowej osoby (to jej login)"
     },
     {
-     "css": "form:has(input[type=email]) select[name=role]",
+     "css": "form:has(input[type=email]) select[name=role] + .picker input",
      "label": "rola (co widzi w programie)"
     },
     {
@@ -352,8 +352,13 @@
    "page": "/wz",
    "steps": [
     {
-     "css": "select[name=rodzaj]",
+     "css": "select[name=rodzaj] + .picker input",
      "label": "filtr: wybierz WZ bez faktury"
+    },
+    {
+     "css": ".wz-opts label",
+     "text": "pozycja zbiorcza",
+     "label": "na fakturze: wszystkie pozycje z WZ albo jedna pozycja zbiorcza (nazwa do wpisania)"
     },
     {
      "css": "button",

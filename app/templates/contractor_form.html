@@ -123,7 +123,14 @@
 <div class="row"><h2 id="faktury">Faktury</h2><span class="spacer"></span><a class="btn small" href="/faktury?q={{ (c.nip or c.name)|urlencode }}">Wszystkie</a><a class="btn small" href="/faktury/nowa?kontrahent={{ c.id }}">+ Faktura</a></div>
 {% if invoices %}{% include "_invoice_rows.html" %}{% else %}<p class="muted">Brak faktur.</p>{% endif %}
 <div class="row"><h2 id="wz">WZ i PZ</h2><span class="spacer"></span><a class="btn small" href="/wz/nowa?kontrahent={{ c.id }}">+ WZ</a></div>
-{% if deliveries %}{% with rows=deliveries, in_card=True, back_suffix='#wz' %}{% include "_wz_rows.html" %}{% endwith %}
+{% if deliveries %}{% if deliveries|selectattr('kind', 'equalto', 'wz')|selectattr('status', 'equalto', 'issued')|rejectattr('invoice_id')|list %}
+<form id="wz-inv" method="post" action="/wz/faktura" class="row" style="margin-bottom:6px"
+  onsubmit="if(!document.querySelectorAll('input[name=ids][form=wz-inv]:checked').length){alert('Zaznacz WZ.');return false;} return true">
+  <input type="hidden" name="back" value="/kontrahenci/{{ c.id }}#wz">
+  <button class="btn small primary">Faktura z zaznaczonych WZ</button>
+  {% with fid='wz-inv' %}{% include "_wz_invoice_opts.html" %}{% endwith %}
+</form>{% endif %}
+{% with rows=deliveries, in_card=True, back_suffix='#wz' %}{% include "_wz_rows.html" %}{% endwith %}
 {% else %}<p class="muted">Brak WZ i PZ.</p>{% endif %}
 <div class="row"><h2 id="maile">Maile{% if mail_count %} ({{ mail_count }}){% endif %}</h2><span class="spacer"></span><a class="btn small" href="/kontrahenci/{{ c.id }}/maile">Cała historia</a></div>
 {% if accounts %}<details id="napisz" {{ 'open' if request.query_params.get('napisz') }}><summary class="btn small primary" style="display:inline-block;margin-bottom:6px">Napisz e-mail</summary>
