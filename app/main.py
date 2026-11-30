@@ -3004,7 +3004,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     # "Nowa wiadomosc" z otwartej skrzynki wysyla z tej skrzynki.
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0,
              "account_id": konto if any(a.id == konto for a in accounts) else 0,
-             "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0}
+             "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0, "reply_id": 0}
     kept = []
     if robocza:
         d = _get_message(db, request, robocza)
@@ -3013,7 +3013,8 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
                          invoice_id=d.invoice_id or 0, account_id=d.account_id, draft_id=d.id)
             info = mail_schedule.meta(d)
             draft.update(brand_id=info.get("brand_id") or "", offer_id=int(info.get("offer_id") or 0),
-                         order_id=int(info.get("order_id") or 0), reminder=info.get("reminder") or "")
+                         order_id=int(info.get("order_id") or 0), reminder=info.get("reminder") or "",
+                         reply_id=int(info.get("reply_id") or 0))
             if d.direction == "sch" and d.send_at:
                 draft.update(send_date=d.send_at.strftime("%Y-%m-%d"), send_time=d.send_at.strftime("%H:%M"),
                              scheduled=mail_schedule.label(d.send_at, True))
@@ -3085,13 +3086,20 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         subj = orig.subject or ""
         draft["subject"] = subj if subj.lower().startswith(("re:", "odp:")) else f"Re: {subj}"
         draft["in_reply_to"] = orig.message_id
-        when = orig.date.strftime("%d.%m.%Y %H:%M") if orig.date else ""
-        who = f"{orig.from_name} <{orig.from_addr}>" if orig.from_name and orig.from_addr else (orig.from_addr or orig.from_name)
-        draft["body"] = f"\n\n\nW dniu {when} {who} napisał(a):\n{mail.quote_text(orig.body_text or '')}"
+        # Cytat nie trafia do pola tresci: piszesz na gorze, oryginal dolacza sie przy wysylce (jak w Gmailu).
+        draft["reply_id"] = orig.id
         if orig.invoice_id:
             draft["invoice_id"] = orig.invoice_id
     return _compose(request, db, accounts, draft, inv=inv, offer=offer, tpls=tpls, tpl=tpl,
                     query=dict(request.query_params), order=order, kept=kept)
+
+
+def _reply_original(db: Session, request: Request, rid) -> MailMessage | None:
+    """Wiadomosc, na ktora odpowiadamy (cytat), tylko z biezacej firmy; usunieta albo obca: brak cytatu."""
+    m = db.get(MailMessage, int(rid or 0)) if str(rid or "").isdigit() and int(rid or 0) else None
+    if m is None or m.account is None or m.account.company_id != current_company(request, db).id:
+        return None
+    return m
 
 
 def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
@@ -3100,6 +3108,9 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
         when = mail_schedule.default_when()
         draft["send_date"], draft["send_time"] = when.strftime("%Y-%m-%d"), when.strftime("%H:%M")
     kw.setdefault("kept", [])
+    orig = _reply_original(db, request, draft.get("reply_id"))
+    draft["reply_id"] = orig.id if orig else 0
+    kw["quote"] = mail.reply_quote(orig) if orig else None
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
                   sched_label=mail_schedule.label, **kw)
 
@@ -3116,6 +3127,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     draft["offer_id"] = int(form.get("offer_id") or 0)
     draft["draft_id"] = int(form.get("draft_id") or 0)
     draft["order_id"] = int(form.get("order_id") or 0)
+    rid = form.get("reply_id") or ""
+    draft["reply_id"] = int(rid) if rid.isdigit() and form.get("quote_on") == "1" else 0
     order = _get_order(db, request, draft["order_id"]) if draft["order_id"] else None
     acc = accounts.get(draft["account_id"])
     if draft["draft_id"] and db.get(MailMessage, draft["draft_id"]) is None:
@@ -3138,7 +3151,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
                 old_draft.attachments.remove(a)
         kept = [a for a in kept if a.id in keep_ids]
     meta = json.dumps({k: v for k, v in {"brand_id": draft["brand_id"], "offer_id": draft["offer_id"],
-                                         "order_id": draft["order_id"], "reminder": draft["reminder"]}.items() if v})
+                                         "order_id": draft["order_id"], "reminder": draft["reminder"],
+                                         "reply_id": draft["reply_id"]}.items() if v})
     if form.get("action") == "draft":
         if acc is None:
             return _compose(request, db, list(accounts.values()), draft, error="Wybierz skrzynkę.", kept=kept)
@@ -3214,9 +3228,11 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         if acc is None:
             raise MailError("Wybierz skrzynkę, z której wysłać.")
         files += [(a.filename, a.content_type, a.data) for a in kept]
+        orig = _reply_original(db, request, draft["reply_id"])
+        quote = mail.reply_quote(orig) if orig else None
         msg = mail.send(db, acc, draft["to"], draft["subject"], draft["body"], cc=draft["cc"], attachments=files,
                         in_reply_to=draft["in_reply_to"], invoice_id=inv.id if inv else None,
-                        brand=brands_mod.own(db, company.id, draft["brand_id"]))
+                        brand=brands_mod.own(db, company.id, draft["brand_id"]), quote=quote)
         if inv is not None and draft["reminder"] == "1":
             payments.record_reminder(inv)
         if offer is not None:

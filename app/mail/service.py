@@ -645,6 +645,40 @@ def quote_text(text: str, limit: int = 200) -> str:
     return "\n".join("> " + x if x else ">" for x in out)
 
 
+_Q_DROP = re.compile(r"<(script|style|head|title|xml)\b.*?</\1\s*>|<!--.*?-->|<(?:meta|link|base)\b[^>]*>", re.I | re.S)
+_Q_BODY = re.compile(r"<body\b[^>]*>(.*)</body\s*>", re.I | re.S)
+_Q_WRAP = re.compile(r"</?(?:html|body|!doctype)\b[^>]*>", re.I)
+_Q_CIDIMG = re.compile(r"<img\b[^>]*\bsrc\s*=\s*[\"']?cid:[^>]*>", re.I)
+_Q_ON = re.compile(r"\s+on[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I)
+_Q_JS = re.compile(r"(href|src)\s*=\s*([\"']?)\s*javascript:", re.I)
+
+
+def _quote_html_body(m: MailMessage) -> str:
+    """Tresc oryginalu do <blockquote> w czesci HTML odpowiedzi (jak Gmail): formatowanie zostaje,
+    bez <head>, stylow globalnych, skryptow i obrazkow cid: (ich zalacznikow nie wysylamy ponownie)."""
+    raw = m.body_html or ""
+    if raw.strip():
+        b = _Q_BODY.search(raw)
+        raw = b.group(1) if b else raw
+        raw = _Q_WRAP.sub("", _Q_CIDIMG.sub("", _Q_DROP.sub("", raw)))
+        raw = _Q_JS.sub(r"\1=\2#", _Q_ON.sub("", raw))
+        if raw.strip():
+            return raw.strip()
+    return html.escape(m.body_text or "").replace("\n", "<br>\n")
+
+
+def reply_quote(m: MailMessage) -> dict:
+    """Cytat do odpowiedzi: naglowek "W dniu ... napisal(a):", wersja tekstowa ("> ") i HTML (blockquote)."""
+    when = m.date.strftime("%d.%m.%Y %H:%M") if m.date else ""
+    who = f"{m.from_name} <{m.from_addr}>" if m.from_name and m.from_addr else (m.from_addr or m.from_name or "")
+    plain = m.body_text or html_to_text(m.body_html or "")
+    return {"header": f"W dniu {when} {who} napisał(a):", "text": quote_text(plain), "html": _quote_html_body(m),
+            "preview": "\n".join(x[2:] if x.startswith("> ") else x[1:] for x in quote_text(plain, limit=60).split("\n"))}
+
+
+QUOTE_STYLE = "margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex"
+
+
 def _subject_key(s: str) -> str:
     return " ".join((s or "").split()).lower()
 
@@ -1084,7 +1118,7 @@ def _valid_list(value: str) -> list[str]:
 
 def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: str = "",
          attachments: list[tuple[str, str, bytes]] | None = None, in_reply_to: str = "",
-         invoice_id: int | None = None, brand=None) -> MailMessage:
+         invoice_id: int | None = None, brand=None, quote: dict | None = None) -> MailMessage:
     to_list = _valid_list(to)
     cc_list = _valid_list(cc)
     if not to_list:
@@ -1104,24 +1138,35 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
     sig = (acc.signature or "").replace("{logo}", LOGO_MARK).strip()
     if sig and sig not in text:
         text = text.rstrip() + "\n\n-- \n" + sig
-    msg.set_content(text)
     # Logo tylko tam, gdzie uzytkownik wstawil {logo} w szablonie (albo [logo firmy] w tresci), np. w stopce.
     company = db.get(Company, acc.company_id) if acc.company_id else None
     # Marka: wybrana przy wysylce (np. marka faktury) albo domyslna marka skrzynki; inaczej logo firmy.
     if brand is None or (company is not None and brand.company_id != company.id):
         brand = acc.brand
-    logo_data, logo_type = brands.logo(company, brand)
-    if LOGO_MARK in text:
-        plain = re.sub(r"[ \t]*" + re.escape(LOGO_MARK) + r"[ \t]*\n?", "", text)
-        msg.set_content(plain)
-        if logo_data:
+    has_mark = LOGO_MARK in text
+    logo_data, logo_type = brands.logo(company, brand) if has_mark else (None, None)
+    plain = re.sub(r"[ \t]*" + re.escape(LOGO_MARK) + r"[ \t]*\n?", "", text) if has_mark else text
+    # Odpowiedz: w tekscie cytat "> ", w HTML oryginal w szarym blockquote (jak Gmail).
+    if quote:
+        plain = plain.rstrip() + "\n\n" + quote["header"] + "\n" + quote["text"] + "\n"
+    msg.set_content(plain)
+    if (has_mark and logo_data) or quote:
+        body_html = html.escape(text).replace("\n", "<br>\n")
+        cid = None
+        if has_mark and logo_data:
             cid = email.utils.make_msgid(domain=acc.email.split("@")[-1])
             img = (f'<img src="cid:{cid[1:-1]}" alt="{html.escape(brands.alt(company, brand))}" '
                    'style="max-height:56px;max-width:220px;border:0">')
-            body_html = html.escape(text).replace("\n", "<br>\n").replace(html.escape(LOGO_MARK), img)
-            msg.add_alternative(
-                '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
-                f'{body_html}</div>', subtype="html")
+            body_html = body_html.replace(html.escape(LOGO_MARK), img)
+        else:
+            body_html = re.sub(r"[ \t]*" + re.escape(html.escape(LOGO_MARK)) + r"[ \t]*(<br>\n)?", "", body_html)
+        if quote:
+            body_html += ('<br>\n<div class="gmail_quote"><div>' + html.escape(quote["header"]) + '</div>'
+                          f'<blockquote class="gmail_quote" style="{QUOTE_STYLE}">' + quote["html"] + '</blockquote></div>')
+        msg.add_alternative(
+            '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
+            f'{body_html}</div>', subtype="html")
+        if cid:
             main, _, sub = (logo_type or "image/png").partition("/")
             msg.get_payload()[1].add_related(logo_data, maintype=main, subtype=sub or "png", cid=cid)
     for name, ctype, data in attachments or []:
