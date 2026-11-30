@@ -21,7 +21,12 @@ Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i fakturę koń
 4. **Pozycje** (każda w jednej linii): wpisz nazwę (podpowiadają się produkty), ilość, jednostkę, cenę netto albo brutto
    (druga przelicza się sama) i VAT. Pod ostatnią pozycją
    zawsze jest pusty wiersz na następną (Enter przechodzi dalej, pusty wiersz się nie zapisuje). **ceny brutto** przełącza wpisywanie cen netto/brutto.
-5. Kliknij **Wystaw fakturę**: faktura dostaje numer. **Zapisz szkic** zapisuje bez numeru, do dokończenia później.
+5. Pod pozycjami są dwa pola informacji (jak w Firmao):
+   - **Informacje (widoczne na dokumencie)**: drukują się na fakturze (PDF, także w mailu do klienta) i idą do KSeF
+     w stopce faktury. Tu wpisujesz np. oświadczenie o czynnym podatniku VAT albo „Mechanizm podzielonej płatności”.
+   - **Informacje (niewidoczne na dokumencie)**: tylko dla Ciebie w programie. Nie ma ich na PDF, w mailu ani w KSeF.
+     Na podglądzie faktury zmienisz je w każdej chwili, także po wystawieniu (przycisk **Zapisz** pod polem).
+6. Kliknij **Wystaw fakturę**: faktura dostaje numer. **Zapisz szkic** zapisuje bez numeru, do dokończenia później.
    ![Formularz faktury](../zrzuty/faktura-formularz.png)
 
 ## Faktura VAT marża (komis, towary używane)
