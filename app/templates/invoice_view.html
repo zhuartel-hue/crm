@@ -104,14 +104,17 @@
 {% if mails %}<div class="card"><div class="muted">Korespondencja</div>
 <table class="mini">{% for mm in mails %}<tr><td>{{ mm.date.strftime('%d.%m.%Y') if mm.date }}</td><td title="{{ 'wysłany' if mm.direction == 'out' else 'odebrany' }}">{{ '→' if mm.direction == 'out' else '←' }}</td><td class="cut" title="{{ mm.subject or '' }}"><a href="/poczta/{{ mm.id }}">{{ mm.subject or '(bez tematu)' }}</a></td><td class="muted">{{ mm.to_addrs if mm.direction == 'out' else mm.from_addr }}</td></tr>{% endfor %}</table></div>{% endif %}
 <div class="card">
+  <form method="post" action="/faktury/{{ inv.id }}/informacje">
   <div class="grid notes-pair">
-    <div><label class="muted">Informacje (widoczne na dokumencie)</label>
-      <div class="notes-box" style="white-space:pre-line">{% if inv.notes %}{{ inv.notes }}{% else %}<span class="muted">—</span>{% endif %}</div>
-      {% if inv.status == 'draft' %}<a class="small" href="/faktury/{{ inv.id }}/edytuj">Zmień w szkicu</a>{% endif %}</div>
-    <form method="post" action="/faktury/{{ inv.id }}/informacje-wewnetrzne"><label class="muted" for="inv_internal_notes">Informacje (niewidoczne na dokumencie)</label>
-      <textarea id="inv_internal_notes" name="internal_notes" rows="{{ [2, (inv.internal_notes or '').count('\n') + 1]|max }}" placeholder="Tylko w programie: nie ma ich na PDF, w mailu ani w KSeF">{{ inv.internal_notes or '' }}</textarea>
-      <button class="btn small">Zapisz</button></form>
+    <div><label class="muted" for="inv_notes">Informacje (widoczne na dokumencie)</label>
+      {% if inv.notes_editable %}<textarea id="inv_notes" name="notes" rows="{{ [3, (inv.notes or '').count('\n') + 2]|max }}" placeholder="Drukowane na fakturze i wysyłane w KSeF">{{ inv.notes or '' }}</textarea>
+      {% else %}<div class="notes-box" style="white-space:pre-line">{% if inv.notes %}{{ inv.notes }}{% else %}<span class="muted">—</span>{% endif %}</div>
+      <div class="muted small">Faktura jest już w KSeF: tej treści nie można zmienić, zmianę robi się korektą.</div>{% endif %}</div>
+    <div><label class="muted" for="inv_internal_notes">Informacje (niewidoczne na dokumencie)</label>
+      <textarea id="inv_internal_notes" name="internal_notes" rows="{{ [3, (inv.internal_notes or '').count('\n') + 2]|max }}" placeholder="Tylko w programie: nie ma ich na PDF, w mailu ani w KSeF">{{ inv.internal_notes or '' }}</textarea></div>
   </div>
+  <button class="btn small">Zapisz informacje</button>
+  </form>
 </div>
 {% if inv.status == 'issued' and inv.kind != 'proforma' %}
 <div class="card ksef-card">

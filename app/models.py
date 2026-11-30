@@ -383,6 +383,13 @@ class Invoice(Base):
     )
 
     @property
+    def notes_editable(self) -> bool:
+        """Informacje widoczne na dokumencie mozna zmienic, dopoki faktura nie poszla do KSeF: szkic, proforma
+        i wystawiona faktura jeszcze niewyslana (albo odrzucona/blad). Po wyslaniu do KSeF (i w archiwum z Firmao)
+        tresc dokumentu jest juz ustalona, zmiana tylko korekta."""
+        return self.status == "draft" or self.kind == "proforma" or self.ksef_status in ("", "rejected", "error")
+
+    @property
     def days_overdue(self) -> int:
         if self.due_date is None or self.to_pay <= 0:
             return 0

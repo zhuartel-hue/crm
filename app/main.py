@@ -2348,18 +2348,34 @@ def settings_brand_logo(bid: int, request: Request, db: Session = Depends(get_db
     return Response(b.logo, media_type=b.logo_type or "image/png")
 
 
+@app.post("/faktury/{iid}/informacje")
 @app.post("/faktury/{iid}/informacje-wewnetrzne")
-async def invoice_internal_notes(iid: int, request: Request, db: Session = Depends(get_db)):
-    """Informacje niewidoczne na dokumencie: mozna je zmienic takze na wystawionej fakturze (nie ma ich na PDF ani w KSeF)."""
+async def invoice_info_notes(iid: int, request: Request, db: Session = Depends(get_db)):
+    """Oba pola informacji na podgladzie faktury. Niewidoczne: zawsze (nie ma ich na PDF ani w KSeF).
+    Widoczne: dopoki faktura nie poszla do KSeF (Invoice.notes_editable); potem tylko korekta."""
     inv = get_invoice(db, request, iid)
-    text = ((await request.form()).get("internal_notes") or "").strip()
-    if text != (inv.internal_notes or ""):
-        inv.internal_notes = text
-        audit(db, web_actor(request), "invoice.internal_notes",
-              f"{inv.display_number}: zmieniono informacje niewidoczne na dokumencie",
+    form = await request.form()
+    changed = []
+    if "notes" in form:
+        text = (form.get("notes") or "").strip()
+        if text != (inv.notes or ""):
+            if not inv.notes_editable:
+                flash(request, "Faktura jest już w KSeF, więc informacji widocznych na dokumencie nie można zmienić. "
+                               "Zmianę robi się korektą. Informacje niewidoczne możesz zmieniać zawsze.")
+                return redirect(f"/faktury/{iid}")
+            inv.notes = text
+            changed.append("widoczne")
+    if "internal_notes" in form:
+        text = (form.get("internal_notes") or "").strip()
+        if text != (inv.internal_notes or ""):
+            inv.internal_notes = text
+            changed.append("niewidoczne")
+    if changed:
+        audit(db, web_actor(request), "invoice.notes" if "widoczne" in changed else "invoice.internal_notes",
+              f"{inv.display_number}: zmieniono informacje " + " i ".join(changed) + " na dokumencie",
               company_id=inv.company_id, entity="invoice", entity_id=inv.id)
         db.commit()
-        flash(request, "Zapisano informacje niewidoczne na dokumencie.")
+        flash(request, "Zapisano informacje.")
     return redirect(f"/faktury/{iid}")
 
 
