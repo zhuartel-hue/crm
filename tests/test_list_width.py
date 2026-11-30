@@ -35,6 +35,66 @@ def _node_playwright() -> bool:
                           capture_output=True).returncode == 0
 
 
+@pytest.fixture()
+def live_app(tmp_path):
+    """Prawdziwy serwer (uvicorn) na wolnym porcie z osobna baza, zalogowany klient httpx."""
+    import httpx
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", ADMIN_PASSWORD="test-haslo")
+    srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)], cwd=ROOT, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(100):
+            try:
+                httpx.get(base + "/login", timeout=1)
+                break
+            except httpx.HTTPError:
+                time.sleep(0.2)
+        c = httpx.Client(base_url=base)
+        c.post("/login", data={"login": "admin", "password": "test-haslo"})
+        yield base, c
+    finally:
+        srv.terminate()
+        srv.wait(10)
+
+
+def _invoice(c, day: str, buyer: str):
+    r = c.post("/faktury/nowa", data={
+        "kind": "vat", "issue_date": day, "sale_date": day, "issue_place": "X", "payment_method": "transfer",
+        "due_date": "2026-11-20", "paid": "", "buyer_name": buyer, "buyer_nip": "", "buyer_address": "ul. Prosta 1",
+        "save_contractor": "", "contractor_id": "", "car_id": "", "notes": "", "item_name": ["Usługa"], "item_qty": ["1"],
+        "item_unit": ["szt."], "item_price": ["123,00"], "item_rate": ["23"], "item_purchase": [""], "prices_gross": "1",
+        "action": "issue"})
+    assert r.status_code in (200, 303)
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_invoice_date_filter_calendar_and_typing(live_app):
+    """Pola od/do: klik otwiera kalendarz, wybor dnia i wpisanie reka (kropki, przecinki, Enter) filtruja liste."""
+    base, c = live_app
+    for day, buyer in (("2026-11-01", "Pierwszy listopada"), ("2026-11-03", "Trzeci listopada"),
+                       ("2026-11-06", "Szosty listopada")):
+        _invoice(c, day, buyer)
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "date_filter.js"), base, "test-haslo"],
+                         cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert out["calendar"], out
+    assert not out["errors"], out
+    picked = out["picked"]  # od = 02.11.2026 z kalendarza
+    assert picked["od"] == "02.11.2026" and "Trzeci" in picked["rows"] and "Szosty" in picked["rows"]
+    assert "Pierwszy" not in picked["rows"], picked
+    typed = out["typed"]  # do = 4,11,2026 wpisane reka
+    assert typed["od"] == "02.11.2026" and typed["do"] == "04.11.2026", typed
+    assert "Trzeci" in typed["rows"] and "Szosty" not in typed["rows"] and "Pierwszy" not in typed["rows"], typed
+    cleared = out["cleared"]  # Wyczysc w polu od
+    assert cleared["od"] == "" and "Pierwszy" in cleared["rows"] and "Szosty" not in cleared["rows"], cleared
+
+
 @pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
 def test_invoice_list_fills_window_with_saved_column_widths(tmp_path):
     import httpx

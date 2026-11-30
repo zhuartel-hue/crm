@@ -2,7 +2,7 @@
 Aktualizacja: 2026-11-30 (usuwanie faktur)
 
 Menu **Sprzedaż → Faktury**. W jednym wierszu nad listą: wyszukiwarka (działa w trakcie pisania), daty
-wystawienia **od – do** (wpisz np. 1.11.2026; na iPhonie można też z przecinkami 1,11,2026), szybki wybór **okres…** (ten miesiąc, poprzedni miesiąc, kwartał, rok, cały okres), rodzaj
+wystawienia **od – do** (kliknij pole: otworzy się kalendarz, wybierz dzień; na komputerze datę można też wpisać, np. 1.11.2026 i Enter; **Wyczyść** usuwa datę), szybki wybór **okres…** (ten miesiąc, poprzedni miesiąc, kwartał, rok, cały okres), rodzaj
 faktury i filtr KSeF, a po prawej **+ Faktura** (VAT) i **+ inna…** (proforma, zaliczkowa).
 
 ## Zakładki: Wszystkie, Niezapłacone, Po terminie, Zapłacone
