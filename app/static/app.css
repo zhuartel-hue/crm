@@ -100,6 +100,14 @@ table.mini.fit{width:100%}
 /* Telefon: nazwy czytelne, tabela przewija sie w bok */
 @media (max-width:700px){table.one-line td.cut{min-width:150px}table.one-line td.cut-title{min-width:120px}}
 table.one-line td.cut input{width:100%;min-width:0;text-overflow:ellipsis}
+/* Naleznosci: Wplata i Przypomnij obok siebie w jednej linii; formularz wplaty rozwija sie pod spodem tylko po kliknieciu */
+table.rcv td.rcv-act{width:1%;text-align:right}
+table.rcv td.rcv-act details{display:inline-block;vertical-align:middle;text-align:left}
+table.rcv td.rcv-act details[open]{display:block;margin-bottom:4px;text-align:right}
+table.rcv td.rcv-act summary{list-style:none;margin:0;display:inline-flex}
+table.rcv td.rcv-act summary::-webkit-details-marker{display:none}
+table.rcv td.rcv-act form{margin-top:6px;flex-wrap:nowrap;justify-content:flex-end}
+table.rcv td.rcv-act form input{flex:none;width:110px}table.rcv td.rcv-act form input[type=date]{width:150px}
 /* znaczniki i komunikaty */
 .badge{display:inline-block;font-size:12px;font-weight:550;padding:2px 7px;border-radius:4px;background:var(--line2);color:var(--muted);white-space:nowrap}
 .badge.ok{background:var(--ok-weak);color:var(--ok)}.badge.warn{background:var(--warn-weak);color:var(--warn)}.badge.m{background:var(--accent-weak);color:var(--accent)}.badge.due{background:var(--danger-weak);color:var(--danger)}

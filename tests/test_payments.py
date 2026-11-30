@@ -61,3 +61,12 @@ def test_reminder_email(client, fake_mail):  # noqa: F811
     assert FakeSmtp.sent[-1]["To"] == "hurt@test.pl"
     assert "przypomnienia: 1" in r.text
     assert "1 · " in client.get("/naleznosci").text
+
+
+def test_receivables_rows_one_line(client):
+    """Naleznosci jak inne listy: jeden dokument = jeden wiersz (Wplata i Przypomnij obok siebie, badge obok daty)."""
+    _overdue_invoice(client, days=5)
+    page = client.get("/naleznosci").text
+    assert '<table class="one-line rcv">' in page and 'class="rcv-act"' in page
+    row = page.split('class="rcv-act"')[0].rsplit("<tr>", 1)[1]
+    assert "<br>" not in row

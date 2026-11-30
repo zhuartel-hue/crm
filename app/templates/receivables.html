@@ -12,26 +12,26 @@
 </div>
 
 {% if not has_mail %}<p class="muted">Przypomnienia mailem wyślesz po dodaniu skrzynki w <a href="/ustawienia/poczta">Ustawieniach poczty</a>.</p>{% endif %}
-{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
-<tr>{{ sth('faktura', 'Faktura') }}{{ sth('nabywca', 'Nabywca') }}{{ sth('termin', 'Termin') }}{{ sth('kwota', 'Do zapłaty', 'n') }}{{ sth('przypomnienia', 'Przypomnienia', 'hide-sm') }}<th></th></tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table class="one-line rcv">
+<tr>{{ sth('faktura', 'Faktura') }}{{ sth('nabywca', 'Nabywca') }}{{ sth('termin', 'Termin') }}{{ sth('kwota', 'Do zapłaty', 'n') }}{{ sth('przypomnienia', 'Przypomnienia', 'hide-sm hide-md') }}<th></th></tr>
 {% for i in rows %}
 <tr>
-<td><a href="/faktury/{{ i.id }}">{{ i.display_number }}</a><br><span class="muted">{{ i.issue_date|date }}</span></td>
-<td>{{ klink(i.contractor_id, i.buyer_name) }}{% if i.buyer_nip %}<br><span class="muted">NIP {{ i.buyer_nip }}</span>{% endif %}</td>
-<td style="white-space:nowrap">{{ i.due_date|date if i.due_date else '—' }}
-  {% if i.days_overdue %}<br><span class="badge" style="color:var(--danger)">{{ i.days_overdue }} dni po terminie</span>
-  {% elif i.due_date and i.due_date >= today %}<br><span class="muted">za {{ (i.due_date - today).days }} dni</span>{% endif %}</td>
-<td class="n" style="white-space:nowrap"><b>{{ i.to_pay|money }} zł</b>{% if i.paid %}<br><span class="muted">z {{ i.total_gross|money }}</span>{% endif %}</td>
-<td class="hide-sm">{% if i.reminder_count %}{{ i.reminder_count }} · {{ i.last_reminder_at.strftime('%d.%m.%Y') }}{% else %}<span class="muted">—</span>{% endif %}</td>
-<td style="min-width:200px">
-  <details><summary>Wpłata</summary>
+<td><a href="/faktury/{{ i.id }}">{{ i.display_number }}</a> <span class="muted hide-md" title="Data wystawienia">{{ i.issue_date|date }}</span></td>
+<td class="cut" title="{{ i.buyer_name }}{% if i.buyer_nip %} · NIP {{ i.buyer_nip }}{% endif %}">{{ klink(i.contractor_id, i.buyer_name) }}{% if i.buyer_nip %} <span class="muted">· NIP {{ i.buyer_nip }}</span>{% endif %}</td>
+<td>{{ i.due_date|date if i.due_date else '—' }}
+  {%- if i.days_overdue %} <span class="badge due" title="{{ i.days_overdue }} dni po terminie">{{ i.days_overdue }} dni<span class="hide-md"> po terminie</span></span>
+  {%- elif i.due_date and i.due_date >= today %} <span class="muted">za {{ (i.due_date - today).days }} dni</span>{% endif %}</td>
+<td class="n"><b>{{ i.to_pay|money }} zł</b>{% if i.paid %} <span class="muted">z {{ i.total_gross|money }}</span>{% endif %}</td>
+<td class="hide-sm hide-md">{% if i.reminder_count %}{{ i.reminder_count }} · {{ i.last_reminder_at.strftime('%d.%m.%Y') }}{% else %}<span class="muted">—</span>{% endif %}</td>
+<td class="rcv-act">
+  <details><summary class="btn small">Wpłata</summary>
   <form method="post" action="/faktury/{{ i.id }}/wplata" class="row">
     <input name="amount" inputmode="decimal" value="{{ i.to_pay|money }}" style="max-width:110px" aria-label="Kwota">
     <input type="date" name="date" value="{{ today.isoformat() }}" style="max-width:150px" aria-label="Data">
     <input type="hidden" name="method" value="{{ i.payment_method }}">
     <button class="btn small primary">Zapisz</button>
   </form></details>
-  {% if has_mail %}<a class="btn small" href="/poczta/nowa?faktura={{ i.id }}&amp;przypomnienie=1">Przypomnij</a>{% endif %}
+  {%- if has_mail %} <a class="btn small" href="/poczta/nowa?faktura={{ i.id }}&amp;przypomnienie=1">Przypomnij</a>{% endif %}
 </td>
 </tr>
 {% else %}<tr><td colspan="6" class="muted">Brak nieopłaconych faktur{{ ' w tym widoku' if filtr or q }}.</td></tr>{% endfor %}

@@ -32,6 +32,11 @@ Długa nazwa kontrahenta albo tytuł skraca się i kończy wielokropkiem (…). 
 myszką, a kliknięcie nazwy otwiera kartę kontrahenta. Na węższym ekranie (poniżej 1200 px) chowają się kolumny
 Netto i VAT (zostaje Brutto), a na listach ofert i zamówień także Data. Na telefonie tabelę przesuwasz palcem w bok.
 
+Tak samo wygląda lista **Należności**: jedna faktura w jednym wierszu. NIP nabywcy stoi po nazwie (pełna nazwa i NIP
+w dymku), liczba dni po terminie obok daty terminu, a przyciski **Wpłata** i **Przypomnij** obok siebie. Formularz
+wpłaty (kwota, data, Zapisz) rozwija się pod przyciskiem dopiero po kliknięciu Wpłata. Poniżej 1200 px znika data
+wystawienia i kolumna Przypomnienia, a plakietka skraca się do „22 dni” (pełny opis w dymku).
+
 ## Najczęstsze pytania
 **Jak wrócić do kolejności domyślnej?** Kliknij kolumnę z datą (np. Data) albo wybierz ją w polu Sortuj.
 Domyślnie faktury, WZ, oferty i zamówienia są od najnowszych, a należności od najpilniejszego terminu.
