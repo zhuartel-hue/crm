@@ -289,7 +289,7 @@ def test_certificate_settings_and_xades_login(client, db):
             seen["xml"] = req.content
             assert req.headers["content-type"] == "application/xml"
             return httpx.Response(202, json={"referenceNumber": "R1", "authenticationToken": {"token": "AT"}})
-        if "/auth/rev2/R1" in req.url.path:
+        if req.url.path.endswith("/auth/R1"):
             return httpx.Response(200, json={"status": {"code": 200, "description": "OK"}})
         if req.url.path.endswith("/auth/token/redeem"):
             return httpx.Response(200, json={"accessToken": {"token": "ACCESS"}, "refreshToken": {"token": "R"}})
@@ -391,3 +391,15 @@ def test_eu_vat_number_with_country(db):
     assert t(doc, ".//f:Podmiot2/f:DaneIdentyfikacyjne/f:KodUE") == ["DE"]
     assert t(doc, ".//f:Podmiot2/f:DaneIdentyfikacyjne/f:NrVatUE") == ["123456789"]
     assert t(doc, ".//f:Podmiot2/f:Adres/f:KodKraju") == ["DE"]
+
+
+def test_uploaded_cert_switches_auth_to_cert_but_not_env(db):
+    """Wgranie certyfikatu przy domyslnym "token" w formularzu ustawia logowanie certyfikatem; srodowisko zostaje."""
+    from app.ksef import service
+    from app.models import Company
+
+    c = db.query(Company).order_by(Company.id).first()
+    cert, key = _self_signed()
+    service.set_token(db, "test", c, "off", None, auth="token", cert=cert, key=key, key_password="haslo-do-klucza")
+    db.refresh(c)
+    assert c.ksef_auth == "cert" and c.ksef_env == "off" and c.ksef_cert_pem
