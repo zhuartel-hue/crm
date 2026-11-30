@@ -37,7 +37,7 @@ Hasło jest zapisane w bazie w postaci zaszyfrowanej i nigdzie się nie wyświet
   {% set bl = brands() %}{% if bl %}<div><label>Marka (logo w mailach z tej skrzynki)</label><select name="brand_id"><option value="">logo firmy</option>
     {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if acc.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
   <div><label><input type="checkbox" name="active" value="1" {{ 'checked' if acc.active }} style="width:auto"> Aktywna</label></div>
-  <div style="grid-column:1/-1"><label>Stopka maila (dopisywana pod każdym mailem z tej skrzynki; <b>{logo}</b> wstawia w tym miejscu logo firmy albo marki)</label><textarea name="signature" rows="4">{{ acc.signature }}</textarea></div>
+  <div style="grid-column:1/-1"><label>Dodatkowy podpis tekstowy pod każdym mailem z tej skrzynki (zwykle zostaw pusty: stopkę z logo robi znacznik <b>{stopka}</b> w szablonie, z nazwy nadawcy, marki i danych firmy)</label><textarea name="signature" rows="4">{{ acc.signature }}</textarea></div>
 </div>
 <p><button class="btn primary">Zapisz skrzynkę</button>{% if acc.id %} <a class="btn" href="/ustawienia/poczta">Anuluj</a>{% endif %}</p>
 </form>
