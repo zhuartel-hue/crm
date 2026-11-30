@@ -205,3 +205,21 @@ def test_legacy_column_widths_never_push_any_list_past_its_card(live_app, tmp_pa
     # zapis po przeciagnieciu (v2) dalej wygrywa: stary zapis nie zmienia sie sam na v2
     st = c.get("/ustawienia/kolumny", params={"t": "/umowy#0"}).json()
     assert "v" not in st and st["widths"]["2"] == 521
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_orders_fit_1280_without_saved_widths(live_app, tmp_path):
+    """Zamowienia z Allegro (numer + plakietki kanalu i platnosci) bez zapisanych szerokosci przy 1280 px: karta sie
+    nie przewija, a Tytul i Klient nie sa sciesnione do minimum (dawniej Numer 224 px, Tytul i Klient po 72 px)."""
+    base, _ = live_app
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", DANE_SKALA="0.02")
+    seed = subprocess.run([sys.executable, str(ROOT / "tools" / "dane_wydajnosc.py")], cwd=ROOT, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert seed.returncode == 0, seed.stderr
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "list_width.js"), base, "test-haslo", "/zamowienia",
+                          "1280,1440"], cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    for m in json.loads(res.stdout):
+        assert m["scroll"] <= 0 and m["overflow"] <= 0, m
+        assert m["cut"] >= 120, m
+        assert not m["truncated"], m

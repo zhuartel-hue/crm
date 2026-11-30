@@ -111,8 +111,11 @@ def main() -> None:
             for i in range(int(N_ORDERS * share)):
                 d = start + dt.timedelta(days=rnd.randrange(span))
                 buyer = rnd.choice(contractors)
-                o = Order(company_id=company.id, status="new", number=f"ZAM {i + 1}/{d.year}", seq=i + 1, issue_date=d,
-                          contractor_id=buyer.id, recipient_name=buyer.name, title=f"Zamowienie {i}")
+                # co drugie jak z Allegro: numer z kanalem i statusem platnosci (najszersza kolumna Numer)
+                o = Order(company_id=company.id, status="ready" if i % 2 else "new", number=f"ZAM {i + 1}/{d.year}",
+                          seq=i + 1, issue_date=d, contractor_id=buyer.id, recipient_name=buyer.name,
+                          title=f"Zamowienie {i}", channel="allegro" if i % 2 == 0 else "",
+                          payment_status="partial" if i % 2 == 0 else "")
                 pr = rnd.choice(products)
                 o.items.append(OrderItem(position=1, product_id=pr.id, name=pr.name, quantity=Decimal(1), unit="szt.",
                                          unit_price=pr.price_net, vat_rate="23"))

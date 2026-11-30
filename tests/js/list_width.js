@@ -27,7 +27,10 @@ const { chromium } = require('playwright');
       if (!t) return { missing: true };
       const card = t.parentElement, r = card.getBoundingClientRect();
       const cells = [...t.rows[0].cells].filter(c => c.getBoundingClientRect().width > 0);
+      const cuts = [...t.querySelectorAll('td.cut')].map(c => c.getBoundingClientRect().width).filter(x => x > 0);
       return { card: Math.round(r.width), table: Math.round(t.getBoundingClientRect().width),
+               scroll: card.scrollWidth - card.clientWidth,              // > 0 = karta przewija sie w bok
+               cut: cuts.length ? Math.round(Math.min(...cuts)) : null,  // najwezsza kolumna z nazwa/tytulem
                overflow: Math.round(cells[cells.length - 1].getBoundingClientRect().right - r.right),
                // uciete kwoty, daty, statusy (poza kolumna z nazwa, ktora celowo konczy sie wielokropkiem)
                truncated: [...t.querySelectorAll('td')].filter(c => c.getBoundingClientRect().width > 0

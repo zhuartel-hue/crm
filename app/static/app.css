@@ -212,6 +212,9 @@ body.col-resizing,body.col-resizing *{cursor:col-resize!important;user-select:no
 .col-moving{background:var(--accent-weak)}
 table.cols-fixed td,table.cols-fixed th{overflow:hidden;text-overflow:ellipsis}
 table.cols-fixed.one-line td,table.cols-fixed.one-line th{white-space:nowrap}
+/* numer z plakietkami (Allegro, oplacone): plakietki schodza pod numer, gdy brak miejsca, zamiast zabierac je nazwie */
+table.one-line td.num-wrap,table.cols-fixed.one-line td.num-wrap{white-space:normal;min-width:110px}
+td.num-wrap>a,td.num-wrap>.badge{white-space:nowrap}
 table.cols-fixed td.cut{max-width:none;min-width:0;width:auto}
 .picker-sm{min-width:150px}.picker-sm input{padding:4px 8px;font-size:13px}
 .picker-sm input.status-pick{width:100%}
