@@ -139,6 +139,19 @@ templates.env.globals["ksef_can_send"] = ksef.can_send
 templates.env.globals["wz_payment"] = wz.payment_state
 templates.env.globals["CUSTOMER_TYPES"] = CUSTOMER_TYPES
 templates.env.globals["TEST_PANEL"] = config.TEST_PANEL
+
+
+def _rozmiar(n) -> str:
+    """Rozmiar pliku dla ludzi: 417 B, 12 kB, 3,4 MB (male pliki nie jako "0 KB")."""
+    n = int(n or 0)
+    if n < 1024:
+        return f"{n} B"
+    if n < 1024 * 1024:
+        return f"{round(n / 1024)} kB"
+    return f"{n / 1024 / 1024:.1f} MB".replace(".", ",")
+
+
+templates.env.filters["rozmiar"] = _rozmiar
 templates.env.globals["signup_open"] = lambda: config.SIGNUP_OPEN or config.TEST_PANEL
 templates.env.globals["THEMES"] = themes.THEMES
 templates.env.globals["split_address"] = addr.split

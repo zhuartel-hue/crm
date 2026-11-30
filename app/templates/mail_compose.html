@@ -30,7 +30,7 @@
   {% if order is defined and order %}<div style="grid-column:1/-1" class="row"><label style="margin:0"><input type="checkbox" name="attach_order" value="1" checked style="width:auto"> Załącz PDF: zamówienie {{ order.display_number }}</label>
     <label style="margin:0"><input type="checkbox" name="order_prices" value="1" {{ 'checked' if order.direction != 'purchase' }} style="width:auto"> z cenami</label></div>{% endif %}
   {% if offer %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_offer" value="1" checked style="width:auto"> Załącz PDF: oferta {{ offer.display_number }}</label></div>{% endif %}
-  {% for a in kept %}<div style="grid-column:1/-1"><label style="margin:0"><input type="checkbox" name="keep_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ (a.size / 1024)|round|int }} kB)</span></label></div>{% endfor %}
+  {% for a in kept %}<div style="grid-column:1/-1"><label style="margin:0"><input type="checkbox" name="keep_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label></div>{% endfor %}
 </div>
 <div class="compose-bar">
   <label class="btn" for="c-files">📎 Załączniki</label><input type="file" name="files" id="c-files" multiple hidden>

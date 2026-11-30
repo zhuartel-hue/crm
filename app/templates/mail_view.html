@@ -20,7 +20,7 @@
 </div>
 {% if m.files %}<div class="card"><div class="muted">Załączniki</div>
 {% for a in m.files %}{% if a.data is not none %}<a href="/poczta/zalacznik/{{ a.id }}">{{ a.filename }}</a>{% else %}{{ a.filename }} <span class="muted">(za duży, otwórz w poczcie)</span>{% endif %}
- <span class="muted">{{ (a.size / 1024)|round|int }} KB</span><br>{% endfor %}</div>{% endif %}
+ <span class="muted">{{ a.size|rozmiar }}</span><br>{% endfor %}</div>{% endif %}
 {% if as_text %}
 <div class="card">{% if has_html %}<div class="row" style="margin:-4px 0 8px;font-size:13px"><span class="muted">Tekst maila</span><span class="spacer"></span><a href="/poczta/{{ m.id }}">Pokaż wygląd oryginalny</a></div>{% endif %}
 <div style="white-space:pre-wrap;word-break:break-word">{{ m.body_text }}</div>

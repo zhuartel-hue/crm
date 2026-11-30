@@ -218,7 +218,7 @@
 <td class="n muted">{{ (f.size / 1024)|round|int }} kB</td><td><a class="btn small" href="/umowy/{{ f.recurring_id }}/pliki/{{ f.id }}?pobierz=1">Pobierz</a></td></tr>{% endfor %}
 {% for m, a in mail_files %}<tr><td style="white-space:nowrap">{{ m.date.strftime('%d.%m.%Y') if m.date }}</td><td><span class="badge">e-mail</span></td>
 <td>{% if a.size and a.size < 25*1024*1024 %}<a href="/poczta/zalacznik/{{ a.id }}">{{ a.filename or 'załącznik' }}</a>{% else %}{{ a.filename }}{% endif %} <a class="muted" href="/poczta/{{ m.id }}">{{ (m.subject or '(bez tematu)')[:60] }}</a></td>
-<td class="n muted">{{ (a.size / 1024)|round|int }} kB</td><td></td></tr>{% endfor %}
+<td class="n muted">{{ a.size|rozmiar }}</td><td></td></tr>{% endfor %}
 </table></div>{% else %}<p class="muted">Brak plików. Dodaj skan, zdjęcie albo dokument; tu pojawią się też załączniki z maili i skany umów.</p>{% endif %}
 <div class="row"><h2 id="historia">Historia zmian</h2></div>
 {% if history %}<div class="card tbl"><table>{% for h in history %}<tr><td style="white-space:nowrap">{{ h.at.strftime('%d.%m.%Y %H:%M') if h.at }}</td><td class="hide-sm muted">{{ h.actor }}</td><td>{{ h.summary }}</td></tr>{% endfor %}</table></div>
