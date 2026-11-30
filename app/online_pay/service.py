@@ -8,6 +8,7 @@ na panelu testowym zapisuje, zeby mozna bylo sprawdzic caly obieg.
 from __future__ import annotations
 
 import datetime as dt
+import re
 import logging
 import secrets
 from decimal import Decimal
@@ -157,6 +158,10 @@ def insert_into_html(body_html: str, url: str) -> str:
     """Dopisuje do tresci HTML przycisk "Zaplac online" (gdy tresci nie ma jeszcze linku)."""
     if not url or not (body_html or "").strip() or url in body_html:
         return body_html
+    # Przed "Pozdrawiam" (czyli nad stopka), jak w wersji tekstowej; bez pozdrowienia na koncu tresci.
+    m = re.search(r"(?:<br\s*/?>\s*)*(Pozdrawiam|Z poważaniem)", body_html)
+    if m:
+        return body_html[:m.start()] + pay_button_html(url) + body_html[m.start(1):]
     return body_html + pay_button_html(url)
 
 

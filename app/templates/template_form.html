@@ -57,12 +57,15 @@
   // Link do platnosci online program dopisuje sam do maili z faktura, gdy firma ma wlaczone platnosci, a szablon go nie ma.
   const PAY_ON = {{ 'true' if pay_on else 'false' }};
   const kindSel = document.querySelector('select[name="kind"]');
-  const payLine = () => '<p>Możesz zapłacić od razu online (BLIK, szybki przelew, karta): <a href="' + esc(SAMPLE.link_platnosci) + '">' + esc(SAMPLE.link_platnosci) + '</a></p>';
+  const PAY_BTN = {{ pay_button_json|safe }};
+  // Jak przy wysylce (online_pay.insert_into_html): przed "Pozdrawiam", inaczej na koncu.
+  const addPay = (h) => { const m = /(?:<br\s*\/?>\s*)*(Pozdrawiam|Z poważaniem)/.exec(h);
+    return m ? h.slice(0, m.index) + PAY_BTN + h.slice(m.index + m[0].length - m[1].length) : h + PAY_BTN; };
   function upd() {
     document.getElementById('p_subject').textContent = fill(subj.value);
     const k = kindSel ? kindSel.value : '', v = body.value;
     let h = fillHtml(v);
-    if (PAY_ON && k !== 'general' && k !== 'order' && v.indexOf('{link_platnosci}') < 0) h += payLine();
+    if (PAY_ON && k !== 'general' && k !== 'order' && v.indexOf('{link_platnosci}') < 0) h = addPay(h);
     document.getElementById('p_body').srcdoc = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
       + window.sygnavoHtmlEditor.clean(h) + '</div>';
     const w = document.getElementById('p_warn'), noFoot = !/\{stopka\}|\{logo\}/.test(v);
