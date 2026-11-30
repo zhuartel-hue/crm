@@ -185,3 +185,45 @@ def test_image_trust_isolated_between_firms(client):
         assert db.get(MailImageTrust, tid) is not None
     client.post("/firma/1")
     assert "newsletter@firma-a.test" in client.get("/ustawienia/poczta").text
+
+
+def test_image_proxy_pins_checked_ip(monkeypatch):
+    """Polaczenie idzie na adres IP sprawdzony przy walidacji (bez drugiego zapytania DNS - ochrona przed
+    DNS rebinding); Host i SNI zostaja dla prawdziwej nazwy, przekierowanie na adres wewnetrzny jest blokowane."""
+    import socket
+
+    import httpx
+    import pytest
+
+    from app.mail import html_view
+
+    answers = {"img.paczki.test": "93.184.216.34", "wew.paczki.test": "127.0.0.1"}
+    calls = []
+
+    def fake_dns(host, port, *a, **kw):
+        calls.append(host)
+        ip = answers[host]
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port))]
+
+    seen = []
+
+    def handler(request):
+        seen.append((request.url.host, request.headers["host"], request.extensions.get("sni_hostname")))
+        if request.url.path == "/przekieruj.png":
+            return httpx.Response(302, headers={"location": "http://wew.paczki.test/x.png"})
+        return httpx.Response(200, content=PNG, headers={"content-type": "image/png"})
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_dns)
+    monkeypatch.setattr(html_view, "_transport", httpx.MockTransport(handler))
+    assert html_view.fetch_image("https://img.paczki.test/logo.png") == (PNG, "image/png")
+    assert seen == [("93.184.216.34", "img.paczki.test", "img.paczki.test")]
+    assert calls == ["img.paczki.test"]  # jedno zapytanie DNS, polaczenie na sprawdzony adres
+
+    with pytest.raises(html_view.ProxyError):  # przekierowanie na adres wewnetrzny: odrzucone przed polaczeniem
+        html_view.fetch_image("https://img.paczki.test/przekieruj.png")
+    assert all(h != "127.0.0.1" for h, _, _ in seen)
+    answers["img.paczki.test"] = "10.0.0.7"  # DNS wskazuje adres prywatny: bez polaczenia
+    n = len(seen)
+    with pytest.raises(html_view.ProxyError):
+        html_view.fetch_image("https://img.paczki.test/logo.png")
+    assert len(seen) == n

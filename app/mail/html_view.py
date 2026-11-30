@@ -247,18 +247,26 @@ class ProxyError(Exception):
     pass
 
 
-def _public_host(host: str, port: int) -> None:
-    """Chroni przed odpytywaniem sieci wewnetrznej serwera (SSRF): tylko publiczne adresy IP."""
+def _public_host(host: str, port: int) -> str:
+    """Chroni przed odpytywaniem sieci wewnetrznej serwera (SSRF): wszystkie adresy hosta musza byc publiczne.
+    Zwraca sprawdzony adres IP, z ktorym potem laczymy sie bezposrednio (bez ponownego DNS, wiec podmiana
+    odpowiedzi DNS miedzy sprawdzeniem a polaczeniem nic nie da)."""
     if not host:
         raise ProxyError("brak hosta")
     try:
         infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror as e:
         raise ProxyError("nieznany host") from e
+    if not infos:
+        raise ProxyError("nieznany host")
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if not ip.is_global or ip.is_multicast:
             raise ProxyError("adres niepubliczny")
+    return infos[0][4][0]
+
+
+_transport = None  # tylko testy: podstawiony transport httpx
 
 
 def fetch_image(url: str) -> tuple[bytes, str]:
@@ -266,13 +274,22 @@ def fetch_image(url: str) -> tuple[bytes, str]:
 
     for _ in range(4):
         u = urlsplit(url)
-        if u.scheme not in ("http", "https"):
+        if u.scheme not in ("http", "https") or not u.hostname:
             raise ProxyError("zly adres")
-        _public_host(u.hostname or "", u.port or (443 if u.scheme == "https" else 80))
-        with httpx.Client(timeout=8.0, follow_redirects=False,
+        default = 443 if u.scheme == "https" else 80
+        port = u.port or default
+        ip = _public_host(u.hostname, port)
+        # Laczymy sie z juz sprawdzonym IP; Host i SNI (certyfikat TLS) zostaja dla prawdziwej nazwy.
+        ip_host = f"[{ip}]" if ":" in ip else ip
+        target = f"{u.scheme}://{ip_host}:{port}{u.path or '/'}" + (f"?{u.query}" if u.query else "")
+        host_hdr = u.hostname if port == default else f"{u.hostname}:{port}"
+        ext = {"sni_hostname": u.hostname} if u.scheme == "https" else {}
+        with httpx.Client(timeout=8.0, follow_redirects=False, trust_env=False, transport=_transport,
                           headers={"User-Agent": "Mozilla/5.0 (compatible; SygnavoImageProxy/1.0)",
                                    "Accept": "image/avif,image/webp,image/png,image/*;q=0.8"}) as c:
-            with c.stream("GET", url) as r:
+            req = c.build_request("GET", target, headers={"Host": host_hdr}, extensions=ext)
+            r = c.send(req, stream=True)
+            try:
                 if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
                     url = urljoin(url, r.headers["location"])
                     continue
@@ -287,4 +304,6 @@ def fetch_image(url: str) -> tuple[bytes, str]:
                     if len(buf) > MAX_IMAGE:
                         raise ProxyError("za duzy")
                 return bytes(buf), ctype
+            finally:
+                r.close()
     raise ProxyError("za duzo przekierowan")
