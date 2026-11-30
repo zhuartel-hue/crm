@@ -227,3 +227,9 @@ def test_image_proxy_pins_checked_ip(monkeypatch):
     with pytest.raises(html_view.ProxyError):
         html_view.fetch_image("https://img.paczki.test/logo.png")
     assert len(seen) == n
+
+
+def test_file_size_label():
+    from app.main import _rozmiar
+
+    assert (_rozmiar(417), _rozmiar(12_800), _rozmiar(3_565_158), _rozmiar(None)) == ("417 B", "12 kB", "3,4 MB", "0 B")
