@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jak połączyć Allegro z Sygnavo · Sygnavo</title>
+<meta name="description" content="Po połączeniu zamówienia z Allegro same trafiają do Zamówień w Sygnavo, oferty łączą się z produktami w magazynie, a stan magazynu wyślesz do oferty…">
+<link rel="canonical" href="https://sygnavo.com/pomoc/allegro">
+<meta property="og:title" content="Jak połączyć Allegro z Sygnavo · Sygnavo">
+<meta property="og:description" content="Po połączeniu zamówienia z Allegro same trafiają do Zamówień w Sygnavo, oferty łączą się z produktami w magazynie, a stan magazynu wyślesz do oferty…">
+<meta property="og:image" content="https://sygnavo.com/img/og-sygnavo-2.jpg?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sygnavo. Cała firma w jednym miejscu.">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sygnavo">
+<meta property="og:url" content="https://sygnavo.com/pomoc/allegro">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0d12">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="stylesheet" href="/styl.css?v=8">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Jak połączyć Allegro z Sygnavo", "item": "https://sygnavo.com/pomoc/allegro"}]}</script>
+
+</head>
+<body>
+<header class="top" id="top">
+ <div class="wrap">
+  <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
+  <nav>
+   <a href="/#funkcje">Funkcje</a>
+   <a href="/#cennik">Cennik</a>
+   <a href="/blog">Blog</a>
+   <a href="/pomoc">Pomoc</a>
+   <a href="https://app.sygnavo.com/login">Zaloguj się</a>
+  </nav>
+  <div class="act">
+   <a class="btn sm login" href="https://app.sygnavo.com/login">Zaloguj</a>
+   <a class="btn sm ink" href="mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj za darmo</a>
+   <button class="btn menu-btn" aria-label="Menu" onclick="document.getElementById('top').classList.toggle('open')">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+   </button>
+  </div>
+ </div>
+</header>
+<article class="doc pomoc">
+ <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
+ <h1>Jak połączyć Allegro z Sygnavo</h1>
+ <p class="sub">Aktualizacja: 2026-11-30</p>
+ <h2 id="do-czego-służy">Do czego służy</h2>
+<p>Po połączeniu zamówienia z Allegro same trafiają do
+<strong>Zamówień</strong> w Sygnavo, oferty łączą się z produktami w
+magazynie, a stan magazynu wyślesz do oferty jednym przyciskiem.
+Połączenie robisz raz i zajmuje około 10 minut.</p>
+<p>Allegro wymaga, żeby każdy sprzedawca założył u siebie małą
+„aplikację”. To tylko formularz na stronie Allegro. Niczego nie
+programujesz. Poniżej jest dokładnie, co wpisać w każde pole.</p>
+<h2 id="krok-1.-formularz-na-allegro">Krok 1. Formularz na Allegro</h2>
+<p>Zaloguj się na swoje konto Allegro, otwórz <a
+href="https://apps.developer.allegro.pl">apps.developer.allegro.pl</a> i
+dodaj nową aplikację. Wypełnij pola tak:</p>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Pole na Allegro</th>
+<th>Co wpisać albo zaznaczyć</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Nazwa aplikacji</strong></td>
+<td><code>Sygnavo</code>. Allegro nie pozwala jej później zmienić.</td>
+</tr>
+<tr class="even">
+<td><strong>Opis aplikacji</strong></td>
+<td><code>Połączenie konta Allegro z programem Sygnavo: pobieranie zamówień i ofert oraz aktualizacja stanów magazynowych.</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Uzasadnienie utworzenia kolejnej aplikacji</strong></td>
+<td>To pole pojawia się tylko wtedy, gdy masz już inną aplikację, np. od
+poprzedniego programu. Wpisz:
+<code>Nowy program do obsługi firmy (Sygnavo), który zastępuje poprzednią integrację.</code></td>
+</tr>
+<tr class="even">
+<td><strong>Wybierz rodzaj aplikacji</strong></td>
+<td>Pierwsza opcja: <strong>Aplikacja ma dostęp do przeglądarki, w
+której użytkownik loguje się do Allegro</strong>
+(authorization_code).</td>
+</tr>
+<tr class="odd">
+<td><strong>Adresy URI do przekierowania</strong></td>
+<td>Wklej adres z Sygnavo: <strong>Ustawienia → Integracje →
+Allegro</strong>, przycisk <strong>Kopiuj</strong>. Możesz podać kilka
+adresów, każdy w nowej linii.</td>
+</tr>
+<tr class="even">
+<td><strong>Wybierz cel Twojej aplikacji</strong></td>
+<td><strong>Tworzę aplikację tylko na swoje potrzeby</strong>.</td>
+</tr>
+<tr class="odd">
+<td><strong>Link do dokumentacji</strong></td>
+<td><code>https://sygnavo.com/pomoc/allegro</code> (Allegro wymaga tu
+dowolnego adresu zaczynającego się od https://).</td>
+</tr>
+<tr class="even">
+<td><strong>Uprawnienia aplikacji</strong></td>
+<td>Zaznacz: odczyt danych konta, odczyt zamówień, odczyt ofert i edycję
+ofert. Edycja ofert służy tylko do przycisku „Wyślij stan”.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Zaakceptuj regulamin Allegro i zapisz aplikację. Allegro pokaże
+<strong>Client ID</strong> i <strong>Client Secret</strong>.</p>
+<h2 id="krok-2.-klucze-w-sygnavo">Krok 2. Klucze w Sygnavo</h2>
+<ol type="1">
+<li>W Sygnavo otwórz <strong>Ustawienia → Integracje → +
+Allegro</strong>.</li>
+<li>Wklej <strong>Client ID</strong> i <strong>Client Secret</strong> z
+Allegro i kliknij <strong>Zapisz</strong>.</li>
+<li>Kliknij <strong>Połącz z Allegro</strong>. Otworzy się strona
+Allegro z pytaniem o zgodę dla aplikacji „Sygnavo”. Zatwierdź
+dostęp.</li>
+<li>Wrócisz do Sygnavo, a status zmieni się na „działa”.</li>
+</ol>
+<h2 id="krok-3.-oferty-i-zamówienia">Krok 3. Oferty i zamówienia</h2>
+<ul>
+<li><strong>Oferty i produkty → Pobierz oferty</strong>: oferta łączy
+się z produktem w magazynie, gdy sygnatura oferty jest równa kodowi
+produktu. Pozostałe oferty wybierasz z listy albo dodajesz do magazynu
+jednym przyciskiem.</li>
+<li>Zamówienia pobierają się same co kilka minut. Do Sygnavo trafiają
+zamówienia opłacone i gotowe do realizacji.</li>
+</ul>
+<h2 id="najczęstsze-problemy">Najczęstsze problemy</h2>
+<ul>
+<li><strong>„Podaj poprawny adres URL” przy linku do
+dokumentacji</strong>: pole przyjmuje tylko pełny adres z https://.
+Wpisz <code>https://sygnavo.com/pomoc/allegro</code>.</li>
+<li><strong>Allegro pokazuje błąd przekierowania po kliknięciu „Połącz z
+Allegro”</strong>: adres w polu „Adresy URI do przekierowania” musi być
+identyczny z adresem z Sygnavo (przycisk <strong>Kopiuj</strong>).
+Popraw go na apps.developer.allegro.pl. Nie musisz zakładać nowej
+aplikacji.</li>
+<li><strong>„Uzasadnienie utworzenia kolejnej aplikacji” jest
+wymagane</strong>: masz już inną aplikację na koncie Allegro. Wpisz
+zdanie z tabeli powyżej.</li>
+<li><strong>Połączenie przestało działać</strong>: Sygnavo odświeża
+dostęp samo. Jeśli przez około 3 miesiące nic się nie pobierało, kliknij
+jeszcze raz <strong>Połącz z Allegro</strong>.</li>
+</ul>
+<h2 id="bezpieczeństwo">Bezpieczeństwo</h2>
+<p>Client Secret i klucze dostępu są zapisane w Sygnavo w postaci
+zaszyfrowanej. Sygnavo niczego nie zmienia na Twoim Allegro bez Twojego
+kliknięcia. Jedyny zapis to stan magazynowy po kliknięciu <strong>Wyślij
+stan</strong>. Dostęp odwołasz w każdej chwili w ustawieniach konta
+Allegro, usuwając dostęp dla aplikacji „Sygnavo”.</p>
+
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>
+</article>
+<footer>
+ <div class="wrap cols">
+  <div>
+   <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
+   <p>Cała firma w jednym miejscu.</p>
+   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031</p>
+  </div>
+  <div>
+   <h4>Program</h4>
+   <a href="/#funkcje">Funkcje</a>
+   <a href="/cennik">Cennik</a>
+   <a href="/pomoc">Centrum pomocy</a>
+   <a href="/narzedzia/kalkulator-vat">Kalkulator VAT</a>
+   <a href="/blog">Blog</a>
+   <a href="/porownanie/firmao">Sygnavo czy Firmao</a>
+   <a href="/porownanie/fakturownia">Sygnavo czy Fakturownia</a>
+   <a href="/o-nas">O nas</a>
+   <a href="/kontakt">Kontakt</a>
+   <a href="https://app.sygnavo.com/login">Zaloguj się</a>
+  </div>
+  <div>
+   <h4>Funkcje</h4>
+   <a href="/funkcje/faktury-ksef">Faktury i KSeF</a>
+   <a href="/funkcje/koszty-ksef">Faktury kosztowe z KSeF</a>
+   <a href="/funkcje/crm">CRM i karta klienta</a>
+   <a href="/funkcje/magazyn">Magazyn, WZ i PZ</a>
+   <a href="/funkcje/oferty-zamowienia">Oferty i zamówienia</a>
+   <a href="/przejscie-z-firmao">Przejście z Firmao</a>
+  </div>
+  <div>
+   <h4>Integracje</h4>
+   <a href="/integracje/ksef">KSeF</a>
+   <a href="/integracje/gus-biala-lista">GUS i biała lista VAT</a>
+   <a href="/integracje/shopify">Shopify</a>
+   <a href="/integracje/allegro">Allegro</a>
+   <a href="/integracje/apaczka">Kurierzy (Apaczka)</a>
+   <a href="/integracje/poczta">Poczta e-mail (Gmail, IMAP)</a>
+   <h4 style="margin-top:18px">Branże</h4>
+   <a href="/branze/autokomis">Autokomis i handel autami</a>
+   <a href="/branze/sklep-internetowy">Sklep internetowy</a>
+   <a href="/branze/hurtownia">Hurtownia i dystrybucja</a>
+   <a href="/branze/uslugi">Firma usługowa</a>
+  </div>
+  <div>
+   <h4>Dokumenty</h4>
+   <a href="/regulamin">Regulamin</a>
+   <a href="/polityka-prywatnosci">Polityka prywatności</a>
+   <a href="/umowa-powierzenia">Umowa powierzenia (RODO)</a>
+   <a href="/regulamin-platnosci">Regulamin płatności</a>
+   <a href="/wsparcie-sla">Wsparcie i SLA</a>
+   <a href="/prace-na-zamowienie">Prace na zamówienie</a>
+   <a href="/cookies">Polityka cookies</a>
+  </div>
+ </div>
+</footer>
+<script>document.querySelectorAll('.top nav a').forEach(a=>a.addEventListener('click',()=>document.getElementById('top').classList.remove('open')))</script>
+</body>
+</html>
