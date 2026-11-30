@@ -3532,7 +3532,8 @@ async def mail_settings_save(request: Request, db: Session = Depends(get_db)):
     if "brand_id" in form:
         b = brands_mod.own(db, company.id, form.get("brand_id"))
         acc.brand_id = b.id if b else None
-    pw = form.get("password") or ""
+    # Haslo wklejone z panelu hostingu czesto ma spacje albo nowa linie na koncu: serwer je odrzuca.
+    pw = (form.get("password") or "").strip()
     if pw:
         acc.password_enc = secretbox.seal(pw)
     if "@" not in acc.email or not acc.imap_host or not acc.smtp_host:
