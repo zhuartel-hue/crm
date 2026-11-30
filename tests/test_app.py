@@ -84,6 +84,13 @@ def test_issued_invoice_is_locked(client):
     inv_id = _new_invoice(client, "vat")
     r = client.get(f"/faktury/{inv_id}/edytuj", follow_redirects=False)
     assert r.status_code == 303
+    # faktury przyjetej w KSeF nie da sie usunac (tylko korekta); reszta zasad w test_invoice_delete.py
+    from app.db import SessionLocal
+    from app.models import Invoice
+
+    with SessionLocal() as db:
+        db.get(Invoice, inv_id).ksef_status = "accepted"
+        db.commit()
     r = client.post(f"/faktury/{inv_id}/usun", follow_redirects=False)
     assert r.status_code == 303
     assert client.get(f"/faktury/{inv_id}").status_code == 200

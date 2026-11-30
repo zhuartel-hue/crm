@@ -1,5 +1,5 @@
 # Lista faktur sprzedaży
-Aktualizacja: 2026-11-30
+Aktualizacja: 2026-11-30 (usuwanie faktur)
 
 Menu **Sprzedaż → Faktury**. W jednym wierszu nad listą: wyszukiwarka (działa w trakcie pisania), daty
 wystawienia **od – do**, szybki wybór **okres…** (ten miesiąc, poprzedni miesiąc, kwartał, rok, cały okres), rodzaj
@@ -24,7 +24,22 @@ przywraca układ domyślny.
 ## Kolumna KSeF
 Jedna ikona przy każdej fakturze:
 - **zielony ptaszek**: faktura przyjęta w KSeF (numer KSeF w podpowiedzi po najechaniu),
-- **czerwony krzyżyk z polem do zaznaczenia**: faktura jeszcze niewysłana albo odrzucona. Zaznacz i kliknij
-  **Wyślij zaznaczone do KSeF**,
+- **puste pole do zaznaczenia**: faktura jeszcze niewysłana do KSeF. Zaznacz i kliknij **Wyślij zaznaczone do KSeF**,
 - **…**: wysłana, KSeF jeszcze przetwarza,
 - **–**: faktura wystawiona poza Sygnavo (np. w Firmao).
+
+Samo zaznaczenie niczego nie wysyła. Faktura idzie do KSeF dopiero po kliknięciu przycisku i to od razu (zwykle po
+kilku sekundach jest ptaszek). Bez klikania faktura idzie do KSeF tylko w chwili wystawienia, gdy kontrahent ma
+włączoną automatyczną wysyłkę do KSeF (także faktury cykliczne). Nie ma wysyłki opóźnionej ani nocnej.
+
+## Usuwanie faktury
+Na końcu każdego wiersza jest ikona kosza, a na podglądzie faktury przycisk **Usuń**.
+- Fakturę, której **nie ma w KSeF**, usuwasz po jednym potwierdzeniu. Potwierdzenie ostrzega, gdy w numeracji zostanie
+  dziura (usuwasz numer ze środka), gdy faktura poszła już mailem do klienta, gdy ma wpłaty (usuwają się razem z nią)
+  albo powiązany przelew lub WZ (zostają, tylko odłączone od faktury).
+- Gdy usuwasz **ostatni numer** w serii, numer wraca do puli: następna faktura dostanie ten sam numer.
+- Fakturę, która **jest w KSeF** (albo mogła tam trafić: wysyłka w trakcie, błąd wysyłki, faktura z Firmao), można
+  tylko skorygować, bo z KSeF nie da się jej usunąć. Kosz proponuje wtedy **korektę do zera**: program tworzy szkic
+  korekty ze wszystkimi pozycjami na ilość 0 i przyczyną „faktura wystawiona omyłkowo”. Sprawdzasz go i klikasz Wystaw.
+- Najpierw trzeba usunąć dokument zależny: korektę do faktury albo fakturę końcową, która rozlicza zaliczkę.
+- Każde usunięcie jest w **dzienniku zmian** z pełnym opisem: numer, data, nabywca, NIP, kwoty i pozycje.

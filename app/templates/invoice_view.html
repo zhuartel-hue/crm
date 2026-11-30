@@ -17,7 +17,6 @@
   {% if inv.status == 'draft' %}
   <a class="btn" href="/faktury/{{ inv.id }}/edytuj">Edytuj</a>
   <form method="post" action="/faktury/{{ inv.id }}/wystaw"><button class="btn primary">Wystaw</button></form>
-  <form method="post" action="/faktury/{{ inv.id }}/usun" onsubmit="return confirm('Usunąć szkic?')"><button class="btn danger">Usuń szkic</button></form>
   {% else %}
   {% if inv.to_pay > 0 and inv.kind != 'proforma' %}<form method="post" action="/faktury/{{ inv.id }}/zaplacona"><button class="btn">Oznacz jako zapłaconą</button></form>{% endif %}
   {% if inv.kind in ('vat', 'final') %}<form method="post" action="/faktury/{{ inv.id }}/korekta"><button class="btn">Wystaw korektę</button></form>{% endif %}
@@ -26,6 +25,7 @@
   {% endif %}
   {% if inv.kind == 'vat' and not inv.margin_procedure %}<a class="btn" href="/umowy/nowa?faktura={{ inv.id }}">Powtarzaj cyklicznie</a>{% endif %}
   {% if inv.kind in NEW_KINDS %}<form method="post" action="/faktury/{{ inv.id }}/kopiuj"><button class="btn">Kopiuj jako nową</button></form>{% endif %}
+  {% include "_invoice_delete_btn.html" %}
 </div>
 {% set pq = pay_qr_svg(inv) %}{% if pq %}<details class="payqr-view" style="margin:-6px 0 12px"><summary class="muted" style="font-size:13px;cursor:pointer">Kod QR do przelewu (dla klienta)</summary>
 <div class="row" style="margin-top:6px;gap:12px"><div class="qr-box" style="width:140px">{{ pq|safe }}</div><span class="muted" style="font-size:13px">Klient skanuje go w aplikacji banku: konto, kwota {{ inv.to_pay|money }} zł i tytuł {{ inv.number }} wypełnią się same. Ten sam kod jest na PDF.</span></div></details>{% endif %}

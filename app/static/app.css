@@ -647,3 +647,7 @@ th.n .sort-link{flex-direction:row-reverse}
 .fp-hide{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden;pointer-events:none;margin:0!important;padding:0!important;border:0!important}
 .fp{position:relative;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}.fp-name{font-size:12px;overflow-wrap:anywhere}.fp-need{border-color:var(--danger,#d33)!important}
 form[data-upload]{position:relative}
+/* Usuwanie faktury z listy: ikona kosza w ostatniej kolumnie, czerwona po najechaniu */
+.del-col { width: 28px; text-align: right; }
+.del-ico { color: var(--muted); }
+.del-ico:hover, .del-ico:focus-visible { color: var(--danger); }
