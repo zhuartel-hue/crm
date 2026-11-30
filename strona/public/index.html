@@ -40,7 +40,7 @@
   </nav>
   <div class="act">
    <a class="btn sm login" href="https://app.sygnavo.com/login">Zaloguj</a>
-   <a class="btn sm ink" href="mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj za darmo</a>
+   <a class="btn sm ink" href="https://app.sygnavo.com/rejestracja">Wypróbuj za darmo</a>
    <button class="btn menu-btn" aria-label="Menu" onclick="document.getElementById('top').classList.toggle('open')">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
    </button>
@@ -58,7 +58,7 @@
    <h1>Sygnavo.<span>Cała firma w jednym miejscu.</span></h1>
    <p class="lead">Faktury z KSeF, klienci, oferty, magazyn i sklep internetowy w jednym prostym programie. Na komputerze i w telefonie.</p>
    <div class="cta">
-    <a class="btn lime" href="mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj za darmo</a>
+    <a class="btn lime" href="https://app.sygnavo.com/rejestracja">Wypróbuj za darmo</a>
     <a class="btn ghost" href="#funkcje">Zobacz, co potrafi</a>
    </div>
    <p class="note">Plan Start za 0 zł · 30 dni pełnej wersji bez karty</p>
@@ -167,7 +167,7 @@
   <div class="for">Na początek i dla małej działalności.</div>
   <div class="pr" data-m="0 zł" data-y="0 zł">0 zł</div>
   <div class="per">na zawsze, 1 osoba</div>
-  <a class="btn" href="mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Zacznij za darmo</a>
+  <a class="btn" href="https://app.sygnavo.com/rejestracja?plan=start" data-rej>Zacznij za darmo</a>
   <ul>
    <li>do 10 faktur w miesiącu</li>
    <li>KSeF: wysyłka i koszty</li>
@@ -180,7 +180,7 @@
   <div class="for">Wszystko do faktur i płatności.</div>
   <div class="pr" data-m="24 zł" data-y="240 zł">24 zł</div>
   <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
-  <a class="btn" href="mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj 30 dni</a>
+  <a class="btn" href="https://app.sygnavo.com/rejestracja?plan=faktury" data-rej>Wypróbuj 30 dni</a>
   <ul>
    <li class="plus">Wszystko ze Start, oraz:</li>
    <li>faktury bez limitu, zaliczki, waluty, faktura VAT marża</li>
@@ -195,7 +195,7 @@
   <div class="for">Klienci, oferty i magazyn w jednym.</div>
   <div class="pr" data-m="89 zł" data-y="890 zł">89 zł</div>
   <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
-  <a class="btn grad" href="mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj 30 dni</a>
+  <a class="btn grad" href="https://app.sygnavo.com/rejestracja?plan=firma" data-rej>Wypróbuj 30 dni</a>
   <ul>
    <li class="plus">Wszystko z Faktur, oraz:</li>
    <li>karta klienta: historia, maile, pliki</li>
@@ -211,7 +211,7 @@
   <div class="for">Dla firm, które sprzedają w sieci.</div>
   <div class="pr" data-m="139 zł" data-y="1 390 zł">139 zł</div>
   <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
-  <a class="btn" href="mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj 30 dni</a>
+  <a class="btn" href="https://app.sygnavo.com/rejestracja?plan=handel" data-rej>Wypróbuj 30 dni</a>
   <ul>
    <li class="plus">Wszystko z Firmy, oraz:</li>
    <li>Shopify i Allegro</li>
@@ -224,7 +224,7 @@
   <div class="for">Kilka firm i własne połączenia.</div>
   <div class="pr" data-m="199 zł" data-y="1 990 zł">199 zł</div>
   <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
-  <a class="btn" href="mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj 30 dni</a>
+  <a class="btn" href="https://app.sygnavo.com/rejestracja?plan=biznes" data-rej>Wypróbuj 30 dni</a>
   <ul>
    <li class="plus">Wszystko z Handlu, oraz:</li>
    <li>do 3 firm (NIP) na jednym koncie</li>
@@ -237,7 +237,8 @@
 <script>
 (function(){var t=document.querySelectorAll('[data-okres]');t.forEach(function(b){b.addEventListener('click',function(){
 var k=b.dataset.okres;t.forEach(function(x){x.classList.toggle('on',x===b)});
-document.querySelectorAll('#plany [data-'+k+']').forEach(function(e){e.textContent=e.dataset[k]})})})})();
+document.querySelectorAll('#plany [data-'+k+']').forEach(function(e){e.textContent=e.dataset[k]});
+document.querySelectorAll('#plany a[data-rej]').forEach(function(a){a.href=a.href.replace(/&okres=rok$/,'')+(k==='y'?'&okres=rok':'')})})})})();
 </script>
 
   <p class="fine">Ceny netto, do których dolicza się 23% VAT. Od 11 kont −10%, od 51 kont −20%. Aplikacja na telefon <span class="soon">w trakcie realizacji</span> będzie w każdym płatnym planie. <a href="/cennik">Pełny cennik i moduły dodatkowe</a></p>
@@ -292,7 +293,7 @@ document.querySelectorAll('#plany [data-'+k+']').forEach(function(e){e.textConte
   <div class="final">
    <h2>Cała firma w jednym miejscu</h2>
    <p>Zacznij za 0 zł. Pełna wersja przez 30 dni, bez karty.</p>
-   <a class="btn" href="mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87">Wypróbuj za darmo</a>
+   <a class="btn" href="https://app.sygnavo.com/rejestracja">Wypróbuj za darmo</a>
   </div>
  </div>
 </section>

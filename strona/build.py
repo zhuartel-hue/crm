@@ -20,7 +20,7 @@ OUT = ROOT / "public"
 APP = "https://app.sygnavo.com"
 LOGIN = APP + "/login"
 # Samodzielnej rejestracji jeszcze nie ma: do tego czasu przycisk otwiera e-mail.
-TRIAL = "mailto:info@sygnavo.com?subject=Sygnavo%20-%20chc%C4%99%20wypr%C3%B3bowa%C4%87"
+TRIAL = "https://app.sygnavo.com/rejestracja"
 SITE = "https://sygnavo.com"
 
 FIRMA = ("ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · "
