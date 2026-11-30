@@ -241,7 +241,7 @@ def podstrona(p):
 {''.join(sekcje)}
 <section class="tint-pink"><div class="wrap"><div class="head"><h2>Częste pytania</h2></div><div class="faq">{faq}</div></div></section>
 <section><div class="wrap"><div class="head"><h2>Zobacz też</h2></div><div class="more">{inne}</div>
-<div class="final" style="margin-top:32px"><h2>Cała firma w jednym miejscu</h2><p>Zacznij za 0 zł. Pełna wersja przez 30 dni, bez karty.</p><a class="btn" href="{{TRIAL}}">Wypróbuj za darmo</a></div></div></section>
+<div class="final" style="margin-top:32px"><h2>Cała firma w jednym miejscu</h2><p>Zacznij za 0 zł. 14 dni wybranego planu, bez karty.</p><a class="btn" href="{{TRIAL}}">Wypróbuj za darmo</a></div></div></section>
 </main>"""
     crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": 1, "name": "Sygnavo", "item": SITE + "/"},
