@@ -203,6 +203,18 @@ def _ksef(db: Session, actor: str, inv: Invoice) -> list[str]:
     return []
 
 
+def _html_body(tpl: EmailTemplate, ctx: dict, pay_url: str) -> str:
+    """Tresc HTML szablonu z grafika; link do platnosci online dopisany, gdy szablon go nie ma."""
+    if not tpl.body_html:
+        return ""
+    import html as _h
+    out = mail_templates.render_html(tpl.body_html, ctx)
+    if pay_url and pay_url not in out:
+        out += ("<p>Możesz zapłacić od razu online (BLIK, szybki przelew, karta): "
+                f'<a href="{_h.escape(pay_url)}">{_h.escape(pay_url)}</a></p>')
+    return out
+
+
 def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
     from .mail import service as mail
 
@@ -216,7 +228,7 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
         tpl = None  # szablon innej skrzynki (innej marki) nie idzie z tej skrzynki
     tpl = (tpl or mail_templates.default_for(db, r.company, "recurring", acc.id)
            or mail_templates.default_for(db, r.company, "invoice", acc.id))
-    ctx = mail_templates.context(r.company, inv)
+    ctx = mail_templates.with_account(mail_templates.context(r.company, inv), r.company, acc)
     ctx.update(period_ctx(inv.issue_date or dt.date.today()))
     from . import config
     from .online_pay import service as online_pay
@@ -229,7 +241,7 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
     mail.send(db, acc, r.email_to, mail_templates.render_subject(tpl.subject, ctx), body,
               attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id,
               brand=inv.brand or tpl.brand,
-              body_html=mail_templates.render_html(tpl.body_html, ctx) if tpl.body_html else "")
+              body_html=_html_body(tpl, ctx, pay_url))
     audit(db, actor, "mail.send", f"Faktura cykliczna {inv.number} wysłana do {r.email_to}",
           company_id=r.company_id, entity="invoice", entity_id=inv.id)
 

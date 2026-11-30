@@ -169,3 +169,8 @@ hasło aplikacji), zły serwer albo port.
 
 - Program pobiera nowe maile ze wszystkich skrzynek co minutę. Otwarta lista wiadomości sama się odświeża, gdy przyjdzie nowy mail (sprawdza co 30 sekund; nie odświeża, gdy coś zaznaczasz albo wpisujesz).
 - Od razu: przycisk ↻ obok wyszukiwarki pobiera pocztę natychmiast.
+
+## Znacznik {stopka}: jeden szablon dla wszystkich skrzynek
+
+- Wpisz w szablonie znacznik `{stopka}` (zwykle na końcu). Przy wysyłce program wstawi stopkę skrzynki, z której idzie mail: logo marki, nazwę, adres, e-mail i stronę. Dzięki temu jeden szablon „Faktura cykliczna” wystarcza dla wszystkich skrzynek, a każda marka wysyła swoją stopkę.
+- Podgląd w szablonie pokazuje stopkę skrzynki wybranej w polu „Skrzynka”.
