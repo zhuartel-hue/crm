@@ -9,6 +9,10 @@ Allegro wymaga, żeby każdy sprzedawca założył u siebie małą „aplikację
 Niczego nie programujesz. Poniżej jest dokładnie, co wpisać w każde pole.
 
 ## Krok 1. Formularz na Allegro
+**Masz już aplikację na Allegro**, np. z poprzedniego programu? Nie zakładaj nowej, tylko edytuj tę, którą masz.
+Allegro często odrzuca kolejną aplikację, gdy poprzednia nie była używana. W istniejącej aplikacji dopisz adres
+przekierowania i link do dokumentacji z tabeli poniżej, zapisz zmiany i użyj jej **Client ID** i **Client Secret**.
+
 Zaloguj się na swoje konto Allegro, otwórz [apps.developer.allegro.pl](https://apps.developer.allegro.pl)
 i dodaj nową aplikację. Wypełnij pola tak:
 
@@ -42,6 +46,10 @@ Zaakceptuj regulamin Allegro i zapisz aplikację. Allegro pokaże **Client ID** 
 - **Allegro pokazuje błąd przekierowania po kliknięciu „Połącz z Allegro”**: adres w polu „Adresy URI do
   przekierowania” musi być identyczny z adresem z Sygnavo (przycisk **Kopiuj**). Popraw go na
   apps.developer.allegro.pl. Nie musisz zakładać nowej aplikacji.
+- **Allegro odrzuciło wniosek o nową aplikację** (np. z powodu braku ruchu w innej aplikacji na koncie): użyj
+  aplikacji, którą już masz. Na apps.developer.allegro.pl otwórz ją do edycji, dopisz w nowej linii adres
+  przekierowania z Sygnavo i link do dokumentacji, zapisz i wklej jej Client ID i Client Secret do Sygnavo.
+  Możesz też usunąć starą aplikację i dopiero wtedy założyć nową.
 - **„Uzasadnienie utworzenia kolejnej aplikacji” jest wymagane**: masz już inną aplikację na koncie Allegro. Wpisz
   zdanie z tabeli powyżej.
 - **Połączenie przestało działać**: Sygnavo odświeża dostęp samo. Jeśli przez około 3 miesiące nic się nie pobierało,
