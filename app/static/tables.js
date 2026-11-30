@@ -29,24 +29,39 @@
       order.forEach(function (ci) { if (byCi[ci]) r.appendChild(byCi[ci]); });
     });
   }
-  // Szerokosci jak w arkuszu: zapisane w px. Bez zapisanych szerokosci tabela ma uklad automatyczny (100% okna).
-  // Z zapisanymi: table-layout fixed, kazda widoczna kolumna ma swoje px (brakujace = obecna szerokosc
-  // automatyczna), tabela ma szerokosc sumy (gdy szersza od okna, karta przewija sie w bok).
+  // Szerokosci jak w arkuszu: zapisane w px, zmienia sie tylko przeciagana kolumna. Tabela ZAWSZE wypelnia okno
+  // (width 100%): kolumna z nazwa (td.cut, np. Nabywca, Klient) nie ma stalej szerokosci i bierze reszte miejsca,
+  // wiec poszerzenie jednej kolumny zweza tylko nazwe. Dopiero gdy okno jest wezsze niz suma kolumn + 160 px na nazwe,
+  // karta przewija sie w bok. Lista bez kolumny z nazwa: przeglądarka rozklada wolne miejsce proporcjonalnie.
   function visible(c) { return c.getBoundingClientRect().width > 0; }
   function cells(h) { return Array.prototype.filter.call(h.cells, visible); }
+  function flexCi(table) {
+    var c = table.querySelector('td.cut[data-ci]');
+    return c ? c.dataset.ci : null;
+  }
   function setFixed(table) {
-    var h = headRow(table), sum = 0;
-    cells(h).forEach(function (c) { c.style.width = c.dataset.w + 'px'; sum += +c.dataset.w; });
-    table.style.tableLayout = 'fixed'; table.style.width = sum + 'px'; table.classList.add('cols-fixed');
+    var h = headRow(table), sum = 0, flex = flexCi(table), hasFlex = false;
+    cells(h).forEach(function (c) {
+      if (flex !== null && c.dataset.ci === flex) { c.style.width = ''; hasFlex = true; return; }
+      c.style.width = c.dataset.w + 'px'; sum += +c.dataset.w;
+    });
+    table.style.tableLayout = 'fixed'; table.style.width = '100%';
+    table.style.minWidth = (sum + (hasFlex ? 160 : 0)) + 'px'; table.classList.add('cols-fixed');
   }
   function applyWidths(table, widths) {
     widths = widths || {};
-    var h = headRow(table);
-    table.style.tableLayout = ''; table.style.width = ''; table.classList.remove('cols-fixed');
+    var h = headRow(table), flex = flexCi(table);
+    table.style.tableLayout = ''; table.style.width = ''; table.style.minWidth = ''; table.classList.remove('cols-fixed');
     Array.prototype.forEach.call(h.cells, function (c) { c.style.width = ''; c.dataset.w = ''; });
-    if (!Object.keys(widths).length) return;
+    var own = Object.keys(widths).filter(function (k) { return k !== flex; });
+    if (!own.length) return;
+    // pomiar w ukladzie automatycznym = najmniejsza szerokosc, przy ktorej kwota, data czy status sie mieszcza;
+    // wezej nie zmniejszamy (uciete kwoty "1 000,…" sa mylace), wezsza robi sie tylko kolumna z nazwa
     cells(h).forEach(function (c) {
-      c.dataset.w = widths[c.dataset.ci] || Math.round(c.getBoundingClientRect().width);
+      if (c.dataset.ci === flex) return;
+      var auto = Math.ceil(c.getBoundingClientRect().width) + 1;  // w gore: ulamek piksela tez ucina kwote
+      c.dataset.min = auto;
+      c.dataset.w = Math.max(+widths[c.dataset.ci] || 0, auto);
     });
     setFixed(table);
   }
@@ -94,10 +109,15 @@
         if (Math.abs(dx) < 3 && !moved) return;  // zwykle klikniecie przy krawedzi niczego nie zmienia
         // jak w arkuszu: zmienia sie tylko przeciagana kolumna, pozostale zostaja w miejscu (px)
         if (!moved) {
-          cells(h).forEach(function (c) { c.dataset.w = Math.round(c.getBoundingClientRect().width); });
+          var flex = flexCi(table);
+          cells(h).forEach(function (c) {
+            if (c.dataset.ci === flex) return;
+            c.dataset.w = Math.ceil(c.getBoundingClientRect().width);
+            if (!c.dataset.min && !table.classList.contains('cols-fixed')) c.dataset.min = c.dataset.w;
+          });
           document.body.classList.add('col-resizing');
         }
-        th0.dataset.w = Math.max(40, Math.round(w0 + dx));
+        th0.dataset.w = Math.max(+th0.dataset.min || 40, Math.round(w0 + dx));
         setFixed(table); moved = true;
       } else if (Math.abs(dx) > 8) {
         moved = true; th0.classList.add('col-moving');
@@ -124,7 +144,8 @@
       applyWidths(table, {});  // pomiar szerokosci automatycznej
       var auto = Math.round(th.getBoundingClientRect().width);
       keep[th.dataset.ci] = auto; applyWidths(table, keep); delete th.dataset.w;
-      cells(h).forEach(function (c) { if (!c.dataset.w) c.dataset.w = Math.round(c.getBoundingClientRect().width); });
+      var flex = flexCi(table);
+      cells(h).forEach(function (c) { if (!c.dataset.w && c.dataset.ci !== flex) c.dataset.w = Math.round(c.getBoundingClientRect().width); });
       save(table);
     });
   }
@@ -146,14 +167,14 @@
   window.sygnavoTables = { apply: apply };
   // Zmiana szerokosci okna: kolumny chowane na waskim ekranie (hide-md) wracaja z wlasna szerokoscia.
   var rt = null;
-  window.addEventListener('resize', function () {
-    clearTimeout(rt);
-    rt = setTimeout(function () {
-      Array.prototype.forEach.call(document.querySelectorAll('.card.tbl > table'), function (t) {
-        var st = cache[keyOf(t)]; if (st && headRow(t)) applyWidths(t, st.widths);
-      });
-    }, 200);
-  });
+  function reapply() {
+    Array.prototype.forEach.call(document.querySelectorAll('.card.tbl > table'), function (t) {
+      var st = cache[keyOf(t)]; if (st && headRow(t)) applyWidths(t, st.widths);
+    });
+  }
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(reapply, 200); });
+  // czcionka laduje sie po pierwszym pomiarze: mierzymy jeszcze raz, zeby kwoty nie byly uciete
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(reapply);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { apply(); });
   else apply();
 })();
