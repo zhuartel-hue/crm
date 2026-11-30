@@ -155,8 +155,8 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
 
 {% if transfer_qr or pay_qr %}
 <div class="payqr">
-  {% if pay_qr %}<div>{{ pay_qr|safe }}<span><b>Zapłać online</b><br>BLIK, szybki przelew, karta<br><span style="font-size:7pt;word-break:break-all">{{ pay_url }}</span></span></div>{% endif %}
-  {% if transfer_qr %}<div>{{ transfer_qr|safe }}<span><b>Zapłać kodem QR</b><br>zeskanuj w aplikacji banku,<br>przelew wypełni się sam</span></div>{% endif %}
+  {% if pay_qr %}<div>{{ pay_qr|safe }}<span><b>Zapłać online</b><br>zeskanuj aparatem telefonu:<br>BLIK, szybki przelew, karta<br><span style="font-size:7pt;word-break:break-all">{{ pay_url }}</span></span></div>{% endif %}
+  {% if transfer_qr %}<div>{{ transfer_qr|safe }}<span><b>Przelew z aplikacji banku</b><br>otwórz aplikację banku i wybierz<br>„skanuj kod QR”; przelew wypełni się sam.<br><span style="color:#777">Zwykły aparat telefonu tego kodu nie otworzy.</span></span></div>{% endif %}
 </div>
 {% endif %}
 {% if inv.margin_procedure %}<div class="note">{{ inv.margin_note }}</div>{% endif %}

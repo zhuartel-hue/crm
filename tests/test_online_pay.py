@@ -245,3 +245,13 @@ def test_nightly_recurring_html_template_has_pay_link(client, payu, fake_mail, m
     assert [a.get_filename() for a in msg.iter_attachments()][-1].endswith(".pdf")
     with SessionLocal() as db:  # drugi przebieg tego samego dnia nic nie dubluje
         assert recurring.run_due(db, today=today) == 0
+
+
+def test_qr_svg_scales_to_box():
+    """Kod QR w PDF ma viewBox bez stalego rozmiaru, wiec CSS (24-30 mm) go skaluje, a nie przycina."""
+    from app import pay_qr, payment_qr
+    from app.ksef import qr
+    long_url = "https://app.sygnavo.com/zaplac/" + "x" * 24
+    for s in (payment_qr.url_svg(long_url), payment_qr.svg("1|PL|2"), pay_qr.svg("1|PL|2"), qr.svg(long_url)):
+        head = s[:120]
+        assert "viewBox" in head and "width=" not in head

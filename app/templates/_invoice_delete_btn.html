@@ -1,0 +1,7 @@
+{# Przycisk Usun faktury (podglad: duzy, lista: ikona). Wymaga: inv, del_action; opcjonalnie: del_icon, del_back. #}
+{% set da = del_action %}
+{% if da.kind == 'info' %}
+<button type="button" class="{{ 'icon-btn del-ico' if del_icon else 'btn danger' }}" title="Usuń" aria-label="Usuń {{ inv.display_number }}" data-msg="{{ da.text }}" onclick="alert(this.dataset.msg)">{% if del_icon %}{% include "_trash_svg.html" %}{% else %}Usuń{% endif %}</button>
+{% else %}
+<form method="post" action="/faktury/{{ inv.id }}/{{ 'usun' if da.kind == 'delete' else 'korekta-zero' }}" style="margin:0;display:inline" data-msg="{{ da.text }}" onsubmit="return confirm(this.dataset.msg)">{% if del_back %}<input type="hidden" name="back" value="{{ del_back }}">{% endif %}<button class="{{ 'icon-btn del-ico' if del_icon else 'btn danger' }}" title="{{ 'Usuń' if da.kind == 'delete' else 'Usuń (faktura jest w KSeF: korekta do zera)' }}" aria-label="Usuń {{ inv.display_number }}">{% if del_icon %}{% include "_trash_svg.html" %}{% else %}{{ 'Usuń szkic' if inv.status == 'draft' else 'Usuń' }}{% endif %}</button></form>
+{% endif %}
