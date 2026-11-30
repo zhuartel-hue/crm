@@ -5762,10 +5762,13 @@ async def _template_save(request: Request, db: Session, t: EmailTemplate):
         t.footer_id = f.id if f is not None and f.company_id == t.company_id and f.kind == "podpis" else None
         if t.footer_id and "{podpis}" not in (t.body_html or t.body or ""):
             # Wybrany podpis bez znacznika w tresci: podpis na koncu, zamiast "Pozdrawiam" i {stopka} (sa w podpisie).
-            base = re.sub(r"(?:<br\s*/?>\s*)*Pozdrawiam(?:<br\s*/?>|\s)*(\{firma\}|\{stopka\})?(?:<br\s*/?>|\s)*$", "",
-                          mail_templates.body_html(t).rstrip())
-            base = re.sub(r"(?:<br\s*/?>\s*)*\{stopka\}\s*$", "", base)
-            t.body_html = base + "<br><br>{podpis}"
+            from .mail_footers import LEAD, SEP
+            html_ = mail_templates.body_html(t).rstrip()
+            end = re.search(r"(?:\s|</(?:div|p|span)>)*$", html_)
+            base, close = html_[:end.start()], html_[end.start():]
+            base = re.sub(LEAD + r"Pozdrawiam[,.!]?" + SEP + r"(\{firma\}|\{stopka\})?" + SEP + "$", "", base)
+            base = re.sub(LEAD + r"\{stopka\}" + SEP + "$", "", base)
+            t.body_html = base + "<br><br>{podpis}" + close
             t.body = mail.html_to_text(t.body_html)
     elif t.kind == "podpis":
         t.footer_id = None

@@ -16,7 +16,10 @@ from sqlalchemy import select
 
 from .models import Company, EmailTemplate
 
-TAIL = r"(?:<br\s*/?>\s*)*Pozdrawiam(?:<br\s*/?>|\s)*(?:{name}(?:<br\s*/?>|\s)*)?\{{stopka\}}\s*$"
+# Odstepy miedzy liniami: <br>, akapity i bloki z edytora (<div>, <p>), spacje. Na koncu moga zostac zamykajace tagi.
+SEP = r"(?:<br\s*/?>|</?(?:div|p|span)\b[^>]*>|\s|&nbsp;)*"
+LEAD = r"(?:<br\s*/?>|</(?:div|p|span)>|\s|&nbsp;)*"  # przed pozdrowieniem bez otwierajacych tagow (zostaja zbalansowane)
+TAIL = LEAD + r"Pozdrawiam[,.!]?" + SEP + r"(?:{name}" + SEP + r")?\{{stopka\}}((?:\s|</(?:div|p|span)>)*)$"
 
 
 def footer_name(person: str) -> str:
@@ -54,7 +57,7 @@ def attach(db, company: Company, template_id: int, footer: EmailTemplate, person
     m = pat.search(html)
     if m is None:
         raise SystemExit(f"„{t.name}”: treść nie kończy się na „Pozdrawiam … {{stopka}}”, nic nie zmieniam:\n{html[-300:]}")
-    t.body_html = html[:m.start()] + "<br><br>{podpis}"
+    t.body_html = html[:m.start()] + "<br><br>{podpis}" + m.group(1)
     t.body = html_to_text(t.body_html)
     t.footer_id = footer.id
     return f"„{t.name}”: końcówka → {{podpis}} ({footer.name})"
