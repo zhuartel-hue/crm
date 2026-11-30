@@ -187,3 +187,13 @@ hasło aplikacji), zły serwer albo port.
 - Przy pisaniu maila pole „Podpis” wstawia podpis na końcu treści; zmiana podpisu podmienia poprzedni. Podpis bierze stopkę skrzynki, z której wysyłasz.
 - Link „Zapłać online” program wstawia nad podpisem.
 
+## Domyślna skrzynka nowej wiadomości
+
+- W Poczcie przy skrzynce jest ☆ (pojawia się po najechaniu, na telefonie zawsze). Kliknięcie ustawia skrzynkę jako domyślną: przy niej widać „★ domyślna” i z niej startuje „Nowa wiadomość”.
+- Ustawienie jest osobne dla każdej osoby i firmy (np. właściciel pisze z ipkam.pl, pracownik z innej skrzynki). Bez wyboru domyślna jest pierwsza skrzynka w kolejności.
+- Nowa wiadomość otwarta z konkretnej skrzynki wychodzi z tej skrzynki. Odpowiedź zawsze idzie z adresu, na który przyszła wiadomość.
+
+## Dlaczego w nowej wiadomości jest mało szablonów
+
+- W „Nowej wiadomości” bez dokumentu są tylko szablony rodzaju „Ogólny” (wspólne i przypisane do wybranej skrzynki). Szablony faktury, oferty, WZ i przypomnienia mają znaczniki dokumentu ({numer}, {kwota}), więc pojawiają się, gdy wysyłasz dokument przyciskiem „Wyślij e-mailem”.
+
