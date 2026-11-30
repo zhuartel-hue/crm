@@ -18,8 +18,8 @@ Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i fakturę koń
    Obok są **E-mail** i **Telefon** nabywcy. Zapisują się na karcie kontrahenta, więc zmiana na fakturze poprawia też kartę.
    Gdy stary dokument miał adres w jednym polu bez kodu pocztowego, program rozdziela go sam i pokazuje pod polami
    **Sprawdź adres** z dawnym zapisem.
-4. **Pozycje**: wpisz nazwę (podpowiadają się produkty), ilość, jednostkę, cenę i VAT. Kolejna pozycja:
-   **+ Pozycja**. **ceny brutto** przełącza wpisywanie cen netto/brutto.
+4. **Pozycje**: wpisz nazwę (podpowiadają się produkty), ilość, jednostkę, cenę i VAT. Pod ostatnią pozycją
+   zawsze jest pusty wiersz na następną (Enter przechodzi dalej, pusty wiersz się nie zapisuje). **ceny brutto** przełącza wpisywanie cen netto/brutto.
 5. Kliknij **Wystaw fakturę**: faktura dostaje numer. **Zapisz szkic** zapisuje bez numeru, do dokończenia później.
    ![Formularz faktury](../zrzuty/faktura-formularz.png)
 

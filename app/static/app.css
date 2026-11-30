@@ -392,6 +392,8 @@ th.n .sort-link{flex-direction:row-reverse}
 .di-head .di-qty,.di-head .di-price{text-align:right}
 .di-del{width:28px;height:28px;border:0;background:none;color:var(--muted);font-size:18px;line-height:1;border-radius:4px;cursor:pointer;padding:0}
 .di-del:hover{background:var(--danger-weak);color:var(--danger)}
+/* Pusty wiersz na koncu pozycji (na nastepny produkt): bez X i bez Lp. */
+.di-blank .di-del,#items .item.blank .remove{visibility:hidden}
 .di-hide-lp .di-lp,.di-hide-unit .di-unit,.di-hide-price .di-price,.di-hide-rate .di-rate,
 .di-hide-net .di-net,.di-hide-vat .di-vat,.di-hide-gross .di-gross{display:none}
 .di-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:6px}

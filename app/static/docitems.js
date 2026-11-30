@@ -1,7 +1,8 @@
-// Pozycje dokumentu w jednej linii (_doc_items.html): oferta, zamowienie, WZ. Dziala w formularzu "Edytuj"
+// Pozycje dokumentu w jednej linii (_doc_items.html): oferta, zamowienie, WZ/PZ. Dziala w formularzu "Edytuj"/"Nowa"
 // i prosto na podgladzie dokumentu (#di-form). Dodaj / usun pozycje, produkt z listy uzupelnia cene,
 // jednostke i VAT, wartosci netto / VAT / brutto i suma licza sie od razu. Na podgladzie po pierwszej zmianie
 // pokazuje sie "Zapisz zmiany", a wyjscie ze strony z niezapisanymi zmianami pyta o potwierdzenie.
+// Pod ostatnia pozycja zawsze pusty wiersz na nastepny produkt (itemrows.js).
 // Przycisk ⋮ w naglowku: wybor kolumn (zapis per uzytkownik, /ustawienia/kolumny-pozycji).
 (function () {
   const box = document.querySelector('.di');
@@ -32,8 +33,11 @@
 
   function total() {
     let n = 0, v = 0, g = 0, any = false;
-    rows().forEach((r, i) => {
-      r.querySelector('.di-lp').textContent = i + 1;
+    const all = rows();
+    all.forEach((r, i) => {
+      const blank = i === all.length - 1 && i > 0 && !r.querySelector('[name=item_name]').value.trim();
+      r.classList.toggle('di-blank', blank);
+      r.querySelector('.di-lp').textContent = blank ? '' : i + 1;
       const t = calcRow(r);
       if (!t) return;
       any = true; n += t.net; v += t.vat; g += t.gross;
@@ -60,16 +64,26 @@
     r.classList.remove('bad');
   }
 
+  // Pusty wiersz na koncu listy (itemrows.js pilnuje, zeby zawsze byl).
+  function appendBlank() {
+    const r = rows()[0].cloneNode(true);
+    clearRow(r);
+    items.appendChild(r);
+    total();
+    return r;
+  }
+
+  // Szybkie pozycje (Dojazd, Roboczogodziny) wpisuja sie w pusty wiersz, a pod nimi zostaje nowy pusty.
   function newRow(name, unit) {
+    const R = window.sygItemRows;
     const all = rows();
     const last = all[all.length - 1];
-    let r;
-    if (last && !last.querySelector('[name=item_name]').value.trim()) r = last;
-    else { r = all[0].cloneNode(true); items.appendChild(r); }
+    const r = R ? R.blank(items) : (last && !last.querySelector('[name=item_name]').value.trim() ? last : appendBlank());
     clearRow(r);
     if (unit) r.querySelector('[name=item_unit]').value = unit;
     if (name) {
       r.querySelector('[name=item_name]').value = name;
+      if (R) R.ensure(items);
       const q = r.querySelector('[name=item_qty]'); q.focus(); q.select();
     } else r.querySelector('[name=item_name]').focus();
     total();
@@ -77,8 +91,10 @@
     return r;
   }
 
-  document.getElementById('add').addEventListener('click', () => newRow());
+  const addBtn = document.getElementById('add');
+  if (addBtn) addBtn.addEventListener('click', () => newRow());
   box.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => newRow(b.dataset.quick, b.dataset.unit)));
+  if (window.sygItemRows) window.sygItemRows.init(items, appendBlank);
 
   items.addEventListener('click', (e) => {
     const b = e.target.closest('.remove');

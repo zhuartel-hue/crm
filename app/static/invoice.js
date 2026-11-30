@@ -30,7 +30,10 @@
       } else if (isGross) { g = value; v = r2(g * pct / (100 + pct)); n = r2(g - v); }
       else { n = value; v = r2(n * pct / 100); g = r2(n + v); }
       if (!mrg) info = `Netto ${fmt(n)} · VAT ${fmt(v)} · Brutto ${fmt(g)}`;
-      row.querySelector('.calc').textContent = info;
+      const all = items.querySelectorAll('.item');
+      const blank = all.length > 1 && row === all[all.length - 1] && !row.querySelector('[name=item_name]').value.trim();
+      row.classList.toggle('blank', blank);
+      row.querySelector('.calc').textContent = blank ? '' : info;
       net += n; vat += v; gross += g;
     });
     document.getElementById('totals').innerHTML = mrg
@@ -56,11 +59,16 @@
   }
   if (marginSel) marginSel.addEventListener('change', applyMargin);
 
-  document.getElementById('add').addEventListener('click', () => {
+  // Pod ostatnia pozycja zawsze pusty wiersz na nastepny produkt (itemrows.js); pusty serwer pomija.
+  function appendBlank() {
     const tpl = items.querySelector('.item').cloneNode(true);
     tpl.querySelectorAll('input').forEach((i) => { i.value = i.name === 'item_qty' ? '1' : i.name === 'item_unit' ? 'szt.' : ''; });
+    tpl.querySelector('[name=item_rate]').value = '23';
+    tpl.querySelectorAll('.pp-list').forEach((x) => x.remove());
+    delete tpl.dataset.pname;
     items.appendChild(tpl); applyMargin();
-  });
+    return tpl;
+  }
   items.addEventListener('click', (e) => {
     if (!e.target.classList.contains('remove')) return;
     const rows = items.querySelectorAll('.item');
@@ -117,4 +125,5 @@
     }
   });
   applyMargin();
+  if (window.sygItemRows) window.sygItemRows.init(items, appendBlank);
 })();

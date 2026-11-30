@@ -102,9 +102,10 @@
   {% if can_open is not defined or can_open('/naleznosci') %}<a href="/naleznosci" class="{{ 'on' if p.startswith('/naleznosci') }}">{{ icon('cash') }}<span>Należności</span></a>{% endif %}
   <a href="#" id="tab-menu">{{ icon('menu') }}<span>Więcej</span></a>
 </nav>
+<script src="/static/itemrows.js?v=1"></script>
 {% block scripts %}{% endblock %}
 <script src="/static/productpicker.js?v=1" defer></script>
-{% if feature is defined and feature('czytnik_kodow') %}<script src="/static/scanner.js?v=2" defer></script>{% endif %}
+{% if feature is defined and feature('czytnik_kodow') %}<script src="/static/scanner.js?v=3" defer></script>{% endif %}
 {% if feature is defined and feature('asystent_ai') %}
 <div class="pz no-print" id="pz">
   <button type="button" class="pz-btn" aria-label="Pomoc" title="Pomoc: zapytaj asystenta">?</button>

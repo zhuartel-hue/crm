@@ -18,16 +18,25 @@ function itemsForm(items) {
   const gross = document.getElementById('prices_gross');
   const num = (s) => { const v = parseFloat(String(s || '').replace(/\s/g, '').replace(',', '.')); return isNaN(v) ? null : v; };
   const fmt = (v) => v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  // Pod ostatnia pozycja zawsze pusty wiersz na nastepny produkt (itemrows.js); pusty serwer pomija.
+  function appendBlank() {
+    const tpl = items.querySelector('.item').cloneNode(true);
+    tpl.querySelectorAll('input').forEach((i) => { i.value = i.name === 'item_qty' ? '1' : i.name === 'item_unit' ? 'szt.' : ''; });
+    tpl.querySelector('[name=item_rate]').value = '23';
+    tpl.querySelectorAll('.pp-list').forEach((x) => x.remove());
+    items.appendChild(tpl);
+    return tpl;
+  }
   function newRow(name, unit) {
-    let tpl = items.querySelector('.item');
-    const last = items.querySelectorAll('.item');
-    const lastRow = last[last.length - 1];
-    if (name && lastRow && !lastRow.querySelector('[name=item_name]').value) tpl = lastRow;
-    else { tpl = tpl.cloneNode(true); items.appendChild(tpl); }
+    const R = window.sygItemRows;
+    const all = items.querySelectorAll('.item');
+    const lastRow = all[all.length - 1];
+    const tpl = R ? R.blank(items) : (lastRow && !lastRow.querySelector('[name=item_name]').value ? lastRow : appendBlank());
     tpl.querySelectorAll('input').forEach((i) => { i.value = i.name === 'item_qty' ? '1' : i.name === 'item_unit' ? (unit || 'szt.') : ''; });
     tpl.querySelector('[name=item_rate]').value = '23';
-    if (name) { tpl.querySelector('[name=item_name]').value = name; tpl.querySelector('[name=item_qty]').select(); }
-    tpl.querySelector(name ? '[name=item_qty]' : '[name=item_name]').focus();
+    if (name) { tpl.querySelector('[name=item_name]').value = name; if (R) R.ensure(items); }
+    const f = tpl.querySelector(name ? '[name=item_qty]' : '[name=item_name]');
+    f.focus(); if (name) f.select();
     total();
   }
   function total() {
@@ -42,7 +51,8 @@ function itemsForm(items) {
     });
     document.getElementById('total').textContent = any ? 'Razem brutto: ' + fmt(sum) + ' zł' : '';
   }
-  document.getElementById('add').addEventListener('click', () => newRow());
+  const addBtn = document.getElementById('add');
+  if (addBtn) addBtn.addEventListener('click', () => newRow());
   document.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => newRow(b.dataset.quick, b.dataset.unit)));
   items.addEventListener('input', total);
   items.addEventListener('change', total);
@@ -67,5 +77,6 @@ function itemsForm(items) {
     }
     else if (!el.value) hidden.value = '';
   });
+  if (window.sygItemRows) window.sygItemRows.init(items, appendBlank);
   total();
 }

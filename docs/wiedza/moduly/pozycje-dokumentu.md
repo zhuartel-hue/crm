@@ -1,5 +1,7 @@
 # Pozycje dokumentu: dodawanie, usuwanie i zmiany od razu na podglądzie
-Moduł: oferty, zamówienia, magazyn WZ · Aktualizacja: 2026-11-29
+Moduł: oferty, zamówienia, magazyn WZ/PZ, faktury, umowy cykliczne · Aktualizacja: 2026-11-30
+
+Pusty wiersz na następną pozycję działa tak samo w ofertach, zamówieniach, WZ/PZ, fakturach i umowach cyklicznych.
 
 Pozycje oferty, zamówienia i szkicu WZ są w jednej niskiej linii: Lp., nazwa, ilość, jednostka, cena, VAT,
 wartość netto, kwota VAT, wartość brutto i **×** do usunięcia. Wygląda to tak samo na podglądzie dokumentu
@@ -10,8 +12,13 @@ i w formularzu **Edytuj**.
 ## Zmiana pozycji bez wchodzenia w „Edytuj”
 1. Otwórz dokument (np. ofertę z listy Oferty).
 2. Kliknij w nazwę, ilość albo cenę i popraw. Wartości i suma przeliczają się od razu.
-3. **+ Dodaj pozycję** pod ostatnią pozycją dodaje nowy wiersz. Wpisz fragment nazwy, kod albo EAN produktu i wybierz
-   go z listy: cena, jednostka i VAT uzupełnią się same. Działa też czytnik kodów kreskowych.
+3. Pod ostatnią pozycją zawsze czeka **pusty wiersz** na następny produkt, jak w arkuszu: nie trzeba niczego klikać.
+   Wpisz fragment nazwy, kod albo EAN produktu i wybierz go z listy: cena, jednostka i VAT uzupełnią się same.
+   Gdy wpiszesz nazwę, pod spodem od razu pojawia się kolejny pusty wiersz. Pusty wiersz nie zapisuje się na dokumencie.
+   Działa też czytnik kodów kreskowych.
+   **Enter** przechodzi do następnego pola (nazwa → ilość → cena…), a z ostatniego pola do nazwy w następnym wierszu.
+   Enter w pozycjach nigdy nie zapisuje dokumentu. **Tab** działa jak zwykle.
+   **+ Dojazd (km)** i **+ Roboczogodziny** wpisują gotową pozycję w pusty wiersz i ustawiają kursor na ilości.
 4. **×** na końcu wiersza usuwa pozycję.
 5. Po pierwszej zmianie na dole pojawia się **Zapisz zmiany** (i **Cofnij**). Bez zapisania nic się nie zmienia.
 
