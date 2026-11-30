@@ -206,8 +206,9 @@ def import_invoices(ctx: Ctx, transactions: list[dict], entries: dict) -> dict:
         inv.buyer_name = (t.get("customerName") or (t.get("customer") or {}).get("label") or "")[:300]
         inv.buyer_nip = re.sub(r"[^0-9A-Za-z]", "", str(t.get("nipNumber") or ""))[:20]
         inv.buyer_address = _addr(t.get("customerAddress"))
-        notes = [x for x in (t.get("invoiceAnnotations"), t.get("description")) if x]
-        inv.notes = "\n".join(str(x) for x in notes)
+        # Firmao: "Uwagi" (invoiceAnnotations) sa na fakturze, "Opis" (description) tylko w programie.
+        inv.notes = str(t.get("invoiceAnnotations") or "")
+        inv.internal_notes = str(t.get("description") or "")
         inv.correction_reason = (t.get("correctionCause") or "") if kind == "correction" else ""
         inv.total_net, inv.total_vat, inv.total_gross = _d(t.get("transactionNettoPrice")), \
             _d(t.get("transactionVatPrice")), gross
@@ -240,6 +241,27 @@ def import_invoices(ctx: Ctx, transactions: list[dict], entries: dict) -> dict:
                 break
     out["skipped_types"] = dict(out["skipped_types"])
     out["_map"] = {k: v.id for k, v in by_firmao.items()}
+    return out
+
+
+def split_invoice_notes(db: Session, company: Company, transactions: list[dict]) -> dict:
+    """Naprawa faktur z wczesniejszego importu, ktory dopisywal opis z Firmao (description, w Firmao niewidoczny
+    na dokumencie) do uwag drukowanych na fakturze. Przenosi go do informacji niewidocznych na dokumencie.
+    Rusza tylko faktury, w ktorych uwagi to nadal dokladnie "uwagi z Firmao + opis" (nie zmienione w Sygnavo)."""
+    out = {"przeniesione": 0, "bez_zmian": 0}
+    existing = _existing(db, Invoice, company.id)
+    for t in transactions:
+        if t.get("mode") != "SALE" or not t.get("description"):
+            continue
+        inv = existing.get(f"firmao:{t['id']}")
+        if inv is None:
+            continue
+        desc, ann = str(t["description"]), str(t.get("invoiceAnnotations") or "")
+        if inv.notes == "\n".join(x for x in (ann, desc) if x):
+            inv.notes, inv.internal_notes = ann, desc
+            out["przeniesione"] += 1
+        else:
+            out["bez_zmian"] += 1
     return out
 
 
@@ -804,7 +826,7 @@ def import_tasks(db: Session, company: Company, tasks: list[dict]) -> dict:
 
 
 SECTIONS = ("klienci", "osoby", "produkty", "faktury", "zakupy", "wz", "oferty", "notatki", "umowy", "sprzet", "zadania",
-            "statusy_ofert", "tytuly_ofert", "zamowienia", "polaczenia")
+            "statusy_ofert", "tytuly_ofert", "zamowienia", "polaczenia", "uwagi_faktur")
 ORDER_STATUS = {"NEW": "new", "INCOMPLETE": "new", "PREPARED": "new", "SENT": "sent", "ACCEPTED": "confirmed",
                 "ORDERED": "confirmed", "IN_PROGRESS": "in_progress", "DURING_CALCULATIONS": "in_progress",
                 "DURING_NEGOTIATIONS": "in_progress", "WAITING_FOR_PAYMENT": "waiting", "EXECUTED": "done",
@@ -951,6 +973,9 @@ def import_all(db: Session, data: dict[str, list], company: Company, log=print, 
     if only and "statusy_ofert" in only and data.get("offers"):
         summary["statusy_ofert"] = update_offer_statuses(db, company, data["offers"])
         log(f"statusy_ofert: {summary['statusy_ofert']}")
+    if only and "uwagi_faktur" in only and data.get("transactions"):
+        summary["uwagi_faktur"] = split_invoice_notes(db, company, data["transactions"])
+        log(f"uwagi_faktur: {summary['uwagi_faktur']}")
     if only and "tytuly_ofert" in only and data.get("offers"):
         summary["tytuly_ofert"] = update_offer_titles(db, company, data["offers"])
         log(f"tytuly_ofert: {summary['tytuly_ofert']}")

@@ -201,6 +201,7 @@ def invoice_dict(inv: Invoice, base_url: str = "", with_items: bool = True) -> d
                    country=inv.buyer_country),
         car_id=inv.car_id, total_net=_money(inv.total_net), total_vat=_money(inv.total_vat),
         total_gross=_money(inv.total_gross), paid=_money(inv.paid), to_pay=_money(inv.to_pay), notes=inv.notes,
+        internal_notes=inv.internal_notes or "",
     )
     if inv.related is not None:
         d["related"] = dict(id=inv.related.id, number=inv.related.display_number, kind=inv.related.kind)
@@ -338,6 +339,7 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
         due_date=issue_date + dt.timedelta(days=due_days),
         prices_gross=bool(data.get("prices_gross", True)),
         paid=Decimal("0"), notes=(data.get("notes") or "").strip(),
+        internal_notes=(data.get("internal_notes") or "").strip(),
         buyer_name="", buyer_nip="", buyer_address="", correction_reason="",
         exemption_basis=(data.get("exemption_basis") or "").strip()[:256], split_payment=bool(data.get("split_payment")),
         margin_procedure=margin,
