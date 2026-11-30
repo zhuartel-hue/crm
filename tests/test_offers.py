@@ -172,7 +172,7 @@ def test_offer_pdf_looks(client):
         buf = io.BytesIO()
         Image.new("RGB", (60, 40), (200, 10, 10)).save(buf, "JPEG")
         from app import products
-        p = Product(company_id=1, name="Kamera", description="- 8 Mpx\n- IR 30 m")
+        p = Product(company_id=1, name="Kamera", code="KOD-TAJNY-7", description="- 8 Mpx\n- IR 30 m")
         products.add_photos(p, [("k.jpg", buf.getvalue())])
         db.add(p)
         o = db.get(Offer, oid)
@@ -180,6 +180,9 @@ def test_offer_pdf_looks(client):
                                  vat_rate="23"))
         db.commit()
         html = offers.render_html(o, "katalog")
+        o.items[-1].code = "KOD-TAJNY-7"
+        for look in ("katalog", "galeria", "zwiezla", "prezentacja"):  # kod produktu nie na dokumencie dla klienta
+            assert "KOD-TAJNY-7" not in offers.render_html(o, look), look
         assert "IR 30 m" in html and "data:image/jpeg;base64," in html and "t-katalog" in html
         assert "data:image/jpeg;base64," in offers.render_html(o, "galeria")
         zw = offers.render_html(o, "zwiezla")

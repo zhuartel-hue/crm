@@ -29,6 +29,8 @@ def test_wz_from_invoice_sign_pdf(client):
     wid = int(r.headers["location"].rsplit("/", 1)[1])
     page = client.get(f"/wz/{wid}").text
     assert "WZ/1/01/2027" in page and "Podpis odbiorcy" in page
+    # pozycje: najpierw nazwa, potem kod (wlasciciel 2026-11-30)
+    assert page.index("<th>Nazwa</th>") < page.index("<th>Kod</th>")
     r = client.post(f"/wz/{wid}/podpis", data={"signature": _signature(), "signed_by": "Jan Kowalski"})
     assert "Zapisano podpis" in r.text and "podpisana" in r.text
     pdf = client.get(f"/wz/{wid}/pdf")

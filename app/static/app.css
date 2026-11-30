@@ -96,6 +96,7 @@ table.mini td{padding:3px 6px;white-space:nowrap;vertical-align:middle}
 table.mini td.n{text-align:right}
 table.mini td.cut{max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis}
 table.mini .badge{font-size:11px;padding:1px 6px}
+table.mini.fit{width:100%}
 /* Telefon: nazwy czytelne, tabela przewija sie w bok */
 @media (max-width:700px){table.one-line td.cut{min-width:150px}table.one-line td.cut-title{min-width:120px}}
 table.one-line td.cut input{width:100%;min-width:0;text-overflow:ellipsis}

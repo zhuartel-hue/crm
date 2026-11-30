@@ -42,4 +42,5 @@ Przypomnienie push 30 i 7 dni przed końcem umowy: [powiadomienia.md](powiadomie
 ## Wystawione z tej umowy
 Na stronie umowy, pod podglądem faktury, jest tabelka faktur wystawionych z tej umowy: **Numer** (kliknij, aby
 otworzyć fakturę), **Data**, **Brutto**, **Zapłata** (szkic / do zapłaty / zapłacona) i **KSeF** (✓ = przyjęta,
-czerwony napis = odrzucona, kreska = jeszcze nie wysłana). Od najnowszej.
+czerwony wykrzyknik = błąd lub odrzucona, kreska = nie wysłana albo wystawiona poza Sygnavo; szczegóły po najechaniu
+myszką). Tabelka mieści się w szerokości kolumny; długi numer skraca się „…”, pełny widać po najechaniu. Od najnowszej.

@@ -133,9 +133,12 @@ def test_recurring_history_is_table(client):
         inv = services.create_invoice_draft(db, "t", {"company": "Margot", "buyer": {"name": "Firma X"},
                                                       "items": [{"name": "A", "quantity": 1, "unit_price": "100"}]})
         db.get(Invoice, inv.id).recurring_id = rid
+        db.get(Invoice, inv.id).ksef_status = "external"
         db.commit()
     page = client.get(f"/umowy/{rid}").text
-    assert '<table class="mini"><tr><th>Numer</th><th>Data</th><th class="n">Brutto</th><th>Zapłata</th><th>KSeF</th></tr>' in page
+    assert 'title="Wystawiona poza Sygnavo (Firmao)">–</span>' in page
+    assert '<table class="mini fit"><tr><th>Numer</th><th>Data</th><th class="n">Brutto zł</th><th>Zapłata</th>' in page
+    assert ">wystawiona poza Sygnavo</span>" not in page  # dlugi napis KSeF nie rozpycha waskiej kolumny
     assert '<span class="badge warn">szkic</span>' in page
 
 

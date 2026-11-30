@@ -36,7 +36,7 @@ W programie API: `GET /api/v1/products/by-code/{kod}?company=...` (EAN albo kod 
 - Czytnik wysłał formularz albo nic nie dodał: kliknij najpierw w pole **Skanuj kod**. Gdy pole nie
   istnieje, moduł nie jest włączony dla Twojej firmy.
 - Czytnik wpisuje dziwne znaki zamiast cyfr: przestaw czytnik na układ klawiatury US albo PL (instrukcja czytnika).
-- Kody na fakturze: kod produktu i EAN nie drukują się na dokumentach dla klienta.
+- Kody na dokumentach: kod produktu i EAN nie drukują się na dokumentach dla klienta (PDF faktury, oferty, zamówienia, WZ).
 
 ## Dla administratora
 Włączenie: `python -m app.features wlacz czytnik_kodow <id organizacji|wszystkie>`.
