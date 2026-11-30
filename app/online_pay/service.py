@@ -8,6 +8,7 @@ na panelu testowym zapisuje, zeby mozna bylo sprawdzic caly obieg.
 from __future__ import annotations
 
 import datetime as dt
+import re
 import logging
 import secrets
 from decimal import Decimal
@@ -157,6 +158,10 @@ def insert_into_html(body_html: str, url: str) -> str:
     """Dopisuje do tresci HTML przycisk "Zaplac online" (gdy tresci nie ma jeszcze linku)."""
     if not url or not (body_html or "").strip() or url in body_html:
         return body_html
+    # Przed "Pozdrawiam" (czyli nad stopka), jak w wersji tekstowej; bez pozdrowienia na koncu tresci.
+    m = re.search(r"(?:<br\s*/?>\s*)*(Pozdrawiam|Z poważaniem)", body_html)
+    if m:
+        return body_html[:m.start()] + pay_button_html(url) + body_html[m.start(1):]
     return body_html + pay_button_html(url)
 
 
@@ -171,6 +176,18 @@ def text_to_html_with_button(body: str, url: str) -> str:
         if chunk in out:
             return out.replace(chunk, pay_button_html(url), 1)
     return out
+
+
+def ensure_pdf_link(db: Session, inv: Invoice) -> None:
+    """Przed wydrukiem PDF: zaklada link do zaplaty, zeby przycisk "Zaplac online" byl na kazdej
+    wystawionej, nieoplaconej fakturze firmy z prawdziwym PayU (nie tylko na wyslanej mailem).
+    Tylko flush: zapis (commit) robi wywolujacy."""
+    if inv is None or inv.id is None or not config.PUBLIC_URL or not invoice_payable(inv):
+        return
+    company = db.get(Company, inv.company_id)
+    integ = active(db, company) if company is not None else None
+    if integ is not None and for_clients(integ):
+        ensure_link(db, invoice=inv)
 
 
 def pdf_pay_url(inv: Invoice) -> str:

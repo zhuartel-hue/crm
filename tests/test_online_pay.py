@@ -266,3 +266,28 @@ def test_qr_svg_scales_to_box():
     for s in (payment_qr.url_svg(long_url), payment_qr.svg("1|PL|2"), pay_qr.svg("1|PL|2"), qr.svg(long_url)):
         head = s[:120]
         assert "viewBox" in head and "width=" not in head
+
+
+def _pdf_pay_uris(data: bytes) -> list[str]:
+    import io
+    from pypdf import PdfReader
+    return [u for page in PdfReader(io.BytesIO(data)).pages for a in (page.get("/Annots") or [])
+            if (u := a.get_object().get("/A", {}).get("/URI")) and "/zaplac/" in u]
+
+
+def test_pdf_has_pay_button_without_mail(client, payu, monkeypatch):
+    """PDF pobrany lub wydrukowany z faktury, ktorej nikt nie wyslal mailem, tez ma klikalny przycisk."""
+    from app import config
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://app.example.pl")
+    inv = _new_invoice(client, "vat")
+    client.post("/ustawienia/platnosci", data={"action": "demo"})
+    assert _pdf_pay_uris(client.get(f"/faktury/{inv}/pdf").content) == []  # test PayU na produkcji: bez linku
+    client.post("/ustawienia/platnosci", data={"mode": "prod", "pos_id": "1", "md5": "m", "client_id": "1",
+                                               "client_secret": "dobry"})
+    first = _pdf_pay_uris(client.get(f"/faktury/{inv}/pdf").content)
+    assert first and first[0].startswith("https://app.example.pl/zaplac/")
+    again = _pdf_pay_uris(client.get(f"/faktury/{inv}/pdf?pobierz=1").content)
+    assert set(again) == set(first)  # ten sam link przy kazdym pobraniu
+    token = first[0].rsplit("/", 1)[1]
+    with TestClient(client.app) as anon:
+        assert "123,00" in anon.get(f"/zaplac/{token}").text

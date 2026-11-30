@@ -935,6 +935,7 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
             company_id=inv.company_id, name=inv.buyer_name, nip=inv.buyer_nip, is_company=bool(inv.buyer_nip),
             street=street[:200], postal_code=postal[:10], city=city[:100], email=email, phone=phone,
             invoice_email=invoice_email, country=inv.buyer_country or "PL",
+            ksef_auto=_ksef_default(db.get(Company, inv.company_id)),
         )
         db.add(c)
         db.flush()
@@ -1266,6 +1267,8 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
 @app.get("/faktury/{invoice_id}/pdf")
 def invoice_pdf(invoice_id: int, request: Request, db: Session = Depends(get_db), pobierz: int = 0):
     inv = get_invoice(db, request, invoice_id)
+    online_pay.ensure_pdf_link(db, inv)
+    db.commit()
     data = pdf.render_invoice(inv)
     filename = (inv.number or f"szkic-{inv.id}").replace("/", "-") + ".pdf"
     disposition = "attachment" if pobierz else "inline"
@@ -1360,9 +1363,17 @@ CONTRACTOR_FIELDS = ["name", "nip", "pesel", "street", "postal_code", "city", "c
                      "notes", "regon", "krs", "bank_account", "corr_address"]
 
 
+def _ksef_default(company) -> bool:
+    from .ksef import service as ksef
+    return bool(company) and ksef.enabled(company)
+
+
 @app.get("/kontrahenci/nowy", response_class=HTMLResponse)
 def contractor_new(request: Request, db: Session = Depends(get_db)):
-    return render(request, db, "contractor_form.html", c=Contractor(is_company=True, country="PL"))
+    from .ksef import service as ksef
+    # Nowy kontrahent: "KSeF automatycznie" zaznaczone od razu, gdy firma ma wlaczony KSeF (decyzja wlasciciela)
+    return render(request, db, "contractor_form.html",
+                  c=Contractor(is_company=True, country="PL", ksef_auto=ksef.enabled(current_company(request, db))))
 
 
 @app.get("/kontrahenci/po-nip")
@@ -3283,6 +3294,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         files.append((orders.pdf_name(order, with_prices), "application/pdf", orders.render_pdf(order, with_prices)))
     if inv is not None and form.get("attach_invoice") == "1":
         name = (inv.number or f"szkic-{inv.id}").replace("/", "-") + ".pdf"
+        online_pay.ensure_pdf_link(db, inv)
         files.append((name, "application/pdf", pdf.render_invoice(inv)))
     for f in form.getlist("files"):
         if getattr(f, "filename", None):
@@ -5642,14 +5654,27 @@ def _get_template(db: Session, request: Request, tid: int) -> EmailTemplate:
 
 
 @app.get("/szablony", response_class=HTMLResponse)
-def templates_list(request: Request, db: Session = Depends(get_db)):
+def templates_list(request: Request, rodzaj: str = "", skrzynka: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
     mail_templates.ensure_defaults(db, company)
     db.commit()
-    rows = db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id)
-                      .order_by(EmailTemplate.kind, EmailTemplate.is_default.desc(), EmailTemplate.name)).all()
-    return render(request, db, "templates_list.html", rows=rows, KINDS=TEMPLATE_KINDS,
-                  mail_multi=len(_company_accounts(db, current_company(request, db).id)) > 1)
+    accounts = _company_accounts(db, company.id)
+    q = select(EmailTemplate).where(EmailTemplate.company_id == company.id)
+    if rodzaj in TEMPLATE_KINDS:
+        q = q.where(EmailTemplate.kind == rodzaj)
+    else:
+        rodzaj = ""
+    if skrzynka == "wspolne":
+        q = q.where(EmailTemplate.account_id.is_(None))
+    elif skrzynka.isdigit() and any(a.id == int(skrzynka) for a in accounts):
+        q = q.where(EmailTemplate.account_id == int(skrzynka))
+    else:
+        skrzynka = ""
+    order = {k: i for i, k in enumerate(TEMPLATE_KINDS)}
+    rows = sorted(db.scalars(q).all(), key=lambda t: (order.get(t.kind, 99), t.account_id is not None,
+                                                      not t.is_default, t.name.lower()))
+    return render(request, db, "templates_list.html", rows=rows, KINDS=TEMPLATE_KINDS, accounts=accounts,
+                  rodzaj=rodzaj, skrzynka=skrzynka, mail_multi=len(accounts) > 1)
 
 
 def _logo_uris(db: Session, company: Company) -> dict:
@@ -5680,7 +5705,8 @@ def _template_form(request: Request, db: Session, t: EmailTemplate, error: str |
                                             for a in [None, *_company_accounts(db, company.id)]}),
                   sample_json=script_json(sample), error=error, logos_json=script_json(_logo_uris(db, company)),
                   preview_subject=mail_templates.render_subject(t.subject, sample),
-                  editor_html=mail_templates.body_html(t), pay_on=_pay_on(db, company))
+                  editor_html=mail_templates.body_html(t), pay_on=_pay_on(db, company),
+                  pay_button_json=script_json(online_pay.pay_button_html(sample["link_platnosci"])))
 
 
 def _pay_on(db: Session, company) -> bool:

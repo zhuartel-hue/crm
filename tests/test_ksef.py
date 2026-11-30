@@ -403,3 +403,27 @@ def test_uploaded_cert_switches_auth_to_cert_but_not_env(db):
     service.set_token(db, "test", c, "off", None, auth="token", cert=cert, key=key, key_password="haslo-do-klucza")
     db.refresh(c)
     assert c.ksef_auth == "cert" and c.ksef_env == "off" and c.ksef_cert_pem
+
+
+def test_new_contractor_gets_ksef_auto_when_company_ksef_on(client):
+    """Wlasciciel: kazdy nowy kontrahent ma od razu "KSeF automatycznie", gdy firma ma wlaczony KSeF."""
+    import sqlalchemy as sa
+    from app import services
+    from app.db import SessionLocal
+    from app.ksef import service as ksef
+    from app.models import Company, Contractor
+
+    with SessionLocal() as db:
+        co = db.scalars(sa.select(Company).order_by(Company.id)).first()
+        off = services.create_contractor(db, "t", {"name": "Bez KSeF", "company": co.id})
+        assert db.get(Contractor, off["id"]).ksef_auto is False
+    orig = ksef.enabled
+    ksef.enabled = lambda company: True
+    try:
+        with SessionLocal() as db:
+            co = db.scalars(sa.select(Company).order_by(Company.id)).first()
+            on = services.create_contractor(db, "t", {"name": "Z KSeF", "company": co.id})
+            assert db.get(Contractor, on["id"]).ksef_auto is True
+        assert 'name="ksef_auto" value="1" checked' in client.get("/kontrahenci/nowy").text
+    finally:
+        ksef.enabled = orig

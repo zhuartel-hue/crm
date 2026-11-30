@@ -51,10 +51,24 @@
  <p class="sub">Aktualizacja: 2026-11-30</p>
  <p>Pusty wiersz na następną pozycję działa tak samo w ofertach,
 zamówieniach, WZ/PZ, fakturach i umowach cyklicznych.</p>
-<p>Pozycje oferty, zamówienia i szkicu WZ są w jednej niskiej linii:
-Lp., nazwa, ilość, jednostka, cena, VAT, wartość netto, kwota VAT,
-wartość brutto i <strong>×</strong> do usunięcia. Wygląda to tak samo na
-podglądzie dokumentu i w formularzu <strong>Edytuj</strong>.</p>
+<p>Pozycje faktury, oferty, zamówienia i szkicu WZ są w jednej niskiej
+linii: Lp., nazwa, ilość, jednostka, <strong>cena netto</strong>,
+<strong>cena brutto</strong>, VAT, wartość brutto i <strong>×</strong>
+do usunięcia (wartość netto i kwotę VAT włączysz przyciskiem
+<strong>⋮</strong>). Wygląda to tak samo na podglądzie dokumentu i w
+formularzu <strong>Edytuj</strong>. Na telefonie nazwa jest w pierwszej
+linii, a ilość, ceny i VAT pod nią.</p>
+<h2 id="cena-netto-i-cena-brutto">Cena netto i cena brutto</h2>
+<p>Możesz wpisać cenę netto albo brutto, druga przelicza się sama według
+stawki VAT (dokładnie do grosza). Zmiana stawki VAT też przelicza drugą
+cenę. Która cena jest podstawą do sumy, decyduje pole <strong>ceny
+brutto</strong>: - odznaczone: liczy się od ceny netto (np. 33,33 zł
+netto × 3 szt. = 99,99 zł netto, VAT 23,00 zł), - zaznaczone: liczy się
+od ceny brutto (41,00 zł brutto × 3 szt. = 123,00 zł brutto). Gdy
+wpiszesz cenę w tej drugiej kolumnie, program ustawia z niej cenę
+podstawową, zaokrągloną do grosza. Suma na ekranie jest taka sama jak na
+fakturze, w PDF i w KSeF. W fakturze VAT marża jest cena brutto i cena
+nabycia zamiast ceny netto.</p>
 <figure>
 <img src="/pomoc/img/pozycje-na-podgladzie.webp" loading="lazy"
 alt="Pozycje na podglądzie oferty" />
