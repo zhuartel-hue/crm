@@ -1,5 +1,5 @@
 # Magazyn: WZ i PZ
-Aktualizacja: 2026-11-27
+Aktualizacja: 2026-11-30
 
 WZ to wydanie towaru albo usługi klientowi, PZ to przyjęcie od dostawcy (menu **Zakupy i magazyn → Magazyn WZ / PZ**).
 Wystawienie WZ zmniejsza stan produktów, PZ go zwiększa. Usługi (np. dojazd, roboczogodziny) stanu nie zmieniają.
@@ -15,14 +15,31 @@ Wystawienie WZ zmniejsza stan produktów, PZ go zwiększa. Usługi (np. dojazd, 
   - **bez faktury**: do WZ nie ma faktury.
   Zapłatę zaznacza się na fakturze (ręcznie albo automatycznie z banku), WZ bierze ją z faktury.
 
+## Wydruk WZ z cenami albo bez cen
+Na WZ są dwa przyciski: **PDF** (z cenami, VAT i wartościami) oraz **PDF bez cen** (sam towar, ilości i jednostki,
+np. dla kierowcy albo odbiorcy, który nie powinien widzieć cen). Przycisk **PDF bez cen** pojawia się, gdy WZ ma ceny.
+
 ## Faktura z jednej WZ
-Na WZ kliknij **Wystaw fakturę z WZ**. Powstaje szkic faktury VAT z pozycjami i cenami z WZ.
+Na WZ wybierz, co ma być na fakturze (**wszystkie pozycje z WZ** albo **jedna pozycja zbiorcza**), i kliknij
+**Wystaw fakturę z WZ**. Powstaje szkic faktury VAT.
 
 ## Jedna faktura z kilku WZ
-1. Na liście zaznacz pola przy wystawionych WZ jednego odbiorcy (najwygodniej z filtrem **WZ bez faktury**).
-2. Kliknij **Faktura z zaznaczonych WZ**.
-3. Powstaje jeden szkic faktury VAT ze wszystkimi pozycjami, w kolejności dat WZ. W uwagach faktury są numery WZ.
+1. Zaznacz pola przy wystawionych WZ jednego odbiorcy: na liście **Magazyn WZ / PZ** (najwygodniej z filtrem
+   **WZ bez faktury**) albo na karcie kontrahenta w sekcji **WZ i PZ**.
+2. Wybierz, co ma być na fakturze:
+   - **wszystkie pozycje z WZ**: każda pozycja WZ to osobny wiersz faktury, w kolejności dat WZ,
+   - **jedna pozycja zbiorcza**: np. 3 WZ z 50 pozycjami dają na fakturze jeden wiersz (ilość 1, j.m. kpl.) o wartości
+     wszystkich pozycji. Nazwę wiersza wpisujesz sam (domyślnie „Sprzedaż towarów wg dokumentów WZ”). Gdy w WZ są
+     różne stawki VAT, powstaje jeden wiersz na każdą stawkę, bo stawek na jednej pozycji łączyć nie wolno.
+3. Kliknij **Faktura z zaznaczonych WZ**.
 4. Sprawdź szkic i wystaw fakturę. Do wysyłki klientowi i do KSeF faktura idzie dopiero po Twoim wystawieniu.
+
+## Adnotacja i historia dokumentów
+- Na fakturze, w **Informacjach widocznych na dokumencie**, jest adnotacja „Wystawiono na podstawie dokumentów WZ:”
+  z numerami WZ. Widać ją na PDF, w mailu z fakturą i w KSeF. Na szkicu możesz ją zmienić.
+- Na fakturze w Sygnavo jest ramka **Na podstawie WZ** z linkami do każdej WZ.
+- Na WZ jest **Zafakturowano:** z linkiem do faktury (przy szkicu faktury dodatkowo znaczek „szkic faktury”), a na
+  PDF WZ „Do faktury: numer”. Na liście WZ kolumna **Faktura** pokazuje numer faktury.
 
 Zasady:
 - WZ muszą mieć tego samego odbiorcę (tego samego kontrahenta z bazy albo tę samą nazwę) i być z tej samej firmy.

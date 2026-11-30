@@ -134,6 +134,26 @@ wysyłki. - Gdy wysyłka się nie uda (np. złe hasło skrzynki), mail
 zostaje w Zaplanowanych z czerwonym „nie wysłano” i opisem błędu.
 Sygnavo nie ponawia sam, żeby mail nie poszedł dwa razy: popraw skrzynkę
 i kliknij <strong>Wyślij teraz</strong>.</p>
+<h2 id="popraw-tekst-ai">Popraw tekst (AI)</h2>
+<p>Przy polu <strong>Treść</strong> w nowej wiadomości jest przycisk
+<strong>✨ Popraw tekst</strong>. Piszesz maila po swojemu, klikasz, a
+po kilku sekundach w polu jest ten sam mail poprawiony: bez literówek, z
+polskimi znakami i przecinkami, ułożony w czytelne akapity i napisany
+uprzejmie. - AI nie dodaje nowych informacji i nie zmienia kwot, dat,
+numerów ani nazw. Linki, obrazki, logo, znaczniki (np. {numer}) i kolory
+zostają na swoim miejscu. Podpis osoby i cytowana wiadomość zostają bez
+zmian. - Nic nie wysyła się samo. Przeczytaj tekst i kliknij
+<strong>Wyślij</strong> jak zwykle. <strong>Cofnij poprawkę</strong>
+przywraca Twój tekst (przycisk znika, gdy zaczniesz dalej pisać). -
+Każdy użytkownik ma miesięczny limit poprawek (obok przycisku widać
+„zostało … w tym miesiącu”). Limit odnawia się 1. dnia miesiąca.
+Nieudana poprawka się nie liczy. - Gdy AI nie utrzyma układu maila (np.
+zgubi link), Sygnavo niczego nie podmienia i pokazuje komunikat. Kliknij
+jeszcze raz. - Prywatność: tekst maila trafia do dostawcy AI (Anthropic,
+model Claude) tylko po kliknięciu przycisku. Dostawca nie uczy modeli na
+tych danych, a Sygnavo nie zapisuje treści poprawianych maili. -
+Przycisk jest w planach od <strong>Faktury</strong> wzwyż; dostępność
+dla firmy ustawia Sygnavo.</p>
 <h2 id="maile-z-grafiką-newslettery-powiadomienia-o-paczkach">Maile z
 grafiką (newslettery, powiadomienia o paczkach)</h2>
 <p>Mail, który nadawca wysłał z grafiką (np. InPost, Allegro,
@@ -356,6 +376,28 @@ rodzaj, skrzynka, domyślny, temat. Nad tabelą filtry: rodzaj i skrzynka
 domyślny.</p></li>
 <li><p>Link „zapłać online” program wstawia nad „Pozdrawiam” (czyli nad
 stopką), gdy szablon nie ma znacznika {link_platnosci}.</p></li>
+<li><p>Gdzie edytować stopkę {stopka}: nazwa nagłówka to „Nazwa nadawcy”
+skrzynki (Poczta → Skrzynki); logo i nazwa marki: Ustawienia → Marki, a
+potem pole „Marka” przy skrzynce; adres, NIP i telefon: Ustawienia →
+Dane na fakturze. Własny układ: w szablonie zamień {stopka} na wzór z
+przycisku „Wstaw A/B/C” i popraw go. Pole „Dodatkowy podpis tekstowy”
+przy skrzynce zwykle zostaje puste, bo dopisuje się pod każdym
+mailem.</p></li>
+</ul>
+<h2 id="podpisy-osób">Podpisy osób</h2>
+<ul>
+<li>Gdy maile piszą różne osoby (np. właściciel i pracownik), każda ma
+swój <strong>podpis</strong>: Poczta → Szablony → „+ Szablon”, rodzaj
+„Podpis osoby”. Domyślnie: „Pozdrawiam”, imię i nazwisko, a pod spodem
+<code>{stopka}</code> (logo i dane skrzynki).</li>
+<li>W szablonie maila pole „Podpis osoby” wybiera, czyj podpis wstawia
+się w miejscu znacznika <code>{podpis}</code>. Szablon faktury
+cyklicznej może mieć np. podpis pracownika odpowiedzialnego za
+faktury.</li>
+<li>Przy pisaniu maila pole „Podpis” wstawia podpis na końcu treści;
+zmiana podpisu podmienia poprzedni. Podpis bierze stopkę skrzynki, z
+której wysyłasz.</li>
+<li>Link „Zapłać online” program wstawia nad podpisem.</li>
 </ul>
 
  <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>

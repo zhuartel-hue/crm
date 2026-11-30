@@ -93,3 +93,26 @@ def test_footer_form_compose_and_isolation(client, fake_mail):  # noqa: F811
     with SessionLocal() as db:
         assert db.get(EmailTemplate, tid).footer_id is None
     assert "Obcy" not in client.get("/szablony?rodzaj=podpis").text
+
+
+def test_footer_tail_with_editor_markup(client, fake_mail):  # noqa: F811
+    """Tresc z edytora (bloki <div>, zamykajace tagi na koncu) tez daje sie przepiac na {podpis}."""
+    _account(client)
+    client.get("/szablony")
+    from app import mail_footers
+    from app.db import SessionLocal
+    from app.models import Company, EmailTemplate
+    with SessionLocal() as db:
+        c = db.query(Company).order_by(Company.id).first()
+        t = EmailTemplate(company_id=c.id, kind="recurring", name="Edytowany", subject="S",
+                          body_html="<div>Dzień dobry,<br><br>faktura.<br><br>Pozdrawiam<br>Monika Sadowska<br>{stopka}</div>",
+                          body="x")
+        t2 = EmailTemplate(company_id=c.id, kind="recurring", name="Bloki", subject="S",
+                           body_html="<div>Dzień dobry</div><div>Pozdrawiam</div><div>{stopka}</div>", body="x")
+        db.add_all([t, t2]); db.commit(); tid, tid2 = t.id, t2.id
+        nip = c.nip
+    assert mail_footers.main(["--firma", nip, "--szablon", str(tid), "--podpis", "Monika Sadowska"]) == 0
+    assert mail_footers.main(["--firma", nip, "--szablon", str(tid2), "--podpis", "Monika Sadowska"]) == 0
+    with SessionLocal() as db:
+        assert db.get(EmailTemplate, tid).body_html == "<div>Dzień dobry,<br><br>faktura.<br><br>{podpis}</div>"
+        assert db.get(EmailTemplate, tid2).body_html == "<div>Dzień dobry</div><div><br><br>{podpis}</div>"

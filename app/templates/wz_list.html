@@ -12,7 +12,8 @@
   onsubmit="var n=document.querySelectorAll('input[name=ids]:checked').length; if(!n){alert('Zaznacz WZ.');return false;} return true">
   <input type="hidden" name="back" value="{{ request.url.path }}{{ '?' + request.url.query if request.url.query }}">
   <button class="btn small primary">Faktura z zaznaczonych WZ</button>
-  <span class="muted hide-sm">Zaznacz wystawione WZ jednego odbiorcy. Powstanie jeden szkic faktury, a WZ dostaną link do niej.</span>
+  {% with fid='wz-inv' %}{% include "_wz_invoice_opts.html" %}{% endwith %}
+  <span class="muted hide-sm">Zaznacz wystawione WZ jednego odbiorcy. Powstanie jeden szkic faktury z adnotacją o numerach WZ, a WZ dostaną link do niej.</span>
 </form>
 {% if sorter is defined %}{{ sorter.picker() }}{% endif %}{% include "_wz_rows.html" %}
 {% endblock %}

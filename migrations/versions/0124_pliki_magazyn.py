@@ -7,15 +7,15 @@ product_photos dostaje `size` (rozmiar zdjecia) do licznika zajetosci; uzupelnia
 Odwracalna: downgrade usuwa nowe kolumny i przywraca NOT NULL. Przed downgrade trzeba wrocic pliki do bazy
 (python -m app.pliki do-bazy), inaczej NOT NULL sie nie uda (i dobrze, bo pliki bylyby tylko w magazynie).
 
-Revision ID: 0123
-Revises: 0122
+Revision ID: 0124
+Revises: 0123
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0123"
-down_revision = "0122"
+revision = "0124"
+down_revision = "0123"
 branch_labels = None
 depends_on = None
 

@@ -28,7 +28,7 @@ from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
 from . import calls, orders, reports, search, start_panel, themes
-from . import assistant, features, jobs, tenancy
+from . import ai_text, assistant, features, jobs, tenancy
 from . import storage as storage_mod
 from . import operator_panel as operator_mod
 from . import invoice_delete as invoice_delete_mod
@@ -145,6 +145,7 @@ templates.env.globals.update(
 templates.env.globals["ksef_cert_info"] = ksef.cert_info
 templates.env.globals["ksef_can_send"] = ksef.can_send
 templates.env.globals["wz_payment"] = wz.payment_state
+templates.env.globals["wz_summary_name"] = wz.SUMMARY_NAME
 templates.env.globals["CUSTOMER_TYPES"] = CUSTOMER_TYPES
 templates.env.globals["TEST_PANEL"] = config.TEST_PANEL
 
@@ -282,6 +283,7 @@ from . import plan_change  # noqa: E402
 app.include_router(plan_change.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
+app.include_router(ai_text.router)
 app.include_router(operator_mod.router)
 from . import notify  # noqa: E402
 
@@ -2357,18 +2359,34 @@ def settings_brand_logo(bid: int, request: Request, db: Session = Depends(get_db
     return Response(b.logo, media_type=b.logo_type or "image/png")
 
 
+@app.post("/faktury/{iid}/informacje")
 @app.post("/faktury/{iid}/informacje-wewnetrzne")
-async def invoice_internal_notes(iid: int, request: Request, db: Session = Depends(get_db)):
-    """Informacje niewidoczne na dokumencie: mozna je zmienic takze na wystawionej fakturze (nie ma ich na PDF ani w KSeF)."""
+async def invoice_info_notes(iid: int, request: Request, db: Session = Depends(get_db)):
+    """Oba pola informacji na podgladzie faktury. Niewidoczne: zawsze (nie ma ich na PDF ani w KSeF).
+    Widoczne: dopoki faktura nie poszla do KSeF (Invoice.notes_editable); potem tylko korekta."""
     inv = get_invoice(db, request, iid)
-    text = ((await request.form()).get("internal_notes") or "").strip()
-    if text != (inv.internal_notes or ""):
-        inv.internal_notes = text
-        audit(db, web_actor(request), "invoice.internal_notes",
-              f"{inv.display_number}: zmieniono informacje niewidoczne na dokumencie",
+    form = await request.form()
+    changed = []
+    if "notes" in form:
+        text = (form.get("notes") or "").strip()
+        if text != (inv.notes or ""):
+            if not inv.notes_editable:
+                flash(request, "Faktura jest już w KSeF, więc informacji widocznych na dokumencie nie można zmienić. "
+                               "Zmianę robi się korektą. Informacje niewidoczne możesz zmieniać zawsze.")
+                return redirect(f"/faktury/{iid}")
+            inv.notes = text
+            changed.append("widoczne")
+    if "internal_notes" in form:
+        text = (form.get("internal_notes") or "").strip()
+        if text != (inv.internal_notes or ""):
+            inv.internal_notes = text
+            changed.append("niewidoczne")
+    if changed:
+        audit(db, web_actor(request), "invoice.notes" if "widoczne" in changed else "invoice.internal_notes",
+              f"{inv.display_number}: zmieniono informacje " + " i ".join(changed) + " na dokumencie",
               company_id=inv.company_id, entity="invoice", entity_id=inv.id)
         db.commit()
-        flash(request, "Zapisano informacje niewidoczne na dokumencie.")
+        flash(request, "Zapisano informacje.")
     return redirect(f"/faktury/{iid}")
 
 
@@ -2813,6 +2831,40 @@ def _mail_ordered(db: Session, request: Request, company_id: int, accounts: list
     return sorted(accounts, key=lambda a: (pos.get(a.id, len(order)), a.id))
 
 
+def _mail_default_key(request: Request, company_id: int) -> str:
+    return f"maildefault:{int(request.session.get('user_id') or 0)}:{int(company_id)}"
+
+
+def _mail_default_id(db: Session, request: Request, company_id: int, accounts: list[MailAccount]) -> int:
+    """Skrzynka dla nowej wiadomosci: zaznaczona gwiazdka przez zalogowana osobe (w tej firmie), inaczej pierwsza
+    aktywna w jej kolejnosci skrzynek. Odpowiedz i tak idzie z adresu, na ktory przyszla wiadomosc."""
+    active = [a for a in accounts if a.active]
+    row = db.get(AppSetting, _mail_default_key(request, company_id))
+    aid = int(row.value) if row and (row.value or "").isdigit() else 0
+    if any(a.id == aid for a in active):
+        return aid
+    ordered = _mail_ordered(db, request, company_id, active)
+    return ordered[0].id if ordered else 0
+
+
+@app.post("/poczta/skrzynki/domyslna")
+async def mail_default_account(request: Request, db: Session = Depends(get_db)):
+    """Gwiazdka przy skrzynce: z niej startuje nowa wiadomosc (zapamietane dla zalogowanej osoby i firmy)."""
+    company = current_company(request, db)
+    form = await request.form()
+    konto = form.get("konto") or ""
+    acc = next((a for a in _company_accounts(db, company.id) if a.active and str(a.id) == konto), None)
+    if acc is not None and request.session.get("user_id"):
+        key = _mail_default_key(request, company.id)
+        row = db.get(AppSetting, key) or AppSetting(key=key)
+        row.value = str(acc.id)
+        db.add(row)
+        db.commit()
+        flash(request, f"Nowe wiadomości będą wychodzić z {acc.email}.")
+    back = form.get("wroc") or "/poczta"
+    return redirect(back if back.startswith("/") and not back.startswith("//") else "/poczta")
+
+
 @app.post("/poczta/skrzynki/kolejnosc")
 async def mail_reorder(request: Request, db: Session = Depends(get_db)):
     """Przesuwa skrzynke w gore albo w dol w menu Poczty (zapamietane dla zalogowanej osoby i firmy)."""
@@ -2899,7 +2951,8 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
             counts[key] = sum(meta[a.id]["counts"].get(key, 0) for a in src)
     resp = render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
                   FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today(), when_label=mail_schedule.label,
-                  meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if a.active))
+                  meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if a.active),
+                  mail_default=_mail_default_id(db, request, company.id, accounts))
     # Po powrocie z wiadomosci (przycisk Wstecz) przegladarka nie moze pokazac starej listy z pamieci:
     # wiadomosc jest juz przeczytana, a licznik mniejszy.
     resp.headers["Cache-Control"] = "no-store"
@@ -3073,7 +3126,8 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
     # "Nowa wiadomosc" z otwartej skrzynki wysyla z tej skrzynki.
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0,
-             "account_id": konto if any(a.id == konto for a in accounts) else 0,
+             "account_id": konto if any(a.id == konto for a in accounts) else
+             _mail_default_id(db, request, company.id, accounts),
              "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0, "reply_id": 0}
     kept = []
     if robocza:
@@ -3226,6 +3280,7 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
     kw["logos_json"] = script_json(_logo_uris(db, current_company(request, db)))
     kw["footers"], fj = mail_templates.footers_for_compose(db, current_company(request, db), list(accounts))
     kw["footers_json"] = script_json(fj)
+    kw["ai_left"] = ai_text.remaining(db, request) if ai_text.available(db, request) else None
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
                   sched_label=mail_schedule.label, **kw)
 
@@ -3829,12 +3884,12 @@ async def wz_many_to_invoice(request: Request, db: Session = Depends(get_db)):
     docs = db.scalars(select(Delivery).where(Delivery.company_id == company.id, Delivery.id.in_(ids))).all() \
         if ids else []
     back = form.get("back") or "/wz"
-    if not back.startswith("/wz"):
+    if not (back.startswith("/wz") or back.startswith("/kontrahenci/")) or back.startswith("//"):
         back = "/wz"
     try:
         if len(docs) != len(ids):
             raise ValueError("Nie znaleziono części zaznaczonych WZ.")
-        inv = wz.to_invoice_many(db, web_actor(request), list(docs))
+        inv = wz.to_invoice_many(db, web_actor(request), list(docs), wz.summary_name_from_form(form))
     except ValueError as e:
         db.rollback()
         flash(request, str(e))
@@ -3974,10 +4029,11 @@ async def wz_sign(wid: int, request: Request, db: Session = Depends(get_db)):
 
 
 @app.post("/wz/{wid}/faktura")
-def wz_to_invoice(wid: int, request: Request, db: Session = Depends(get_db)):
+async def wz_to_invoice(wid: int, request: Request, db: Session = Depends(get_db)):
     d = _get_wz(db, request, wid)
+    form = await request.form()
     try:
-        inv = wz.to_invoice(db, web_actor(request), d)
+        inv = wz.to_invoice(db, web_actor(request), d, wz.summary_name_from_form(form))
     except ValueError as e:
         db.rollback()
         flash(request, str(e))
@@ -3987,11 +4043,12 @@ def wz_to_invoice(wid: int, request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/wz/{wid}/pdf")
-def wz_pdf(wid: int, request: Request, db: Session = Depends(get_db), pobierz: int = 0):
+def wz_pdf(wid: int, request: Request, db: Session = Depends(get_db), pobierz: int = 0, ceny: int = 1):
+    """PDF WZ/PZ; ceny=0 drukuje sam towar i ilosci (bez cen, VAT i wartosci)."""
     d = _get_wz(db, request, wid)
-    filename = (d.number or f"wz-szkic-{d.id}").replace("/", "-") + ".pdf"
+    filename = (d.number or f"wz-szkic-{d.id}").replace("/", "-") + ("" if ceny else "-bez-cen") + ".pdf"
     disposition = "attachment" if pobierz else "inline"
-    return Response(wz.render_pdf(d), media_type="application/pdf",
+    return Response(wz.render_pdf(d, prices=bool(ceny)), media_type="application/pdf",
                     headers={"Content-Disposition": f'{disposition}; filename="{filename}"'})
 
 
@@ -5772,10 +5829,14 @@ async def _template_save(request: Request, db: Session, t: EmailTemplate):
         t.footer_id = f.id if f is not None and f.company_id == t.company_id and f.kind == "podpis" else None
         if t.footer_id and "{podpis}" not in (t.body_html or t.body or ""):
             # Wybrany podpis bez znacznika w tresci: podpis na koncu, zamiast "Pozdrawiam" i {stopka} (sa w podpisie).
-            base = re.sub(r"(?:<br\s*/?>\s*)*Pozdrawiam(?:<br\s*/?>|\s)*(\{firma\}|\{stopka\})?(?:<br\s*/?>|\s)*$", "",
-                          mail_templates.body_html(t).rstrip())
-            base = re.sub(r"(?:<br\s*/?>\s*)*\{stopka\}\s*$", "", base)
-            t.body_html = base + "<br><br>{podpis}"
+            from .mail_footers import LEAD, SEP
+            html_ = mail_templates.body_html(t).rstrip()
+            end = re.search(r"(?:\s|</(?:div|p|span)>)*$", html_)
+            base, close = html_[:end.start()], html_[end.start():]
+            base = re.sub(LEAD + r"Pozdrawiam[,.!]?" + SEP + r"(\{firma\}|\{stopka\})?" + SEP + "$", "", base)
+            base = re.sub(LEAD + r"\{stopka\}" + SEP + "$", "", base)
+            gap = "" if re.search(r"(?:<br\s*/?>|</(?:div|p)>)\s*$", base) else "<br><br>"
+            t.body_html = base + gap + "{podpis}" + close
             t.body = mail.html_to_text(t.body_html)
     elif t.kind == "podpis":
         t.footer_id = None

@@ -146,3 +146,26 @@ def test_templates_list_one_table_with_filters(client, fake_mail):  # noqa: F811
     shared = client.get("/szablony?skrzynka=wspolne").text
     assert "Decor cykliczna" not in shared and "Ogólny mail" in shared
     assert "Decor cykliczna" in client.get("/szablony?skrzynka=999999&rodzaj=xx").text
+
+
+def test_default_mailbox_for_new_message(client, fake_mail):  # noqa: F811
+    a1 = _account(client)
+    a2 = _second()
+    page = client.get("/poczta/nowa").text
+    assert re.search(rf'<option value="{a1}"[^>]*selected', page)  # bez wyboru: pierwsza skrzynka
+    assert f'value="{a2}" title="Ustaw jako domyślną' in client.get("/poczta").text
+    r = client.post("/poczta/skrzynki/domyslna", data={"konto": str(a2), "wroc": "/poczta"}, follow_redirects=False)
+    assert r.status_code == 303
+    page = client.get("/poczta/nowa").text
+    assert re.search(rf'<option value="{a2}"[^>]*selected', page)
+    assert re.search(rf'<option value="{a1}"[^>]*selected', client.get(f"/poczta/nowa?konto={a1}").text)  # otwarta skrzynka wygrywa
+    assert 'class="mdef"' in client.get("/poczta").text
+    other = _foreign_company()
+    from app.db import SessionLocal
+    from app.models import MailAccount
+    with SessionLocal() as db:
+        f = MailAccount(company_id=other, email="x@obca.test", username="x", password_enc="", imap_host="i", smtp_host="s")
+        db.add(f); db.commit(); fid = f.id
+    client.post("/poczta/skrzynki/domyslna", data={"konto": str(fid)}, follow_redirects=False)
+    assert re.search(rf'<option value="{a2}"[^>]*selected', client.get("/poczta/nowa").text)  # obca skrzynka ignorowana
+    assert "szablony rodzaju „Ogólny”" in client.get("/poczta/nowa").text

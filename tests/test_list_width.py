@@ -1,0 +1,79 @@
+"""Lista faktur (i kazda inna) zawsze na szerokosc okna, takze gdy uzytkownik zapisal wlasne szerokosci kolumn.
+
+Historia: zapisane szerokosci kolumn (tables.js) dwa razy zamienialy tabele w stala liczbe pikseli. Oferty, gdzie nikt
+nie ruszal kolumn, wygladaly dobrze, a Faktury (z zapisanymi szerokosciami) nie dopasowywaly sie do okna.
+Ten test pilnuje, zeby to nie wrocilo: kontrola kodu zawsze, pomiar w przegladarce gdy jest node + playwright.
+"""
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+JS = (ROOT / "app" / "static" / "tables.js").read_text(encoding="utf-8")
+
+
+def test_tables_js_never_fixes_table_width_in_px():
+    # tabela zawsze 100% okna; suma pikseli moze byc tylko minimalna szerokoscia (min-width)
+    assert "table.style.width = '100%'" in JS
+    assert not re.search(r"table\.style\.width\s*=\s*[^;]*['\"]px['\"]", JS), "tables.js ustawia tabeli stala szerokosc w px"
+    # kolumna z nazwa (td.cut) nie dostaje stalej szerokosci, bierze reszte miejsca
+    assert "td.cut" in JS
+
+
+def _node_playwright() -> bool:
+    if not shutil.which("node"):
+        return False
+    return subprocess.run(["node", "-e", "require('playwright')"], cwd=ROOT / "tests" / "js",
+                          capture_output=True).returncode == 0
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_invoice_list_fills_window_with_saved_column_widths(tmp_path):
+    import httpx
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", ADMIN_PASSWORD="test-haslo")
+    srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)], cwd=ROOT, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(100):
+            try:
+                httpx.get(base + "/login", timeout=1)
+                break
+            except httpx.HTTPError:
+                time.sleep(0.2)
+        c = httpx.Client(base_url=base)
+        c.post("/login", data={"login": "admin", "password": "test-haslo"})
+        for n, buyer in enumerate(["PRZEDSIĘBIORSTWO HANDLOWO-USŁUGOWE \"HYDRAULIK\" KAZIMIERZ KONAT, RENATA KONAT SPÓŁKA"
+                                   " JAWNA GRUPA SBS", "Robert Rutkowski", "JAS-FBG SPÓŁKA AKCYJNA"]):
+            r = c.post("/faktury/nowa", data={
+                "kind": "vat", "issue_date": "2026-11-0%d" % (n + 1), "sale_date": "2026-11-01", "issue_place": "X",
+                "payment_method": "transfer", "due_date": "2026-11-20", "paid": "", "buyer_name": buyer, "buyer_nip": "",
+                "buyer_address": "ul. Prosta 1", "save_contractor": "", "contractor_id": "", "car_id": "", "notes": "",
+                "item_name": ["Usługa"], "item_qty": ["1"], "item_unit": ["szt."], "item_price": ["12345,00"],
+                "item_rate": ["23"], "item_purchase": [""], "prices_gross": "1", "action": "issue"})
+            assert r.status_code in (200, 303)
+        # zapis jak u wlasciciela: szerokosci WSZYSTKICH kolumn w px (stary zapis), takze kolumny Nabywca
+        c.post("/ustawienia/kolumny", json={"t": "/faktury#0", "order": list(range(9)),
+                                            "widths": {str(i): w for i, w in enumerate([113, 94, 486, 94, 82, 82, 82, 90, 73])}})
+        res = subprocess.run(["node", str(ROOT / "tests" / "js" / "list_width.js"), base, "test-haslo", "/faktury",
+                              "1100,1440,1920,2560"], cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+        assert res.returncode == 0, res.stderr
+        for m in json.loads(res.stdout):
+            assert abs(m["table"] - m["card"]) <= 16, m   # wypelnia karte (szerokosc okna)
+            assert m["overflow"] <= 0, m                   # ostatnia kolumna (KSeF) nie wystaje poza ekran
+            assert not m["truncated"], m                   # kwoty i daty nie sa uciete („1 000,…”)
+    finally:
+        srv.terminate()
+        srv.wait(10)
