@@ -2697,7 +2697,7 @@ def _mail_unread(db: Session, request: Request, companies: list[Company]) -> dic
         select(MailAccount.company_id, func.count()).select_from(MailMessage)
         .join(MailAccount, MailAccount.id == MailMessage.account_id)
         .where(MailAccount.company_id.in_(ids), MailAccount.active.is_(True),  # bez archiwow (np. import z Firmao)
-               _folder_cond("odebrane"), MailMessage.seen.is_(False))
+               _folder_cond("odebrane"), MailMessage.seen.is_(False), MailMessage.folder != "firmao")
         .group_by(MailAccount.company_id)).all()
     found = {cid: n for cid, n in rows}
     return {cid: int(found.get(cid, 0)) for cid in ids}
@@ -2777,7 +2777,8 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
         for key in ("odebrane", "robocze", "zaplanowane", "spam"):
             cond = _folder_cond(key)
             if key == "odebrane":
-                cond = and_(cond, MailMessage.seen.is_(False))
+                # Historia z Firmao to archiwum, nie nowe maile: nie liczy sie do nieprzeczytanych.
+                cond = and_(cond, MailMessage.seen.is_(False), MailMessage.folder != "firmao")
             for acc_id, n in db.execute(select(MailMessage.account_id, func.count()).where(
                     MailMessage.account_id.in_(all_ids), cond).group_by(MailMessage.account_id)).all():
                 meta[acc_id]["counts"][key] = n
@@ -3021,7 +3022,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             ctx = mail_templates.context(company, inv, offer=offer, order=order)
             pay_url = online_pay.link_for_mail(db, company, auth.base_url(request), invoice=inv) if inv else ""
             ctx["link_platnosci"] = pay_url
-            draft["subject"] = mail_templates.render(tpl.subject, ctx)
+            draft["subject"] = mail_templates.render_subject(tpl.subject, ctx)
             draft["body"] = mail_templates.render(tpl.body, ctx)
             if "{link_platnosci}" not in (tpl.body or ""):
                 draft["body"] = online_pay.insert_into_body(draft["body"], pay_url)
@@ -5488,7 +5489,7 @@ def _template_form(request: Request, db: Session, t: EmailTemplate, error: str |
     sample = mail_templates.sample_context(company)
     return render(request, db, "template_form.html", t=t, KINDS=TEMPLATE_KINDS, PLACEHOLDERS=mail_templates.PLACEHOLDERS,
                   sample_json=script_json(sample), error=error,
-                  preview_subject=mail_templates.render(t.subject, sample), preview_body=mail_templates.render(t.body, sample))
+                  preview_subject=mail_templates.render_subject(t.subject, sample), preview_body=mail_templates.render(t.body, sample))
 
 
 @app.get("/szablony/nowy", response_class=HTMLResponse)

@@ -47,7 +47,7 @@
 <script>
 (function () {
   const ta = document.getElementById('c-body');
-  if (ta) { const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, window.innerHeight * 0.6) + 'px'; };
+  if (ta) { const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, window.innerHeight * 0.75) + 'px'; };
     ta.addEventListener('input', fit); fit(); }
   const f = document.getElementById('c-files'), fl = document.getElementById('c-files-list');
   if (f) f.addEventListener('change', () => { fl.textContent = Array.from(f.files).map(x => x.name).join(', '); });

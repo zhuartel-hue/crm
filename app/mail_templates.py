@@ -16,6 +16,7 @@ PLACEHOLDERS = {
     "nabywca": "nazwa klienta",
     "numer": "numer dokumentu",
     "rodzaj": "rodzaj dokumentu (np. faktura VAT)",
+    "rodzaj_b": "rodzaj dokumentu w bierniku, do zdań „przesyłam …” (np. fakturę VAT)",
     "data_wystawienia": "data wystawienia",
     "kwota": "kwota brutto",
     "do_zaplaty": "pozostało do zapłaty",
@@ -32,10 +33,10 @@ LOGO_MARK = "[logo firmy]"
 
 DEFAULTS = [
     ("invoice", "Wysyłka faktury", "{rodzaj} {numer} – {firma}",
-     "Dzień dobry,\n\nw załączniku przesyłam {rodzaj} {numer} na kwotę {kwota} zł brutto.\n"
+     "Dzień dobry,\n\nw załączniku przesyłam {rodzaj_b} {numer} na kwotę {kwota} zł brutto.\n"
      "Termin płatności: {termin}, konto: {konto}.\n\nPozdrawiam\n{firma}"),
     ("reminder", "Przypomnienie o płatności", "Przypomnienie o płatności: {rodzaj} {numer} – {firma}",
-     "Dzień dobry,\n\nuprzejmie przypominamy o płatności za {rodzaj} {numer} z dnia {data_wystawienia}.\n"
+     "Dzień dobry,\n\nuprzejmie przypominamy o płatności za {rodzaj_b} {numer} z dnia {data_wystawienia}.\n"
      "Pozostało do zapłaty: {do_zaplaty} zł. Termin płatności minął {termin} ({dni_po_terminie} dni temu).\n"
      "Numer konta: {konto}. W tytule przelewu prosimy wpisać numer faktury: {numer}.\n\n"
      "Jeśli płatność została już wysłana, prosimy potraktować tę wiadomość jako nieaktualną.\n\nPozdrawiam\n{firma}"),
@@ -48,13 +49,35 @@ DEFAULTS = [
      "Dzień dobry,\n\nw załączniku przesyłam zamówienie {numer}.\nProszę o potwierdzenie przyjęcia zamówienia "
      "i terminu realizacji.\n\nPozdrawiam\n{firma}"),
     ("recurring", "Faktura cykliczna", "{rodzaj} {numer} – {firma}",
-     "Dzień dobry,\n\nw załączniku przesyłam {rodzaj} {numer} za bieżący okres na kwotę {kwota} zł brutto.\n"
+     "Dzień dobry,\n\nw załączniku przesyłam {rodzaj_b} {numer} za bieżący okres na kwotę {kwota} zł brutto.\n"
      "Termin płatności: {termin}, konto: {konto}.\n\nPozdrawiam\n{firma}"),
     # Zwykly mail (bez dokumentu): podpis i nazwa marki ida ze stopki skrzynki.
     ("general", "Ogólny mail", "", "Dzień dobry,\n\n\n\nPozdrawiam"),
 ]
 
 _TAG = re.compile(r"\{([a-z_]+)\}")
+
+# Stare domyslne zdania z {rodzaj} w mianowniku ("przesylam faktura VAT"); render poprawia je tez w szablonach
+# zapisanych w bazie, zanim firma sama je zmieni.
+_OLD_PHRASES = (("przesyłam {rodzaj} {numer}", "przesyłam {rodzaj_b} {numer}"),
+                ("płatności za {rodzaj} {numer}", "płatności za {rodzaj_b} {numer}"))
+
+# Biernik ("przesylam ...") dla nazw rodzajow dokumentow.
+_ACCUSATIVE = (("faktura", "fakturę"), ("zaliczkowa", "zaliczkową"), ("końcowa", "końcową"),
+               ("korygująca", "korygującą"), ("oferta", "ofertę"))
+
+
+def _nominative(label: str) -> str:
+    """'Faktura VAT' -> 'faktura VAT' (mala tylko pierwsza litera, skroty jak VAT i WZ zostaja)."""
+    return label[:1].lower() + label[1:] if label and not label[:2].isupper() else (label or "")
+
+
+def accusative(label: str) -> str:
+    words = _nominative(label).split(" ")
+    out = []
+    for w in words:
+        out.append(next((b for a, b in _ACCUSATIVE if w == a), w))
+    return " ".join(out)
 
 
 def ensure_defaults(db: Session, company: Company) -> None:
@@ -86,7 +109,7 @@ def context(company: Company, inv: Invoice | None = None, delivery: Delivery | N
            "data_wystawienia": "", "kwota": "", "do_zaplaty": "", "termin": "", "dni_po_terminie": "0",
            "link_platnosci": "", "logo": LOGO_MARK}
     if inv is not None:
-        ctx.update(nabywca=inv.buyer_name, numer=inv.display_number, rodzaj=inv.kind_label.lower(),
+        ctx.update(nabywca=inv.buyer_name, numer=inv.display_number, rodzaj=_nominative(inv.kind_label),
                    data_wystawienia=f"{inv.issue_date:%d.%m.%Y}", kwota=calc.format_money(inv.total_gross),
                    do_zaplaty=calc.format_money(max(inv.to_pay, 0)),
                    termin=f"{inv.due_date:%d.%m.%Y}" if inv.due_date else "",
@@ -102,6 +125,7 @@ def context(company: Company, inv: Invoice | None = None, delivery: Delivery | N
         ctx.update(nabywca=order.recipient_name, numer=order.display_number, rodzaj="zamówienie",
                    data_wystawienia=f"{order.issue_date:%d.%m.%Y}", kwota=calc.format_money(order.total_gross),
                    termin=f"{order.due_date:%d.%m.%Y}" if order.due_date else "")
+    ctx["rodzaj_b"] = accusative(ctx["rodzaj"])
     return ctx
 
 
@@ -109,6 +133,7 @@ def sample_context(company: Company) -> dict:
     today = dt.date.today()
     return {"firma": company.name, "konto": company.bank_account or "00 0000 0000 0000 0000 0000 0000",
             "nabywca": "Przykładowy Klient Sp. z o.o.", "numer": f"FV/7/{today:%m/%Y}", "rodzaj": "faktura VAT",
+            "rodzaj_b": "fakturę VAT",
             "data_wystawienia": f"{today - dt.timedelta(days=21):%d.%m.%Y}", "kwota": "1 230,00",
             "do_zaplaty": "1 230,00", "termin": f"{today - dt.timedelta(days=7):%d.%m.%Y}", "dni_po_terminie": "7",
             "link_platnosci": "https://app.sygnavo.com/zaplac/przyklad"}
@@ -116,7 +141,16 @@ def sample_context(company: Company) -> dict:
 
 def render(text: str, ctx: dict) -> str:
     """Podmienia tylko znane znaczniki; reszta tekstu (takze inne nawiasy) zostaje bez zmian."""
-    return _TAG.sub(lambda m: str(ctx[m.group(1)]) if m.group(1) in ctx else m.group(0), text or "")
+    text = text or ""
+    for old, new in _OLD_PHRASES:
+        text = text.replace(old, new)
+    return _TAG.sub(lambda m: str(ctx[m.group(1)]) if m.group(1) in ctx else m.group(0), text)
+
+
+def render_subject(text: str, ctx: dict) -> str:
+    """Temat maila zaczyna sie wielka litera ("Faktura VAT 1/2026 – Firma"), nawet gdy zaczyna sie od {rodzaj}."""
+    out = render(text, ctx)
+    return out[:1].upper() + out[1:]
 
 
 def unknown_tags(text: str) -> list[str]:

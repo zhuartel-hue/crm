@@ -29,7 +29,7 @@ def test_templates_crud_and_compose(client, fake_mail):  # noqa: F811
     compose = client.get(f"/poczta/nowa?faktura={inv}").text
     assert "FV FV/1/01/2027 od ARKADIUSZ ERDMANN" in compose and "Kwota 123,00 zł do 12.01.2027." in compose
     compose = client.get(f"/poczta/nowa?faktura={inv}&szablon={old}").text
-    assert "w załączniku przesyłam faktura vat FV/1/01/2027" in compose
+    assert "w załączniku przesyłam fakturę VAT FV/1/01/2027" in compose
     # usuniecie: domyslny przechodzi na pozostaly
     client.post(f"/szablony/{tid}/usun")
     with SessionLocal() as db:
@@ -53,3 +53,21 @@ def test_plain_compose_lists_templates(client, fake_mail):  # noqa: F811
         tid = t.id
     page = client.get(f"/poczta/nowa?szablon={tid}").text
     assert f'value="{tid}" selected' in page and "— wybierz szablon —" not in page
+
+
+def test_rodzaj_grammar_and_subject_capital():
+    """'przesyłam fakturę VAT', a nie 'przesyłam faktura vat'; temat wielką literą; stare szablony z bazy też."""
+    from app import mail_templates as mt
+    assert mt.accusative("Faktura VAT") == "fakturę VAT"
+    assert mt.accusative("Faktura korygująca") == "fakturę korygującą"
+    assert mt.accusative("Faktura zaliczkowa") == "fakturę zaliczkową"
+    assert mt.accusative("Faktura proforma (VAT marża)") == "fakturę proforma (VAT marża)"
+    assert mt.accusative("oferta") == "ofertę"
+    assert mt.accusative("WZ") == "WZ"
+    ctx = {"rodzaj": "faktura VAT", "rodzaj_b": "fakturę VAT", "numer": "FV/1", "firma": "Firma X"}
+    old_body = "w załączniku przesyłam {rodzaj} {numer} na kwotę"
+    assert mt.render(old_body, ctx) == "w załączniku przesyłam fakturę VAT FV/1 na kwotę"
+    assert mt.render("płatności za {rodzaj} {numer}", ctx) == "płatności za fakturę VAT FV/1"
+    assert mt.render_subject("{rodzaj} {numer} – {firma}", ctx) == "Faktura VAT FV/1 – Firma X"
+    body = dict((k, b) for k, _, _, b in mt.DEFAULTS)["invoice"]
+    assert "przesyłam {rodzaj_b} {numer}" in body

@@ -45,6 +45,8 @@ def _setup(db):
     archiwum.active = False
     for _ in range(5):
         _mail(db, archiwum)
+    for i in range(3):                                 # historia z Firmao w AKTYWNEJ skrzynce: tez sie nie liczy
+        _mail(db, acc_a, folder="firmao", uid=900 + i)
     first_b = _mail(db, acc_b)
     _mail(db, acc_b)
     db.commit()
@@ -137,4 +139,4 @@ def test_unread_follows_server_inbox_also_for_history_folders(client):
         db.commit()
         seen = {m.id: m.seen for m in db.query(MailMessage)}
         assert [seen[i] for i in keep] == [False, False] and all(seen[i] for i in gone) and seen[firmao] is False
-    assert client.get("/poczta/nieprzeczytane").json()["firmy"][str(a.id)] == 3
+    assert client.get("/poczta/nieprzeczytane").json()["firmy"][str(a.id)] == 2  # firmao (archiwum) sie nie liczy

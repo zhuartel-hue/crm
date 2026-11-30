@@ -182,7 +182,7 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
     ctx = mail_templates.context(r.company, inv)
     ctx.update(period_ctx(inv.issue_date or dt.date.today()))
     name = (inv.number or f"faktura-{inv.id}").replace("/", "-") + ".pdf"
-    mail.send(db, acc, r.email_to, mail_templates.render(tpl.subject, ctx), mail_templates.render(tpl.body, ctx),
+    mail.send(db, acc, r.email_to, mail_templates.render_subject(tpl.subject, ctx), mail_templates.render(tpl.body, ctx),
               attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id,
               brand=inv.brand or tpl.brand)
     audit(db, actor, "mail.send", f"Faktura cykliczna {inv.number} wysłana do {r.email_to}",
