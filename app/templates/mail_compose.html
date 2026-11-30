@@ -17,7 +17,8 @@
 <input type="hidden" name="order_id" value="{{ draft.order_id or '' }}">
 <div class="grid">
   {% if tpls %}<div style="grid-column:1/-1"><label>Szablon (<a href="/szablony">zarządzaj</a>)</label>
-    <select id="tpl-pick">{% if not tpl %}<option value="" selected>— wybierz szablon —</option>{% endif %}{% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" {{ 'selected' if tpl and t.id == tpl.id }}>{{ t.name if t.name == t.kind_label else t.kind_label ~ ' · ' ~ t.name }}</option>{% endfor %}</select></div>{% endif %}
+    <select id="tpl-pick">{% if not tpl %}<option value="" selected>— wybierz szablon —</option>{% endif %}{% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" {{ 'selected' if tpl and t.id == tpl.id }}>{{ t.name if t.name == t.kind_label else t.kind_label ~ ' · ' ~ t.name }}</option>{% endfor %}</select>
+    {% if not (inv or offer or order) %}<small class="muted">Tu są szablony rodzaju „Ogólny” (dla wybranej skrzynki i wspólne). Szablony faktury, oferty czy WZ pojawiają się, gdy wysyłasz dokument przyciskiem „Wyślij e-mailem” na fakturze albo ofercie.</small>{% endif %}</div>{% endif %}
   {% if reply_acc %}<div style="grid-column:1/-1"><label>Od (odpowiedź idzie z adresu, na który przyszła wiadomość)</label>
     <input type="hidden" name="account_id" value="{{ reply_acc.id }}"><input value="{{ reply_acc.label }}" readonly tabindex="-1" class="c-from-fixed"></div>
   {% else %}<div style="grid-column:1/-1"><label>Od</label><select name="account_id">

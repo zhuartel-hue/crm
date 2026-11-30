@@ -2821,6 +2821,40 @@ def _mail_ordered(db: Session, request: Request, company_id: int, accounts: list
     return sorted(accounts, key=lambda a: (pos.get(a.id, len(order)), a.id))
 
 
+def _mail_default_key(request: Request, company_id: int) -> str:
+    return f"maildefault:{int(request.session.get('user_id') or 0)}:{int(company_id)}"
+
+
+def _mail_default_id(db: Session, request: Request, company_id: int, accounts: list[MailAccount]) -> int:
+    """Skrzynka dla nowej wiadomosci: zaznaczona gwiazdka przez zalogowana osobe (w tej firmie), inaczej pierwsza
+    aktywna w jej kolejnosci skrzynek. Odpowiedz i tak idzie z adresu, na ktory przyszla wiadomosc."""
+    active = [a for a in accounts if a.active]
+    row = db.get(AppSetting, _mail_default_key(request, company_id))
+    aid = int(row.value) if row and (row.value or "").isdigit() else 0
+    if any(a.id == aid for a in active):
+        return aid
+    ordered = _mail_ordered(db, request, company_id, active)
+    return ordered[0].id if ordered else 0
+
+
+@app.post("/poczta/skrzynki/domyslna")
+async def mail_default_account(request: Request, db: Session = Depends(get_db)):
+    """Gwiazdka przy skrzynce: z niej startuje nowa wiadomosc (zapamietane dla zalogowanej osoby i firmy)."""
+    company = current_company(request, db)
+    form = await request.form()
+    konto = form.get("konto") or ""
+    acc = next((a for a in _company_accounts(db, company.id) if a.active and str(a.id) == konto), None)
+    if acc is not None and request.session.get("user_id"):
+        key = _mail_default_key(request, company.id)
+        row = db.get(AppSetting, key) or AppSetting(key=key)
+        row.value = str(acc.id)
+        db.add(row)
+        db.commit()
+        flash(request, f"Nowe wiadomości będą wychodzić z {acc.email}.")
+    back = form.get("wroc") or "/poczta"
+    return redirect(back if back.startswith("/") and not back.startswith("//") else "/poczta")
+
+
 @app.post("/poczta/skrzynki/kolejnosc")
 async def mail_reorder(request: Request, db: Session = Depends(get_db)):
     """Przesuwa skrzynke w gore albo w dol w menu Poczty (zapamietane dla zalogowanej osoby i firmy)."""
@@ -2907,7 +2941,8 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
             counts[key] = sum(meta[a.id]["counts"].get(key, 0) for a in src)
     resp = render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
                   FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today(), when_label=mail_schedule.label,
-                  meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if a.active))
+                  meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if a.active),
+                  mail_default=_mail_default_id(db, request, company.id, accounts))
     # Po powrocie z wiadomosci (przycisk Wstecz) przegladarka nie moze pokazac starej listy z pamieci:
     # wiadomosc jest juz przeczytana, a licznik mniejszy.
     resp.headers["Cache-Control"] = "no-store"
@@ -3081,7 +3116,8 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
     # "Nowa wiadomosc" z otwartej skrzynki wysyla z tej skrzynki.
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0,
-             "account_id": konto if any(a.id == konto for a in accounts) else 0,
+             "account_id": konto if any(a.id == konto for a in accounts) else
+             _mail_default_id(db, request, company.id, accounts),
              "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0, "reply_id": 0}
     kept = []
     if robocza:
