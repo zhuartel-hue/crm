@@ -2610,14 +2610,15 @@ def _get_message(db: Session, request: Request, mid: int) -> MailMessage:
 
 
 def _mail_unread(db: Session, request: Request, companies: list[Company]) -> dict[int, int]:
-    """Nieprzeczytane w Odebranych (tak samo jak licznik w Poczcie), osobno dla kazdej firmy organizacji."""
+    """Nieprzeczytane w Odebranych aktywnych skrzynek (archiwa bez synchronizacji pomijamy), osobno dla kazdej firmy."""
     ids = [c.id for c in companies]
     if not ids:
         return {}
     rows = db.execute(
         select(MailAccount.company_id, func.count()).select_from(MailMessage)
         .join(MailAccount, MailAccount.id == MailMessage.account_id)
-        .where(MailAccount.company_id.in_(ids), _folder_cond("odebrane"), MailMessage.seen.is_(False))
+        .where(MailAccount.company_id.in_(ids), MailAccount.active.is_(True),  # bez archiwow (np. import z Firmao)
+               _folder_cond("odebrane"), MailMessage.seen.is_(False))
         .group_by(MailAccount.company_id)).all()
     found = {cid: n for cid, n in rows}
     return {cid: int(found.get(cid, 0)) for cid in ids}
@@ -2667,7 +2668,10 @@ def mail_list(request: Request, konto: int = 0, q: str = "", kierunek: str = "",
         rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.data))
                           .order_by(*order).limit(200)).all()
         base = select(func.count()).select_from(MailMessage).where(MailMessage.account_id.in_(ids))
-        counts["odebrane"] = db.scalar(base.where(_folder_cond("odebrane"), MailMessage.seen.is_(False)))
+        # Licznik nieprzeczytanych jak przy nazwie firmy: bez nieaktywnych archiwow, chyba ze wybrano te skrzynke.
+        unread_ids = ids if konto else [a.id for a in accounts if a.active]
+        counts["odebrane"] = db.scalar(select(func.count()).select_from(MailMessage).where(
+            MailMessage.account_id.in_(unread_ids or [-1]), _folder_cond("odebrane"), MailMessage.seen.is_(False)))
         counts["robocze"] = db.scalar(base.where(_folder_cond("robocze")))
         counts["zaplanowane"] = db.scalar(base.where(_folder_cond("zaplanowane")))
         counts["spam"] = db.scalar(base.where(_folder_cond("spam")))

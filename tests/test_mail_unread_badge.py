@@ -41,6 +41,10 @@ def _setup(db):
     _mail(db, acc_a, box="spam")                       # spam
     _mail(db, acc_a, direction="out")                  # wyslany
     _mail(db, acc_a, direction="drf")                  # roboczy
+    archiwum = _box(db, a.id, "archiwum-firmao@x.pl")  # nieaktywna skrzynka z importu (np. Firmao) nie liczy sie
+    archiwum.active = False
+    for _ in range(5):
+        _mail(db, archiwum)
     first_b = _mail(db, acc_b)
     _mail(db, acc_b)
     db.commit()
