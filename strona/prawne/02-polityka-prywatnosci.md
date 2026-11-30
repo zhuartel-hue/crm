@@ -43,7 +43,7 @@ Przekazujemy dane tylko tym podmiotom, które pomagają nam świadczyć usługę
 - **Meta Platforms Ireland Ltd.** (Dublin): tylko po Twojej zgodzie na cookies marketingowe: pomiar skuteczności reklam (Meta Pixel, Conversions API) oraz obsługa formularzy kontaktowych w reklamach na Facebooku i Instagramie (Lead Ads); w zakresie pikselu jesteśmy z Meta współadministratorami (art. 26 RODO) dla zbierania i przekazania danych,
 - **Metricool Software S.L.** (Hiszpania): planowanie publikacji w naszych mediach społecznościowych (dane z komentarzy i wiadomości na naszych profilach),
 - **Cloudflare, Inc.**: domena, pośredniczenie w ruchu i ochrona przed atakami (DNS, proxy),
-- **Anthropic** (dostawca modelu AI): tylko gdy Klient włączy opcjonalny asystent AI albo gdy użytkownik kliknie „Popraw tekst” przy pisaniu maila (wtedy do Anthropic trafia treść poprawianego maila, bez podpisu i cytatu); dane wysyłane do Anthropic nie są używane do trenowania modeli, a treści poprawianych maili nie zapisujemy,
+- **Anthropic** (dostawca modelu AI): tylko gdy Klient włączy opcjonalny asystent AI; dane wysyłane do asystenta nie są używane do trenowania modeli,
 - biuro rachunkowe, kancelaria prawna, a także organy państwowe, gdy wymaga tego prawo.
 
 **Przekazywanie poza Europejski Obszar Gospodarczy.** Niektórzy dostawcy (Google, Cloudflare, Anthropic, Meta) mają siedzibę lub zaplecze w USA. Wtedy przekazanie odbywa się na podstawie decyzji Komisji Europejskiej stwierdzającej odpowiedni stopień ochrony (EU‑US Data Privacy Framework), jeżeli dostawca jest certyfikowany, albo standardowych klauzul umownych zatwierdzonych przez Komisję Europejską. Kopię zabezpieczeń możesz otrzymać na prośbę.
