@@ -118,12 +118,12 @@ def deliver(db: Session, m: MailMessage, actor: str) -> MailMessage:
     if inv is not None and inv.company_id != acc.company_id:
         inv = None
     orig = db.get(MailMessage, int(info.get("reply_id") or 0)) if str(info.get("reply_id") or "").isdigit() else None
-    if orig is not None and (orig.account is None or orig.account.company_id != acc.company_id):
+    if orig is not None and (orig.account is None or orig.account.company_id != acc.company_id or info.get("quote") == "0"):
         orig = None
     sent = mail.send(db, acc, m.to_addrs, m.subject, m.body_text, cc=m.cc_addrs, attachments=files,
                      in_reply_to=m.in_reply_to, invoice_id=inv.id if inv else None,
                      brand=brands.own(db, acc.company_id, info.get("brand_id")),
-                     quote=mail.reply_quote(orig) if orig else None)
+                     quote=mail.reply_quote(orig) if orig else None, body_html=m.body_html or "")
     if inv is not None and info.get("reminder") == "1":
         payments.record_reminder(inv)
     offer = db.get(Offer, int(info.get("offer_id") or 0)) if info.get("offer_id") else None

@@ -153,6 +153,26 @@ def render(text: str, ctx: dict) -> str:
     return _TAG.sub(lambda m: str(ctx[m.group(1)]) if m.group(1) in ctx else m.group(0), text)
 
 
+def render_html(text: str, ctx: dict) -> str:
+    """Jak render, ale dla tresci HTML: wartosci znacznikow sa escapowane (np. "&" w nazwie firmy)."""
+    import html as _h
+    text = text or ""
+    for old, new in _OLD_PHRASES:
+        text = text.replace(old, new)
+    return _TAG.sub(lambda m: _h.escape(str(ctx[m.group(1)]), quote=False) if m.group(1) in ctx else m.group(0), text)
+
+
+def text_to_html(text: str) -> str:
+    """Tekst (stary szablon, wersja robocza) do edytora z grafika: akapity i nowe linie zostaja."""
+    import html as _h
+    return _h.escape(text or "", quote=False).replace("\r\n", "\n").replace("\n", "<br>")
+
+
+def body_html(t) -> str:
+    """Tresc szablonu do edytora: HTML, a dla starego szablonu tekstowego jego tekst zamieniony na HTML."""
+    return t.body_html or text_to_html(t.body)
+
+
 def render_subject(text: str, ctx: dict) -> str:
     """Temat maila zaczyna sie wielka litera ("Faktura VAT 1/2026 – Firma"), nawet gdy zaczyna sie od {rodzaj}."""
     out = render(text, ctx)
@@ -161,3 +181,47 @@ def render_subject(text: str, ctx: dict) -> str:
 
 def unknown_tags(text: str) -> list[str]:
     return sorted({t for t in _TAG.findall(text or "") if t not in PLACEHOLDERS})
+
+
+def footer_presets(company: Company, acc=None) -> list[tuple[str, str]]:
+    """Gotowe wzory stopki (A, B, C) do wstawienia w szablonie: dane firmy i skrzynki, logo w miejscu {logo}.
+    Tylko dane z bazy (firma, skrzynka, marka), nic na sztywno; tabelki i style w atrybutach (dzialaja w Gmailu/Outlooku)."""
+    import html as _h
+    e = lambda v: _h.escape(v or "", quote=True)  # noqa: E731
+    mail = (acc.email if acc is not None else "") or company.email or ""
+    www = mail.split("@", 1)[1] if "@" in mail else ""
+    title = ((acc.brand.name if acc is not None and acc.brand else "") or (acc.display_name if acc is not None else "")
+             or company.name)
+    addr = ", ".join(x for x in ((company.street or "").strip(), f"{company.postal_code or ''} {company.city or ''}".strip()) if x)
+    nip = f"NIP {company.nip}" if company.nip else ""
+    phone = company.phone or ""
+    blue, dark, grey = "#1e88e5", "#111827", "#6b7280"
+    contact = " · ".join(x for x in (
+        f'<a href="tel:{e(phone.replace(" ", ""))}" style="color:{dark};text-decoration:none">{e(phone)}</a>' if phone else "",
+        f'<a href="mailto:{e(mail)}" style="color:{dark};text-decoration:none">{e(mail)}</a>' if mail else "",
+        f'<a href="https://{e(www)}" style="color:{blue};text-decoration:none">{e(www)}</a>' if www else "") if x)
+    place = " · ".join(x for x in (e(addr), e(nip)) if x)
+    font = "font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:" + dark
+    a = (f'<table cellpadding="0" cellspacing="0" style="{font};margin-top:16px"><tr>'
+         '<td style="padding-right:14px;vertical-align:middle">{logo}</td>'
+         f'<td style="border-left:3px solid {blue};padding-left:14px;vertical-align:middle">'
+         f'<div style="font-size:15px;font-weight:bold">{e(title)}</div>'
+         f'<div style="color:{grey};font-size:12px;letter-spacing:1px;text-transform:uppercase">{e(company.name)}</div>'
+         f'<div>{contact}</div><div style="color:{grey};font-size:12px">{place}</div></td></tr></table>')
+    b = (f'<table cellpadding="0" cellspacing="0" width="580" style="{font};margin-top:16px;border-top:4px solid {blue}">'
+         f'<tr><td style="padding-top:10px"><div style="font-size:15px;font-weight:bold">{e(title)}</div>'
+         f'<div style="color:{grey};font-size:12px">{e(company.name)}</div></td>'
+         '<td align="right" style="padding-top:10px">{logo}</td></tr>'
+         f'<tr><td colspan="2" style="border-top:1px solid #e5e7eb;padding-top:6px;margin-top:6px">{contact}</td></tr>'
+         f'<tr><td colspan="2" style="color:{grey};font-size:11px">{place}</td></tr></table>')
+    c = (f'<table cellpadding="0" cellspacing="0" width="620" style="{font};margin-top:16px;border:1px solid #e5e7eb;'
+         'border-radius:8px;border-collapse:separate;overflow:hidden">'
+         '<tr><td style="padding:14px;vertical-align:middle;width:1%">{logo}</td>'
+         f'<td style="padding:14px 14px 14px 0;vertical-align:middle"><div style="font-size:15px;font-weight:bold">{e(title)}</div>'
+         f'<div style="color:{grey};font-size:12px">{e(company.name)}</div>'
+         + (f'<div>📞 {e(phone)}</div>' if phone else "") + (f'<div>✉️ {e(mail)}</div>' if mail else "")
+         + (f'<div>🌐 <a href="https://{e(www)}" style="color:{blue};text-decoration:none">{e(www)}</a></div>' if www else "")
+         + (f'<div>📍 {e(addr)}</div>' if addr else "")
+         + f'</td></tr><tr><td colspan="2" style="background:{blue};color:#fff;font-size:12px;padding:8px 14px">'
+         f'{e(nip) or e(company.name)}</td></tr></table>')
+    return [("A: logo i pionowa linia", a), ("B: pasek u góry, logo z prawej", b), ("C: karta z niebieską stopką", c)]

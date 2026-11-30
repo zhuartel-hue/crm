@@ -1,0 +1,142 @@
+"""Szablony z grafika (Grafika / HTML), domyslny szablon skrzynki, odpowiedz zawsze z adresu odbiorcy."""
+import datetime as dt
+import re
+
+from test_mail import FakeSmtp, _account, fake_mail  # noqa: F401
+from test_mail_order_templates import _second
+
+
+def _tpl_id(name):
+    from app.db import SessionLocal
+    from app.models import EmailTemplate
+    with SessionLocal() as db:
+        return db.query(EmailTemplate).filter_by(name=name).one()
+
+
+def test_html_template_saved_clean_and_sent(client, fake_mail):  # noqa: F811
+    acc = _account(client)
+    a2 = _second()
+    client.get("/poczta/nowa")  # firma ma juz domyslne szablony (jak na produkcji)
+    html_body = ('<p>Dzień dobry,</p><p><b>Firma {firma}</b></p><table><tr><td>{logo}</td>'
+                 '<td style="color:#a00">Margot Decor<br>tel. 1</td></tr></table>'
+                 '<img src="x" onerror="alert(1)"><script>alert(2)</script><a href="javascript:x()">z</a>')
+    r = client.post("/szablony/nowy", data={"name": "Decor stopka", "kind": "general", "subject": "Temat",
+                                           "body": html_body, "body_fmt": "html", "account_id": str(a2),
+                                           "is_default": "1"}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    t = _tpl_id("Decor stopka")
+    assert "<b>Firma {firma}</b>" in t.body_html and "onerror" not in t.body_html and "<script" not in t.body_html
+    assert "javascript:" not in t.body_html and "Dzień dobry," in t.body and "<" not in t.body
+    assert t.is_default and t.account_id == a2
+    # wspolny domyslny szablon ogolny nie stracil oznaczenia (domyslny jest per skrzynka)
+    from app.db import SessionLocal
+    from app.models import EmailTemplate
+    with SessionLocal() as db:
+        assert db.query(EmailTemplate).filter_by(kind="general", account_id=None, is_default=True).count() == 1
+    form = client.get("/szablony/%d" % t.id).text
+    assert "data-html-editor" in form and "&lt;b&gt;Firma {firma}&lt;/b&gt;" in form
+    # nowa wiadomosc z tej skrzynki: domyslny szablon wstawiony; z innej skrzynki nie
+    page = client.get(f"/poczta/nowa?konto={a2}").text
+    assert "Firma Margot" in page or "Firma " in page
+    assert f'value="{t.id}" data-acc="{a2}" selected' in page
+    page1 = client.get(f"/poczta/nowa?konto={acc}").text
+    assert f'value="{t.id}" data-acc="{a2}" selected' not in page1
+    # wysylka tresci HTML: czesc HTML z formatowaniem, tekstowa bez znacznikow
+    r = client.post("/poczta/nowa", data={"account_id": str(a2), "to": "k@x.test", "cc": "", "subject": "S",
+                                          "body": '<p><b>Gruba</b> treść</p><img src=x onerror="alert(1)">',
+                                          "body_fmt": "html", "in_reply_to": "", "invoice_id": ""}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    msg = FakeSmtp.sent[-1]
+    h = msg.get_body(("html",)).get_content()
+    assert "<b>Gruba</b>" in h and "onerror" not in h
+    assert msg.get_body(("plain",)).get_content().startswith("Gruba treść")
+
+
+def test_reply_from_receiving_address_locked(client, fake_mail):  # noqa: F811
+    acc = _account(client)
+    a2 = _second()
+    from app.db import SessionLocal
+    from app.models import MailMessage
+    with SessionLocal() as db:
+        # przyszla do info@decor.test, ale pobrala ja pierwsza skrzynka (alias / przekierowanie)
+        m = MailMessage(account_id=acc, direction="in", folder="INBOX", box="", message_id="<r1@x>",
+                        from_addr="klient@x.test", to_addrs="Decor <info@decor.test>", subject="Pytanie",
+                        body_text="Pytanie?", seen=True, date=dt.datetime(2026, 11, 30, 9, 0))
+        db.add(m)
+        db.commit()
+        mid = m.id
+    page = client.get(f"/poczta/nowa?odpowiedz={mid}").text
+    assert f'name="account_id" value="{a2}"' in page and 'class="c-from-fixed"' in page
+    assert '<select name="account_id"' not in page
+    # proba podmiany nadawcy w formularzu: i tak idzie z adresu odbiorcy
+    client.post("/poczta/nowa", data={"account_id": str(acc), "to": "klient@x.test", "cc": "", "subject": "Re: Pytanie",
+                                      "body": "<p>Odpowiedź</p>", "body_fmt": "html", "in_reply_to": "<r1@x>",
+                                      "invoice_id": "", "reply_id": str(mid), "quote_on": "1"})
+    assert "info@decor.test" in FakeSmtp.sent[-1]["From"]
+
+
+def test_reply_from_archive_mailbox_uses_active_twin(client, fake_mail):  # noqa: F811
+    acc = _account(client)
+    from app.db import SessionLocal
+    from app.models import MailAccount, MailMessage
+    arch = _second(email="biuro@margot.test", name="Archiwum")
+    with SessionLocal() as db:
+        db.get(MailAccount, arch).active = False
+        m = MailMessage(account_id=arch, direction="in", folder="INBOX", box="", message_id="<a1@x>",
+                        from_addr="klient@x.test", to_addrs="", subject="Stara", body_text="x", seen=True)
+        db.add(m)
+        db.commit()
+        mid = m.id
+    page = client.get(f"/poczta/nowa?odpowiedz={mid}").text
+    assert f'name="account_id" value="{acc}"' in page
+
+
+def test_reply_inserts_mailbox_default_template(client, fake_mail):  # noqa: F811
+    acc = _account(client)
+    client.post("/szablony/nowy", data={"name": "Odp domyslna", "kind": "general", "subject": "Nie ten temat",
+                                       "body": "<p>Pozdrawiam, <i>Zespół</i></p>", "body_fmt": "html",
+                                       "account_id": str(acc), "is_default": "1"})
+    _second()  # dwie skrzynki: pole skrzynki w szablonie
+    from app.db import SessionLocal
+    from app.models import MailMessage
+    with SessionLocal() as db:
+        m = MailMessage(account_id=acc, direction="in", folder="INBOX", box="", message_id="<d1@x>",
+                        from_addr="k@x.test", to_addrs="biuro@margot.test", subject="Hej", body_text="x", seen=True)
+        db.add(m)
+        db.commit()
+        mid = m.id
+    page = client.get(f"/poczta/nowa?odpowiedz={mid}").text
+    assert "Re: Hej" in page and "Nie ten temat" not in page
+    assert re.search(r"&lt;i&gt;Zespół&lt;/i&gt;", page)
+
+
+def test_footer_presets_from_firm_data(client, fake_mail):  # noqa: F811
+    acc = _account(client)
+    from app import mail_templates
+    from app.db import SessionLocal
+    from app.models import Company, MailAccount
+    with SessionLocal() as db:
+        c = db.query(Company).order_by(Company.id).first()
+        p = mail_templates.footer_presets(c, db.get(MailAccount, acc))
+        assert len(p) == 3 and all("{logo}" in h and "biuro@margot.test" in h and "margot.test" in h for _, h in p)
+        assert all(c.name.replace("&", "&amp;") in h for _, h in p)
+    page = client.get("/szablony/nowy").text
+    assert 'id="presets"' in page and "pionowa linia" in page
+
+
+def test_seed_recurring_templates_per_mailbox(client, fake_mail):  # noqa: F811
+    acc = _account(client)
+    a2 = _second()
+    from app import mail_seed_templates, mail_templates
+    from app.db import SessionLocal
+    from app.models import Company, EmailTemplate
+    with SessionLocal() as db:
+        c = db.query(Company).order_by(Company.id).first()
+        assert len(mail_seed_templates.seed(db, c)) == 2
+        db.commit()
+        assert "jest już" in mail_seed_templates.seed(db, c)[0]
+        db.commit()
+        rows = db.query(EmailTemplate).filter_by(kind="recurring").filter(EmailTemplate.account_id.isnot(None)).all()
+        assert sorted(t.account_id for t in rows) == sorted([acc, a2]) and all(t.is_default for t in rows)
+        assert all("{logo}" in t.body_html and "border-left:3px" in t.body_html for t in rows)
+        assert mail_templates.default_for(db, c, "recurring", a2).account_id == a2

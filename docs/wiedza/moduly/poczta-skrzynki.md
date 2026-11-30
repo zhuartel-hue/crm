@@ -148,3 +148,19 @@ Skrzynka główna pomija maile, które trafiły tylko na alias, więc każdy mai
 ## Co zrobić, gdy coś nie działa
 Przy skrzynce na liście widać ostatni błąd. Najczęściej: złe hasło (w Gmailu zwykłe hasło nie działa, potrzebne
 hasło aplikacji), zły serwer albo port.
+
+## Szablony z grafiką (Grafika / HTML) i domyślny szablon skrzynki
+
+- Treść szablonu i nowej wiadomości piszesz w edytorze z przełącznikiem **Grafika** (pogrubienie, kursywa, lista, link, kolor, obraz z adresu https, logo) albo **HTML** (kod). Podgląd w szablonie pokazuje maila z przykładowymi danymi.
+- Stopkę (logo, dane firmy, link) wpisujesz na dole szablonu. Osobnej stopki nie ma: każda skrzynka ma swoje szablony, więc marki się nie mieszają.
+- W szablonie zaznacz „Domyślny w swojej skrzynce”. Nowa wiadomość i odpowiedź z tej skrzynki zaczynają się od tego szablonu. Inny wybierasz z listy „Szablon”.
+- Odbiorca dostaje maila w dwóch wersjach: z grafiką (HTML) i tekstową. Program usuwa z HTML skrypty i niebezpieczne elementy.
+
+## Odpowiedź na maila
+
+- Odpowiedź idzie zawsze z adresu, na który przyszła wiadomość. Pole „Od” jest wtedy zablokowane. Dotyczy to też wiadomości z archiwum: program wybiera aktywną skrzynkę o tym adresie.
+- Piszesz na górze. Cytat oryginału jest zwinięty pod „… pokaż cytowaną wiadomość”. Odbiorca widzi go pod odpowiedzią z oryginalnym formatowaniem (szara linia z lewej, jak w Gmailu). Cytat możesz odznaczyć.
+
+### FAQ
+- **Czy mogę odpowiedzieć z innego adresu?** Nie. Odpowiedź idzie z adresu, na który klient napisał, żeby nie pomylić marek. Nowego maila z innego adresu wyślesz przez „Nowa wiadomość”.
+- **Gdzie zmienić stopkę?** W Poczta → Szablony, w domyślnym szablonie skrzynki.

@@ -54,7 +54,7 @@
     <div><label>Wyślij fakturę na e-mail</label><input name="email_to" id="email_to" value="{{ r.email_to }}" inputmode="email">
       <div class="muted" style="font-size:12px">Podpowiada się e-mail do faktur z karty klienta. Możesz wpisać inny tylko dla tej umowy.</div></div>
     <div style="grid-column:1/-1"><label>Szablon maila</label><select name="template_id" id="tpl">
-      {% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" data-subject="{{ t.subject }}" data-body="{{ t.body }}" {{ 'selected' if t.id == (r.template_id or default_tpl_id) }}>{{ t.name }}{{ ' (domyślny)' if t.id == default_tpl_id }}</option>{% endfor %}</select></div>
+      {% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" data-html="{{ '1' if t.body_html }}" data-subject="{{ t.subject }}" data-body="{{ t.body }}" {{ 'selected' if t.id == (r.template_id or default_tpl_id) }}>{{ t.name }}{{ ' (domyślny)' if t.id == default_tpl_id }}</option>{% endfor %}</select></div>
     <div style="grid-column:1/-1"><label>Temat maila</label><input name="mail_subject" id="mail_subject"></div>
     <div style="grid-column:1/-1"><label>Treść maila</label><textarea name="mail_body" id="mail_body" rows="6"></textarea>
       <div class="muted" style="font-size:12px">Program wstawi: <code>{numer}</code> faktury, <code>{kwota}</code>, <code>{termin}</code> płatności, <code>{konto}</code>, <code>{nabywca}</code>, <code>{firma}</code>, <code>{miesiac}</code> ({{ period.miesiac }}), <code>{okres}</code> ({{ period.okres }}). Faktura w PDF idzie w załączniku.</div></div>
@@ -145,7 +145,11 @@
   const upd2 = () => { io.style.display = inv.checked ? '' : 'none'; };
   inv.addEventListener('change', upd2); upd2();
   const tpl = document.getElementById('tpl'), subj = document.getElementById('mail_subject'), body = document.getElementById('mail_body');
-  const fillTpl = () => { const o = tpl.selectedOptions[0]; if (o) { subj.value = o.dataset.subject || ''; body.value = o.dataset.body || ''; } };
+  const htmlNote = document.createElement('div'); htmlNote.className = 'muted'; htmlNote.style.fontSize = '12px';
+  body.after(htmlNote);
+  const fillTpl = () => { const o = tpl.selectedOptions[0]; if (o) { subj.value = o.dataset.subject || ''; body.value = o.dataset.body || '';
+    const rich = o.dataset.html === '1'; subj.readOnly = body.readOnly = rich;
+    htmlNote.innerHTML = rich ? 'Szablon z grafiką (logo, stopka). Zmieniasz go w <a href="/szablony/' + o.value + '">Szablonach</a>; tu widać wersję tekstową.' : ''; } };
   tpl.addEventListener('change', fillTpl); fillTpl();
   // szablony innych skrzynek ukryte (marki sie nie mieszaja)
   const accSel = document.getElementById('tpl-acc');
