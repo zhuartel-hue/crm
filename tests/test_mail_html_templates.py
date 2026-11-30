@@ -122,3 +122,21 @@ def test_footer_presets_from_firm_data(client, fake_mail):  # noqa: F811
         assert all(c.name.replace("&", "&amp;") in h for _, h in p)
     page = client.get("/szablony/nowy").text
     assert 'id="presets"' in page and "pionowa linia" in page
+
+
+def test_seed_recurring_templates_per_mailbox(client, fake_mail):  # noqa: F811
+    acc = _account(client)
+    a2 = _second()
+    from app import mail_seed_templates, mail_templates
+    from app.db import SessionLocal
+    from app.models import Company, EmailTemplate
+    with SessionLocal() as db:
+        c = db.query(Company).order_by(Company.id).first()
+        assert len(mail_seed_templates.seed(db, c)) == 2
+        db.commit()
+        assert "jest już" in mail_seed_templates.seed(db, c)[0]
+        db.commit()
+        rows = db.query(EmailTemplate).filter_by(kind="recurring").filter(EmailTemplate.account_id.isnot(None)).all()
+        assert sorted(t.account_id for t in rows) == sorted([acc, a2]) and all(t.is_default for t in rows)
+        assert all("{logo}" in t.body_html and "border-left:3px" in t.body_html for t in rows)
+        assert mail_templates.default_for(db, c, "recurring", a2).account_id == a2
