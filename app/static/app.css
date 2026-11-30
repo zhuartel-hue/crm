@@ -413,14 +413,19 @@ th.n .sort-link{flex-direction:row-reverse}
 .di-name input[name=item_name]{flex:1;min-width:0;font-weight:500}
 .di-code{font-size:12px;white-space:nowrap}
 .di-qty{width:70px}.di-unit{width:56px}.di-price{width:100px}.di-rate{width:72px}
+.di-pgross,.di-purchase{width:100px}
+.di-row>.picker{flex:none;width:76px}.di-row>.picker input{padding-right:22px;background-position:calc(100% - 13px) 55%,calc(100% - 8px) 55%}
+.di-hide-rate .di-row>.picker{display:none}
+/* Faktura: cena nabycia tylko w procedurze marzy; w marzy ceny sa brutto, wiec bez ceny netto */
+.di .di-purchase{display:none}.is-margin .di .di-purchase{display:block}.is-margin .di .di-price{display:none}
 .di-net,.di-vat,.di-gross{width:96px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
 .di-vat{width:84px}
-.di-head .di-qty,.di-head .di-price{text-align:right}
+.di-head .di-qty,.di-head .di-price,.di-head .di-pgross,.di-head .di-purchase{text-align:right}
 .di-del{width:28px;height:28px;border:0;background:none;color:var(--muted);font-size:18px;line-height:1;border-radius:4px;cursor:pointer;padding:0}
 .di-del:hover{background:var(--danger-weak);color:var(--danger)}
 /* Pusty wiersz na koncu pozycji (na nastepny produkt): bez X i bez Lp. */
 .di-blank .di-del,#items .item.blank .remove{visibility:hidden}
-.di-hide-lp .di-lp,.di-hide-unit .di-unit,.di-hide-price .di-price,.di-hide-rate .di-rate,
+.di-hide-lp .di-lp,.di-hide-unit .di-unit,.di-hide-price .di-price,.di-hide-pgross .di-pgross,.di-hide-rate .di-rate,
 .di-hide-net .di-net,.di-hide-vat .di-vat,.di-hide-gross .di-gross{display:none}
 .di-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:6px}
 .di-sum{font-size:14px;font-variant-numeric:tabular-nums}
@@ -440,10 +445,11 @@ th.n .sort-link{flex-direction:row-reverse}
   .di-name{flex:1 1 calc(100% - 64px)!important;order:0}
   .di-row .di-del{order:1}
   .di-row .di-lp{order:-1}
-  .di-row>.di-qty,.di-row>.di-unit,.di-row>.di-price,.di-row>.di-rate,.di-row>.di-net,.di-row>.di-vat,.di-row>.di-gross{order:2}
+  .di-row>.di-qty,.di-row>.di-unit,.di-row>.di-price,.di-row>.di-pgross,.di-row>.di-purchase,.di-row>.di-rate,.di-row>.picker,.di-row>.di-net,.di-row>.di-vat,.di-row>.di-gross{order:2}
   .di-row input,.di-row select{border-color:var(--line2);font-size:16px}
-  .di-qty{width:60px}.di-unit{width:52px}.di-price{width:92px}.di-rate{width:68px}
-  .di-row>.di-gross{flex:1;width:auto}
+  .di-qty{width:52px}.di-unit{width:48px}.di-price,.di-pgross,.di-purchase{width:84px}.di-rate{width:64px}
+  .di-row>.picker{width:64px}
+  .di-row>.di-net,.di-row>.di-vat,.di-row>.di-gross{order:3;flex:1 1 30%;width:auto;text-align:right}
 }
 /* PDF + wybor szablonu w jednym przycisku (podglad oferty) */
 .btn-group{display:inline-flex;align-items:stretch}

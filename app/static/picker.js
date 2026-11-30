@@ -109,6 +109,13 @@
     });
   });
   }
+  // Wiersz skopiowany cloneNode niesie martwa kopie pola wyszukiwania (bez obslugi): usun ja i zbuduj od nowa.
+  function refresh(root) {
+    root.querySelectorAll('.picker').forEach(w => w.remove());
+    root.querySelectorAll('select[data-picker]').forEach(s => { delete s.dataset.picker; s.hidden = false; });
+    init(root);
+  }
   window.sygnavoPicker = init;
+  window.sygnavoPickerRefresh = refresh;
   init();
 })();
