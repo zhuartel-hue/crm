@@ -5,9 +5,10 @@ import io
 from decimal import Decimal
 
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import search as textsearch
 from .models import VAT_RATES, Product, ProductPhoto
 
 MAX_SIDE = 1600
@@ -83,9 +84,8 @@ def search(db: Session, company_id: int, query: str = "", active_only: bool = Fa
     stmt = select(Product).where(Product.company_id == company_id)
     if active_only:
         stmt = stmt.where(Product.active.is_(True))
-    for word in (query or "").split():
-        like = f"%{word}%"
-        stmt = stmt.where(or_(Product.code.ilike(like), Product.name.ilike(like), Product.ean.ilike(like)))
+    if (query or "").strip():
+        stmt = stmt.where(textsearch.match(query, Product.code, Product.name, Product.ean))
     stmt = stmt.order_by(Product.active.desc(), *(order or (Product.code, Product.name)))
     if limit:
         stmt = stmt.limit(limit)

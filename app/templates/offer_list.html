@@ -5,7 +5,7 @@
   <select name="status" style="max-width:180px" onchange="this.form.submit()"><option value="">wszystkie</option>
     <option value="otwarte" {{ 'selected' if status == 'otwarte' }}>otwarte (czekają na klienta)</option>
     {% for k, v in ALL_STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v }}</option>{% endfor %}</select>
-  <input name="q" value="{{ q }}" placeholder="Numer, klient albo tytuł" type="search" style="max-width:260px" aria-label="Szukaj">
+  <input name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="Numer, klient albo tytuł" type="search" style="max-width:260px" aria-label="Szukaj">
   <span class="spacer"></span>
   {% if offer_templates %}<select style="max-width:200px" aria-label="Nowa ze wzoru" onchange="if(this.value)location.href='/oferty/nowa?wzor='+this.value"><option value="">+ Nowa ze wzoru…</option>
   {% for t in offer_templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>{% endif %}

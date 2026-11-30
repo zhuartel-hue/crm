@@ -25,7 +25,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
-from . import calls, orders, reports, start_panel, themes
+from . import calls, orders, reports, search, start_panel, themes
 from . import assistant, features, jobs, tenancy
 from . import operator_panel as operator_mod
 from . import users as users_mod
@@ -638,8 +638,7 @@ def invoice_list(request: Request, rodzaj: str = "", miesiac: str = "", q: str =
         except ValueError:
             pass
     if q:
-        like = f"%{q}%"
-        cond.append(or_(Invoice.number.ilike(like), Invoice.buyer_name.ilike(like), Invoice.buyer_nip.ilike(like)))
+        cond.append(search.match(q, Invoice.number, Invoice.buyer_name, nip_cols=(Invoice.buyer_nip,)))
     if ksef_f == "do-wyslania":
         cond += [Invoice.status == "issued", Invoice.kind != "proforma",
                  Invoice.ksef_status.in_(("", "rejected", "error"))]
@@ -1167,12 +1166,11 @@ def contractor_list(request: Request, q: str = "", widok: str = "", db: Session 
     elif widok in CUSTOMER_TYPES:
         stmt = stmt.where(Contractor.customer_type == widok)
     if q:
-        like = f"%{q}%"
-        stmt = stmt.where(or_(Contractor.name.ilike(like), Contractor.nip.ilike(like), Contractor.city.ilike(like),
-                              Contractor.email.ilike(like), Contractor.phone.ilike(like),
-                              Contractor.id.in_(select(Contact.contractor_id).where(or_(
-                                  Contact.last_name.ilike(like), Contact.first_name.ilike(like),
-                                  Contact.email.ilike(like), Contact.phone.ilike(like))))))
+        stmt = stmt.where(or_(
+            search.match(q, Contractor.name, Contractor.city, Contractor.email, Contractor.phone,
+                         nip_cols=(Contractor.nip,)),
+            Contractor.id.in_(select(Contact.contractor_id).where(search.match(
+                q, Contact.last_name, Contact.first_name, Contact.email, Contact.phone)))))
     sorter = sorting.resolve(request, db, "kontrahenci", CONTRACTOR_SORT, "nazwa", Contractor.id)
     return render(request, db, "contractors.html", contractors=db.scalars(sorter.apply(stmt)).all(), q=q,
                   widok=widok, CUSTOMER_TYPES=CUSTOMER_TYPES, today=dt.date.today(), sorter=sorter)
@@ -1207,6 +1205,70 @@ def contractor_by_nip(request: Request, nip: str = "", pomin: int = 0, db: Sessi
         if len(out) >= 12:
             break
     return JSONResponse(out)
+
+
+@app.get("/szukaj/podpowiedzi")
+def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", db: Session = Depends(get_db)):
+    """Lista podpowiedzi pod kazda wyszukiwarka (static/livesearch.js): kontrahenci albo produkty biezacej firmy.
+    Od 2 znakow, bez wielkosci liter i polskich znakow, w dowolnym miejscu nazwy albo po cyfrach NIP/EAN.
+    Gdy w biezacej firmie nic nie ma, "inne" mowi, w ktorej firmie organizacji sa trafienia (szukamy per firma)."""
+    company = current_company(request, db)
+    if len(search.fold(q).strip()) < 2:
+        return JSONResponse({"items": [], "inne": [], "firma": company.short_name})
+    key = search.fold(q).strip()
+
+    def rank(name: str) -> tuple:
+        f = search.fold(name)
+        return (not f.startswith(key), not any(w.startswith(key) for w in f.split()), f)
+
+    if typ == "email":
+        # Pole "Do" w poczcie: kontrahenci i ich osoby kontaktowe, ktore maja adres e-mail.
+        cond = [search.match(q, Contractor.name, Contractor.email, Contractor.invoice_email),
+                or_(Contractor.email != "", Contractor.invoice_email != "")]
+        found = [(c.name, c.email or c.invoice_email, c.name, f"/kontrahenci/{c.id}") for c in db.scalars(
+            select(Contractor).where(Contractor.company_id == company.id, *cond).order_by(Contractor.name).limit(40))]
+        found += [(f"{p.first_name} {p.last_name}".strip(), p.email, (p.contractor.name if p.contractor else ""), "")
+                  for p in db.scalars(select(Contact).outerjoin(Contractor, Contact.contractor_id == Contractor.id).where(
+                      Contact.company_id == company.id, Contact.email != "",
+                      search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contractor.name))
+                      .order_by(Contact.last_name).limit(40))]
+        seen, items = set(), []
+        for label, email, firm, url in sorted(found, key=lambda x: rank(x[0])):
+            if email.lower() in seen:
+                continue
+            seen.add(email.lower())
+            items.append({"label": f"{label} <{email}>", "email": email, "url": url,
+                          "sub": firm if firm and firm != label else ""})
+        items = items[:10]
+        model, owner = Contractor, Contractor.company_id
+    elif typ == "produkt":
+        cond = [search.match(q, Product.code, Product.name, Product.ean)]
+        rows = db.scalars(select(Product).where(Product.company_id == company.id, *cond)
+                          .order_by(Product.active.desc(), Product.name).limit(60)).all()
+        rows = sorted(rows, key=lambda p: (not p.active, *rank(p.name)))[:10]
+        items = [{"id": p.id, "label": p.name, "sub": " · ".join(x for x in (p.code, p.ean) if x),
+                  "url": f"/produkty/{p.id}"} for p in rows]
+        model, owner = Product, Product.company_id
+    else:
+        cond = [search.match(q, Contractor.name, Contractor.city, nip_cols=(Contractor.nip,))]
+        rows = db.scalars(select(Contractor).where(Contractor.company_id == company.id, *cond)
+                          .order_by(Contractor.name).limit(60)).all()
+        rows = sorted(rows, key=lambda c: rank(c.name))[:10]
+        items = [{"id": c.id, "label": c.name, "url": f"/kontrahenci/{c.id}",
+                  "sub": " · ".join(x for x in (f"NIP {c.nip}" if c.nip else "", c.city or "") if x),
+                  "name": c.name, "nip": c.nip or "", "email": c.invoice_email or c.email or "",
+                  "account": c.bank_account or "", "street": c.street or "", "postal_code": c.postal_code or "",
+                  "city": c.city or ""} for c in rows]
+        model, owner = Contractor, Contractor.company_id
+    inne = []
+    if not items:
+        for other in users_mod.org_companies(db, request.session.get("org_id")):
+            if other.id == company.id:
+                continue
+            n = db.scalar(select(func.count()).select_from(model).where(owner == other.id, *cond)) or 0
+            if n:
+                inne.append({"id": other.id, "name": other.short_name, "n": n})
+    return JSONResponse({"items": items, "inne": inne, "firma": company.short_name})
 
 
 @app.get("/kontrahenci/{cid}", response_class=HTMLResponse)
@@ -1373,9 +1435,8 @@ def contractor_mails(cid: int, request: Request, osoba: int = 0, kierunek: str =
         if kierunek in ("in", "out"):
             stmt = stmt.where(MailMessage.direction == kierunek)
         if q:
-            like = f"%{q}%"
-            stmt = stmt.where(or_(MailMessage.subject.ilike(like), MailMessage.body_text.ilike(like),
-                                  MailMessage.from_name.ilike(like), MailMessage.from_addr.ilike(like)))
+            stmt = stmt.where(search.match(q, MailMessage.subject, MailMessage.body_text, MailMessage.from_name,
+                                           MailMessage.from_addr))
         rows = db.scalars(stmt.order_by(MailMessage.date.desc().nulls_last()).limit(500)).all()
     return render(request, db, "contractor_mails.html", c=c, contact=contact, rows=rows, osoba=osoba,
                   kierunek=kierunek, q=q)
@@ -2506,9 +2567,8 @@ def mail_list(request: Request, konto: int = 0, q: str = "", kierunek: str = "",
     if ids:
         stmt = select(MailMessage).where(MailMessage.account_id.in_(ids), _folder_cond(f))
         if q:
-            like = f"%{q}%"
-            stmt = stmt.where(or_(MailMessage.subject.ilike(like), MailMessage.from_addr.ilike(like),
-                                  MailMessage.from_name.ilike(like), MailMessage.to_addrs.ilike(like)))
+            stmt = stmt.where(search.match(q, MailMessage.subject, MailMessage.from_addr, MailMessage.from_name,
+                                           MailMessage.to_addrs))
         order = (MailMessage.send_at, MailMessage.id) if f == "zaplanowane" else \
             (MailMessage.date.desc(), MailMessage.id.desc())
         rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.data))
@@ -3229,8 +3289,7 @@ def wz_list(request: Request, q: str = "", rodzaj: str = "", db: Session = Depen
     elif rodzaj == "bez-faktury":
         stmt = stmt.where(Delivery.kind == "wz", Delivery.status == "issued", Delivery.invoice_id.is_(None))
     if q:
-        like = f"%{q}%"
-        stmt = stmt.where(or_(Delivery.number.ilike(like), Delivery.recipient_name.ilike(like)))
+        stmt = stmt.where(search.match(q, Delivery.number, Delivery.recipient_name))
     sorter = sorting.resolve(request, db, "wz", WZ_SORT, "-data", Delivery.id)
     rows = db.scalars(sorter.apply(stmt).limit(200)).all()
     return render(request, db, "wz_list.html", rows=rows, q=q, rodzaj=rodzaj, sorter=sorter)
@@ -3449,9 +3508,8 @@ def contact_list(request: Request, q: str = "", db: Session = Depends(get_db)):
     stmt = (select(Contact).outerjoin(Contractor, Contact.contractor_id == Contractor.id)
             .where(Contact.company_id == current_company(request, db).id))
     if q:
-        like = f"%{q}%"
-        stmt = stmt.where(or_(Contact.first_name.ilike(like), Contact.last_name.ilike(like), Contact.email.ilike(like),
-                              Contact.phone.ilike(like), Contact.position.ilike(like), Contractor.name.ilike(like)))
+        stmt = stmt.where(search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contact.phone,
+                                       Contact.position, Contractor.name))
     sorter = sorting.resolve(request, db, "kontakty", CONTACT_SORT, "osoba", Contact.id)
     rows = db.scalars(sorter.apply(stmt).limit(500)).all()
     return render(request, db, "contacts.html", rows=rows, q=q, sorter=sorter)
@@ -3542,10 +3600,8 @@ def _equipment_filter(company_id: int, q: str, widok: str, kategoria: str, kontr
     today = dt.date.today()
     cond = [Equipment.company_id == company_id]
     if q:
-        like = f"%{q.strip()}%"
-        cond.append(or_(Equipment.name.ilike(like), Equipment.serial_no.ilike(like), Equipment.inventory_no.ilike(like),
-                        Equipment.barcode.ilike(like), Equipment.location.ilike(like), Contractor.name.ilike(like),
-                        Contractor.nip.ilike(like), Equipment.supplier.ilike(like)))
+        cond.append(search.match(q, Equipment.name, Equipment.serial_no, Equipment.inventory_no, Equipment.barcode,
+                                 Equipment.location, Contractor.name, Equipment.supplier, nip_cols=(Contractor.nip,)))
     if kategoria:
         cond.append(Equipment.category == kategoria)
     if kontrahent:
@@ -3794,9 +3850,7 @@ def task_list(request: Request, widok: str = "dzis", q: str = "", db: Session = 
         elif widok != "wszystkie":
             cond.append(Task.status.in_(("todo", "doing")))
         if q:
-            like = f"%{q.strip()}%"
-            cond.append(or_(Task.title.ilike(like), Task.description.ilike(like), Task.address.ilike(like),
-                            Contractor.name.ilike(like)))
+            cond.append(search.match(q, Task.title, Task.description, Task.address, Contractor.name))
         order = (Task.done_at.desc(),) if widok == "zrobione" else (Task.due_at.is_(None), Task.due_at, Task.start_at, Task.id)
         rows = db.scalars(select(Task).outerjoin(Contractor, Task.contractor_id == Contractor.id).where(*cond)
                           .order_by(*order).limit(300)).all()
@@ -4043,8 +4097,7 @@ def offer_list(request: Request, q: str = "", status: str = "", db: Session = De
     elif status in all_st:
         stmt = stmt.where(Offer.status == status)
     if q:
-        like = f"%{q}%"
-        stmt = stmt.where(or_(Offer.number.ilike(like), Offer.recipient_name.ilike(like), Offer.title.ilike(like)))
+        stmt = stmt.where(search.match(q, Offer.number, Offer.recipient_name, Offer.title))
     sorter = sorting.resolve(request, db, "oferty", OFFER_SORT, "-data", Offer.id)
     rows = db.scalars(sorter.apply(stmt).limit(300)).all()
     open_rows = [o for o in rows if o.is_open]
@@ -4319,9 +4372,7 @@ def order_list(request: Request, q: str = "", status: str = "", kierunek: str = 
     if kierunek in ORDER_DIRECTIONS:
         stmt = stmt.where(Order.direction == kierunek)
     if q:
-        like = f"%{q}%"
-        stmt = stmt.where(or_(Order.number.ilike(like), Order.recipient_name.ilike(like), Order.title.ilike(like),
-                              Order.customer_ref.ilike(like)))
+        stmt = stmt.where(search.match(q, Order.number, Order.recipient_name, Order.title, Order.customer_ref))
     sorter = sorting.resolve(request, db, "zamowienia", ORDER_SORT, "-data", Order.id)
     rows = db.scalars(sorter.apply(stmt).limit(300)).all()
     opened = db.scalars(select(Order).where(Order.company_id == company.id, Order.status.in_(open_keys))).all()
@@ -4533,10 +4584,9 @@ def call_list(request: Request, q: str = "", kierunek: str = "", wynik: str = ""
     if wynik in CALL_STATUSES:
         stmt = stmt.where(PhoneCall.status == wynik)
     if q:
-        like = f"%{q}%"
         key = calls.digits(q)
         stmt = stmt.where(or_(
-            Contractor.name.ilike(like), PhoneCall.note.ilike(like), PhoneCall.user_label.ilike(like),
+            search.match(q, Contractor.name, PhoneCall.note, PhoneCall.user_label),
             *( [PhoneCall.phone.like(f"%{key[-6:]}%")] if len(key) >= 6 else [])))
     sorter = sorting.resolve(request, db, "polaczenia", CALL_SORT, "-kiedy", PhoneCall.id)
     rows = db.scalars(sorter.apply(stmt).limit(300)).all()
@@ -4770,9 +4820,8 @@ def purchases_list(request: Request, status: str | None = None, q: str = "", db:
     if cond is not None:
         stmt = stmt.where(cond)
     if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(PurchaseInvoice.invoice_number.ilike(like), PurchaseInvoice.seller_name.ilike(like),
-                              PurchaseInvoice.seller_nip.ilike(like), PurchaseInvoice.ksef_number.ilike(like)))
+        stmt = stmt.where(search.match(q, PurchaseInvoice.invoice_number, PurchaseInvoice.seller_name,
+                                       PurchaseInvoice.ksef_number, nip_cols=(PurchaseInvoice.seller_nip,)))
     sorter = sorting.resolve(request, db, "koszty:nowe" if folder == "new" else "koszty",
                              PURCHASE_SORT, "data" if folder == "new" else "-data", PurchaseInvoice.id)
     rows = db.scalars(sorter.apply(stmt.options(selectinload(PurchaseInvoice.files).defer(PurchaseFile.data)))
@@ -5218,9 +5267,7 @@ def recurring_list(request: Request, q: str = "", status: str = "", db: Session 
     elif status != "wszystkie":
         cond.append(RecurringInvoice.active)
     if q:
-        like = f"%{q}%"
-        cond.append(or_(RecurringInvoice.number.ilike(like), RecurringInvoice.name.ilike(like),
-                        RecurringInvoice.buyer_name.ilike(like)))
+        cond.append(search.match(q, RecurringInvoice.number, RecurringInvoice.name, RecurringInvoice.buyer_name))
     sorter = sorting.resolve(request, db, "umowy", RECURRING_SORT, "nastepna", RecurringInvoice.id)
     rows = db.scalars(base.where(*cond).order_by(RecurringInvoice.active.desc(), *sorter.order_by())).all()
     monthly = sum((recurring.totals(r)["gross"] / r.interval_months for r in every if r.invoicing), Decimal("0"))

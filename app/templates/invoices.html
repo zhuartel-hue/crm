@@ -2,7 +2,7 @@
 {% block title %}Faktury{% endblock %}
 {% block content %}
 <form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Faktury</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
-  <input type="search" name="q" value="{{ q }}" placeholder="numer, nabywca, NIP" style="max-width:240px" aria-label="Szukaj">
+  <input type="search" name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="numer, nabywca, NIP" style="max-width:240px" aria-label="Szukaj">
   <input type="month" name="miesiac" value="{{ miesiac }}" style="max-width:150px" aria-label="Miesiąc" onchange="this.form.submit()">
   <select name="rodzaj" style="max-width:150px" aria-label="Rodzaj" onchange="this.form.submit()"><option value="">wszystkie rodzaje</option>
     {% for k, v in INVOICE_KINDS.items() %}<option value="{{ k }}" {{ 'selected' if rodzaj == k }}>{{ v }}</option>{% endfor %}</select>

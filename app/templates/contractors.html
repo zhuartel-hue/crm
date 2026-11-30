@@ -2,7 +2,7 @@
 {% block title %}Kontrahenci{% endblock %}
 {% block content %}
 <form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Kontrahenci</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
-  <input type="search" name="q" value="{{ q }}" placeholder="nazwa, NIP, miasto" style="max-width:320px" aria-label="Szukaj">
+  <input type="search" name="q" data-suggest="kontrahent" data-suggest-pick="karta" value="{{ q }}" placeholder="nazwa, NIP, miasto" style="max-width:320px" aria-label="Szukaj">
   <select name="widok" style="max-width:200px" aria-label="Widok" onchange="this.form.submit()"><option value="">wszyscy</option>
     <option value="kontakt" {{ 'selected' if widok == 'kontakt' }}>skontaktować się dziś</option>
     {% for k, v in CUSTOMER_TYPES.items() %}<option value="{{ k }}" {{ 'selected' if widok == k }}>{{ v }}</option>{% endfor %}</select>

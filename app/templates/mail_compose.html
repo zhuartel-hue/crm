@@ -22,8 +22,8 @@
     {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == draft.account_id }}>{{ a.label }}</option>{% endfor %}</select></div>
   {% set bl = brands() %}{% if bl %}<div style="grid-column:1/-1"><label>Logo w mailu (w miejscu znacznika [logo firmy])</label><select name="brand_id">
     <option value="">jak w skrzynce</option>{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if (draft.brand_id|string) == (b.id|string) }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
-  <div><label>Do (kilka adresów po przecinku)</label><input name="to" value="{{ draft.to }}" required inputmode="email"></div>
-  <div><label>DW</label><input name="cc" value="{{ draft.cc }}" inputmode="email"></div>
+  <div><label>Do (kilka adresów po przecinku)</label><input name="to" value="{{ draft.to }}" required inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
+  <div><label>DW</label><input name="cc" value="{{ draft.cc }}" inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
   <div style="grid-column:1/-1"><label>Temat</label><input name="subject" value="{{ draft.subject }}"></div>
   <div style="grid-column:1/-1"><label>Treść</label><textarea name="body" rows="6" id="c-body">{{ draft.body }}</textarea></div>
   {% if inv %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_invoice" value="1" checked style="width:auto"> Załącz PDF: {{ inv.kind_label }} {{ inv.display_number }}</label></div>{% endif %}

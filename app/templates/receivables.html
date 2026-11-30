@@ -4,7 +4,7 @@
 <form class="row" style="margin-bottom:6px" method="get"><h1 style="margin:0 6px 0 0">Należności · {{ company.short_name }}</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
   {% for key, label in FILTERS.items() %}<a class="btn small {{ 'primary' if filtr == key }}" href="/naleznosci?filtr={{ key }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ label }}</a>{% endfor %}
   <input type="hidden" name="filtr" value="{{ filtr }}">
-  <input name="q" value="{{ q }}" placeholder="Numer, nabywca albo NIP" type="search" style="max-width:240px" aria-label="Szukaj">
+  <input name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="Numer, nabywca albo NIP" type="search" style="max-width:240px" aria-label="Szukaj">
 </form>
 <div class="grid">
   <div class="card"><div class="muted">Nieopłacone</div><b style="font-size:1.3em">{{ total.total|money }} zł</b><br>{{ total.count }} faktur</div>

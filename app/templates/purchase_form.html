@@ -10,7 +10,7 @@
   <div><label for="p_nip">NIP sprzedawcy</label><div class="row" style="flex-wrap:nowrap"><input id="p_nip" name="seller_nip" data-client-nip-remote='{"fill":{"name":"p_name","account":"p_acc"}}' value="{{ v.seller_nip }}" inputmode="numeric">
     <button type="button" class="btn small" data-nip-lookup='{"nip":"p_nip","name":"p_name","info":"p_nip_info","auto":true}'>Pobierz</button></div>
     <div class="muted" id="p_nip_info" style="font-size:12px"></div></div>
-  <div style="grid-column:1/-1"><label for="p_name">Sprzedawca</label><input id="p_name" name="seller_name" value="{{ v.seller_name }}" required></div>
+  <div style="grid-column:1/-1"><label for="p_name">Sprzedawca</label><input id="p_name" name="seller_name" value="{{ v.seller_name }}" required data-suggest="kontrahent" data-suggest-pick="fill" data-suggest-fill='{"nip":"p_nip","account":"p_acc"}'></div>
   <div><label for="p_issue">Data wystawienia</label><input id="p_issue" type="date" name="issue_date" value="{{ v.issue_date or today_iso }}" required></div>
   <div><label for="p_due">Termin płatności</label><input id="p_due" type="date" name="due_date" value="{{ v.due_date }}"></div>
   <div><label for="p_net">Netto</label><input id="p_net" name="net" value="{{ v.net }}" inputmode="decimal" placeholder="0,00"></div>

@@ -7,7 +7,7 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from . import address, calc, countries, numbering
+from . import address, calc, countries, numbering, search
 from .models import (
     CAR_STATUSES,
     INVOICE_KINDS,
@@ -92,9 +92,8 @@ def contractor_dict(c: Contractor) -> dict:
 def search_contractors(db: Session, company, query: str = "", limit: int = 20) -> list[dict]:
     stmt = select(Contractor).where(Contractor.company_id == resolve_company(db, company).id)
     if query:
-        like = f"%{query.strip()}%"
-        stmt = stmt.where(or_(Contractor.name.ilike(like), Contractor.nip.ilike(like.replace("-", "")),
-                              Contractor.city.ilike(like), Contractor.phone.ilike(like), Contractor.email.ilike(like)))
+        stmt = stmt.where(search.match(query, Contractor.name, Contractor.city, Contractor.phone, Contractor.email,
+                                       nip_cols=(Contractor.nip,)))
     return [contractor_dict(c) for c in db.scalars(stmt.order_by(Contractor.name).limit(min(limit, 100)))]
 
 
@@ -258,8 +257,7 @@ def list_invoices(db: Session, company=None, kind: str = "", month: str = "", st
     if unpaid_only:
         stmt = stmt.where(Invoice.status == "issued", Invoice.paid < Invoice.total_gross)
     if query:
-        like = f"%{query}%"
-        stmt = stmt.where(or_(Invoice.number.ilike(like), Invoice.buyer_name.ilike(like), Invoice.buyer_nip.ilike(like)))
+        stmt = stmt.where(search.match(query, Invoice.number, Invoice.buyer_name, nip_cols=(Invoice.buyer_nip,)))
     return db.scalars(stmt.order_by(Invoice.issue_date.desc(), Invoice.id.desc()).limit(min(limit, 200))).all()
 
 
