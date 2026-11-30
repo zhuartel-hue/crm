@@ -3110,14 +3110,13 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
                 draft["subject"] = mail_templates.render_subject(tpl.subject, ctx)
             if tpl.body_html:
                 draft["body"] = mail_templates.render_html(tpl.body_html, ctx)
-                if pay_url and "{link_platnosci}" not in tpl.body_html and pay_url not in draft["body"]:
-                    draft["body"] += ("<p>Możesz zapłacić od razu online (BLIK, szybki przelew, karta): "
-                                      f'<a href="{html.escape(pay_url)}">{html.escape(pay_url)}</a></p>')
+                if "{link_platnosci}" not in tpl.body_html:
+                    draft["body"] = online_pay.insert_into_html(draft["body"], pay_url)
             else:
                 body = mail_templates.render(tpl.body, ctx)
                 if "{link_platnosci}" not in (tpl.body or ""):
                     body = online_pay.insert_into_body(body, pay_url)
-                draft["body"] = mail_templates.text_to_html(body)
+                draft["body"] = online_pay.text_to_html_with_button(body, pay_url)
             db.commit()
             draft["brand_id"] = draft["brand_id"] or tpl.brand_id or ""
     if kontakt and not draft["to"]:
