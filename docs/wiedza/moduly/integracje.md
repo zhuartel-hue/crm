@@ -26,8 +26,7 @@ Sygnavo tylko **czyta** sklep i Allegro. Niczego tam nie zmienia i nie pisze do 
 ### Allegro
 1. **Ustawienia → Integracje → + Allegro.**
 2. Na apps.developer.allegro.pl dodaj aplikację „Sygnavo” (z dostępem do przeglądarki) i wklej adres
-   przekierowania podany w Sygnavo (przycisk **Kopiuj**). Co wpisać w każde pole formularza Allegro:
-   [Jak połączyć Allegro z Sygnavo](allegro.md).
+   przekierowania podany w Sygnavo (przycisk **Kopiuj**).
 3. Wklej **Client ID** i **Client Secret**, **Zapisz**, potem **Połącz z Allegro** i zatwierdź dostęp na Allegro.
 4. **Oferty i produkty → Pobierz oferty**: oferty łączą się z produktami w magazynie, gdy sygnatura oferty = kod produktu.
    Niepowiązane wybierasz z listy albo dodajesz do magazynu jednym przyciskiem.

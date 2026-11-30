@@ -257,13 +257,8 @@ PODSTRONY += [
        "realizacji, z ostatecznymi danymi kupującego i do faktury.", "k6",
        [("Oferty i produkty", "Oferty łączą się z produktami w magazynie, gdy sygnatura oferty jest równa kodowi "
          "produktu. Niepowiązane wybierasz z listy albo dodajesz do magazynu jednym przyciskiem.", []),
-        ("Z zamówienia dalej", "Faktura z zamówienia, WZ i paczka u kuriera, bez przepisywania danych.", []),
-        ("Połączenie w 10 minut", "Na Allegro wypełniasz krótki formularz aplikacji, a w Sygnavo wklejasz dwa klucze. "
-         "Co wpisać w każde pole, pokazuje <a href=\"/pomoc/allegro\">instrukcja krok po kroku</a>.", [])],
-       [("W którym planie jest Allegro?", "W planach Handel i Biznes."),
-        ("Co wpisać w formularzu aplikacji na Allegro?", "Nazwa Sygnavo, rodzaj: aplikacja z dostępem do przeglądarki, "
-         "cel: tylko na swoje potrzeby, adres przekierowania skopiowany z Sygnavo. Wszystkie pola opisuje "
-         "<a href=\"/pomoc/allegro\">instrukcja</a>.")], "integracje"),
+        ("Z zamówienia dalej", "Faktura z zamówienia, WZ i paczka u kuriera, bez przepisywania danych.", [])],
+       [("W którym planie jest Allegro?", "W planach Handel i Biznes.")], "integracje"),
     _s("integracje/apaczka", "Kurierzy (Apaczka)", "Nadawanie paczek z zamówienia przez Apaczkę · Sygnavo",
        "Z zamówienia w Sygnavo sprawdzasz ceny kilku kurierów, zamawiasz odbiór i drukujesz etykietę. "
        "Numer przesyłki i status zostają w zamówieniu.",
