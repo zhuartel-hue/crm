@@ -67,3 +67,30 @@ def test_statement_only_current_company(client):
     for url in ("/faktury", "/faktury?zaplata=nieoplacone", "/faktury/zestawienie/druk", "/faktury/zestawienie/csv"):
         assert "Klient Margot Unikat" not in client.get(url).content.decode("utf-8-sig"), url
     client.post("/firma/1")
+
+
+def test_statement_pdf_size_guard(client, monkeypatch):
+    """Zestawienie PDF ponad limit nie uruchamia WeasyPrint (5 tys. faktur = ponad 1 GB pamieci i padniety serwer)."""
+    import app.main as m
+
+    monkeypatch.setattr(m, "STATEMENT_PDF_MAX", 2)
+    for n in range(3):
+        _inv(client, n + 1, f"Klient {n}")
+
+    import weasyprint
+
+    def boom(*a, **k):
+        raise AssertionError("WeasyPrint uruchomiony mimo limitu")
+
+    monkeypatch.setattr(weasyprint, "HTML", boom)
+    r = client.get("/faktury/zestawienie/pdf")
+    assert r.status_code == 200 and "Za dużo faktur do pliku PDF (3)" in r.text
+    assert "/faktury/zestawienie/druk?" in r.text and "/faktury/zestawienie/csv?" in r.text
+    # druk i Excel dzialaja dla wszystkich
+    assert "Klient 2" in client.get("/faktury/zestawienie/druk").text
+    assert "Klient 2" in client.get("/faktury/zestawienie/csv").content.decode("utf-8-sig")
+    # w limicie PDF powstaje normalnie
+    monkeypatch.undo()
+    monkeypatch.setattr(m, "STATEMENT_PDF_MAX", 500)
+    assert client.get("/faktury/zestawienie/pdf").content[:4] == b"%PDF"
+    assert m.STATEMENT_PDF_MAX <= 500  # ok. 0,3 MB na wiersz: 500 wierszy miesci sie w 512 MB serwera testowego

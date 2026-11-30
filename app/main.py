@@ -627,8 +627,14 @@ async def table_columns_save(request: Request, db: Session = Depends(get_db)):
     order = [int(x) for x in (data.get("order") or []) if isinstance(x, int) and 0 <= x < 60][:60]
     widths = {str(int(k)): min(max(int(v), 40), 2000) for k, v in (data.get("widths") or {}).items()
               if str(k).isdigit() and isinstance(v, (int, float))}
+    value = {"order": order, "widths": widths}
+    # wlasna szerokosc kolumny z nazwa (Nabywca/Klient) tylko po jej przeciagnieciu; stare zapisy maja ja w widths,
+    # ale tam jest ignorowana (zamrozona przez dawny kod), wiec osobne pole
+    flex = data.get("flex")
+    if isinstance(flex, dict) and str(flex.get("ci", "")).isdigit() and isinstance(flex.get("w"), (int, float)):
+        value["flex"] = {"ci": int(flex["ci"]), "w": min(max(int(flex["w"]), 40), 2000)}
     row = row or AppSetting(key=key)
-    row.value = json.dumps({"order": order, "widths": widths})
+    row.value = json.dumps(value)
     db.add(row)
     db.commit()
     return {"ok": True}
@@ -790,6 +796,9 @@ def invoice_list(request: Request, rodzaj: str = "", od: str = "", do: str = "",
                   del_actions=del_actions, list_url=str(request.url.path) + ("?" + request.url.query if request.url.query else ""))
 
 
+STATEMENT_PDF_MAX = 500
+
+
 @app.get("/faktury/zestawienie/{fmt}")
 def invoice_statement(fmt: str, request: Request, rodzaj: str = "", od: str = "", do: str = "", miesiac: str = "",
                       q: str = "", ksef_f: str = Query("", alias="ksef"), zaplata: str = "",
@@ -800,6 +809,16 @@ def invoice_statement(fmt: str, request: Request, rodzaj: str = "", od: str = ""
     f = _invoice_filters(request, db, rodzaj, od, do, miesiac, q, ksef_f, zaplata)
     company = f["company"]
     sorter = sorting.resolve(request, db, "faktury", INVOICE_SORT, "-data", Invoice.id)
+    if fmt == "pdf":
+        # PDF (WeasyPrint) zuzywa ok. 0,3 MB pamieci na wiersz: 5 tys. faktur = ponad 1 GB i serwer pada.
+        # Wiecej niz STATEMENT_PDF_MAX: komunikat z Drukuj (przegladarka zapisze PDF) i Excelem, bez generowania.
+        n = db.scalar(select(func.count()).select_from(Invoice).where(*f["cond"])) or 0
+        if n > STATEMENT_PDF_MAX:
+            qs = request.url.query
+            return HTMLResponse(
+                templates.get_template("statement_too_big.html").render(
+                    n=n, limit=STATEMENT_PDF_MAX, druk_url=f"/faktury/zestawienie/druk?{qs}",
+                    csv_url=f"/faktury/zestawienie/csv?{qs}", back_url=f"/faktury?{qs}"))
     rows = db.scalars(sorter.apply(select(Invoice).where(*f["cond"]))).all()
     labels = [INVOICE_PAY_TABS[f["zaplata"]] if f["zaplata"] else "Wszystkie faktury"]
     if rodzaj in INVOICE_KINDS:

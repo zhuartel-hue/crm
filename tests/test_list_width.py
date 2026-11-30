@@ -141,3 +141,37 @@ def test_invoice_list_fills_window_with_saved_column_widths(tmp_path):
     finally:
         srv.terminate()
         srv.wait(10)
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_column_resize_persists_and_name_column_can_be_widened(live_app):
+    """Przeciagniecie krawedzi naglowka zmienia szerokosc (takze kolumny Nabywca) i zostaje po odswiezeniu."""
+    base, c = live_app
+    for day, buyer in (("2026-11-01", "Firma Pierwsza Sp. z o.o."), ("2026-11-03", "Jan Kowalski")):
+        _invoice(c, day, buyer)
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "col_resize.js"), base, "test-haslo", "1600"],
+                         cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert not out["errors"], out
+    start, nab, dat, rel = out["start"], out["nabywcaDrag"], out["dataDrag"], out["reload"]
+    assert abs(nab["w"] - (start["nabywca"]["w"] + 100)) <= 6, out      # Nabywca +100 px w trakcie
+    assert abs(dat["w"] - (start["data"]["w"] + 60)) <= 6, out          # Data +60 px
+    assert abs(rel["nabywca"]["w"] - nab["w"]) <= 6, out                # po odswiezeniu zostaje
+    assert abs(rel["data"]["w"] - dat["w"]) <= 6, out
+    assert rel["nabywca"]["table"] >= rel["nabywca"]["card"] - 16, out  # tabela dalej co najmniej na cala karte
+    saved = c.get("/ustawienia/kolumny", params={"t": "/faktury#0"}).json()
+    assert saved["flex"]["ci"] == 2 and abs(saved["flex"]["w"] - nab["w"]) <= 6, saved
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_phone_all_payment_tabs_visible(live_app):
+    base, c = live_app
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "phone_tabs.js"), base, "test-haslo"],
+                         cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert out["page"] <= out["vw"], out
+    assert [t["t"].split()[0] for t in out["tabs"]] == ["Wszystkie", "Niezapłacone", "Po", "Zapłacone"], out
+    for t in out["tabs"]:
+        assert 0 <= t["left"] and t["right"] <= out["vw"], out   # zadna zakladka poza ekranem

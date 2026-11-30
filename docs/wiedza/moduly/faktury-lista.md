@@ -14,7 +14,8 @@ Wszystkie. Zakładki łączą się z pozostałymi filtrami, np. niezapłacone za
 Przyciski **Zestawienie: drukuj**, **PDF** i **Excel** po prawej od zakładek robią zestawienie dokładnie z tego, co
 widać na liście (te same filtry i kolejność, wszystkie faktury, także ponad 200): numer, rodzaj, daty, nabywca, NIP,
 netto, VAT, brutto, zapłacono, do zapłaty i dni po terminie, z sumą na dole. Przykład: zakładka **Niezapłacone**,
-okres **Poprzedni miesiąc**, potem **Zestawienie: drukuj**. Szkice i proformy są na zestawieniu szare i nie wchodzą do sum.
+okres **Poprzedni miesiąc**, potem **Zestawienie: drukuj**. Szkice i proformy są na zestawieniu szare i nie wchodzą do sum. Plik **PDF** powstaje dla najwyżej 500 faktur;
+przy większej liczbie zawęź okres albo użyj **Drukuj** (w oknie drukowania można zapisać PDF) lub **Excel**.
 
 ## Szerokość listy
 Lista zawsze wypełnia szerokość okna. Kolumnę można poszerzyć, przeciągając prawą krawędź nagłówka: program zapamięta

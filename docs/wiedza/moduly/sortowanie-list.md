@@ -19,9 +19,9 @@ Sortowanie działa razem z wyszukiwarką i filtrami (miesiąc, rodzaj, status).
 
 ## Szerokość i kolejność kolumn
 - **Szerokość**: najedź na pionową kreskę między nagłówkami kolumn (kursor zmieni się na ↔) i przeciągnij.
-  Zmienia się tylko ta kolumna, pozostałe zostają na miejscu, jak w arkuszu. Lista nadal wypełnia całe okno:
-  miejsce oddaje albo dostaje kolumna z nazwą (np. Nabywca, Klient). Dopiero gdy okno jest za wąskie na wszystkie
-  kolumny, tabelę przesuwasz w bok.
+  Zmienia się tylko ta kolumna, pozostałe zostają na miejscu, jak w arkuszu, a program zapamiętuje Twoją szerokość.
+  Lista zawsze wypełnia całe okno: wolne miejsce dostaje kolumna z nazwą (np. Nabywca, Klient). Ją też możesz
+  poszerzyć. Gdy kolumny razem są szersze niż okno, tabelę przesuwasz w bok. Kwoty i daty nigdy nie są ucinane.
 - **Dwuklik** na tej kresce przywraca kolumnie domyślną szerokość.
 - **Kolejność**: przeciągnij nagłówek kolumny w inne miejsce.
 Program zapamiętuje układ dla Ciebie, osobno dla każdej listy.
