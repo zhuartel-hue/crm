@@ -117,3 +117,23 @@ def test_document_lists_one_line(client):
     assert '<table class="one-line">' in page and f'<td class="cut" title="{name}">' in page
     for url in ("/zamowienia", "/wz", "/faktury", "/umowy"):
         assert '<table class="one-line">' in client.get(url).text, url
+
+
+def test_recurring_history_is_table(client):
+    """Umowa cykliczna: 'Wystawione z tej umowy' jako tabelka z kolumnami (numer, data, brutto, zaplata, KSeF)."""
+    from test_recurring import _form
+
+    from app import services
+    from app.db import SessionLocal
+    from app.models import Invoice
+
+    r = client.post("/umowy/nowa", data=_form(), follow_redirects=False)
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    with SessionLocal() as db:
+        inv = services.create_invoice_draft(db, "t", {"company": "Margot", "buyer": {"name": "Firma X"},
+                                                      "items": [{"name": "A", "quantity": 1, "unit_price": "100"}]})
+        db.get(Invoice, inv.id).recurring_id = rid
+        db.commit()
+    page = client.get(f"/umowy/{rid}").text
+    assert '<table class="mini"><tr><th>Numer</th><th>Data</th><th class="n">Brutto</th><th>Zapłata</th><th>KSeF</th></tr>' in page
+    assert '<span class="badge warn">szkic</span>' in page

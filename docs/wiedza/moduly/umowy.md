@@ -38,3 +38,8 @@ Word, do 25 MB). Pliki są w bazie, więc wchodzą do kopii zapasowej. Widzi je 
 Na karcie kontrahenta, w zakładce **Umowy**, przycisk **+ Umowa PDF** tworzy umowę bez faktur z podpisanym plikiem
 (numer, data zawarcia, od, do) albo dołącza aneks do istniejącej umowy. Opis: [kontrahenci.md](kontrahenci.md).
 Przypomnienie push 30 i 7 dni przed końcem umowy: [powiadomienia.md](powiadomienia.md).
+
+## Wystawione z tej umowy
+Na stronie umowy, pod podglądem faktury, jest tabelka faktur wystawionych z tej umowy: **Numer** (kliknij, aby
+otworzyć fakturę), **Data**, **Brutto**, **Zapłata** (szkic / do zapłaty / zapłacona) i **KSeF** (✓ = przyjęta,
+czerwony napis = odrzucona, kreska = jeszcze nie wysłana). Od najnowszej.
