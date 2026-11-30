@@ -167,3 +167,63 @@ def test_firmao_description_goes_to_hidden_and_old_import_is_repaired(client):
         db.commit()
         res = firmao_archive.split_invoice_notes(db, company, [t])
         assert res == {"przeniesione": 0, "bez_zmian": 1} and inv.notes == "zmienione recznie\nDotyczy Charzykowy"
+
+
+def test_both_fields_editable_on_issued_invoice_until_ksef(client):
+    """Wlasciciel: na wystawionej fakturze klikam w oba pola i dopisuje; widoczne trafia na PDF i do KSeF."""
+    inv_id = _new_invoice(client, "vat", notes=VISIBLE)
+    page = client.get(f"/faktury/{inv_id}").text
+    assert 'name="notes"' in page and 'name="internal_notes"' in page and "Zapisz informacje" in page
+    extra = VISIBLE + "\nDotyczy zlecenia 12/2026"
+    r = client.post(f"/faktury/{inv_id}/informacje", data={"notes": extra, "internal_notes": HIDDEN},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    from app.db import SessionLocal
+    from app.ksef import service
+    from app.models import AuditLog, Invoice
+    with SessionLocal() as db:
+        inv = db.get(Invoice, inv_id)
+        assert (inv.notes, inv.internal_notes) == (extra, HIDDEN)
+        assert db.query(AuditLog).filter_by(action="invoice.notes", entity_id=inv_id).count() == 1
+        xml = service.preview_xml(inv)
+    assert _stopka(xml) == [_flat(extra)] and b"TAJNE" not in xml
+    text = _flat(_pdf_text(client.get(f"/faktury/{inv_id}/pdf").content))
+    assert "Dotyczy zlecenia 12/2026" in text and "TAJNE" not in text
+
+
+def test_visible_locked_after_ksef_hidden_still_editable(client):
+    inv_id = _new_invoice(client, "vat", notes=VISIBLE)
+    from app.db import SessionLocal
+    from app.models import Invoice
+    for status in ("sent", "accepted", "external"):
+        with SessionLocal() as db:
+            db.get(Invoice, inv_id).ksef_status = status
+            db.commit()
+        page = client.get(f"/faktury/{inv_id}").text
+        assert 'name="notes"' not in page and "zmianę robi się korektą" in page and 'name="internal_notes"' in page
+        r = client.post(f"/faktury/{inv_id}/informacje", data={"notes": "zmiana", "internal_notes": status},
+                        follow_redirects=True)
+        assert "nie można zmienić" in r.text
+        with SessionLocal() as db:
+            assert db.get(Invoice, inv_id).notes == VISIBLE
+        client.post(f"/faktury/{inv_id}/informacje", data={"internal_notes": status})
+        with SessionLocal() as db:
+            assert db.get(Invoice, inv_id).internal_notes == status
+    with SessionLocal() as db:                                  # odrzucona przez KSeF: znowu mozna poprawic
+        db.get(Invoice, inv_id).ksef_status = "rejected"
+        db.commit()
+    client.post(f"/faktury/{inv_id}/informacje", data={"notes": "poprawione", "internal_notes": ""})
+    with SessionLocal() as db:
+        assert db.get(Invoice, inv_id).notes == "poprawione"
+
+
+def test_draft_and_proforma_visible_editable_on_view(client):
+    draft_id = _new_invoice(client, "vat", action="draft", notes="a")
+    pro_id = _new_invoice(client, "proforma", notes="b")
+    for iid in (draft_id, pro_id):
+        assert 'name="notes"' in client.get(f"/faktury/{iid}").text
+        client.post(f"/faktury/{iid}/informacje", data={"notes": "nowe", "internal_notes": "x"})
+    from app.db import SessionLocal
+    from app.models import Invoice
+    with SessionLocal() as db:
+        assert [db.get(Invoice, i).notes for i in (draft_id, pro_id)] == ["nowe", "nowe"]

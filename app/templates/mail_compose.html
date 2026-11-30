@@ -30,7 +30,11 @@
   <div style="grid-column:1/-1"><label>Temat</label><input name="subject" value="{{ draft.subject }}"></div>
   {% if footers %}<div style="grid-column:1/-1"><label>Podpis (kto pisze; <a href="/szablony?rodzaj=podpis">zarządzaj</a>)</label><select id="c-podpis">
     <option value="">— bez podpisu —</option>{% for f in footers %}<option value="{{ f.id }}" {{ 'selected' if tpl is defined and tpl and tpl.footer_id == f.id }}>{{ f.name }}</option>{% endfor %}</select></div>{% endif %}
-  <div style="grid-column:1/-1"><label>Treść</label><textarea name="body" rows="14" id="c-body" data-html-editor data-logo="[logo firmy]">{{ draft.body }}</textarea></div>
+  <div style="grid-column:1/-1">{% if ai_left is not none %}<div class="aifix-head"><label>Treść</label>
+    <button type="button" class="btn small" id="aifix" title="AI poprawi pisownię, interpunkcję i układ tekstu. Podpis i cytat zostają bez zmian. Nic się samo nie wysyła.">✨ Popraw tekst</button>
+    <span class="muted aifix-left" id="aifix-left">zostało {{ ai_left }} w tym miesiącu</span></div>
+    <div class="aifix-note" id="aifix-note" hidden><span id="aifix-msg"></span> <button type="button" class="btn small" id="aifix-undo" hidden>Cofnij poprawkę</button></div>
+    {% else %}<label>Treść</label>{% endif %}<textarea name="body" rows="14" id="c-body" data-html-editor data-logo="[logo firmy]">{{ draft.body }}</textarea></div>
   {% if quote %}<div style="grid-column:1/-1"><input type="hidden" name="reply_id" value="{{ draft.reply_id }}">
     <details class="mquote"><summary>… pokaż cytowaną wiadomość</summary>
       <div class="mquote-h">{{ quote.header }}</div><div class="mquote-b">{{ quote.preview }}</div>
@@ -55,6 +59,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="/static/htmledit.js?v=2"></script>
+{% if ai_left is not none %}<script src="/static/aifix.js?v=1"></script>{% endif %}
 <script>
 (function () {
   // Logo w tresci ([logo firmy], stopka) widac w edytorze: marka wybrana w polu Logo, inaczej skrzynka nadawcy.

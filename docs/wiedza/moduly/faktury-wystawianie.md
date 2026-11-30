@@ -25,7 +25,10 @@ Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i fakturę koń
    - **Informacje (widoczne na dokumencie)**: drukują się na fakturze (PDF, także w mailu do klienta) i idą do KSeF
      w stopce faktury. Tu wpisujesz np. oświadczenie o czynnym podatniku VAT albo „Mechanizm podzielonej płatności”.
    - **Informacje (niewidoczne na dokumencie)**: tylko dla Ciebie w programie. Nie ma ich na PDF, w mailu ani w KSeF.
-     Na podglądzie faktury zmienisz je w każdej chwili, także po wystawieniu (przycisk **Zapisz** pod polem).
+   Na podglądzie faktury oba pola są do kliknięcia i dopisania (przycisk **Zapisz informacje**).
+   Niewidoczne zmienisz zawsze. Widoczne zmienisz w szkicu, proformie i wystawionej fakturze, dopóki nie poszła do KSeF.
+   Po wysłaniu do KSeF treść faktury jest już ustalona przepisami: widocznych informacji nie da się zmienić,
+   zmianę robi się korektą.
 6. Kliknij **Wystaw fakturę**: faktura dostaje numer. **Zapisz szkic** zapisuje bez numeru, do dokończenia później.
    ![Formularz faktury](../zrzuty/faktura-formularz.png)
 

@@ -106,7 +106,7 @@ subtitle: "Obowiązuje od 30 listopada 2026 r. (wersja 2 z 30.11.2026: okres pr�
 3. Usługodawca może przetwarzać zanonimizowane i zagregowane dane statystyczne o korzystaniu z Programu (np. liczba wystawionych faktur, czas ładowania stron) w celu rozwoju Programu, bez możliwości identyfikacji Klienta lub osób, których dane dotyczą.
 4. Klient może w każdej chwili pobrać swoje dane z Programu w formatach dostępnych w Programie (np. CSV, PDF, XML faktur KSeF).
 5. Pomysły, sugestie i zgłoszenia dotyczące rozwoju Programu, przekazane przez Klienta lub Użytkowników (np. przyciskiem „Zgłoś pomysł”), Usługodawca może wykorzystać bez ograniczeń i bez wynagrodzenia, także w Programie udostępnianym innym klientom. Nie dotyczy to Danych Klienta ani utworów zamówionych odrębnie, do których stosuje się Zasady prac na zamówienie.
-6. Asystent AI (Moduł opcjonalny) korzysta z modelu językowego dostawcy zewnętrznego wskazanego w Umowie powierzenia. Dane wysyłane do asystenta nie są używane do trenowania modeli. Odpowiedzi asystenta mogą zawierać błędy i nie stanowią porady prawnej, podatkowej ani księgowej.
+6. Asystent AI (Moduł opcjonalny) i poprawianie tekstu maili przez AI (przycisk „Popraw tekst”, z miesięcznym limitem poprawek na użytkownika według Cennika) korzystają z modelu językowego dostawcy zewnętrznego wskazanego w Umowie powierzenia. Dane wysyłane do dostawcy nie są używane do trenowania modeli. Poprawiony tekst Użytkownik sprawdza przed wysłaniem; Sygnavo niczego nie wysyła samo. Odpowiedzi asystenta i poprawki tekstu mogą zawierać błędy i nie stanowią porady prawnej, podatkowej ani księgowej.
 
 # § 11. Odpowiedzialność
 

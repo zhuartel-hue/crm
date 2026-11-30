@@ -28,7 +28,7 @@ from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
 from . import calls, orders, reports, search, start_panel, themes
-from . import assistant, features, jobs, tenancy
+from . import ai_text, assistant, features, jobs, tenancy
 from . import operator_panel as operator_mod
 from . import invoice_delete as invoice_delete_mod
 from . import users as users_mod
@@ -144,6 +144,7 @@ templates.env.globals.update(
 templates.env.globals["ksef_cert_info"] = ksef.cert_info
 templates.env.globals["ksef_can_send"] = ksef.can_send
 templates.env.globals["wz_payment"] = wz.payment_state
+templates.env.globals["wz_summary_name"] = wz.SUMMARY_NAME
 templates.env.globals["CUSTOMER_TYPES"] = CUSTOMER_TYPES
 templates.env.globals["TEST_PANEL"] = config.TEST_PANEL
 
@@ -279,6 +280,7 @@ from . import plan_change  # noqa: E402
 app.include_router(plan_change.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
+app.include_router(ai_text.router)
 app.include_router(operator_mod.router)
 from . import notify  # noqa: E402
 
@@ -2347,18 +2349,34 @@ def settings_brand_logo(bid: int, request: Request, db: Session = Depends(get_db
     return Response(b.logo, media_type=b.logo_type or "image/png")
 
 
+@app.post("/faktury/{iid}/informacje")
 @app.post("/faktury/{iid}/informacje-wewnetrzne")
-async def invoice_internal_notes(iid: int, request: Request, db: Session = Depends(get_db)):
-    """Informacje niewidoczne na dokumencie: mozna je zmienic takze na wystawionej fakturze (nie ma ich na PDF ani w KSeF)."""
+async def invoice_info_notes(iid: int, request: Request, db: Session = Depends(get_db)):
+    """Oba pola informacji na podgladzie faktury. Niewidoczne: zawsze (nie ma ich na PDF ani w KSeF).
+    Widoczne: dopoki faktura nie poszla do KSeF (Invoice.notes_editable); potem tylko korekta."""
     inv = get_invoice(db, request, iid)
-    text = ((await request.form()).get("internal_notes") or "").strip()
-    if text != (inv.internal_notes or ""):
-        inv.internal_notes = text
-        audit(db, web_actor(request), "invoice.internal_notes",
-              f"{inv.display_number}: zmieniono informacje niewidoczne na dokumencie",
+    form = await request.form()
+    changed = []
+    if "notes" in form:
+        text = (form.get("notes") or "").strip()
+        if text != (inv.notes or ""):
+            if not inv.notes_editable:
+                flash(request, "Faktura jest już w KSeF, więc informacji widocznych na dokumencie nie można zmienić. "
+                               "Zmianę robi się korektą. Informacje niewidoczne możesz zmieniać zawsze.")
+                return redirect(f"/faktury/{iid}")
+            inv.notes = text
+            changed.append("widoczne")
+    if "internal_notes" in form:
+        text = (form.get("internal_notes") or "").strip()
+        if text != (inv.internal_notes or ""):
+            inv.internal_notes = text
+            changed.append("niewidoczne")
+    if changed:
+        audit(db, web_actor(request), "invoice.notes" if "widoczne" in changed else "invoice.internal_notes",
+              f"{inv.display_number}: zmieniono informacje " + " i ".join(changed) + " na dokumencie",
               company_id=inv.company_id, entity="invoice", entity_id=inv.id)
         db.commit()
-        flash(request, "Zapisano informacje niewidoczne na dokumencie.")
+        flash(request, "Zapisano informacje.")
     return redirect(f"/faktury/{iid}")
 
 
@@ -3252,6 +3270,7 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
     kw["logos_json"] = script_json(_logo_uris(db, current_company(request, db)))
     kw["footers"], fj = mail_templates.footers_for_compose(db, current_company(request, db), list(accounts))
     kw["footers_json"] = script_json(fj)
+    kw["ai_left"] = ai_text.remaining(db, request) if ai_text.available(db, request) else None
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
                   sched_label=mail_schedule.label, **kw)
 
@@ -3855,12 +3874,12 @@ async def wz_many_to_invoice(request: Request, db: Session = Depends(get_db)):
     docs = db.scalars(select(Delivery).where(Delivery.company_id == company.id, Delivery.id.in_(ids))).all() \
         if ids else []
     back = form.get("back") or "/wz"
-    if not back.startswith("/wz"):
+    if not (back.startswith("/wz") or back.startswith("/kontrahenci/")) or back.startswith("//"):
         back = "/wz"
     try:
         if len(docs) != len(ids):
             raise ValueError("Nie znaleziono części zaznaczonych WZ.")
-        inv = wz.to_invoice_many(db, web_actor(request), list(docs))
+        inv = wz.to_invoice_many(db, web_actor(request), list(docs), wz.summary_name_from_form(form))
     except ValueError as e:
         db.rollback()
         flash(request, str(e))
@@ -4000,10 +4019,11 @@ async def wz_sign(wid: int, request: Request, db: Session = Depends(get_db)):
 
 
 @app.post("/wz/{wid}/faktura")
-def wz_to_invoice(wid: int, request: Request, db: Session = Depends(get_db)):
+async def wz_to_invoice(wid: int, request: Request, db: Session = Depends(get_db)):
     d = _get_wz(db, request, wid)
+    form = await request.form()
     try:
-        inv = wz.to_invoice(db, web_actor(request), d)
+        inv = wz.to_invoice(db, web_actor(request), d, wz.summary_name_from_form(form))
     except ValueError as e:
         db.rollback()
         flash(request, str(e))
@@ -4013,11 +4033,12 @@ def wz_to_invoice(wid: int, request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/wz/{wid}/pdf")
-def wz_pdf(wid: int, request: Request, db: Session = Depends(get_db), pobierz: int = 0):
+def wz_pdf(wid: int, request: Request, db: Session = Depends(get_db), pobierz: int = 0, ceny: int = 1):
+    """PDF WZ/PZ; ceny=0 drukuje sam towar i ilosci (bez cen, VAT i wartosci)."""
     d = _get_wz(db, request, wid)
-    filename = (d.number or f"wz-szkic-{d.id}").replace("/", "-") + ".pdf"
+    filename = (d.number or f"wz-szkic-{d.id}").replace("/", "-") + ("" if ceny else "-bez-cen") + ".pdf"
     disposition = "attachment" if pobierz else "inline"
-    return Response(wz.render_pdf(d), media_type="application/pdf",
+    return Response(wz.render_pdf(d, prices=bool(ceny)), media_type="application/pdf",
                     headers={"Content-Disposition": f'{disposition}; filename="{filename}"'})
 
 
