@@ -20,7 +20,8 @@ Po prawej stronie formularza jest **Podgląd faktury**: nabywca, pozycje, netto,
 pierwszej faktury. Odświeża się przy każdej zmianie. Pierwsza faktura nigdy nie wypada przed „Obowiązuje od”
 (np. umowa od 02.12, faktura 1. dnia miesiąca, więc pierwsza faktura 01.01) ani po „Obowiązuje do”.
 
-Na liście umów kolumna „Faktury” pokazuje „nie wystawia faktur”, gdy umowa trwa, ale faktury są wyłączone.
+Na liście umów kolumna „Faktury” pokazuje „faktury wstrzymane”, gdy umowa trwa, ale faktury są wyłączone.
+Filtr listy: trwające umowy (domyślnie), wystawiają faktury, faktury wstrzymane, zakończone, wszystkie, albo status umowy.
 **Zakończ umowę** zatrzymuje faktury i ustawia status „wygasła”. **Wznów** robi odwrotnie.
 
 ## 3. Dokumenty umowy
