@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hmac
 import imaplib
 import json
 import logging
@@ -41,6 +42,7 @@ from .bank import enablebanking
 from .mail import service as mail
 from .mail.service import MailError
 from .mail import schedule as mail_schedule
+from .mail import html_view as mail_html_view
 from .bank.mt940 import MT940Error
 from .ksef import ENVIRONMENTS as KSEF_ENVS
 from .ksef import qr as ksef_qr
@@ -71,6 +73,7 @@ from .models import (
     MailAccount,
     MailAttachment,
     MailBlock,
+    MailImageTrust,
     MailMessage,
     mail_visible,
     OFFER_STATUSES,
@@ -1959,7 +1962,7 @@ def product_photo_delete(pid: int, photo_id: int, request: Request, db: Session 
 
 
 @app.post("/produkty/{pid}/zdjecie/{photo_id}/glowne")
-def product_photo_main(pid: int, photo_id: int, db: Session = Depends(get_db)):
+def product_photo_main(pid: int, photo_id: int, request: Request, db: Session = Depends(get_db)):
     p = _get_product(db, pid, request)
     prod.set_main_photo(p, photo_id)
     db.commit()
@@ -2868,6 +2871,27 @@ def mail_unschedule(mid: int, request: Request, db: Session = Depends(get_db)):
     return redirect("/poczta?f=robocze")
 
 
+@app.get("/poczta/obraz")
+def mail_image_proxy(request: Request, u: str = "", s: str = ""):
+    """Obraz z internetu do maila HTML, pobierany przez serwer Sygnavo: nadawca nie widzi adresu IP ani przegladarki.
+    Tylko adresy podpisane przez Sygnavo (z tresci maila), wiec nie da sie uzyc tego jako otwartego proxy."""
+    if not u or not hmac.compare_digest(s, mail_html_view.sign(u)):
+        raise HTTPException(404)
+    try:
+        data, ctype = mail_html_view.fetch_image(u)
+    except Exception:  # noqa: BLE001 - kazdy blad obrazka = brak obrazka, mail i tak sie wyswietla
+        return Response(status_code=404, headers={"Cache-Control": "private, max-age=600"})
+    return Response(data, media_type=ctype, headers={
+        "Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox", "Referrer-Policy": "no-referrer"})
+
+
+def _images_trusted(db: Session, m: MailMessage) -> bool:
+    a = (m.from_addr or "").strip().lower()
+    return bool(a) and db.scalar(select(MailImageTrust.id).where(
+        MailImageTrust.company_id == m.account.company_id, MailImageTrust.pattern == a).limit(1)) is not None
+
+
 @app.get("/poczta/{mid}", response_class=HTMLResponse)
 def mail_view(mid: int, request: Request, db: Session = Depends(get_db)):
     m = _get_message(db, request, mid)
@@ -2886,7 +2910,13 @@ def mail_view(mid: int, request: Request, db: Session = Depends(get_db)):
     else:
         back = "/poczta?f=" + ("spam" if m.box == "spam" else "archiwum" if m.box == "archiwum"
                                else "wyslane" if m.direction == "out" else "odebrane")
-    return render(request, db, "mail_view.html", m=m, back=back)
+    has_html = bool((m.body_html or "").strip())
+    trusted = _images_trusted(db, m)
+    show = trusted or request.query_params.get("obrazy") == "1"
+    remote = mail_html_view.count_remote(m.body_html) if has_html else 0
+    as_text = not has_html or request.query_params.get("tekst") == "1"
+    return render(request, db, "mail_view.html", m=m, back=back, has_html=has_html, as_text=as_text,
+                  show_images=show, trusted=trusted, remote_images=remote)
 
 
 @app.post("/poczta/{mid}/przeczytany")
@@ -2901,13 +2931,80 @@ def mail_mark_read(mid: int, request: Request, db: Session = Depends(get_db)):
 
 @app.get("/poczta/{mid}/html")
 def mail_html(mid: int, request: Request, db: Session = Depends(get_db)):
+    """Oczyszczona tresc HTML maila do ramki (sandbox bez skryptow). Obrazy z internetu tylko przez serwer
+    posredniczacy i tylko po "Pokaz obrazy" albo od zaufanego nadawcy; piksele sledzace zawsze usuniete."""
     m = _get_message(db, request, mid)
-    # Ramka sandbox bez skryptow; CSP blokuje skrypty, formularze i obrazki z internetu (sledzace piksele).
-    return HTMLResponse(m.body_html or "", headers={
-        "Content-Security-Policy": "default-src 'none'; img-src data: cid:; style-src 'unsafe-inline'; "
-                                   "form-action 'none'; frame-ancestors 'self'; sandbox allow-popups",
-        "X-Frame-Options": "SAMEORIGIN",
-    })
+    if mail.needs_inline(m):
+        try:
+            mail.ensure_inline(db, m)  # stary mail: kody QR i obrazki z tresci doczytujemy raz z serwera poczty
+        except (mail.MailError, OSError, ValueError, imaplib.IMAP4.error):
+            db.rollback()
+    cids = {a.content_id.lower(): a.id for a in m.attachments if a.content_id and a.data is not None}
+
+    def cid_url(cid: str):
+        aid = cids.get(cid.lower())
+        return f"/poczta/{m.id}/cid/{aid}" if aid else None
+
+    show = request.query_params.get("obrazy") == "1" or _images_trusted(db, m)
+    body, _ = mail_html_view.render(m.body_html or "", cid_url, show)
+    return HTMLResponse(body, headers={
+        "Content-Security-Policy": mail_html_view.CSP, "X-Frame-Options": "SAMEORIGIN",
+        "Referrer-Policy": "no-referrer", "Cache-Control": "private, no-store"})
+
+
+@app.get("/poczta/{mid}/cid/{aid}")
+def mail_inline_image(mid: int, aid: int, request: Request, db: Session = Depends(get_db)):
+    """Obrazek osadzony w tresci maila (cid:), np. kod QR. Tylko obrazki, z naglowkami blokujacymi skrypty."""
+    m = _get_message(db, request, mid)
+    a = next((x for x in m.attachments if x.id == aid), None)
+    if a is None or a.data is None:
+        raise HTTPException(404)
+    ctype = (a.content_type or "").lower()
+    if ctype not in mail_html_view.IMAGE_TYPES:
+        raise HTTPException(404)
+    return Response(a.data, media_type=ctype, headers={
+        "Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox"})
+
+
+@app.post("/poczta/{mid}/obrazy")
+async def mail_images_trust(mid: int, request: Request, db: Session = Depends(get_db)):
+    """Zawsze pokazuj obrazy od tego nadawcy (albo cofnij) – osobno dla kazdej firmy."""
+    m = _get_message(db, request, mid)
+    form = await request.form()
+    addr = (m.from_addr or "").strip().lower()
+    if "@" not in addr:
+        raise HTTPException(400)
+    company_id = m.account.company_id
+    row = db.scalar(select(MailImageTrust).where(MailImageTrust.company_id == company_id,
+                                                 MailImageTrust.pattern == addr))
+    if form.get("usun") == "1":
+        if row is not None:
+            db.delete(row)
+        audit(db, web_actor(request), "mail.images", f"Obrazy od {addr}: nie pokazuj automatycznie",
+              company_id=company_id)
+        flash(request, f"Obrazy od {addr} będą znów ukryte do kliknięcia „Pokaż obrazy”.")
+    else:
+        if row is None:
+            db.add(MailImageTrust(company_id=company_id, pattern=addr[:200]))
+        audit(db, web_actor(request), "mail.images", f"Obrazy od {addr}: zawsze pokazuj", company_id=company_id)
+        flash(request, f"Obrazy od {addr} będą zawsze pokazywane. Zmienisz w Poczta → Skrzynki.")
+    db.commit()
+    return redirect(f"/poczta/{mid}")
+
+
+@app.post("/ustawienia/poczta/obrazy/{tid}/usun")
+def mail_images_untrust(tid: int, request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    t = db.get(MailImageTrust, tid)
+    if t is None or t.company_id != company.id:
+        raise HTTPException(404)
+    audit(db, web_actor(request), "mail.images", f"Obrazy od {t.pattern}: nie pokazuj automatycznie",
+          company_id=company.id)
+    db.delete(t)
+    db.commit()
+    flash(request, f"Obrazy od {t.pattern} będą znów ukryte do kliknięcia „Pokaż obrazy”.")
+    return redirect("/ustawienia/poczta#obrazy")
 
 
 @app.get("/poczta/zalacznik/{aid}")
@@ -3010,7 +3107,9 @@ def mail_settings(request: Request, edytuj: int = 0, db: Session = Depends(get_d
         email="", display_name=company.name, imap_host="", imap_port=993, smtp_host="", smtp_port=465,
         smtp_security="ssl", username="", signature="", active=True)
     blocks = db.scalars(select(MailBlock).where(MailBlock.company_id == company.id).order_by(MailBlock.pattern)).all()
-    return render(request, db, "mail_settings.html", accounts=accounts, acc=acc, blocks=blocks)
+    trusts = db.scalars(select(MailImageTrust).where(MailImageTrust.company_id == company.id)
+                        .order_by(MailImageTrust.pattern)).all()
+    return render(request, db, "mail_settings.html", accounts=accounts, acc=acc, blocks=blocks, trusts=trusts)
 
 
 @app.post("/ustawienia/poczta")

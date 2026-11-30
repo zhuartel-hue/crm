@@ -519,6 +519,11 @@ th.n .sort-link{flex-direction:row-reverse}
 .mlist.sch .mrow{grid-template-columns:minmax(120px,210px) 1fr auto auto}
 .mlist.sch .mrow .mdate{overflow:visible}
 @media (max-width:700px){.mlist.sch .mrow{grid-template-columns:1fr auto}}
+/* Mail HTML: tresc maila w ramce na bialej "kartce" (tez w ciemnym motywie, kolory nadawcy sa pod jasne tlo). */
+.mail-img-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;font-size:13px}
+.mail-html{padding:0;overflow:hidden}
+.mail-html-head{padding:6px 12px;border-bottom:1px solid var(--line);font-size:13px}
+#mail-frame{display:block;width:100%;height:70vh;border:0;background:#fff;color-scheme:light}
 /* Nowa wiadomosc na telefonie: przyciski rowno w dwoch kolumnach (Zalaczniki | Robocza, Zaplanuj | Wyslij) */
 @media (max-width:700px){
   .compose-bar{display:grid;grid-template-columns:1fr 1fr;gap:6px}

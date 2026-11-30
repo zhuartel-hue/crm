@@ -1,5 +1,5 @@
 # Skrzynki pocztowe
-Aktualizacja: 2026-11-29
+Aktualizacja: 2026-11-30
 
 ## Do czego służy
 Podłączona skrzynka pozwala wysyłać faktury, oferty i maile z adresu firmy, a odebrane maile pokazują się
@@ -47,6 +47,23 @@ zapisuje wysyłkę.
   a przypomnienie o płatności liczy się dopiero w chwili wysyłki.
 - Gdy wysyłka się nie uda (np. złe hasło skrzynki), mail zostaje w Zaplanowanych z czerwonym „nie wysłano” i opisem
   błędu. Sygnavo nie ponawia sam, żeby mail nie poszedł dwa razy: popraw skrzynkę i kliknij **Wyślij teraz**.
+
+## Maile z grafiką (newslettery, powiadomienia o paczkach)
+Mail, który nadawca wysłał z grafiką (np. InPost, Allegro, hurtownie), pokazuje się od razu tak jak u nadawcy:
+z kolorami, układem, przyciskami i obrazkami wysłanymi w samym mailu (np. **kod QR do odbioru paczki**).
+- **Obrazy z internetu** (logo, ikony, zdjęcia produktów) są na początku ukryte. Nadawca nie dowie się wtedy, że mail
+  został otwarty. Nad mailem jest pasek z przyciskiem **Pokaż obrazy**.
+- **Zawsze pokazuj od …** zapamiętuje nadawcę (osobno dla każdej firmy): od niego obrazy pokazują się od razu. Cofniesz
+  to przyciskiem **Nie pokazuj automatycznie od …** przy mailu albo w **Poczta → Skrzynki**, sekcja **Zawsze pokazuj obrazy od**.
+- Obrazy pobiera serwer Sygnavo, a nie Twój komputer czy telefon. Nadawca nie widzi Twojego adresu IP ani urządzenia.
+  Niewidoczne „piksele śledzące” (obrazki 1×1, którymi nadawcy liczą otwarcia) Sygnavo zawsze usuwa.
+- **Pokaż jako tekst** nad mailem pokazuje samą treść bez grafiki, a **Pokaż wygląd oryginalny** wraca do grafiki.
+- Mail dopasowuje się do szerokości telefonu. W ciemnym motywie zostaje na białym tle, tak jak go zaprojektował nadawca.
+- Skrypty, formularze i ukryte przekierowania z maili są zawsze wyłączone. Linki otwierają się w nowej karcie.
+- Obrazki z treści maila nie są pokazywane na liście **Załączniki**, bo widać je w samym mailu.
+- Starsze maile pobrane przed tą zmianą: przy pierwszym otwarciu Sygnavo raz doczytuje z serwera poczty brakujące
+  obrazki z treści (tylko odczyt, nic się nie zmienia w skrzynce). Maile z historii Firmao mają zwykle sam tekst,
+  bo Firmao nie przechowuje grafiki.
 
 ## Historia starszych maili
 Po podłączeniu skrzynki Sygnavo najpierw pobiera ostatnie maile, a potem w tle dociąga całą starszą historię, paczka co

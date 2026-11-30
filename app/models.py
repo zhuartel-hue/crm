@@ -734,6 +734,18 @@ class MailBlock(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class MailImageTrust(Base):
+    """Nadawca, od ktorego firma zawsze pokazuje obrazy z internetu w mailach (przez serwer posredniczacy Sygnavo)."""
+
+    __tablename__ = "mail_image_trust"
+    __table_args__ = (UniqueConstraint("company_id", "pattern", name="uq_mail_image_trust"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    pattern: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class MailAccount(Base):
     """Skrzynka pocztowa firmy (IMAP do odbioru, SMTP do wysylki). Haslo zaszyfrowane (app/secretbox.py)."""
 
@@ -831,6 +843,11 @@ class MailMessage(Base):
     def snippet(self) -> str:
         return " ".join((self.body_text or "").split())[:160]
 
+    @property
+    def files(self) -> list[MailAttachment]:
+        """Zalaczniki do pokazania na liscie (bez obrazkow osadzonych w tresci HTML)."""
+        return [a for a in self.attachments if not a.inline]
+
 
 class MailAttachment(Base):
     __tablename__ = "mail_attachments"
@@ -841,6 +858,10 @@ class MailAttachment(Base):
     content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
     size: Mapped[int] = mapped_column(Integer, default=0)
     data: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)  # None = za duzy, nie pobrany
+    # Obrazek osadzony w tresci HTML (<img src="cid:...">, np. kod QR): Content-ID bez nawiasow <>.
+    content_id: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    # True = wyswietlany w tresci maila, nie na liscie zalacznikow.
+    inline: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
 
     message: Mapped[MailMessage] = relationship(back_populates="attachments")
 
