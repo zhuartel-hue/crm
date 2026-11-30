@@ -175,3 +175,33 @@ def test_phone_all_payment_tabs_visible(live_app):
     assert [t["t"].split()[0] for t in out["tabs"]] == ["Wszystkie", "Niezapłacone", "Po", "Zapłacone"], out
     for t in out["tabs"]:
         assert 0 <= t["left"] and t["right"] <= out["vw"], out   # zadna zakladka poza ekranem
+
+
+# Kazda lista z tables.js (kolumny do przeciagania). Nowa lista = dopisz ja tutaj.
+LISTY = ["/faktury", "/umowy", "/oferty", "/zamowienia", "/wz", "/kontrahenci", "/koszty", "/produkty", "/naleznosci",
+         "/zadania", "/kontakty", "/sprzet", "/polaczenia", "/bank"]
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_legacy_column_widths_never_push_any_list_past_its_card(live_app, tmp_path):
+    """Stary zapis szerokosci (bez "v": 2, sprzed tables.js v7) to tylko wskazowka: na zadnej liscie tabela nie moze
+    wyjsc poza karte. Szerokosci jak u wlasciciela na /umowy (340/166/521/... px, suma duzo szersza niz okno)."""
+    base, c = live_app
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", DANE_SKALA="0.01")
+    seed = subprocess.run([sys.executable, str(ROOT / "tools" / "dane_wydajnosc.py")], cwd=ROOT, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert seed.returncode == 0, seed.stderr
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "list_width.js"), base, "test-haslo", ",".join(LISTY),
+                          "1280,1440", "[340, 166, 521, 209, 264, 94, 67]"], cwd=ROOT / "tests" / "js",
+                         capture_output=True, text=True, timeout=300)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert len(out) == 2 * len(LISTY)
+    for m in out:
+        assert not m.get("missing"), ("lista bez tabeli, brak danych testowych", m)
+        assert m["table"] <= m["card"], m          # tabela miesci sie w karcie
+        assert m["overflow"] <= 0, m               # ostatnia kolumna nie wystaje
+        assert not m["truncated"], m               # kwoty, daty, statusy nie sa uciete
+    # zapis po przeciagnieciu (v2) dalej wygrywa: stary zapis nie zmienia sie sam na v2
+    st = c.get("/ustawienia/kolumny", params={"t": "/umowy#0"}).json()
+    assert "v" not in st and st["widths"]["2"] == 521

@@ -33,22 +33,46 @@
   // wygrywa (nigdy wezsza niz tresc, zeby nie ucinac kwot). Tabela ZAWSZE wypelnia okno (width 100%): reszte miejsca
   // bierze kolumna z nazwa (td.cut, np. Nabywca), ktora moze miec tez wlasna szerokosc (wtedy to jej minimum).
   // Za malo miejsca: nazwa zweza sie do FLEX_FLOOR, a dalej karta przewija sie w bok.
+  // STARE zapisy (bez "v": 2, z czasow gdy program sam zamrazal wszystkie kolumny) sa tylko wskazowka: nigdy nie
+  // wypychaja tabeli poza karte; kolumny zwezaja sie wtedy najwyzej do szerokosci tresci (table.dataset.soft).
   function visible(c) { return c.getBoundingClientRect().width > 0; }
   function cells(h) { return Array.prototype.filter.call(h.cells, visible); }
   function flexCi(table) {
     var c = table.querySelector('td.cut[data-ci]');
     return c ? c.dataset.ci : null;
   }
-  var FLEX_FLOOR = 72;
+  var FLEX_FLOOR = 72, FLEX_SOFT = 140;
   function setFixed(table) {
     var h = headRow(table), flex = flexCi(table), card = table.parentElement, cs = getComputedStyle(card);
     var avail = Math.floor(card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
-    var fth = null, sum = 0;
+    var fth = null, sum = 0, minSum = 0, cols = [];
     cells(h).forEach(function (c) {
       if (flex !== null && c.dataset.ci === flex) { fth = c; return; }
-      var w = Math.max(+c.dataset.w || 0, +c.dataset.min || 0);
-      c.style.width = w + 'px'; sum += w;
+      var m = +c.dataset.min || 0, w = Math.max(+c.dataset.w || 0, m);
+      cols.push({ c: c, w: w, m: m }); sum += w; minSum += m;
     });
+    if (table.dataset.soft === '1') {  // stary zapis: dopasuj do karty, kolumny najwyzej do szerokosci tresci
+      var room = avail - (fth ? FLEX_SOFT : 0);
+      if (sum > room && sum > minSum) {
+        var k = Math.min(1, (sum - Math.max(room, minSum)) / (sum - minSum));
+        sum = 0;
+        cols.forEach(function (x) { x.w = Math.round(x.w - (x.w - x.m) * k); sum += x.w; });
+      }
+      // tabela z tekstem w kilku wierszach (bez one-line): tresc sie zawija, wiec reszte nadmiaru oddaja najszersze
+      // kolumny (sciete do wspolnego poziomu); waskie (statusy, ikony) zostaja bez zmian
+      if (sum > room && !table.classList.contains('one-line')) {
+        var ws = cols.map(function (x) { return x.w; }).sort(function (a, b) { return b - a; });
+        var over = sum - room, lvl = ws[0];
+        for (var i = 0; i < ws.length; i++) {
+          var next = i + 1 < ws.length ? ws[i + 1] : 40, cut = (lvl - next) * (i + 1);
+          if (cut >= over) { lvl -= over / (i + 1); break; }
+          over -= cut; lvl = next;
+        }
+        lvl = Math.max(40, Math.floor(lvl)); sum = 0;
+        cols.forEach(function (x) { x.w = Math.min(x.w, lvl); sum += x.w; });
+      }
+    }
+    cols.forEach(function (x) { x.c.style.width = x.w + 'px'; });
     var fw = 0;
     if (fth) {
       fw = Math.max(FLEX_FLOOR, +fth.dataset.w || 0, avail - sum);
@@ -57,8 +81,9 @@
     table.style.tableLayout = 'fixed'; table.style.width = '100%';
     table.style.minWidth = (sum + fw) + 'px'; table.classList.add('cols-fixed');
   }
-  function applyWidths(table, widths, flexW) {
+  function applyWidths(table, widths, flexW, soft) {
     widths = widths || {};
+    table.dataset.soft = soft ? '1' : '';
     var h = headRow(table), flex = flexCi(table);
     table.style.tableLayout = ''; table.style.width = ''; table.style.minWidth = ''; table.classList.remove('cols-fixed');
     Array.prototype.forEach.call(h.cells, function (c) { c.style.width = ''; c.dataset.w = ''; });
@@ -81,7 +106,7 @@
       if (c.dataset.ci === flex) flexW = { ci: +flex, w: Math.round(+c.dataset.w) };
       else widths[c.dataset.ci] = Math.round(+c.dataset.w);
     });
-    return { order: Array.prototype.map.call(h.cells, function (c) { return +c.dataset.ci; }), widths: widths, flex: flexW };
+    return { v: 2, order: Array.prototype.map.call(h.cells, function (c) { return +c.dataset.ci; }), widths: widths, flex: flexW };
   }
   var timers = {};
   function save(table) {
@@ -89,7 +114,7 @@
     clearTimeout(timers[k]);
     timers[k] = setTimeout(function () {
       fetch('/ustawienia/kolumny', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ t: k, order: st.order, widths: st.widths, flex: st.flex }) });
+        body: JSON.stringify({ t: k, v: 2, order: st.order, widths: st.widths, flex: st.flex }) });
     }, 400);
   }
   function reset(table) {
@@ -132,6 +157,7 @@
             if (c.dataset.ci === flex) return;
             c.dataset.w = Math.ceil(c.getBoundingClientRect().width);
           });
+          table.dataset.soft = '';  // od teraz zapis uzytkownika (v2): szerokosci wygrywaja
           document.body.classList.add('col-resizing');
         }
         th0.dataset.w = Math.max(+th0.dataset.min || 40, Math.round(w0 + dx));
@@ -158,7 +184,7 @@
       var th = el.closest('th'), st = state(table);
       if (st.flex && String(st.flex.ci) === th.dataset.ci) st.flex = null; else delete st.widths[th.dataset.ci];
       if (!Object.keys(st.widths).length && !st.flex) { reset(table); return; }
-      applyWidths(table, st.widths, st.flex);  // bez wlasnej szerokosci kolumna wraca do szerokosci tresci
+      applyWidths(table, st.widths, st.flex, st.v !== 2);  // bez wlasnej szerokosci kolumna wraca do szerokosci tresci
       save(table);
     });
   }
@@ -167,7 +193,7 @@
       if (!headRow(table)) return;
       tag(table);
       var k = keyOf(table), done = function (st) {
-        if (st) { applyOrder(table, st.order); applyWidths(table, st.widths, st.flex); }
+        if (st) { applyOrder(table, st.order); applyWidths(table, st.widths, st.flex, st.v !== 2); }
         wire(table);
       };
       if (k in cache) done(cache[k]);
@@ -182,7 +208,7 @@
   var rt = null;
   function reapply() {
     Array.prototype.forEach.call(document.querySelectorAll('.card.tbl > table'), function (t) {
-      var st = cache[keyOf(t)]; if (st && headRow(t)) applyWidths(t, st.widths, st.flex);
+      var st = cache[keyOf(t)]; if (st && headRow(t)) applyWidths(t, st.widths, st.flex, st.v !== 2);
     });
   }
   window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(reapply, 200); });

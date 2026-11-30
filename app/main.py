@@ -628,6 +628,8 @@ async def table_columns_save(request: Request, db: Session = Depends(get_db)):
     widths = {str(int(k)): min(max(int(v), 40), 2000) for k, v in (data.get("widths") or {}).items()
               if str(k).isdigit() and isinstance(v, (int, float))}
     value = {"order": order, "widths": widths}
+    if data.get("v") == 2:  # zapis z przeciagniecia (tables.js v7+); bez "v" = stary, tylko wskazowka
+        value["v"] = 2
     # wlasna szerokosc kolumny z nazwa (Nabywca/Klient) tylko po jej przeciagnieciu; stare zapisy maja ja w widths,
     # ale tam jest ignorowana (zamrozona przez dawny kod), wiec osobne pole
     flex = data.get("flex")

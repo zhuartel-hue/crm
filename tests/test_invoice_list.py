@@ -86,6 +86,7 @@ def test_statement_pdf_size_guard(client, monkeypatch):
     r = client.get("/faktury/zestawienie/pdf")
     assert r.status_code == 200 and "Za dużo faktur do pliku PDF (3)" in r.text
     assert "/faktury/zestawienie/druk?" in r.text and "/faktury/zestawienie/csv?" in r.text
+    assert "/static/brand/favicon.ico" in r.text  # bez ikonki przegladarka zglasza 404 w konsoli
     # druk i Excel dzialaja dla wszystkich
     assert "Klient 2" in client.get("/faktury/zestawienie/druk").text
     assert "Klient 2" in client.get("/faktury/zestawienie/csv").content.decode("utf-8-sig")

@@ -18,7 +18,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("SECRET_KEY", "dane-wydajnosc")
 
-N_CONTRACTORS, N_PRODUCTS, N_INVOICES, N_WZ, N_COSTS, N_ORDERS, N_OFFERS = 772, 400, 5482, 1500, 2500, 300, 400
+SKALA = float(os.environ.get("DANE_SKALA", "1"))  # np. 0.01 = maly zestaw do testow w przegladarce
+N_CONTRACTORS, N_PRODUCTS, N_INVOICES, N_WZ, N_COSTS, N_ORDERS, N_OFFERS = (
+    max(3, int(n * SKALA)) for n in (772, 400, 5482, 1500, 2500, 300, 400))
 
 
 def main() -> None:
@@ -27,7 +29,8 @@ def main() -> None:
     from app import migrate
     from app.db import SessionLocal
     from app.models import (Company, Contractor, Delivery, DeliveryItem, Invoice, InvoiceItem, InvoicePayment,
-                            Offer, OfferItem, Order, OrderItem, Product, PurchaseInvoice)
+                            Offer, OfferItem, Order, OrderItem, Product, PurchaseInvoice, RecurringInvoice, Task, Contact,
+                            Equipment, PhoneCall)
     from app.seed import seed
     from app import users
 
@@ -123,6 +126,23 @@ def main() -> None:
                 of.items.append(OfferItem(position=1, product_id=pr.id, name=pr.name, quantity=Decimal(1), unit="szt.",
                                           unit_price=pr.price_net, vat_rate="23"))
                 db.add(of)
+            # pozostale listy (umowy, zadania, kontakty, sprzet, polaczenia), zeby test szerokosci widzial kazda tabele
+            for i in range(max(3, int(60 * SKALA))):
+                buyer = rnd.choice(contractors)
+                d = start + dt.timedelta(days=rnd.randrange(span))
+                db.add(RecurringInvoice(company_id=company.id, name=f"Abonament monitoring {i}", contractor_id=buyer.id,
+                                        buyer_name=buyer.name, buyer_nip=buyer.nip, number=f"UM/{i + 1}/{d.year}",
+                                        next_date=dt.date(2026, 12, 1), signed_date=d, start_date=d, email_to=buyer.email,
+                                        items_json='[{"name": "Abonament", "quantity": "1", "unit": "szt.", '
+                                                   '"unit_price": "123.00", "vat_rate": "23"}]'))
+                db.add(Task(company_id=company.id, title=f"Serwis instalacji {i}", contractor_id=buyer.id,
+                            due_at=dt.datetime.combine(d, dt.time(10))))
+                db.add(Contact(company_id=company.id, contractor_id=buyer.id, first_name="Osoba", last_name=f"Testowa {i}",
+                               position="Kierownik", email=f"o{ci}{i}@example.com", phone="500000000"))
+                db.add(Equipment(company_id=company.id, name=f"Kamera testowa {i}", contractor_id=buyer.id,
+                                 install_date=d))
+                db.add(PhoneCall(company_id=company.id, started_at=dt.datetime.combine(d, dt.time(9)), seconds=60 + i,
+                                 phone="500000000", contractor_id=buyer.id))
             db.commit()
         print("Gotowe:", {m.__tablename__: db.scalar(select(func.count(m.id))) for m in
                           (Contractor, Product, Invoice, InvoiceItem, Delivery, PurchaseInvoice, Order, Offer)})

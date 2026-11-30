@@ -210,7 +210,8 @@ a.card.stat{display:block;color:var(--text);text-decoration:none}a.card.stat:hov
 .col-th:last-child .col-grip{right:0}
 body.col-resizing,body.col-resizing *{cursor:col-resize!important;user-select:none!important}
 .col-moving{background:var(--accent-weak)}
-table.cols-fixed td,table.cols-fixed th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.cols-fixed td,table.cols-fixed th{overflow:hidden;text-overflow:ellipsis}
+table.cols-fixed.one-line td,table.cols-fixed.one-line th{white-space:nowrap}
 table.cols-fixed td.cut{max-width:none;min-width:0;width:auto}
 .picker-sm{min-width:150px}.picker-sm input{padding:4px 8px;font-size:13px}
 .picker-sm input.status-pick{width:100%}

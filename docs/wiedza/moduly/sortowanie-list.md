@@ -22,6 +22,8 @@ Sortowanie działa razem z wyszukiwarką i filtrami (miesiąc, rodzaj, status).
   Zmienia się tylko ta kolumna, pozostałe zostają na miejscu, jak w arkuszu, a program zapamiętuje Twoją szerokość.
   Lista zawsze wypełnia całe okno: wolne miejsce dostaje kolumna z nazwą (np. Nabywca, Klient). Ją też możesz
   poszerzyć. Gdy kolumny razem są szersze niż okno, tabelę przesuwasz w bok. Kwoty i daty nigdy nie są ucinane.
+  Szerokości zapisane przed grudniem 2026 (zanim była ta funkcja) są tylko wskazówką: lista zawsze mieści się
+  w oknie. Wystarczy raz przeciągnąć dowolną kolumnę, a od tej chwili program trzyma się dokładnie Twoich szerokości.
 - **Dwuklik** na tej kresce przywraca kolumnie domyślną szerokość.
 - **Kolejność**: przeciągnij nagłówek kolumny w inne miejsce.
 Program zapamiętuje układ dla Ciebie, osobno dla każdej listy.
