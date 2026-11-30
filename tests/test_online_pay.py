@@ -111,12 +111,16 @@ def test_sandbox_on_prod_does_not_mark_paid_and_return_page(client, payu):
         assert db.query(OnlinePayment).one().state == "paid"
 
 
-def test_link_in_invoice_email_and_order(client, payu, fake_mail):  # noqa: F811
+def test_link_in_invoice_email_and_order(client, payu, fake_mail, monkeypatch):  # noqa: F811
+    from app import config
     inv = _new_invoice(client, "vat")
     _account(client)
     form = client.get(f"/poczta/nowa?faktura={inv}").text
     assert "/zaplac/" not in form  # bez wlaczonych platnosci nie ma linku
     client.post("/ustawienia/platnosci", data={"action": "demo"})
+    # tryb testowy na produkcji: link testowy nie idzie do klientow
+    assert "Możesz zapłacić od razu online" not in client.get(f"/poczta/nowa?faktura={inv}").text
+    monkeypatch.setattr(config, "TEST_PANEL", True)
     form = client.get(f"/poczta/nowa?faktura={inv}").text
     assert "Możesz zapłacić od razu online (BLIK, szybki przelew, karta): http" in form
     zid = _order(client)
@@ -164,3 +168,42 @@ def test_signature_algorithms():
     assert mod.signature_ok(body, f"signature={sig};algorithm=SHA-256", "k")
     assert not mod.signature_ok(body, f"signature={sig};algorithm=SHA-256", "")
     assert not mod.signature_ok(body, "algorithm=MD5", "k")
+
+
+def test_transfer_qr_string_zbp():
+    from types import SimpleNamespace
+    from decimal import Decimal
+    from app import payment_qr
+    c = SimpleNamespace(bank_account="PL 89 1020 1491 0000 4802 0132 0720", nip="555-185-99-56", short_name="Margot",
+                        name="Margot Arkadiusz Erdmann")
+    inv = SimpleNamespace(company=c, kind="vat", payment_method="transfer", to_pay=Decimal("12.00"),
+                          display_number="FV/1/11/2026")
+    assert payment_qr.transfer_string(inv) == "5551859956|PL|89102014910000480201320720|001200|Margot|FV/1/11/2026|||"
+    inv.to_pay = Decimal("12345.67")  # ponad 6 cyfr: rekomendacja pozwala, kosztem Rezerwy 3
+    assert "|1234567|" in payment_qr.transfer_string(inv)
+    inv.payment_method = "cash"
+    assert payment_qr.transfer_string(inv) == ""
+    assert payment_qr.svg("x|PL").startswith("<svg")
+
+
+def test_recurring_mail_and_pdf_have_pay_link(client, payu, fake_mail, monkeypatch):  # noqa: F811
+    import datetime as dt
+    from app import config, pdf
+    from test_recurring import _form
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://app.example.pl")
+    _account(client)
+    client.post("/ustawienia/platnosci", data={"mode": "prod", "pos_id": "1", "md5": "m", "client_id": "1",
+                                               "client_secret": "dobry"})
+    r = client.post("/umowy/nowa", data=_form(mode="send", email_to="klient@x.pl", next_date=dt.date.today().isoformat(),
+                                              day_of_month=str(min(dt.date.today().day, 28))), follow_redirects=False)
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    r = client.post(f"/umowy/{rid}/teraz", follow_redirects=False)
+    inv_id = int(r.headers["location"].rsplit("/", 1)[1])
+    msg = FakeSmtp.sent[-1]
+    body = msg.get_body(("plain",)).get_content()
+    assert "Możesz zapłacić od razu online (BLIK, szybki przelew, karta): https://app.example.pl/zaplac/" in body
+    from app.db import SessionLocal
+    from app.models import Invoice
+    with SessionLocal() as db:
+        html = pdf.render_invoice_html(db.get(Invoice, inv_id))
+    assert "Zapłać online" in html and "https://app.example.pl/zaplac/" in html

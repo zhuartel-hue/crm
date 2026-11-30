@@ -17,7 +17,8 @@ Link jest też na stronie faktury i zamówienia, do skopiowania np. do SMS-a.</p
 <h2 style="margin-top:0">1. Wypróbuj od razu (tryb testowy)</h2>
 <p>Publiczne konto testowe PayU: bez rejestracji i bez prawdziwych pieniędzy. Na stronie płatności wybierz BLIK i wpisz dowolny kod
 zaczynający się od <b>777</b> (np. 777123), albo wybierz bank testowy.
-{% if not test_panel %}<br><span class="muted">Płatność testowa nie zapisuje wpłaty na prawdziwej fakturze, pokazuje tylko, że wszystko działa.</span>{% endif %}</p>
+{% if not test_panel %}<br><span class="muted">Płatność testowa nie zapisuje wpłaty na prawdziwej fakturze, a link testowy nie trafia do maili i PDF-ów dla klientów.
+Sprawdzisz go przyciskiem „Otwórz stronę płatności” na fakturze.</span>{% endif %}</p>
 <input type="hidden" name="action" value="demo">
 <button class="btn primary">{{ 'Włączone konto testowe – sprawdź ponownie' if integ and s.public_sandbox and integ.state == 'active' else 'Włącz tryb testowy PayU' }}</button>
 </form>
