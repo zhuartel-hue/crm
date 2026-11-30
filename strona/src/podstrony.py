@@ -10,7 +10,7 @@ PODSTRONY = [
         slug="funkcje/faktury-ksef",
         menu="Faktury i KSeF",
         title="Program do faktur z KSeF dla małej firmy · Sygnavo",
-        desc="Faktury VAT, proformy, zaliczkowe i korekty wysyłane do KSeF jednym kliknięciem. Przypomnienia "
+        desc="Faktury VAT, VAT marża, proformy, zaliczkowe i korekty wysyłane do KSeF jednym kliknięciem. Przypomnienia "
              "o płatności i raport dla księgowej. Start 0 zł.",
         eyebrow="Faktury i KSeF",
         h1="Program do faktur z KSeF",
@@ -18,7 +18,7 @@ PODSTRONY = [
              "na karcie klienta i w raporcie dla księgowej.",
         kolor="k1",
         sekcje=[
-            ("Wszystkie rodzaje faktur", "Faktura VAT, proforma i zaliczkowa. Korektę i fakturę końcową robisz "
+            ("Wszystkie rodzaje faktur", "Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i fakturę końcową robisz "
              "jednym przyciskiem z istniejącej faktury.", [
                 "Nabywca uzupełnia się sam po NIP (GUS i biała lista VAT)",
                 "Produkty podpowiadają się w trakcie pisania",
@@ -30,6 +30,13 @@ PODSTRONY = [
                 "Logowanie tokenem KSeF albo certyfikatem",
                 "Token i klucz zapisane w postaci zaszyfrowanej",
                 "Filtr „KSeF: do wysłania” pokazuje, co jeszcze nie poszło",
+            ]),
+            ("Faktura VAT marża", "Dla komisów, handlu autami i towarami używanymi. Program sam liczy VAT "
+             "od marży, a na PDF zamiast kwoty VAT jest adnotacja o procedurze marży.", [
+                "Procedury: towary używane, dzieła sztuki, przedmioty kolekcjonerskie i antyki, biura podróży",
+                "VAT od marży liczony automatycznie (marża × 23/123)",
+                "Osobna numeracja faktur marża i korekty marży",
+                "Wysyłka do KSeF i osobny wiersz marży w raporcie dla księgowej",
             ]),
             ("Mniej pracy co miesiąc", "Klient dostaje przypomnienie, gdy minie termin płatności. W planie Firma faktury za abonament, "
              "najem czy serwis wystawiają się same.", [
@@ -274,13 +281,15 @@ PODSTRONY += [
        [("W którym planie?", "Własna skrzynka jest od planu Faktury, maile na karcie klienta od planu Firma.")],
        "integracje"),
     _s("branze/autokomis", "Autokomis i handel autami", "Program dla autokomisu: auta, faktury, klienci · Sygnavo",
-       "Program dla komisu i handlu samochodami: ewidencja aut z VIN, ceną zakupu i statusem, faktura "
-       "z karty auta, klienci, KSeF i koszty w jednym miejscu.",
+       "Program dla komisu i handlu samochodami: ewidencja aut z VIN i ceną zakupu, faktura VAT "
+       "marża z karty auta, klienci, KSeF i koszty w jednym miejscu.",
        "Branża", "Program dla autokomisu", "Sygnavo powstało w firmie, która handluje autami. Każde auto ma "
        "kartę, a fakturę sprzedaży wystawiasz prosto z niej.", "k6",
        [("Auta na placu", "Marka, model, VIN, rok, przebieg, rejestracja, data i cena zakupu, dokument zakupu "
          "i cena sprzedaży. Status: na placu, zarezerwowany, sprzedany.", []),
-        ("Sprzedaż", "Przycisk Wystaw fakturę na karcie auta. Faktura trafia do KSeF i na kartę klienta.", [
+        ("Sprzedaż i faktura marża", "Przycisk Wystaw fakturę na karcie auta. Przy aucie używanym wybierasz "
+         "fakturę VAT marża: cena nabycia przychodzi z karty auta, a VAT od marży program liczy sam. "
+         "Faktura trafia do KSeF i na kartę klienta.", [
            "Koszty napraw i części z KSeF w jednym folderze",
            "Historia klienta: oferty, maile, rozmowy",
        ])],
