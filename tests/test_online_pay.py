@@ -60,10 +60,12 @@ def _token(client, path):
 def test_demo_payment_records_invoice_payment(client, payu, test_panel):
     inv = _new_invoice(client, "vat")
     view = client.get(f"/faktury/{inv}").text
-    assert "Włącz płatności online" in view
+    assert "Kopiuj link do płatności" not in view and "Otwórz stronę płatności" not in view
     r = client.post("/ustawienia/platnosci", data={"action": "demo"})
     assert "trybie testowym" in r.text and "działa" in r.text
     assert payu.calls[0][1].startswith("https://secure.snd.payu.com")
+    view = client.get(f"/faktury/{inv}").text
+    assert "Kopiuj link do płatności (test)" in view and "Otwórz stronę płatności" not in view
     token = _token(client, f"/faktury/{inv}")
     # strona klienta jest publiczna
     with TestClient(client.app) as anon:
@@ -92,7 +94,8 @@ def test_demo_payment_records_invoice_payment(client, payu, test_panel):
     with SessionLocal() as db:
         i = db.get(Invoice, inv)
         assert i.to_pay == 0 and len(i.payments) == 1 and i.payments[0].method == "online"
-    assert "Płatność online" in client.get(f"/faktury/{inv}").text
+    view = client.get(f"/faktury/{inv}").text  # oplacona: bez linku, wplata w ramce Wplaty
+    assert "Kopiuj link do płatności" not in view and "PayU" in view
 
 
 def test_sandbox_on_prod_does_not_mark_paid_and_return_page(client, payu):
@@ -157,7 +160,7 @@ def test_unknown_token_and_isolation(client, payu):
     client.post("/ustawienia/platnosci", data={"action": "demo"})
     client.post("/firma/2")  # druga firma nie ma wlaczonych platnosci
     inv = _new_invoice(client, "vat")
-    assert "Włącz płatności online" in client.get(f"/faktury/{inv}").text
+    assert "Kopiuj link do płatności" not in client.get(f"/faktury/{inv}").text
     assert "Ostatnie płatności" not in client.get("/ustawienia/platnosci").text
 
 
