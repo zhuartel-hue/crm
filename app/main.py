@@ -28,7 +28,7 @@ from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
 from . import calls, orders, reports, search, start_panel, themes
-from . import assistant, features, jobs, tenancy
+from . import ai_text, assistant, features, jobs, tenancy
 from . import operator_panel as operator_mod
 from . import invoice_delete as invoice_delete_mod
 from . import users as users_mod
@@ -280,6 +280,7 @@ from . import plan_change  # noqa: E402
 app.include_router(plan_change.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
+app.include_router(ai_text.router)
 app.include_router(operator_mod.router)
 from . import notify  # noqa: E402
 
@@ -688,6 +689,20 @@ INVOICE_SORT = {
 INVOICE_PAY_TABS = {"": "Wszystkie", "nieoplacone": "Niezapłacone", "po-terminie": "Po terminie", "oplacone": "Zapłacone"}
 
 
+def _parse_day(v: str) -> dt.date | None:
+    """Data z pola tekstowego: 5.11.2026, 5,11,2026 (klawiatura iPhone), 05.11.2026, 5-11-2026, 5/11/2026 albo 2026-11-05. Zla = brak filtra."""
+    v = (v or "").strip()
+    if not v:
+        return None
+    m = re.fullmatch(r"(\d{1,2})[.,\-/ ](\d{1,2})[.,\-/ ](\d{4})", v)
+    try:
+        if m:
+            return dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+        return dt.date.fromisoformat(v)
+    except ValueError:
+        return None
+
+
 def _invoice_filters(request: Request, db: Session, rodzaj: str, od: str, do: str, miesiac: str, q: str, ksef_f: str,
                      zaplata: str) -> dict:
     """Warunki listy faktur (wspolne dla listy i zestawienia do druku/PDF/CSV)."""
@@ -702,11 +717,7 @@ def _invoice_filters(request: Request, db: Session, rodzaj: str, od: str, do: st
         except ValueError:
             pass
     else:
-        try:
-            start = dt.date.fromisoformat(od) if od else None
-            end = dt.date.fromisoformat(do) if do else None
-        except ValueError:
-            start = end = None
+        start, end = _parse_day(od), _parse_day(do)
         if start and end and start > end:
             start, end = end, start
     if start:
@@ -2819,6 +2830,40 @@ def _mail_ordered(db: Session, request: Request, company_id: int, accounts: list
     return sorted(accounts, key=lambda a: (pos.get(a.id, len(order)), a.id))
 
 
+def _mail_default_key(request: Request, company_id: int) -> str:
+    return f"maildefault:{int(request.session.get('user_id') or 0)}:{int(company_id)}"
+
+
+def _mail_default_id(db: Session, request: Request, company_id: int, accounts: list[MailAccount]) -> int:
+    """Skrzynka dla nowej wiadomosci: zaznaczona gwiazdka przez zalogowana osobe (w tej firmie), inaczej pierwsza
+    aktywna w jej kolejnosci skrzynek. Odpowiedz i tak idzie z adresu, na ktory przyszla wiadomosc."""
+    active = [a for a in accounts if a.active]
+    row = db.get(AppSetting, _mail_default_key(request, company_id))
+    aid = int(row.value) if row and (row.value or "").isdigit() else 0
+    if any(a.id == aid for a in active):
+        return aid
+    ordered = _mail_ordered(db, request, company_id, active)
+    return ordered[0].id if ordered else 0
+
+
+@app.post("/poczta/skrzynki/domyslna")
+async def mail_default_account(request: Request, db: Session = Depends(get_db)):
+    """Gwiazdka przy skrzynce: z niej startuje nowa wiadomosc (zapamietane dla zalogowanej osoby i firmy)."""
+    company = current_company(request, db)
+    form = await request.form()
+    konto = form.get("konto") or ""
+    acc = next((a for a in _company_accounts(db, company.id) if a.active and str(a.id) == konto), None)
+    if acc is not None and request.session.get("user_id"):
+        key = _mail_default_key(request, company.id)
+        row = db.get(AppSetting, key) or AppSetting(key=key)
+        row.value = str(acc.id)
+        db.add(row)
+        db.commit()
+        flash(request, f"Nowe wiadomości będą wychodzić z {acc.email}.")
+    back = form.get("wroc") or "/poczta"
+    return redirect(back if back.startswith("/") and not back.startswith("//") else "/poczta")
+
+
 @app.post("/poczta/skrzynki/kolejnosc")
 async def mail_reorder(request: Request, db: Session = Depends(get_db)):
     """Przesuwa skrzynke w gore albo w dol w menu Poczty (zapamietane dla zalogowanej osoby i firmy)."""
@@ -2905,7 +2950,8 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
             counts[key] = sum(meta[a.id]["counts"].get(key, 0) for a in src)
     resp = render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
                   FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today(), when_label=mail_schedule.label,
-                  meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if a.active))
+                  meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if a.active),
+                  mail_default=_mail_default_id(db, request, company.id, accounts))
     # Po powrocie z wiadomosci (przycisk Wstecz) przegladarka nie moze pokazac starej listy z pamieci:
     # wiadomosc jest juz przeczytana, a licznik mniejszy.
     resp.headers["Cache-Control"] = "no-store"
@@ -3079,7 +3125,8 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
     # "Nowa wiadomosc" z otwartej skrzynki wysyla z tej skrzynki.
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0,
-             "account_id": konto if any(a.id == konto for a in accounts) else 0,
+             "account_id": konto if any(a.id == konto for a in accounts) else
+             _mail_default_id(db, request, company.id, accounts),
              "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0, "reply_id": 0}
     kept = []
     if robocza:
@@ -3232,6 +3279,7 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
     kw["logos_json"] = script_json(_logo_uris(db, current_company(request, db)))
     kw["footers"], fj = mail_templates.footers_for_compose(db, current_company(request, db), list(accounts))
     kw["footers_json"] = script_json(fj)
+    kw["ai_left"] = ai_text.remaining(db, request) if ai_text.available(db, request) else None
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
                   sched_label=mail_schedule.label, **kw)
 

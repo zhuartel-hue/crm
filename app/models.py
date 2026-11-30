@@ -1829,6 +1829,27 @@ class AssistantMessage(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class AiTextFix(Base):
+    """Jedna poprawka tekstu maila przez AI (przycisk „Popraw tekst”): do limitu miesiecznego i kosztow.
+    Tresci maila NIE zapisujemy, tylko dlugosc, zuzycie i koszt."""
+
+    __tablename__ = "ai_text_fixes"
+    __table_args__ = (Index("ix_ai_text_fixes_user_created", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organisation_id: Mapped[int] = mapped_column(ForeignKey("organisations.id"), index=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    model: Mapped[str] = mapped_column(String(60), default="")
+    chars_in: Mapped[int] = mapped_column(Integer, default=0)
+    chars_out: Mapped[int] = mapped_column(Integer, default=0)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 6), default=Decimal("0"))
+    ok: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 # ---------------------------------------------------------------- integracje (sklep, Allegro, kurierzy)
 
 ORDER_CHANNELS = {"": "ręcznie", "shopify": "sklep", "allegro": "Allegro"}

@@ -598,6 +598,10 @@ th.n .sort-link{flex-direction:row-reverse}
 .sched-grid label{margin-bottom:3px}
 .sched-tz{font-size:12.5px;margin:6px 0 10px;overflow-wrap:anywhere}
 .sched-bar{display:flex;align-items:center;gap:6px}
+.aifix-head{display:flex;align-items:center;gap:8px;margin-bottom:3px}.aifix-head label{margin:0}
+.aifix-head .btn{margin:0;padding:2px 9px}.aifix-left{font-size:12px}
+.aifix-note{background:var(--ok-weak);color:var(--ok);border-radius:5px;padding:5px 9px;margin-bottom:6px;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.aifix-note[hidden]{display:none}.aifix-note.err{background:var(--danger-weak);color:var(--danger)}.aifix-note .btn{margin:0;padding:1px 8px}
 .sched-note{background:var(--warn-weak);color:var(--warn);border-radius:5px;padding:7px 10px;margin-bottom:8px;font-size:14px}
 .sched-note.err{background:var(--danger-weak);color:var(--danger)}
 .badge.sch{background:var(--warn-weak);color:var(--warn)}
@@ -632,10 +636,10 @@ th.n .sort-link{flex-direction:row-reverse}
 .mdot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#dc2626;box-shadow:0 0 0 2px var(--card)}
 .mdot[hidden]{display:none}
 /* Faktury: zakres dat, zakladki zaplaty, zestawienie */
-.inv-dates{display:inline-flex;align-items:center;gap:4px}.inv-dates input{width:142px;max-width:142px}
+.inv-dates{display:inline-flex;align-items:center;gap:4px}.inv-dates input{width:106px;max-width:106px;font-variant-numeric:tabular-nums}
 .inv-tabs{margin:0 0 6px;align-items:flex-end}.inv-tabs .folders{margin:0;flex:1 1 auto}
 .inv-tabs .btn-group>.btn+.btn{border-left:0;border-radius:0}.inv-tabs .btn-group>.btn:last-child{border-radius:0 4px 4px 0}
-@media (max-width:900px){.inv-dates{flex:1 1 100%}.inv-dates input{flex:1;width:auto;max-width:none}.inv-tabs .folders{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.inv-tabs .folders a{padding:5px 8px}}
+@media (max-width:900px){.inv-dates{flex:1 1 100%;min-width:0;max-width:100%}.inv-dates input{flex:1 1 0;width:auto;min-width:0;max-width:none}.inv-tabs .folders{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.inv-tabs .folders a{padding:5px 8px}}
 .mquote summary{cursor:pointer;color:var(--muted);font-size:13px;list-style:none;display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:4px}
 .mquote summary::-webkit-details-marker{display:none}
 .mquote[open] summary{margin-bottom:6px}
@@ -670,3 +674,4 @@ form[data-upload]{position:relative}
 @media (min-width:901px){.compose .compose-bar{position:sticky;bottom:0;z-index:3;background:var(--card);margin:10px -10px -10px;padding:8px 10px;border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius)}}
 @media (max-width:900px){.compose .hed-area,.compose .hed textarea.hed-code{min-height:160px;max-height:42vh}.compose .compose-bar{position:sticky;bottom:calc(58px + env(safe-area-inset-bottom));z-index:3;background:var(--card);margin:10px -10px -10px;padding:8px 10px;border-top:1px solid var(--line)}}
 .tpl-preview{margin-top:14px}.tpl-preview .tpl-prev{width:100%;min-height:420px}
+.mdef{color:#d4a000;font-size:11px}
