@@ -1217,6 +1217,9 @@ class EmailTemplate(Base):
     # Marka (logo w miejscu {logo}), gdy dokument nie ma wlasnej; NULL = marka skrzynki albo logo firmy.
     brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
     brand: Mapped["CompanyBrand | None"] = relationship()
+    # Skrzynka, z ktorej uzywamy szablonu (kilka szablonow na adres, marki sie nie mieszaja); NULL = kazda skrzynka.
+    account_id: Mapped[int | None] = mapped_column(ForeignKey("mail_accounts.id", ondelete="SET NULL"), nullable=True)
+    account: Mapped["MailAccount | None"] = relationship()
 
     company: Mapped[Company] = relationship()
 

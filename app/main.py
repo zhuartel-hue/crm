@@ -2652,6 +2652,41 @@ def _folder_cond(f: str):
     }[f]
 
 
+def _mail_order_key(request: Request, company_id: int) -> str:
+    return f"mailorder:{int(request.session.get('user_id') or 0)}:{int(company_id)}"
+
+
+def _mail_ordered(db: Session, request: Request, company_id: int, accounts: list[MailAccount]) -> list[MailAccount]:
+    """Skrzynki w kolejnosci ustawionej przez uzytkownika (strzalki w Poczcie); nowe na koncu."""
+    row = db.get(AppSetting, _mail_order_key(request, company_id))
+    order = [int(x) for x in (row.value if row else "").split(",") if x.isdigit()]
+    pos = {aid: i for i, aid in enumerate(order)}
+    return sorted(accounts, key=lambda a: (pos.get(a.id, len(order)), a.id))
+
+
+@app.post("/poczta/skrzynki/kolejnosc")
+async def mail_reorder(request: Request, db: Session = Depends(get_db)):
+    """Przesuwa skrzynke w gore albo w dol w menu Poczty (zapamietane dla zalogowanej osoby i firmy)."""
+    company = current_company(request, db)
+    form = await request.form()
+    accounts = _mail_ordered(db, request, company.id, _company_accounts(db, company.id))
+    ids = [a.id for a in accounts]
+    kierunek, _, konto = (form.get("ruch") or "").partition(":")  # np. "gora:5"
+    aid = int(konto) if konto.isdigit() else 0
+    if aid in ids and request.session.get("user_id"):
+        i = ids.index(aid)
+        j = i - 1 if kierunek == "gora" else i + 1
+        if 0 <= j < len(ids):
+            ids[i], ids[j] = ids[j], ids[i]
+            key = _mail_order_key(request, company.id)
+            row = db.get(AppSetting, key) or AppSetting(key=key)
+            row.value = ",".join(map(str, ids))
+            db.add(row)
+            db.commit()
+    back = form.get("wroc") or "/poczta"
+    return redirect(back if back.startswith("/") and not back.startswith("//") else "/poczta")
+
+
 def _mail_label(a: MailAccount) -> str:
     """Krotka nazwa skrzynki: marka, nazwa nadawcy albo adres."""
     return (a.brand.name if a.brand else "") or a.display_name or a.email
@@ -2661,7 +2696,8 @@ def _mail_label(a: MailAccount) -> str:
 def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek: str = "", f: str = "odebrane",
               db: Session = Depends(get_db)):
     company = current_company(request, db)
-    accounts = _company_accounts(db, company.id)
+    by_id = _company_accounts(db, company.id)
+    accounts = _mail_ordered(db, request, company.id, by_id)
     acc_ids = {a.id for a in accounts}
     chosen = konto is not None
     if konto is None:
@@ -2680,8 +2716,10 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
     ids = [a.id for a in accounts if not konto or a.id == konto]
     rows, counts = [], {}
     labels = [_mail_label(a) for a in accounts]
+    # Kolor wg kolejnosci zalozenia skrzynki, zeby nie zmienial sie po przestawieniu kolejnosci.
+    color = {a.id: MAIL_COLORS[i % len(MAIL_COLORS)] for i, a in enumerate(by_id)}
     # Dwie skrzynki z ta sama nazwa nadawcy (np. nazwa firmy) rozrozniamy adresem.
-    meta = {a.id: {"color": MAIL_COLORS[i % len(MAIL_COLORS)],
+    meta = {a.id: {"color": color[a.id],
                    "label": labels[i] if labels.count(labels[i]) == 1 else a.email, "unread": 0,
                    "counts": {}} for i, a in enumerate(accounts)}
     if ids:
@@ -2936,7 +2974,11 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             tpls = [t for t in tpls if t.kind == "general"]
         tpl = next((t for t in tpls if t.id == szablon), None)
         if tpl is None and (faktura or oferta or zamowienie):
-            tpl = mail_templates.default_for(db, company, tpl_kind)
+            # Domyslny szablon rodzaju: najpierw przypisany do skrzynki, z ktorej wysylamy, potem wspolny.
+            acc_id = draft["account_id"] or (accounts[0].id if accounts else 0)
+            kinds = [t for t in tpls if t.kind == tpl_kind and t.account_id in (None, acc_id)]
+            kinds.sort(key=lambda t: (t.account_id != acc_id, not t.is_default, t.name))
+            tpl = kinds[0] if kinds else mail_templates.default_for(db, company, tpl_kind)
         db.commit()
         if tpl is not None:
             ctx = mail_templates.context(company, inv, offer=offer, order=order)
@@ -2964,8 +3006,8 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         draft["subject"] = subj if subj.lower().startswith(("re:", "odp:")) else f"Re: {subj}"
         draft["in_reply_to"] = orig.message_id
         when = orig.date.strftime("%d.%m.%Y %H:%M") if orig.date else ""
-        quoted = "\n".join("> " + line for line in (orig.body_text or "").splitlines()[:200])
-        draft["body"] = f"\n\n{when}, {orig.from_name or orig.from_addr} napisał(a):\n{quoted}"
+        who = f"{orig.from_name} <{orig.from_addr}>" if orig.from_name and orig.from_addr else (orig.from_addr or orig.from_name)
+        draft["body"] = f"\n\n\nW dniu {when} {who} napisał(a):\n{mail.quote_text(orig.body_text or '')}"
         if orig.invoice_id:
             draft["invoice_id"] = orig.invoice_id
     return _compose(request, db, accounts, draft, inv=inv, offer=offer, tpls=tpls, tpl=tpl,
@@ -3418,7 +3460,7 @@ MAIL_FIELDS = ("email", "display_name", "imap_host", "smtp_host", "username", "s
 @app.get("/ustawienia/poczta", response_class=HTMLResponse)
 def mail_settings(request: Request, edytuj: int = 0, db: Session = Depends(get_db)):
     company = current_company(request, db)
-    accounts = _company_accounts(db, company.id)
+    accounts = _mail_ordered(db, request, company.id, _company_accounts(db, company.id))
     acc = next((a for a in accounts if a.id == edytuj), None) or MailAccount(
         email="", display_name=company.name, imap_host="", imap_port=993, smtp_host="", smtp_port=465,
         smtp_security="ssl", username="", signature="", active=True)
@@ -5408,6 +5450,7 @@ def _template_form(request: Request, db: Session, t: EmailTemplate, error: str |
     company = current_company(request, db)
     sample = mail_templates.sample_context(company)
     return render(request, db, "template_form.html", t=t, KINDS=TEMPLATE_KINDS, PLACEHOLDERS=mail_templates.PLACEHOLDERS,
+                  mail_accounts=_company_accounts(db, company.id),
                   sample_json=script_json(sample), error=error,
                   preview_subject=mail_templates.render(t.subject, sample), preview_body=mail_templates.render(t.body, sample))
 
@@ -5433,6 +5476,10 @@ async def _template_save(request: Request, db: Session, t: EmailTemplate):
     if "brand_id" in form:
         b = brands_mod.own(db, t.company_id, form.get("brand_id"))
         t.brand_id = b.id if b else None
+    if "account_id" in form:
+        aid = form.get("account_id") or ""
+        acc = db.get(MailAccount, int(aid)) if aid.isdigit() else None
+        t.account_id = acc.id if acc is not None and acc.company_id == t.company_id else None
     if not t.name:
         return _template_form(request, db, t, "Podaj nazwę szablonu.")
     unknown = mail_templates.unknown_tags(t.subject + " " + t.body)
@@ -5543,12 +5590,13 @@ def _recurring_form(request: Request, db: Session, r: RecurringInvoice, error: s
     default_tpl = mail_templates.default_for(db, company, "recurring")
     history = db.scalars(select(Invoice).where(Invoice.recurring_id == r.id).order_by(Invoice.issue_date.desc())
                          .limit(24)).all() if r.id else []
-    accounts = _company_accounts(db, company.id)
+    accounts = _mail_ordered(db, request, company.id, _company_accounts(db, company.id))
     has_mail = accounts != []
     files = db.scalars(select(ContractFile).options(defer(ContractFile.data)).where(ContractFile.recurring_id == r.id)
                        .order_by(ContractFile.doc_date.desc().nulls_last(), ContractFile.id.desc())).all() if r.id else []
     return render(request, db, "recurring_form.html", r=r, accounts=accounts, files=files, FILE_KINDS=CONTRACT_FILE_KINDS,
                   default_tpl_id=default_tpl.id if default_tpl else None, rows=recurring.items(r) or [None], products=products,
+                  mail_label=_mail_label,
                   products_json=script_json(prod.picker_json(products)), contractors=contractors, tpls=tpls,
                   INTERVALS=RECURRING_INTERVALS, MODES=RECURRING_MODES,
                   totals=recurring.totals(r), history=history, has_mail=has_mail, error=error,
@@ -5660,7 +5708,7 @@ def _recurring_mail_template(db: Session, request: Request, r: RecurringInvoice,
     if form.get("tpl_save") == "new":
         name = (form.get("tpl_name") or "").strip()[:120] or f"Umowa {r.number or r.name}"[:120]
         tpl = EmailTemplate(company_id=r.company_id, kind="recurring", name=name, subject=subject[:300], body=body,
-                            is_default=False)
+                            is_default=False, account_id=r.mail_account_id)
         db.add(tpl)
         db.flush()
         r.template_id = tpl.id

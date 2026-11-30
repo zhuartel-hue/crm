@@ -1,3 +1,4 @@
+import re
 """Szablony maili: domyslne, edycja z podgladem, wybor przy wysylce."""
 from test_app import _new_invoice
 from test_mail import _account, fake_mail  # noqa: F401
@@ -52,4 +53,4 @@ def test_plain_compose_lists_templates(client, fake_mail):  # noqa: F811
         t = db.query(EmailTemplate).filter_by(kind="general").first()
         tid = t.id
     page = client.get(f"/poczta/nowa?szablon={tid}").text
-    assert f'value="{tid}" selected' in page and "— wybierz szablon —" not in page
+    assert re.search(rf'value="{tid}"[^>]*selected', page) and "— wybierz szablon —" not in page

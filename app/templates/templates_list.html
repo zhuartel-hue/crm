@@ -12,7 +12,7 @@ np. <code>{numer}</code> czy <code>{do_zaplaty}</code>, program wypełnia danymi
 <div class="card tbl"><table>
 {% for t in items %}
 <tr><td style="width:28px">{% if t.is_default %}<span title="Domyślny" aria-label="Domyślny" style="color:var(--accent,#d4a000)">★</span>{% else %}<form method="post" action="/szablony/{{ t.id }}/domyslny" style="margin:0"><button class="linkbtn" title="Ustaw jako domyślny" aria-label="Ustaw jako domyślny" style="background:none;border:0;cursor:pointer;color:var(--muted);padding:0">☆</button></form>{% endif %}</td>
-<td><a href="/szablony/{{ t.id }}">{{ t.name }}</a> {% if t.is_default %}<span class="badge ok">domyślny</span>{% endif %}{% if t.brand %} <span class="badge">{{ t.brand.name }}</span>{% endif %}</td>
+<td><a href="/szablony/{{ t.id }}">{{ t.name }}</a> {% if t.is_default %}<span class="badge ok">domyślny</span>{% endif %}{% if t.brand %} <span class="badge">{{ t.brand.name }}</span>{% endif %}{% if t.account %} <span class="badge" title="Szablon tylko dla tej skrzynki">✉ {{ t.account.email }}</span>{% endif %}</td>
 <td class="muted hide-sm">{{ t.subject }}</td><td class="n"><a class="btn small" href="/szablony/{{ t.id }}">Edytuj</a></td></tr>
 {% else %}<tr><td class="muted">Brak. <a href="/szablony/nowy?rodzaj={{ kind }}">Dodaj szablon</a></td></tr>{% endfor %}
 </table></div>

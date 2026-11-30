@@ -43,17 +43,18 @@
   <div class="grid">
     {% for k, v in MODES.items() %}<label class="choice"><input type="radio" name="mode" value="{{ k }}" {{ 'checked' if r.mode == k }}> {{ v[:1]|upper }}{{ v[1:] }}</label>{% endfor %}
   </div>
-  {% set bl = brands() %}{% if bl %}<div class="grid" style="margin-top:12px">
+  {% set bl = brands() %}<div class="grid" style="margin-top:12px">{% if bl %}
     <div><label>Marka (logo na fakturze i w mailu)</label><select name="brand_id"><option value="">logo firmy</option>
-      {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if r.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>
-  </div>{% endif %}
+      {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if r.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
+  {% if accounts %}<div><label>Wysyłaj z adresu (skrzynka)</label><select name="mail_account_id" id="tpl-acc"><option value="">pierwsza skrzynka firmy{{ ' (' ~ (accounts|sort(attribute='id')|first).email ~ ')' if accounts }}</option>
+      {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == r.mail_account_id }}>{{ mail_label(a) }}{{ ' · ' ~ a.email if mail_label(a) != a.email }}</option>{% endfor %}</select>
+      <div class="muted" style="font-size:12px">Z tej skrzynki program wyśle fakturę, gdy wybierzesz „wystawia i wysyła mailem”. Lista szablonów pokazuje szablony tej skrzynki i wspólne.</div></div>{% endif %}
+  </div>
   <div class="grid" id="send-opts" style="margin-top:12px">
     <div><label>Wyślij fakturę na e-mail</label><input name="email_to" id="email_to" value="{{ r.email_to }}" inputmode="email">
       <div class="muted" style="font-size:12px">Podpowiada się e-mail do faktur z karty klienta. Możesz wpisać inny tylko dla tej umowy.</div></div>
-    <div><label>Wysyłaj z adresu</label><select name="mail_account_id"><option value="">pierwsza skrzynka firmy</option>
-      {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == r.mail_account_id }}>{{ a.email }}</option>{% endfor %}</select></div>
     <div style="grid-column:1/-1"><label>Szablon maila</label><select name="template_id" id="tpl">
-      {% for t in tpls %}<option value="{{ t.id }}" data-subject="{{ t.subject }}" data-body="{{ t.body }}" {{ 'selected' if t.id == (r.template_id or default_tpl_id) }}>{{ t.name }}{{ ' (domyślny)' if t.id == default_tpl_id }}</option>{% endfor %}</select></div>
+      {% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" data-subject="{{ t.subject }}" data-body="{{ t.body }}" {{ 'selected' if t.id == (r.template_id or default_tpl_id) }}>{{ t.name }}{{ ' (domyślny)' if t.id == default_tpl_id }}</option>{% endfor %}</select></div>
     <div style="grid-column:1/-1"><label>Temat maila</label><input name="mail_subject" id="mail_subject"></div>
     <div style="grid-column:1/-1"><label>Treść maila</label><textarea name="mail_body" id="mail_body" rows="6"></textarea>
       <div class="muted" style="font-size:12px">Program wstawi: <code>{numer}</code> faktury, <code>{kwota}</code>, <code>{termin}</code> płatności, <code>{konto}</code>, <code>{nabywca}</code>, <code>{firma}</code>, <code>{miesiac}</code> ({{ period.miesiac }}), <code>{okres}</code> ({{ period.okres }}). Faktura w PDF idzie w załączniku.</div></div>
@@ -146,6 +147,19 @@
   const tpl = document.getElementById('tpl'), subj = document.getElementById('mail_subject'), body = document.getElementById('mail_body');
   const fillTpl = () => { const o = tpl.selectedOptions[0]; if (o) { subj.value = o.dataset.subject || ''; body.value = o.dataset.body || ''; } };
   tpl.addEventListener('change', fillTpl); fillTpl();
+  // szablony innych skrzynek ukryte (marki sie nie mieszaja)
+  const accSel = document.getElementById('tpl-acc');
+  const firstAcc = {{ ((accounts|sort(attribute='id')|first).id if accounts else '')|tojson }};
+  const filterTpl = (refill) => {
+    const acc = String(accSel.value || firstAcc || '');
+    let cur = tpl.selectedOptions[0], ok = null;
+    for (const o of tpl.options) { const hide = !!o.dataset.acc && o.dataset.acc !== acc; o.disabled = hide; o.hidden = hide; }
+    if (cur && cur.disabled) {
+      ok = [...tpl.options].find(o => !o.disabled && o.dataset.acc === acc) || [...tpl.options].find(o => !o.disabled);
+      if (ok) { tpl.value = ok.value; if (refill) fillTpl(); tpl.dispatchEvent(new Event('change')); }
+    }
+  };
+  if (accSel) { accSel.addEventListener('change', () => filterTpl(true)); filterTpl(false); }
 })();
 // Podglad faktury na zywo: data pierwszej faktury (nie przed "Obowiazuje od", nie po "Obowiazuje do"), nabywca, pozycje, kwoty.
 (function () {
