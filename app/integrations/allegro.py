@@ -1,8 +1,11 @@
 """Allegro: zamowienia (tylko odczyt) do Zamowien oraz oferty powiazane z produktami w magazynie.
 
-Podlaczenie: aplikacja w apps.developer.allegro.pl (typ: aplikacja z przegladarka, adres powrotu
-<adres Sygnavo>/integracje/allegro/powrot) -> Client ID i Client Secret w Sygnavo -> "Połącz z Allegro"
-(logowanie na Allegro i zgoda). Token wazny 12 h, odswiezany sam; refresh token do 3 miesiecy, odnawia sie
+Podlaczenie: aplikacja w apps.developer.allegro.pl -> Client ID i Client Secret w Sygnavo -> "Połącz z Allegro".
+Dwa typy aplikacji Allegro (typu nie da sie zmienic po zalozeniu):
+- z przegladarka (authorization_code): przekierowanie na Allegro i powrot na <adres Sygnavo>/integracje/allegro/powrot,
+- Device (device flow, np. stara aplikacja z poprzedniego programu): Sygnavo pokazuje link/kod, uzytkownik
+  zatwierdza na allegro.pl/skojarz-aplikacje, a strona Sygnavo sama sprawdza, czy zgoda jest.
+Sygnavo najpierw pyta Allegro o kod Device; gdy aplikacja nie jest typu Device, idzie przekierowaniem. Token wazny 12 h, odswiezany sam; refresh token do 3 miesiecy, odnawia sie
 przy kazdym odswiezeniu, wiec przy regularnym pobieraniu polaczenie nie wygasa.
 """
 from __future__ import annotations
@@ -19,7 +22,7 @@ from sqlalchemy.orm import Session
 from ..models import Integration, Order, Product
 from . import http
 from .common import (ExtItem, ExtOrder, IntegrationError, dec, iso, link_product, now, parse_time, secrets_of,
-                     since, source_ref, store_secrets, upsert_order)
+                     since, source_ref, store_secrets, update_settings, upsert_order)
 
 ENVS = {"prod": ("https://allegro.pl", "https://api.allegro.pl"),
         "sandbox": ("https://allegro.pl.allegrosandbox.pl", "https://api.allegro.pl.allegrosandbox.pl")}
@@ -54,6 +57,83 @@ def authorize_url(db: Session, integ: Integration, redirect_url: str) -> str:
                                                         "redirect_uri": redirect_url, "state": integ.auth_state})
 
 
+DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+
+
+def _err(r) -> str:
+    try:
+        b = r.json()
+    except ValueError:
+        return ""
+    return str(b.get("error") or "") if isinstance(b, dict) else ""
+
+
+def start_device(db: Session, integ: Integration) -> dict | None:
+    """Kod do zatwierdzenia na Allegro (aplikacja typu Device). None = aplikacja nie jest typu Device."""
+    sec = secrets_of(integ)
+    if not (sec.get("client_id") and sec.get("client_secret")):
+        raise IntegrationError("Najpierw wpisz Client ID i Client Secret aplikacji Allegro.")
+    auth, _ = _env(integ)
+    r = http.request("POST", f"{auth}/auth/oauth/device", data={"client_id": sec["client_id"]},
+                     headers={"Authorization": _basic(sec)})
+    if r.status_code == 401 and _err(r) == "invalid_client":
+        raise IntegrationError("Allegro nie przyjęło Client ID albo Client Secret. Skopiuj je jeszcze raz "
+                               "z apps.developer.allegro.pl (bez spacji) i kliknij Zapisz.")
+    if r.status_code != 200:
+        return None
+    b = r.json()
+    if not b.get("device_code"):
+        return None
+    sec["device_code"] = b["device_code"]
+    sec["device_until"] = iso(now() + dt.timedelta(seconds=int(b.get("expires_in") or 3600)))
+    store_secrets(integ, sec)
+    code = str(b.get("user_code") or "")
+    update_settings(integ, device={"user_code": code, "interval": max(5, int(b.get("interval") or 5)),
+                                   "url": b.get("verification_uri_complete") or b.get("verification_uri") or "",
+                                   "until": sec["device_until"]})
+    integ.auth_state = ""
+    db.flush()
+    return integ.settings["device"]
+
+
+def poll_device(db: Session, integ: Integration) -> str:
+    """Sprawdza zgode Device: 'ok' (polaczono), 'pending' (czekamy), 'slow' (za czesto).
+    Blad (odmowa, wygasly kod) -> IntegrationError."""
+    sec = secrets_of(integ)
+    if not sec.get("device_code"):
+        raise IntegrationError("Kod Allegro wygasł. Kliknij „Połącz z Allegro” jeszcze raz.")
+    auth, _ = _env(integ)
+    r = http.request("POST", f"{auth}/auth/oauth/token",
+                     data={"grant_type": DEVICE_GRANT, "device_code": sec["device_code"]},
+                     headers={"Authorization": _basic(sec)})
+    if r.status_code != 200:
+        e = _err(r)
+        if e == "authorization_pending":
+            return "pending"
+        if e == "slow_down":
+            return "slow"
+        sec.pop("device_code", None)
+        store_secrets(integ, sec)
+        update_settings(integ, device=None)
+        if e == "access_denied":
+            raise IntegrationError("Na Allegro odmówiono dostępu. Kliknij „Połącz z Allegro”, jeśli chcesz spróbować ponownie.")
+        raise IntegrationError("Kod Allegro wygasł albo został już użyty. Kliknij „Połącz z Allegro” jeszcze raz.")
+    sec.pop("device_code", None)
+    sec.pop("device_until", None)
+    update_settings(integ, device=None)
+    _connected(db, integ, sec, r.json())
+    return "ok"
+
+
+def _connected(db: Session, integ: Integration, sec: dict, body: dict) -> None:
+    _save_token(integ, sec, body)
+    integ.auth_state = ""
+    integ.state = "active"
+    integ.last_error = ""
+    me = api(db, integ, "GET", "/me")
+    integ.name = (me.get("login") or integ.name or "Allegro")[:120]
+
+
 def _save_token(integ: Integration, sec: dict, body: dict) -> None:
     sec["access_token"] = body.get("access_token") or ""
     if body.get("refresh_token"):
@@ -72,12 +152,7 @@ def finish(db: Session, integ: Integration, code: str, redirect_url: str) -> Non
                      headers={"Authorization": _basic(sec)})
     if r.status_code != 200:
         raise IntegrationError(f"Allegro nie wydało tokenu (HTTP {r.status_code}). Spróbuj połączyć jeszcze raz.")
-    _save_token(integ, sec, r.json())
-    integ.auth_state = ""
-    integ.state = "active"
-    integ.last_error = ""
-    me = api(db, integ, "GET", "/me")
-    integ.name = (me.get("login") or integ.name or "Allegro")[:120]
+    _connected(db, integ, sec, r.json())
 
 
 def _token(db: Session, integ: Integration) -> str:

@@ -1,5 +1,5 @@
 # Jak połączyć Allegro z Sygnavo
-Aktualizacja: 2026-11-30 · wersja: gałąź claude/project-thread-wvwtfu
+Aktualizacja: 2026-11-30 · wersja: gałąź claude/project-thread-0vet8o
 
 ## Do czego służy
 Po połączeniu zamówienia z Allegro same trafiają do **Zamówień** w Sygnavo, oferty łączą się z produktami
@@ -9,9 +9,11 @@ Allegro wymaga, żeby każdy sprzedawca założył u siebie małą „aplikację
 Niczego nie programujesz. Poniżej jest dokładnie, co wpisać w każde pole.
 
 ## Krok 1. Formularz na Allegro
-**Masz już aplikację na Allegro**, np. z poprzedniego programu? Nie zakładaj nowej, tylko edytuj tę, którą masz.
-Allegro często odrzuca kolejną aplikację, gdy poprzednia nie była używana. W istniejącej aplikacji dopisz adres
-przekierowania i link do dokumentacji z tabeli poniżej, zapisz zmiany i użyj jej **Client ID** i **Client Secret**.
+**Masz już aplikację na Allegro**, np. z poprzedniego programu? Nie zakładaj nowej, użyj tej, którą masz.
+Allegro często odrzuca kolejną aplikację, gdy poprzednia nie była używana. Sygnavo działa z oboma typami aplikacji
+Allegro: z przeglądarką i **Device** (typ widać w szczegółach aplikacji, pole „Typ”). Przy aplikacji z przeglądarką
+dopisz adres przekierowania z tabeli poniżej. Przy aplikacji Device niczego nie dopisujesz (Allegro nie ma tam pola
+na adres). W obu przypadkach skopiuj jej **Client ID** i **Client Secret** do Sygnavo.
 
 Zaloguj się na swoje konto Allegro, otwórz [apps.developer.allegro.pl](https://apps.developer.allegro.pl)
 i dodaj nową aplikację. Wypełnij pola tak:
@@ -32,8 +34,11 @@ Zaakceptuj regulamin Allegro i zapisz aplikację. Allegro pokaże **Client ID** 
 ## Krok 2. Klucze w Sygnavo
 1. W Sygnavo otwórz **Ustawienia → Integracje → + Allegro**.
 2. Wklej **Client ID** i **Client Secret** z Allegro i kliknij **Zapisz**.
-3. Kliknij **Połącz z Allegro**. Otworzy się strona Allegro z pytaniem o zgodę dla aplikacji „Sygnavo”. Zatwierdź dostęp.
-4. Wrócisz do Sygnavo, a status zmieni się na „działa”.
+3. Kliknij **Połącz z Allegro**.
+   - Aplikacja z przeglądarką: otworzy się strona Allegro z pytaniem o zgodę. Zatwierdź dostęp, wrócisz do Sygnavo.
+   - Aplikacja Device: Sygnavo pokaże kod i przycisk **Otwórz Allegro i zatwierdź**. Kliknij go, zaloguj się na
+     Allegro i potwierdź kod. Nie zamykaj strony Sygnavo: sama zauważy zgodę po kilku sekundach. Kod jest ważny godzinę.
+4. Status zmieni się na „działa”, a w nazwie pojawi się login konta Allegro.
 
 ## Krok 3. Oferty i zamówienia
 - **Oferty i produkty → Pobierz oferty**: oferta łączy się z produktem w magazynie, gdy sygnatura oferty jest równa
@@ -47,9 +52,15 @@ Zaakceptuj regulamin Allegro i zapisz aplikację. Allegro pokaże **Client ID** 
   przekierowania” musi być identyczny z adresem z Sygnavo (przycisk **Kopiuj**). Popraw go na
   apps.developer.allegro.pl. Nie musisz zakładać nowej aplikacji.
 - **Allegro odrzuciło wniosek o nową aplikację** (np. z powodu braku ruchu w innej aplikacji na koncie): użyj
-  aplikacji, którą już masz. Na apps.developer.allegro.pl otwórz ją do edycji, dopisz w nowej linii adres
-  przekierowania z Sygnavo i link do dokumentacji, zapisz i wklej jej Client ID i Client Secret do Sygnavo.
+  aplikacji, którą już masz. Na apps.developer.allegro.pl wybierz ją, przy aplikacji z przeglądarką dopisz w nowej
+  linii adres przekierowania z Sygnavo, i wklej jej Client ID i Client Secret do Sygnavo.
   Możesz też usunąć starą aplikację i dopiero wtedy założyć nową.
+- **Po „Połącz z Allegro” Allegro pokazuje `unauthorized_client` i `OAuth 2.0 Parameter: client_id`**: aplikacja nie
+  pozwala na logowanie przez przekierowanie (np. jest typu Device). Aktualne Sygnavo samo rozpoznaje typ Device
+  i pokazuje kod do zatwierdzenia. Jeśli ten błąd się powtarza, sprawdź, czy wklejony Client ID należy do właściwej
+  aplikacji, a nie do odrzuconej (status „Odrzucone” na apps.developer.allegro.pl).
+- **„Allegro nie przyjęło Client ID albo Client Secret”**: klucze nie pasują do siebie. Skopiuj oba jeszcze raz z tej
+  samej aplikacji (przycisk **Pokaż** przy Client Secret) i kliknij **Zapisz**.
 - **„Uzasadnienie utworzenia kolejnej aplikacji” jest wymagane**: masz już inną aplikację na koncie Allegro. Wpisz
   zdanie z tabeli powyżej.
 - **Połączenie przestało działać**: Sygnavo odświeża dostęp samo. Jeśli przez około 3 miesiące nic się nie pobierało,

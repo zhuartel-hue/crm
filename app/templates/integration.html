@@ -110,8 +110,33 @@
 {% endif %}
 </form>
 {% if i.kind == 'allegro' and masked.client_id %}
+{% if device %}
+<div class="card" id="allegro-device">
+  <h2 style="margin-top:0">Zatwierdź dostęp na Allegro</h2>
+  <p>Kliknij przycisk, zaloguj się na Allegro (konto, które chcesz połączyć) i potwierdź kod <b style="font-size:1.2em;letter-spacing:2px">{{ device.user_code }}</b>. Ta strona sama zauważy zgodę i pokaże „działa”.</p>
+  <p><a class="btn primary" href="{{ device.url }}" target="_blank" rel="noopener">Otwórz Allegro i zatwierdź</a>
+  <span class="muted" id="allegro-wait">Czekam na zgodę na Allegro…</span></p>
+  <p class="muted">Kod jest ważny do {{ device.until_local }}. Jeśli wygaśnie, kliknij „Połącz z Allegro” jeszcze raz.</p>
+</div>
+<script>
+(function () {
+  const every = {{ (device.interval or 5) * 1000 }};
+  let wait = every;
+  async function check() {
+    try {
+      const r = await fetch('/ustawienia/integracje/{{ i.id }}/allegro/sprawdz', {method: 'POST', credentials: 'same-origin'});
+      const b = await r.json();
+      if (b.state === 'ok' || b.state === 'error') { location.reload(); return; }
+      if (b.state === 'slow') wait += 5000;
+    } catch (e) {}
+    setTimeout(check, wait);
+  }
+  setTimeout(check, wait);
+})();
+</script>
+{% endif %}
 <form method="post" action="/ustawienia/integracje/{{ i.id }}/allegro" class="card">
-  <button class="btn primary">{{ 'Połącz ponownie z Allegro' if connected else 'Połącz z Allegro' }}</button>
+  <button class="btn {{ '' if device else 'primary' }}">{{ 'Nowy kod Allegro' if device else ('Połącz ponownie z Allegro' if connected else 'Połącz z Allegro') }}</button>
   <span class="muted">Zalogujesz się na Allegro i zatwierdzisz dostęp. Sygnavo pobiera zamówienia i oferty; stan w ofercie zmienia tylko po Twoim kliknięciu.</span>
 </form>
 {% endif %}

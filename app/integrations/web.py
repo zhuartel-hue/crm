@@ -37,6 +37,21 @@ def _redirect_allegro(request: Request) -> str:
     return auth.base_url(request) + BASE + "/allegro/powrot"
 
 
+def _device(integ: Integration) -> dict | None:
+    """Trwajace laczenie aplikacji Allegro typu Device (kod do zatwierdzenia na allegro.pl)."""
+    from .common import now, parse_time
+    d = integ.settings.get("device") if integ.kind == "allegro" else None
+    if not d or not d.get("url"):
+        return None
+    until = parse_time(d.get("until"))
+    if until is None or until <= now():
+        return None
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    local = until.replace(tzinfo=dt.UTC).astimezone(ZoneInfo("Europe/Warsaw"))
+    return {**d, "until_local": local.strftime("%H:%M")}
+
+
 def mask(v: str) -> str:
     return (v[:4] + "…" + v[-3:]) if v and len(v) > 10 else ("•••" if v else "")
 
@@ -117,7 +132,7 @@ def integration_view(iid: int, request: Request, db: Session = Depends(get_db)):
                                                                          "app_id", "app_secret", "page_token")},
                     connected=bool(sec.get("refresh_token") or sec.get("admin_token") or sec.get("access_token")
                                    or sec.get("page_token")),
-                    stats=stats, redirect_url=_redirect_allegro(request))
+                    stats=stats, redirect_url=_redirect_allegro(request), device=_device(integ))
 
 
 @router.post(BASE + "/{iid}/klucze")
@@ -186,12 +201,42 @@ def allegro_start(iid: int, request: Request, db: Session = Depends(get_db)):
     m = _m()
     integ = _get(db, request, iid)
     try:
+        dev = allegro.start_device(db, integ)
+        if dev:
+            db.commit()
+            return m.redirect(f"{BASE}/{iid}")
         url = allegro.authorize_url(db, integ, _redirect_allegro(request))
         db.commit()
     except IntegrationError as e:
+        db.rollback()
         m.flash(request, str(e))
         return m.redirect(f"{BASE}/{iid}")
     return m.redirect(url)
+
+
+@router.post(BASE + "/{iid}/allegro/sprawdz")
+def allegro_check(iid: int, request: Request, db: Session = Depends(get_db)):
+    """Strona z kodem Allegro (aplikacja Device) pyta co kilka sekund, czy zgoda juz jest."""
+    m = _m()
+    integ = _get(db, request, iid)
+    try:
+        res = allegro.poll_device(db, integ)
+        if res == "ok":
+            audit(db, m.web_actor(request), "integration.connect", f"Połączono Allegro ({integ.name})",
+                  company_id=integ.company_id, entity="integration", entity_id=integ.id)
+            m.flash(request, f"Połączono z Allegro: {integ.name}. Zamówienia pobiorą się w ciągu kilku minut.")
+        db.commit()
+        return {"state": res}
+    except IntegrationError as e:
+        db.rollback()
+        integ = _get(db, request, iid)
+        sec = secrets_of(integ)
+        sec.pop("device_code", None)
+        store_secrets(integ, sec)
+        update_settings(integ, device=None)
+        db.commit()
+        m.flash(request, str(e))
+        return {"state": "error", "msg": str(e)}
 
 
 @router.post(BASE + "/{iid}/pobierz")
