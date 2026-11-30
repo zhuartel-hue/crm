@@ -114,3 +114,13 @@ def test_default_template_per_mailbox(client):
         db.flush()
         assert mail_templates.default_for(db, c, "invoice", account_id=12345).id == common.id
         db.rollback()
+
+
+def test_recurring_template_field_always_visible(client, fake_mail):  # noqa: F811
+    _account(client)
+    a2 = _second()
+    _tpl(client, name="Decor cykliczna", kind="recurring", subject="S", body="B", account_id=str(a2), is_default="1")
+    page = client.get("/umowy/nowa").text
+    send_opts = page.split('id="send-opts"', 1)[1]
+    assert 'name="template_id"' in page and 'name="template_id"' not in send_opts
+    assert re.search(rf'data-acc="{a2}"[^>]*data-def="1"', page)

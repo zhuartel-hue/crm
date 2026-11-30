@@ -49,12 +49,13 @@
   {% if accounts %}<div><label>Wysyłaj z adresu (skrzynka)</label><select name="mail_account_id" id="tpl-acc"><option value="">pierwsza skrzynka firmy{{ ' (' ~ (accounts|sort(attribute='id')|first).email ~ ')' if accounts }}</option>
       {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == r.mail_account_id }}>{{ mail_label(a) }}{{ ' · ' ~ a.email if mail_label(a) != a.email }}</option>{% endfor %}</select>
       <div class="muted" style="font-size:12px">Z tej skrzynki program wyśle fakturę, gdy wybierzesz „wystawia i wysyła mailem”. Lista szablonów pokazuje szablony tej skrzynki i wspólne.</div></div>{% endif %}
+  <div><label>Szablon maila (treść i stopka)</label><select name="template_id" id="tpl">
+      {% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" data-html="{{ '1' if t.body_html }}" data-def="{{ '1' if t.is_default }}" data-subject="{{ t.subject }}" data-body="{{ t.body }}" {{ 'selected' if t.id == (r.template_id or default_tpl_id) }}>{{ t.name }}{{ ' (domyślny)' if t.is_default }}</option>{% endfor %}</select></div>
+    <input type="hidden" id="tpl-explicit" value="{{ '1' if r.template_id }}">
   </div>
   <div class="grid" id="send-opts" style="margin-top:12px">
     <div><label>Wyślij fakturę na e-mail</label><input name="email_to" id="email_to" value="{{ r.email_to }}" inputmode="email">
       <div class="muted" style="font-size:12px">Podpowiada się e-mail do faktur z karty klienta. Możesz wpisać inny tylko dla tej umowy.</div></div>
-    <div style="grid-column:1/-1"><label>Szablon maila</label><select name="template_id" id="tpl">
-      {% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" data-html="{{ '1' if t.body_html }}" data-subject="{{ t.subject }}" data-body="{{ t.body }}" {{ 'selected' if t.id == (r.template_id or default_tpl_id) }}>{{ t.name }}{{ ' (domyślny)' if t.id == default_tpl_id }}</option>{% endfor %}</select></div>
     <div style="grid-column:1/-1"><label>Temat maila</label><input name="mail_subject" id="mail_subject"></div>
     <div style="grid-column:1/-1"><label>Treść maila</label><textarea name="mail_body" id="mail_body" rows="6"></textarea>
       <div class="muted" style="font-size:12px">Program wstawi: <code>{numer}</code> faktury, <code>{kwota}</code>, <code>{termin}</code> płatności, <code>{konto}</code>, <code>{nabywca}</code>, <code>{firma}</code>, <code>{miesiac}</code> ({{ period.miesiac }}), <code>{okres}</code> ({{ period.okres }}). Faktura w PDF idzie w załączniku.</div></div>
@@ -158,6 +159,13 @@
     const acc = String(accSel.value || firstAcc || '');
     let cur = tpl.selectedOptions[0], ok = null;
     for (const o of tpl.options) { const hide = !!o.dataset.acc && o.dataset.acc !== acc; o.disabled = hide; o.hidden = hide; }
+    const explicit = document.getElementById('tpl-explicit');
+    if (refill || !(explicit && explicit.value)) {
+      // domyslny szablon tej skrzynki, inaczej domyslny wspolny
+      const def = [...tpl.options].find(o => !o.disabled && o.dataset.acc === acc && o.dataset.def === '1')
+        || [...tpl.options].find(o => !o.disabled && !o.dataset.acc && o.dataset.def === '1');
+      if (def && def !== cur) { tpl.value = def.value; fillTpl(); tpl.dispatchEvent(new Event('change')); return; }
+    }
     if (cur && cur.disabled) {
       ok = [...tpl.options].find(o => !o.disabled && o.dataset.acc === acc) || [...tpl.options].find(o => !o.disabled);
       if (ok) { tpl.value = ok.value; if (refill) fillTpl(); tpl.dispatchEvent(new Event('change')); }
