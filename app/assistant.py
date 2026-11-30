@@ -511,7 +511,7 @@ def article(slug: str, request: Request, db: Session = Depends(get_db)):
     screens = {s["id"]: s for s in load_screens()}
     html, used = render_answer(body, screens, max_screens=50)
     return render(request, db, "assistant_article.html", title=title, body=Markup(html),
-                  screens_json=json.dumps(_screens_payload(screens, used), ensure_ascii=False)
+                  screens_json=json.dumps(_screens_payload(screens, used), ensure_ascii=False).replace("<", "\\u003c")
                   .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
 
 

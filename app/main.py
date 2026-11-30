@@ -556,13 +556,9 @@ async def invoice_ksef_send_many(request: Request, db: Session = Depends(get_db)
 def _form_context(db: Session, company: Company) -> dict:
     contractors = _contractors(db, company.id)
     cars = db.scalars(select(Car).where(Car.company_id == company.id).order_by(Car.id.desc())).all()
-    contractors_json = json.dumps(
-        {
-            c.id: dict(name=c.name, nip=c.nip, address="\n".join(c.address_lines))
-            for c in contractors
-        },
-        ensure_ascii=False,
-    )
+    # script_json: nazwa kontrahenta (np. z zamowienia ze sklepu) nie moze zamknac znacznika <script>
+    contractors_json = script_json(
+        {c.id: dict(name=c.name, nip=c.nip, address="\n".join(c.address_lines)) for c in contractors})
     products = prod.search(db, company.id, active_only=True)
     products_json = script_json(prod.picker_json(products))
     return dict(contractors=contractors, cars=cars, contractors_json=contractors_json,

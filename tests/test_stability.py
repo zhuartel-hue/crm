@@ -109,3 +109,12 @@ def test_parallel_issuing_gives_unique_numbers(client):
     with SessionLocal() as db:
         numbers = [db.get(Invoice, i).number for i in ids]
     assert len(set(numbers)) == len(ids) and all(numbers)
+
+
+def test_contractor_name_cannot_break_out_of_script(client):
+    """Nazwa kontrahenta z zewnatrz (sklep, import) z </script> nie wykonuje kodu w formularzu faktury."""
+    evil = "Zly</script><script>alert(1)</script>"
+    r = client.post("/kontrahenci/nowy", data={"name": evil, "is_company": "1"})
+    assert r.status_code in (200, 303)
+    page = client.get("/faktury/nowa").text
+    assert "<script>alert(1)" not in page
