@@ -3110,9 +3110,8 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
                 draft["subject"] = mail_templates.render_subject(tpl.subject, ctx)
             if tpl.body_html:
                 draft["body"] = mail_templates.render_html(tpl.body_html, ctx)
-                if pay_url and "{link_platnosci}" not in tpl.body_html and pay_url not in draft["body"]:
-                    draft["body"] += ("<p>Możesz zapłacić od razu online (BLIK, szybki przelew, karta): "
-                                      f'<a href="{html.escape(pay_url)}">{html.escape(pay_url)}</a></p>')
+                if "{link_platnosci}" not in tpl.body_html:
+                    draft["body"] = online_pay.insert_into_html(draft["body"], pay_url)
             else:
                 body = mail_templates.render(tpl.body, ctx)
                 if "{link_platnosci}" not in (tpl.body or ""):
@@ -5619,14 +5618,27 @@ def _get_template(db: Session, request: Request, tid: int) -> EmailTemplate:
 
 
 @app.get("/szablony", response_class=HTMLResponse)
-def templates_list(request: Request, db: Session = Depends(get_db)):
+def templates_list(request: Request, rodzaj: str = "", skrzynka: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
     mail_templates.ensure_defaults(db, company)
     db.commit()
-    rows = db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id)
-                      .order_by(EmailTemplate.kind, EmailTemplate.is_default.desc(), EmailTemplate.name)).all()
-    return render(request, db, "templates_list.html", rows=rows, KINDS=TEMPLATE_KINDS,
-                  mail_multi=len(_company_accounts(db, current_company(request, db).id)) > 1)
+    accounts = _company_accounts(db, company.id)
+    q = select(EmailTemplate).where(EmailTemplate.company_id == company.id)
+    if rodzaj in TEMPLATE_KINDS:
+        q = q.where(EmailTemplate.kind == rodzaj)
+    else:
+        rodzaj = ""
+    if skrzynka == "wspolne":
+        q = q.where(EmailTemplate.account_id.is_(None))
+    elif skrzynka.isdigit() and any(a.id == int(skrzynka) for a in accounts):
+        q = q.where(EmailTemplate.account_id == int(skrzynka))
+    else:
+        skrzynka = ""
+    order = {k: i for i, k in enumerate(TEMPLATE_KINDS)}
+    rows = sorted(db.scalars(q).all(), key=lambda t: (order.get(t.kind, 99), t.account_id is not None,
+                                                      not t.is_default, t.name.lower()))
+    return render(request, db, "templates_list.html", rows=rows, KINDS=TEMPLATE_KINDS, accounts=accounts,
+                  rodzaj=rodzaj, skrzynka=skrzynka, mail_multi=len(accounts) > 1)
 
 
 def _logo_uris(db: Session, company: Company) -> dict:

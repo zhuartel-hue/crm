@@ -207,12 +207,9 @@ def _html_body(tpl: EmailTemplate, ctx: dict, pay_url: str) -> str:
     """Tresc HTML szablonu z grafika; link do platnosci online dopisany, gdy szablon go nie ma."""
     if not tpl.body_html:
         return ""
-    import html as _h
+    from .online_pay import service as online_pay
     out = mail_templates.render_html(tpl.body_html, ctx)
-    if pay_url and pay_url not in out:
-        out += ("<p>Możesz zapłacić od razu online (BLIK, szybki przelew, karta): "
-                f'<a href="{_h.escape(pay_url)}">{_h.escape(pay_url)}</a></p>')
-    return out
+    return online_pay.insert_into_html(out, pay_url) if "{link_platnosci}" not in tpl.body_html else out
 
 
 def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:

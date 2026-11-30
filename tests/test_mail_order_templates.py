@@ -131,3 +131,18 @@ def test_recurring_template_field_always_visible(client, fake_mail):  # noqa: F8
         own = db.query(EmailTemplate).filter_by(name="Decor cykliczna").one().id
     assert eff[str(a2)] == str(own) and len(set(eff)) == len(eff)
     assert "(domyślny)" not in page.split('id="tpl"', 1)[1].split("</select>", 1)[0]
+
+
+def test_templates_list_one_table_with_filters(client, fake_mail):  # noqa: F811
+    _account(client)
+    a2 = _second()
+    _tpl(client, name="Decor cykliczna", kind="recurring", account_id=str(a2))
+    page = client.get("/szablony").text
+    assert page.count('<table class="one-line">') == 1 and "Decor cykliczna" in page and "Wysyłka faktury" in page
+    only = client.get("/szablony?rodzaj=recurring").text
+    assert "Decor cykliczna" in only and "Ogólny mail" not in only
+    box = client.get(f"/szablony?skrzynka={a2}").text
+    assert "Decor cykliczna" in box and "Wysyłka faktury</a>" not in box
+    shared = client.get("/szablony?skrzynka=wspolne").text
+    assert "Decor cykliczna" not in shared and "Ogólny mail" in shared
+    assert "Decor cykliczna" in client.get("/szablony?skrzynka=999999&rodzaj=xx").text

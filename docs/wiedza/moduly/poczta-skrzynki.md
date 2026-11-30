@@ -175,3 +175,6 @@ hasło aplikacji), zły serwer albo port.
 - Wpisz w szablonie znacznik `{stopka}` (zwykle na końcu). Przy wysyłce program wstawi stopkę skrzynki, z której idzie mail: logo marki, nazwę, adres, e-mail i stronę. Dzięki temu jeden szablon „Faktura cykliczna” wystarcza dla wszystkich skrzynek, a każda marka wysyła swoją stopkę.
 - Podgląd w szablonie pokazuje stopkę skrzynki wybranej w polu „Skrzynka”.
 - Szablon z „wszystkie skrzynki” zaznaczony jako domyślny działa w każdej skrzynce, która nie ma własnego domyślnego szablonu tego rodzaju. Własny domyślny skrzynki ma pierwszeństwo.
+
+- Lista szablonów (Poczta → Szablony) to jedna tabela: nazwa, rodzaj, skrzynka, domyślny, temat. Nad tabelą filtry: rodzaj i skrzynka („wspólne” to szablony dla każdej skrzynki). „☆ ustaw” zmienia szablon domyślny.
+- Link „zapłać online” program wstawia nad „Pozdrawiam” (czyli nad stopką), gdy szablon nie ma znacznika {link_platnosci}.
