@@ -178,3 +178,4 @@ hasło aplikacji), zły serwer albo port.
 
 - Lista szablonów (Poczta → Szablony) to jedna tabela: nazwa, rodzaj, skrzynka, domyślny, temat. Nad tabelą filtry: rodzaj i skrzynka („wspólne” to szablony dla każdej skrzynki). „☆ ustaw” zmienia szablon domyślny.
 - Link „zapłać online” program wstawia nad „Pozdrawiam” (czyli nad stopką), gdy szablon nie ma znacznika {link_platnosci}.
+- Gdzie edytować stopkę {stopka}: nazwa nagłówka to „Nazwa nadawcy” skrzynki (Poczta → Skrzynki); logo i nazwa marki: Ustawienia → Marki, a potem pole „Marka” przy skrzynce; adres, NIP i telefon: Ustawienia → Dane na fakturze. Własny układ: w szablonie zamień {stopka} na wzór z przycisku „Wstaw A/B/C” i popraw go. Pole „Dodatkowy podpis tekstowy” przy skrzynce zwykle zostaje puste, bo dopisuje się pod każdym mailem.
