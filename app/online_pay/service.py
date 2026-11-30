@@ -173,6 +173,18 @@ def text_to_html_with_button(body: str, url: str) -> str:
     return out
 
 
+def ensure_pdf_link(db: Session, inv: Invoice) -> None:
+    """Przed wydrukiem PDF: zaklada link do zaplaty, zeby przycisk "Zaplac online" byl na kazdej
+    wystawionej, nieoplaconej fakturze firmy z prawdziwym PayU (nie tylko na wyslanej mailem).
+    Tylko flush: zapis (commit) robi wywolujacy."""
+    if inv is None or inv.id is None or not config.PUBLIC_URL or not invoice_payable(inv):
+        return
+    company = db.get(Company, inv.company_id)
+    integ = active(db, company) if company is not None else None
+    if integ is not None and for_clients(integ):
+        ensure_link(db, invoice=inv)
+
+
 def pdf_pay_url(inv: Invoice) -> str:
     """Link do zaplaty na PDF faktury: tylko istniejacy link (zalozony przy mailu), firma z wlaczonym PayU."""
     from sqlalchemy.orm import object_session

@@ -1264,6 +1264,8 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
 @app.get("/faktury/{invoice_id}/pdf")
 def invoice_pdf(invoice_id: int, request: Request, db: Session = Depends(get_db), pobierz: int = 0):
     inv = get_invoice(db, request, invoice_id)
+    online_pay.ensure_pdf_link(db, inv)
+    db.commit()
     data = pdf.render_invoice(inv)
     filename = (inv.number or f"szkic-{inv.id}").replace("/", "-") + ".pdf"
     disposition = "attachment" if pobierz else "inline"
@@ -3264,6 +3266,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         files.append((orders.pdf_name(order, with_prices), "application/pdf", orders.render_pdf(order, with_prices)))
     if inv is not None and form.get("attach_invoice") == "1":
         name = (inv.number or f"szkic-{inv.id}").replace("/", "-") + ".pdf"
+        online_pay.ensure_pdf_link(db, inv)
         files.append((name, "application/pdf", pdf.render_invoice(inv)))
     for f in form.getlist("files"):
         if getattr(f, "filename", None):
