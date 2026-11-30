@@ -8,7 +8,7 @@ import json
 import logging
 import os
 import re
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
@@ -675,37 +675,116 @@ INVOICE_SORT = {
 }
 
 
-@app.get("/faktury", response_class=HTMLResponse)
-def invoice_list(request: Request, rodzaj: str = "", miesiac: str = "", q: str = "", ksef_f: str = Query("", alias="ksef"),
-                 wszystkie: int = 0, db: Session = Depends(get_db)):
+INVOICE_PAY_TABS = {"": "Wszystkie", "nieoplacone": "Niezapłacone", "po-terminie": "Po terminie", "oplacone": "Zapłacone"}
+
+
+def _invoice_filters(request: Request, db: Session, rodzaj: str, od: str, do: str, miesiac: str, q: str, ksef_f: str,
+                     zaplata: str) -> dict:
+    """Warunki listy faktur (wspolne dla listy i zestawienia do druku/PDF/CSV)."""
     company = current_company(request, db)
     cond = [Invoice.company_id == company.id]
     if rodzaj in INVOICE_KINDS:
         cond.append(Invoice.kind == rodzaj)
-    if miesiac:
+    start = end = None
+    if miesiac and not (od or do):  # stary link ?miesiac=RRRR-MM (np. ze Startu)
         try:
-            y, m = (int(x) for x in miesiac.split("-"))
-            start = dt.date(y, m, 1)
-            end = dt.date(y + (m == 12), m % 12 + 1, 1)
-            cond += [Invoice.issue_date >= start, Invoice.issue_date < end]
+            start, end = reports.month_range(dt.date.fromisoformat(miesiac + "-01"))
         except ValueError:
             pass
+    else:
+        try:
+            start = dt.date.fromisoformat(od) if od else None
+            end = dt.date.fromisoformat(do) if do else None
+        except ValueError:
+            start = end = None
+        if start and end and start > end:
+            start, end = end, start
+    if start:
+        cond.append(Invoice.issue_date >= start)
+    if end:
+        cond.append(Invoice.issue_date <= end)
     if q:
         cond.append(search.match(q, Invoice.number, Invoice.buyer_name, nip_cols=(Invoice.buyer_nip,)))
     if ksef_f == "do-wyslania":
         cond += [Invoice.status == "issued", Invoice.kind != "proforma",
                  Invoice.ksef_status.in_(("", "rejected", "error"))]
-    count = db.scalar(select(func.count()).select_from(Invoice).where(*cond)) or 0
+    if zaplata not in INVOICE_PAY_TABS:
+        zaplata = ""
+    # jak w Naleznosciach: wystawione VAT, zaliczkowe i koncowe (bez proform, korekt i szkicow)
+    payable = [Invoice.status == "issued", Invoice.kind.in_(payments.PAYABLE_KINDS)]
+    pay_cond = {"nieoplacone": payable + [Invoice.paid < Invoice.total_gross],
+                "po-terminie": payable + [Invoice.paid < Invoice.total_gross, Invoice.due_date < dt.date.today()],
+                "oplacone": payable + [Invoice.paid >= Invoice.total_gross]}
+    counts = {k: db.scalar(select(func.count()).select_from(Invoice).where(*cond, *pay_cond.get(k, []))) or 0
+              for k in INVOICE_PAY_TABS}
+    cond += pay_cond.get(zaplata, [])
+    return dict(company=company, cond=cond, start=start, end=end, zaplata=zaplata, counts=counts)
+
+
+@app.get("/faktury", response_class=HTMLResponse)
+def invoice_list(request: Request, rodzaj: str = "", od: str = "", do: str = "", miesiac: str = "", q: str = "",
+                 ksef_f: str = Query("", alias="ksef"), zaplata: str = "", wszystkie: int = 0,
+                 db: Session = Depends(get_db)):
+    f = _invoice_filters(request, db, rodzaj, od, do, miesiac, q, ksef_f, zaplata)
+    company, cond = f["company"], f["cond"]
+    count = f["counts"][f["zaplata"]]
     total = db.scalar(select(func.coalesce(func.sum(Invoice.total_gross), 0)).where(
         *cond, Invoice.status == "issued", Invoice.kind != "proforma")) or Decimal("0")
+    to_pay = db.scalar(select(func.coalesce(func.sum(Invoice.total_gross - Invoice.paid), 0)).where(
+        *cond, Invoice.status == "issued", Invoice.kind.in_(payments.PAYABLE_KINDS),
+        Invoice.paid < Invoice.total_gross)) or Decimal("0")
     sorter = sorting.resolve(request, db, "faktury", INVOICE_SORT, "-data", Invoice.id)
     stmt = sorter.apply(select(Invoice).where(*cond))
     if not wszystkie:
         stmt = stmt.limit(LIST_LIMIT)
     invoices = db.scalars(stmt).all()
-    return render(request, db, "invoices.html", invoices=invoices, rodzaj=rodzaj, miesiac=miesiac, q=q, total=total,
-                  ksef_f=ksef_f, count=count, limited=len(invoices) < count, ksef_select=True,
-                  ksef_on=ksef.enabled(company), sorter=sorter)
+    # parametry filtrow bez zakladki zaplaty (do linkow zakladek) i pelne (do zestawienia)
+    base = {k: v for k, v in (("od", f["start"] and f["start"].isoformat()), ("do", f["end"] and f["end"].isoformat()),
+                              ("rodzaj", rodzaj if rodzaj in INVOICE_KINDS else ""), ("q", q),
+                              ("ksef", ksef_f if ksef_f == "do-wyslania" else "")) if v}
+    full = dict(base, **({"zaplata": f["zaplata"]} if f["zaplata"] else {}))
+    return render(request, db, "invoices.html", invoices=invoices, rodzaj=rodzaj, od=f["start"], do=f["end"], q=q,
+                  total=total, to_pay=to_pay, ksef_f=ksef_f, count=count, limited=len(invoices) < count,
+                  ksef_select=True, ksef_on=ksef.enabled(company), sorter=sorter, zaplata=f["zaplata"],
+                  PAY_TABS=INVOICE_PAY_TABS, pay_counts=f["counts"], tab_qs=urlencode(base),
+                  statement_qs=urlencode(full), presets=reports.presets(dt.date.today()))
+
+
+@app.get("/faktury/zestawienie/{fmt}")
+def invoice_statement(fmt: str, request: Request, rodzaj: str = "", od: str = "", do: str = "", miesiac: str = "",
+                      q: str = "", ksef_f: str = Query("", alias="ksef"), zaplata: str = "",
+                      db: Session = Depends(get_db)):
+    """Zestawienie faktur dokladnie z biezacego widoku listy (wszystkie, bez limitu 200): druk, PDF, CSV."""
+    if fmt not in ("druk", "pdf", "csv"):
+        raise HTTPException(404)
+    f = _invoice_filters(request, db, rodzaj, od, do, miesiac, q, ksef_f, zaplata)
+    company = f["company"]
+    sorter = sorting.resolve(request, db, "faktury", INVOICE_SORT, "-data", Invoice.id)
+    rows = db.scalars(sorter.apply(select(Invoice).where(*f["cond"]))).all()
+    labels = [INVOICE_PAY_TABS[f["zaplata"]] if f["zaplata"] else "Wszystkie faktury"]
+    if rodzaj in INVOICE_KINDS:
+        labels.append(INVOICE_KINDS[rodzaj])
+    if q:
+        labels.append(f"szukane: „{q}”")
+    if ksef_f == "do-wyslania":
+        labels.append("KSeF: do wysłania")
+    rep = reports.invoice_statement(rows, f["start"], f["end"], ", ".join(labels))
+    fname = f"zestawienie-faktur-{company.short_name}-{f['start'] or 'od-poczatku'}-{f['end'] or dt.date.today()}"
+    fname = "".join(ch if ch.isascii() and (ch.isalnum() or ch in "-_") else "_" for ch in fname)
+    if fmt == "csv":
+        return Response(reports.statement_csv(rep), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{fname}.csv"'})
+    qs = request.url.query
+    ctx = dict(rep=rep, title="Zestawienie faktur", subtitle=rep["filters"], partial="_invoice_statement.html",
+               company=company, now=dt.datetime.now(), pdf_url=f"/faktury/zestawienie/pdf?{qs}",
+               back_url=f"/faktury?{qs}", link=False)
+    html = templates.get_template("report_doc.html").render(**ctx, for_pdf=fmt == "pdf")
+    if fmt == "druk":
+        return HTMLResponse(html)
+    from weasyprint import HTML
+
+    return Response(HTML(string=html, base_url=str(HERE)).write_pdf(), media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{fname}.pdf"'})
 
 
 @app.post("/faktury/ksef")

@@ -1,0 +1,14 @@
+{# Zestawienie faktur z listy (druk i PDF). #}
+{% set t = rep.totals %}
+<table class="rep list">
+<tr><th class="n">Lp.</th><th>Numer</th><th>Rodzaj</th><th>Wystawiona</th><th>Termin</th><th>Nabywca</th><th>NIP</th><th class="n">Netto</th><th class="n">VAT</th><th class="n">Brutto</th><th class="n">Zapłacono</th><th class="n">Do zapłaty</th><th class="n">Dni po terminie</th></tr>
+{% for r in rep.rows %}<tr{% if not r.counted %} class="muted"{% endif %}>
+<td class="n">{{ loop.index }}</td><td style="white-space:nowrap">{{ r.number }}</td><td>{{ r.kind }}</td>
+<td style="white-space:nowrap">{{ r.issue_date|date }}</td><td style="white-space:nowrap">{{ r.due_date|date if r.due_date else '—' }}</td>
+<td>{{ r.buyer }}</td><td style="white-space:nowrap">{{ r.nip }}</td>
+<td class="n">{{ r.net|money }}</td><td class="n">{{ r.vat|money }}</td><td class="n">{{ r.gross|money }}</td>
+<td class="n">{{ r.paid|money }}</td><td class="n">{{ r.to_pay|money if r.to_pay else '—' }}</td><td class="n">{{ r.overdue or '' }}</td>
+</tr>{% else %}<tr><td colspan="13" class="muted">Brak faktur w tym widoku.</td></tr>{% endfor %}
+<tr class="sum"><td colspan="7">Razem ({{ t.count }})</td><td class="n">{{ t.net|money }}</td><td class="n">{{ t.vat|money }}</td><td class="n">{{ t.gross|money }}</td><td class="n">{{ t.paid|money }}</td><td class="n">{{ t.to_pay|money }}</td><td></td></tr>
+</table>
+{% if rep.skipped %}<p class="muted">Szkice i proformy ({{ rep.skipped }}) są na liście szarym kolorem i nie wchodzą do sum.</p>{% endif %}
