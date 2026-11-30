@@ -125,7 +125,11 @@
       <button class="btn primary small" style="margin-top:6px">Dodaj plik</button>
     </form></div>{% endif %}
   {% if history %}<div class="card"><div class="muted" style="font-size:13px;margin-bottom:6px">Wystawione z tej umowy</div>
-  {% for i in history %}<div><a href="/faktury/{{ i.id }}">{{ i.display_number }}</a> · {{ i.issue_date|date }} · {{ i.total_gross|money }} zł</div>{% endfor %}</div>{% endif %}
+  <table class="mini"><tr><th>Numer</th><th>Data</th><th class="n">Brutto</th><th>Zapłata</th><th>KSeF</th></tr>
+  {% for i in history %}<tr><td><a href="/faktury/{{ i.id }}">{{ i.display_number }}</a></td><td>{{ i.issue_date|date }}</td><td class="n">{{ i.total_gross|money }} zł</td>
+  <td>{% if i.status == 'draft' %}<span class="badge warn">szkic</span>{% elif i.to_pay <= 0 %}<span class="badge ok">zapłacona</span>{% else %}<span class="badge due">do zapłaty</span>{% endif %}</td>
+  <td>{% if i.ksef_status == 'accepted' %}<span class="badge ok" title="W KSeF {{ i.ksef_number }}">✓</span>{% elif i.ksef_status %}<span class="badge {{ 'due' if i.ksef_status in ('rejected', 'error') }}" title="{{ ksef_status_label(i) }}">{{ ksef_status_label(i) }}</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>{% endfor %}
+  </table></div>{% endif %}
   {% if r.id %}<form method="post" action="/umowy/{{ r.id }}/usun" onsubmit="return confirm('Usunąć umowę? Wystawione faktury zostaną.')"><button class="btn danger small">Usuń</button></form>{% endif %}
 </div>
 </div>
