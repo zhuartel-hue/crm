@@ -425,6 +425,19 @@ def trash_folder(m) -> str | None:
     return _special_folder(m, "\\trash", TRASH_NAMES)
 
 
+def _expunge_uids(im, uids: str) -> None:
+    """Kasuje z folderu tylko NASZE wiadomosci oznaczone \\Deleted. Zwykly EXPUNGE usunalby tez cudze
+    (oznaczone w innym programie), wiec bez UIDPLUS robimy go tylko, gdy innych \\Deleted w folderze nie ma."""
+    caps = {str(c).upper() for c in (getattr(im, "capabilities", None) or ())}
+    if "UIDPLUS" in caps:
+        im.uid("EXPUNGE", uids)
+        return
+    typ, data = im.uid("SEARCH", None, "DELETED")
+    flagged = {int(x) for x in (data[0].split() if typ == "OK" and data and data[0] else [])}
+    if flagged and flagged <= {int(x) for x in uids.split(",")}:
+        im.expunge()
+
+
 def _on_server(m: MailMessage) -> bool:
     return bool(m.folder and m.folder != "firmao" and m.account is not None and m.account.active
                 and m.account.imap_host)
@@ -492,7 +505,7 @@ def move_to_trash(db: Session, msgs: list[MailMessage]) -> list[str]:
                     if typ != "OK":
                         raise imaplib.IMAP4.error(f"serwer nie przyjął przeniesienia do kosza ({folder})")
                     im.uid("STORE", uids, "+FLAGS", "(\\Deleted)")
-                    im.expunge()
+                    _expunge_uids(im, uids)
 
         err = _with_imap(acc, work) if remote else ""
         if err:
@@ -534,7 +547,7 @@ def restore_from_trash(db: Session, msgs: list[MailMessage]) -> list[str]:
                     if typ != "OK":
                         raise imaplib.IMAP4.error(f"serwer nie przyjął przywrócenia do {m.folder}")
                     im.uid("STORE", uidset, "+FLAGS", "(\\Deleted)")
-                    im.expunge()
+                    _expunge_uids(im, uidset)
                 typ, _ = im.select(_quote(m.folder), readonly=True)
                 if typ == "OK":
                     back = _uids_by_msgid(im, m.message_id)
@@ -568,8 +581,9 @@ def delete_forever(db: Session, msgs: list[MailMessage]) -> list[str]:
                 return
             uids = [u for m in remote for u in _uids_by_msgid(im, m.message_id)]
             if uids:
-                im.uid("STORE", ",".join(str(u) for u in uids), "+FLAGS", "(\\Deleted)")
-                im.expunge()
+                uidset = ",".join(str(u) for u in uids)
+                im.uid("STORE", uidset, "+FLAGS", "(\\Deleted)")
+                _expunge_uids(im, uidset)
 
         err = _with_imap(acc, work) if remote else ""
         if err:
