@@ -5756,7 +5756,8 @@ def _recurring_form(request: Request, db: Session, r: RecurringInvoice, error: s
     contractors = _contractors(db, current_company(request, db).id)
     mail_templates.ensure_defaults(db, company)
     tpls = db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id,
-                                                  EmailTemplate.kind.in_(("recurring", "invoice")))).all()
+                                                  EmailTemplate.kind.in_(("recurring", "invoice")))
+                       .order_by(EmailTemplate.kind.desc(), EmailTemplate.is_default.desc(), EmailTemplate.name)).all()
     default_tpl = mail_templates.default_for(db, company, "recurring")
     history = db.scalars(select(Invoice).where(Invoice.recurring_id == r.id).order_by(Invoice.issue_date.desc())
                          .limit(24)).all() if r.id else []
