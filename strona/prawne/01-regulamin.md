@@ -1,6 +1,6 @@
 ---
 title: "Regulamin świadczenia usług drogą elektroniczną Sygnavo"
-subtitle: "Obowiązuje od 30 listopada 2026 r."
+subtitle: "Obowiązuje od 30 listopada 2026 r. (wersja 2 z 30.11.2026: okres próbny 14 dni)"
 ---
 
 
@@ -21,7 +21,7 @@ subtitle: "Obowiązuje od 30 listopada 2026 r."
 6. **Administrator Konta** – Użytkownik z rolą właściciela, który działa w imieniu Klienta, w tym zamawia i zmienia Pakiety, dodaje i usuwa Użytkowników.
 7. **Pakiet** – zestaw funkcji Programu opisany w Cenniku (Start, Faktury, Firma, Handel, Biznes).
 8. **Moduł** – dodatkowa, odpłatna funkcja, którą Klient może włączyć do Pakietu.
-9. **Okres Próbny** – bezpłatny okres korzystania z Pakietu wskazanego w Cenniku, po rejestracji Konta.
+9. **Okres Próbny** – bezpłatny, 14‑dniowy okres korzystania z płatnego Pakietu wybranego przez Klienta przy rejestracji Konta.
 10. **Okres Rozliczeniowy** – miesiąc albo rok, za który Klient płaci z góry Abonament.
 11. **Abonament** – opłata za Pakiet i Moduły w danym Okresie Rozliczeniowym, liczona zgodnie z Cennikiem.
 12. **Cennik** – Załącznik nr 1 do Regulaminu.
@@ -61,7 +61,7 @@ subtitle: "Obowiązuje od 30 listopada 2026 r."
 # § 6. Pakiet Start, Okres Próbny
 
 1. Pakiet Start jest bezpłatny, na czas nieokreślony, z limitami opisanymi w Cenniku (m.in. 1 Użytkownik, do 10 faktur sprzedaży miesięcznie, pomoc tylko w formie artykułów).
-2. Po rejestracji Klient otrzymuje Okres Próbny Pakietu Biznes trwający 30 dni, bez podawania danych karty płatniczej, na zasadach Regulaminu płatności i Okresu Próbnego. Klient może skorzystać z Okresu Próbnego jeden raz dla danego NIP.
+2. Przy rejestracji Klient wybiera płatny Pakiet i otrzymuje 14‑dniowy Okres Próbny tego Pakietu, bez podawania danych karty płatniczej, na zasadach Regulaminu płatności i Okresu Próbnego. Klient może skorzystać z Okresu Próbnego jeden raz dla danego NIP.
 3. Jeżeli przed końcem Okresu Próbnego Klient nie wybierze płatnego Pakietu, Konto Firmy przechodzi automatycznie na Pakiet Start. Dane Klienta nie są usuwane. Funkcje spoza Pakietu Start stają się niedostępne do edycji, a dane z nich pozostają do odczytu i eksportu. Konta Użytkowników ponad limit Pakietu Start są wyłączane (nie usuwane).
 4. Usługodawca może zmienić limity Pakietu Start albo zakończyć jego udostępnianie z zachowaniem 30 dni wyprzedzenia, informując Klienta e‑mailem.
 5. Konto Firmy w Pakiecie Start, w którym przez 12 miesięcy nikt się nie zalogował, może zostać zarchiwizowane po uprzednim powiadomieniu e‑mailem z co najmniej 30‑dniowym wyprzedzeniem. Klient może w tym czasie zalogować się albo pobrać eksport danych. Po archiwizacji dane są usuwane zgodnie z § 13 ust. 5.
@@ -152,4 +152,4 @@ subtitle: "Obowiązuje od 30 listopada 2026 r."
 2. Do Umowy stosuje się prawo polskie.
 3. Spory rozstrzyga sąd właściwy dla siedziby Usługodawcy.
 4. Integralną częścią Regulaminu są: Załącznik nr 1 Cennik i warunki Pakietów; Załącznik nr 2 Umowa powierzenia przetwarzania danych osobowych; Załącznik nr 3 Regulamin płatności i Okresu Próbnego; Załącznik nr 4 Zasady wsparcia i SLA; Załącznik nr 5 Regulamin programu poleceń i partnerskiego (dotyczy uczestników programu); Załącznik nr 6 Zasady prac na zamówienie (dotyczy zamówionych prac). Polityka prywatności i Polityka plików cookies są dostępne na sygnavo.com.
-5. Regulamin obowiązuje od 30 listopada 2026 r..
+5. Regulamin obowiązuje od 30 listopada 2026 r. Wersja 2 z 30 listopada 2026 r. zmienia Okres Próbny na 14 dni w Pakiecie wybranym przy rejestracji..
