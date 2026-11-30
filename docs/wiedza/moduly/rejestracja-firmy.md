@@ -1,5 +1,5 @@
 # Rejestracja nowej firmy i okres próbny
-Aktualizacja: 2026-11-29 · wersja: migracja 0113
+Aktualizacja: 2026-11-30 · wersja: migracja 0113
 
 ## Do czego służy
 Każda firma może sama założyć konto w Sygnavo przyciskiem **Wypróbuj za darmo** na sygnavo.com albo linkiem
@@ -35,6 +35,10 @@ Nowa firma dostaje pusty program: bez kontrahentów, faktur i ustawień innych k
 
 ## Dla obsługi Sygnavo
 - W Panelu Sygnavo przy firmie widać „próbny do …” i plan wybrany przy rejestracji.
+- **Usunięcie firmy z rejestracji** (np. testowej): Panel Sygnavo → firma → „Usuń tę firmę całkowicie”.
+  Trzeba wpisać dokładną nazwę i kod 2FA. Znika organizacja, jej firmy, konta i wszystkie dane (faktury,
+  kontrahenci, maile, pliki). Działa tylko dla firm założonych przez rejestrację, nigdy dla planu wewnętrznego
+  ani własnej organizacji. Po usunięciu ten sam NIP i e-mail mogą zarejestrować się od nowa.
 - Rejestracja na produkcji działa dopiero po ustawieniu `REJESTRACJA=tak` w `.env` (gdy dokumenty prawne
   są gotowe). W panelu testowym działa zawsze, a link aktywacyjny pokazuje się na ekranie (bez maili).
 - Inne ustawienia: `OKRES_PROBNY_DNI` (30), `WERSJA_REGULAMINU`, `REGULAMIN_URL`, `UMOWA_POWIERZENIA_URL`,

@@ -201,3 +201,90 @@ def test_trial_reminders_once(client, monkeypatch):
         db.commit()
     assert _send(monkeypatch) == 1 and "jutro" in _FakeSMTP.sent[-1]["Subject"]
     assert _send(monkeypatch) == 0
+
+
+def _register(c, monkeypatch, **over):
+    _system_mailbox()
+    assert c.post("/rejestracja", data=_form(c, **over)).status_code == 200
+    _send(monkeypatch)
+    assert c.post(_link(), follow_redirects=False).status_code == 303
+
+
+def _new_org_id(email="jan@nowafirma.pl"):
+    from app.db import SessionLocal
+    from app.models import User
+
+    with SessionLocal() as db:
+        return db.scalar(sa.select(User.organisation_id).where(User.login == email))
+
+
+def test_new_firm_cannot_open_other_firms_data(anon, client, monkeypatch):
+    from app.db import SessionLocal
+    from app.models import Company, Contractor, Invoice
+
+    with SessionLocal() as db:
+        margot = db.scalar(sa.select(Company).order_by(Company.id))
+        k = Contractor(company_id=margot.id, name="KLIENT MARGOT")
+        db.add(k)
+        db.flush()
+        inv = Invoice(company_id=margot.id, kind="vat", issue_date=dt.date.today(), sale_date=dt.date.today(),
+                      contractor_id=k.id, buyer_name="KLIENT MARGOT")
+        db.add(inv)
+        db.commit()
+        kid, iid, mid = k.id, inv.id, margot.id
+    _register(anon, monkeypatch)
+    assert anon.get(f"/kontrahenci/{kid}").status_code == 404
+    assert anon.get(f"/faktury/{iid}").status_code == 404
+    assert anon.get(f"/faktury/{iid}/pdf").status_code == 404
+    assert "KLIENT MARGOT" not in anon.get("/kontrahenci").text + anon.get("/faktury").text
+    assert anon.post(f"/firma/{mid}").status_code == 404
+    assert anon.get("/operator").status_code == 404
+
+
+def test_operator_deletes_signup_org_completely(anon, client, monkeypatch):
+    from app import org_delete
+    from app.db import SessionLocal
+    from app.models import AuditLog, Company, Contractor, Invoice, InvoiceItem, Organisation, Signup, User
+
+    _register(anon, monkeypatch)
+    oid = _new_org_id()
+    # Dane nowej firmy, w tym korekta wskazujaca na fakture (klucz obcy w tej samej tabeli)
+    with SessionLocal() as db:
+        comp = db.scalar(sa.select(Company).where(Company.organisation_id == oid))
+        k = Contractor(company_id=comp.id, name="Klient testowy")
+        db.add(k)
+        db.flush()
+        inv = Invoice(company_id=comp.id, kind="vat", issue_date=dt.date.today(), sale_date=dt.date.today(),
+                      contractor_id=k.id)
+        db.add(inv)
+        db.flush()
+        db.add(InvoiceItem(invoice_id=inv.id, name="Usługa", unit_price=100))
+        db.add(Invoice(company_id=comp.id, kind="correction", issue_date=dt.date.today(),
+                       sale_date=dt.date.today(), related_id=inv.id))
+        db.commit()
+        before = {t: db.scalar(sa.select(sa.func.count()).select_from(t)) for t in (Company, Organisation)}
+    # Margot (organizacja operatora) i nieznana prosba: odmowa
+    page = client.get("/operator").text
+    assert f'action="/operator/{oid}/usun"' in page and 'action="/operator/1/usun"' not in page
+    r = client.post("/operator/1/usun", data={"confirm": "Margot"}, follow_redirects=True)
+    assert "nie można usunąć" in r.text.lower() or "Usunąć można tylko" in r.text
+    r = client.post(f"/operator/{oid}/usun", data={"confirm": "zła nazwa"}, follow_redirects=True)
+    assert "Nazwa się nie zgadza" in r.text
+    with SessionLocal() as db:
+        name = db.get(Organisation, oid).name
+    r = client.post(f"/operator/{oid}/usun", data={"confirm": name}, follow_redirects=True)
+    assert "Usunięto" in r.text
+    with SessionLocal() as db:
+        assert db.get(Organisation, oid) is None
+        assert db.scalar(sa.select(sa.func.count()).select_from(Company)) == before[Company] - 1
+        assert db.scalar(sa.select(User).where(User.organisation_id == oid)) is None
+        assert db.scalar(sa.select(Signup).where(Signup.organisation_id == oid)) is None
+        assert db.scalar(sa.select(Contractor).where(Contractor.name == "Klient testowy")) is None
+        assert db.scalar(sa.select(sa.func.count()).select_from(InvoiceItem)) == 0
+        assert db.scalar(sa.select(AuditLog).where(AuditLog.action == "operator.delete_org")) is not None
+        assert db.scalar(sa.select(Company).where(Company.nip == "5551859956")) is not None  # Margot zostaje
+        counts, conflict = org_delete.plan(db, 1)
+        assert conflict is None
+    # Usunieta firma moze sie zarejestrowac ponownie
+    with TestClient(anon.app) as c2:
+        _register(c2, monkeypatch)
