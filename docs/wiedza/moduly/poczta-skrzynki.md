@@ -151,7 +151,7 @@ hasło aplikacji), zły serwer albo port.
 
 ## Szablony z grafiką (Grafika / HTML) i domyślny szablon skrzynki
 
-- Treść szablonu i nowej wiadomości piszesz w edytorze z przełącznikiem **Grafika** (pogrubienie, kursywa, lista, link, kolor, obraz z adresu https, logo) albo **HTML** (kod). Podgląd w szablonie pokazuje maila z przykładowymi danymi.
+- Treść szablonu i nowej wiadomości piszesz w edytorze z przełącznikiem **Grafika** (pogrubienie, kursywa, lista, link, kolor, obraz z adresu https, logo) albo **HTML** (kod). Podgląd jest pod formularzem, na całą szerokość strony, i pokazuje maila tak, jak zobaczy go klient: z przykładowymi danymi, stopką i logo wybranej skrzynki oraz linkiem „zapłać online”, gdy firma ma włączone płatności online (program dopisuje go sam do maili z fakturą). Gdy szablon nie ma stopki ani logo, nad podglądem pojawia się czerwone ostrzeżenie.
 - Stopkę (logo, dane firmy, link) wpisujesz na dole szablonu. Osobnej stopki nie ma: każda skrzynka ma swoje szablony, więc marki się nie mieszają.
 - W szablonie zaznacz „Domyślny w swojej skrzynce”. Nowa wiadomość i odpowiedź z tej skrzynki zaczynają się od tego szablonu. Inny wybierasz z listy „Szablon”.
 - Odbiorca dostaje maila w dwóch wersjach: z grafiką (HTML) i tekstową. Program usuwa z HTML skrypty i niebezpieczne elementy.
@@ -174,3 +174,4 @@ hasło aplikacji), zły serwer albo port.
 
 - Wpisz w szablonie znacznik `{stopka}` (zwykle na końcu). Przy wysyłce program wstawi stopkę skrzynki, z której idzie mail: logo marki, nazwę, adres, e-mail i stronę. Dzięki temu jeden szablon „Faktura cykliczna” wystarcza dla wszystkich skrzynek, a każda marka wysyła swoją stopkę.
 - Podgląd w szablonie pokazuje stopkę skrzynki wybranej w polu „Skrzynka”.
+- Szablon z „wszystkie skrzynki” zaznaczony jako domyślny działa w każdej skrzynce, która nie ma własnego domyślnego szablonu tego rodzaju. Własny domyślny skrzynki ma pierwszeństwo.

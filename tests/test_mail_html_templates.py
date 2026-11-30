@@ -216,3 +216,12 @@ def test_mail_invoice_link_rules(client, fake_mail):  # noqa: F811
         iid = inv.id
     page = client.get(f"/faktury/{iid}").text
     assert "Korespondencja" in page
+
+
+def test_template_form_preview_below_with_footer_warning(client, fake_mail):  # noqa: F811
+    _account(client)
+    _second(email="info@druga.test", name="Druga")
+    html = client.get("/szablony/nowy?rodzaj=recurring").text
+    assert 'class="card tpl-preview"' in html and 'class="split"' not in html
+    assert 'id="p_warn"' in html and "const PAY_ON = false" in html
+    assert "Własny domyślny skrzynki ma pierwszeństwo" in html
