@@ -17,7 +17,7 @@
 <input type="hidden" name="order_id" value="{{ draft.order_id or '' }}">
 <div class="grid">
   {% if tpls %}<div style="grid-column:1/-1"><label>Szablon (<a href="/szablony">zarządzaj</a>)</label>
-    <select id="tpl-pick">{% if not tpl %}<option value="0" selected>— wybierz szablon —</option>{% endif %}{% for t in tpls %}<option value="{{ t.id }}" {{ 'selected' if tpl and t.id == tpl.id }}>{{ t.name if t.name == t.kind_label else t.kind_label ~ ' · ' ~ t.name }}</option>{% endfor %}</select></div>{% endif %}
+    <select id="tpl-pick">{% if not tpl %}<option value="" selected>— wybierz szablon —</option>{% endif %}{% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" {{ 'selected' if tpl and t.id == tpl.id }}>{{ t.name if t.name == t.kind_label else t.kind_label ~ ' · ' ~ t.name }}</option>{% endfor %}</select></div>{% endif %}
   <div style="grid-column:1/-1"><label>Od</label><select name="account_id">
     {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == draft.account_id }}>{{ a.label }}</option>{% endfor %}</select></div>
   {% set bl = brands() %}{% if bl %}<div style="grid-column:1/-1"><label>Logo w mailu (w miejscu znacznika [logo firmy])</label><select name="brand_id">
@@ -25,7 +25,7 @@
   <div><label>Do (kilka adresów po przecinku)</label><input name="to" value="{{ draft.to }}" required inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
   <div><label>DW</label><input name="cc" value="{{ draft.cc }}" inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
   <div style="grid-column:1/-1"><label>Temat</label><input name="subject" value="{{ draft.subject }}"></div>
-  <div style="grid-column:1/-1"><label>Treść</label><textarea name="body" rows="6" id="c-body">{{ draft.body }}</textarea></div>
+  <div style="grid-column:1/-1"><label>Treść</label><textarea name="body" rows="14" id="c-body">{{ draft.body }}</textarea></div>
   {% if inv %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_invoice" value="1" checked style="width:auto"> Załącz PDF: {{ inv.kind_label }} {{ inv.display_number }}</label></div>{% endif %}
   {% if order is defined and order %}<div style="grid-column:1/-1" class="row"><label style="margin:0"><input type="checkbox" name="attach_order" value="1" checked style="width:auto"> Załącz PDF: zamówienie {{ order.display_number }}</label>
     <label style="margin:0"><input type="checkbox" name="order_prices" value="1" {{ 'checked' if order.direction != 'purchase' }} style="width:auto"> z cenami</label></div>{% endif %}
@@ -54,7 +54,16 @@
 })();
 (function () {
   const sel = document.getElementById('tpl-pick'); if (!sel) return;
+  // Szablony przypisane do innej skrzynki znikaja z listy po wyborze nadawcy (marki sie nie mieszaja).
+  const from = document.querySelector('select[name="account_id"]');
+  const filter = () => {
+    const acc = from ? from.value : '';
+    [...sel.options].forEach(o => { if (o.value) { const off = !!o.dataset.acc && o.dataset.acc !== acc; o.disabled = off; o.hidden = off; } });
+  };
+  if (from) from.addEventListener('change', filter);
+  filter();
   sel.addEventListener('change', () => {
+    if (!sel.value) return;
     const q = new URLSearchParams({{ (query or {})|tojson }}); q.set('szablon', sel.value);
     location.href = '/poczta/nowa?' + q.toString();
   });

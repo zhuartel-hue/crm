@@ -229,3 +229,12 @@ def test_same_sender_name_shows_address(client, fake_mail):  # noqa: F811
     page = client.get("/poczta?konto=0").text
     assert '<span class="macc-t"><span>info@decor.test</span>' in page
     assert '<span class="macc-t"><span>biuro@margot.test</span>' in page
+
+
+def test_reply_quote_is_clean():
+    from app.mail.service import quote_text
+    src = ("Dzień dobry,\r\n\r\n\r\n\r\nDziękuję za złożenie zamówienia – wysyłka w dniu dzisiejszym.\r\n\r\n\r\n\r\n"
+           "Z poważaniem\r\n\r\n[X]<https://vc.dtm.pl/x/>\r\n\r\nZapisz kontakt<https://vc.dtm.pl/x/>\r\n\r\n"
+           "<https://vc.dtm.pl/x/>\r\n\r\nSławomir\r\n\r\ne-mail: s@dtm.pl <mailto:s@dtm.pl>\r\n\r\n\r\n> stary cytat\r\n")
+    assert quote_text(src) == ("> Dzień dobry,\n>\n> Dziękuję za złożenie zamówienia – wysyłka w dniu dzisiejszym.\n>\n"
+                               "> Z poważaniem\n>\n> Zapisz kontakt\n>\n> Sławomir\n>\n> e-mail: s@dtm.pl\n>\n> > stary cytat")

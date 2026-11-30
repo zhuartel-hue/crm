@@ -98,8 +98,14 @@ def for_kind(db: Session, company: Company, kind: str) -> list[EmailTemplate]:
                            .order_by(EmailTemplate.is_default.desc(), EmailTemplate.name)))
 
 
-def default_for(db: Session, company: Company, kind: str) -> EmailTemplate | None:
+def default_for(db: Session, company: Company, kind: str, account_id: int | None = None) -> EmailTemplate | None:
+    """Domyslny szablon rodzaju; gdy podana skrzynka, najpierw szablony przypisane do niej, potem wspolne."""
     rows = for_kind(db, company, kind)
+    if account_id:
+        own = [t for t in rows if t.account_id == account_id]
+        if own:
+            return own[0]
+    rows = [t for t in rows if t.account_id is None] or ([] if account_id else rows)
     return rows[0] if rows else None
 
 

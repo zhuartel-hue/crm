@@ -178,7 +178,10 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
     if acc is None:
         raise ServiceError("Faktura wystawiona, ale nie wysłana: firma nie ma skrzynki pocztowej (Ustawienia → Poczta).")
     tpl = db.get(EmailTemplate, r.template_id) if r.template_id else None
-    tpl = tpl or mail_templates.default_for(db, r.company, "recurring") or mail_templates.default_for(db, r.company, "invoice")
+    if tpl is not None and (tpl.company_id != r.company_id or tpl.account_id not in (None, acc.id)):
+        tpl = None  # szablon innej skrzynki (innej marki) nie idzie z tej skrzynki
+    tpl = (tpl or mail_templates.default_for(db, r.company, "recurring", acc.id)
+           or mail_templates.default_for(db, r.company, "invoice", acc.id))
     ctx = mail_templates.context(r.company, inv)
     ctx.update(period_ctx(inv.issue_date or dt.date.today()))
     name = (inv.number or f"faktura-{inv.id}").replace("/", "-") + ".pdf"

@@ -620,6 +620,31 @@ def mark_unseen(db: Session, msgs: list[MailMessage]) -> list[str]:
     return errors
 
 
+_QUOTE_LINK = re.compile(r"\s*<(?:https?://|mailto:)[^>\s]*>")
+_QUOTE_IMG = re.compile(r"\[(?:X|image:[^\]]*|cid:[^\]]*)\]", re.I)
+
+
+def quote_text(text: str, limit: int = 200) -> str:
+    """Cytat oryginalu w odpowiedzi: bez dopisanych adresow linkow "<https://...>" i "<mailto:...>",
+    bez zaslepek obrazkow "[X]", "[image: ...]", najwyzej jedna pusta linia z rzedu, bez pustych na koncu."""
+    out: list[str] = []
+    for line in (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if line.lstrip().startswith(">"):
+            line = line.rstrip()  # starszy cytat zostawiamy, tylko bez spacji na koncu
+        else:
+            line = _QUOTE_IMG.sub("", _QUOTE_LINK.sub("", line)).replace("\u00a0", " ").rstrip()
+        if not line.strip():
+            if out and out[-1] != "":
+                out.append("")
+            continue
+        out.append(line)
+        if len(out) >= limit:
+            break
+    while out and out[-1] == "":
+        out.pop()
+    return "\n".join("> " + x if x else ">" for x in out)
+
+
 def _subject_key(s: str) -> str:
     return " ".join((s or "").split()).lower()
 
