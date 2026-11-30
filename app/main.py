@@ -3160,6 +3160,7 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
     kw["reply_acc"] = racc
     if racc is not None:
         draft["account_id"] = racc.id
+    kw["logos_json"] = script_json(_logo_uris(db, current_company(request, db)))
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
                   sched_label=mail_schedule.label, **kw)
 
@@ -5606,6 +5607,21 @@ def templates_list(request: Request, db: Session = Depends(get_db)):
                   mail_multi=len(_company_accounts(db, current_company(request, db).id)) > 1)
 
 
+def _logo_uris(db: Session, company: Company) -> dict:
+    """Loga do podgladu w edytorze (data: URI, bo podglad jest w odizolowanej ramce): "" = logo firmy,
+    "<id skrzynki>" = logo marki skrzynki (albo firmy), "b<id marki>" = logo marki. Puste = brak logo."""
+    import base64
+
+    def uri(data, typ):
+        return f"data:{typ or 'image/png'};base64,{base64.b64encode(data).decode()}" if data else ""
+    out = {"": uri(company.logo, company.logo_type)}
+    for b in db.scalars(select(brands_mod.CompanyBrand).where(brands_mod.CompanyBrand.company_id == company.id)):
+        out[f"b{b.id}"] = uri(b.logo, b.logo_type) or out[""]
+    for a in _company_accounts(db, company.id):
+        out[str(a.id)] = uri(*brands_mod.logo(company, a.brand))
+    return out
+
+
 def _same_account(account_id):
     return EmailTemplate.account_id == account_id if account_id else EmailTemplate.account_id.is_(None)
 
@@ -5617,7 +5633,7 @@ def _template_form(request: Request, db: Session, t: EmailTemplate, error: str |
                   mail_accounts=_company_accounts(db, company.id),
                   presets_json=script_json({str(a.id) if a else "": [list(x) for x in mail_templates.footer_presets(company, a)]
                                             for a in [None, *_company_accounts(db, company.id)]}),
-                  sample_json=script_json(sample), error=error,
+                  sample_json=script_json(sample), error=error, logos_json=script_json(_logo_uris(db, company)),
                   preview_subject=mail_templates.render_subject(t.subject, sample),
                   editor_html=mail_templates.body_html(t))
 
