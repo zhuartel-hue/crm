@@ -497,6 +497,7 @@ th.n .sort-link{flex-direction:row-reverse}
 .mord button{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:4px;font-size:10px;line-height:1;padding:3px 5px;cursor:pointer}
 .mord button:hover{color:var(--text)}
 .macc-row:hover a.macc b{visibility:hidden}
+@media (hover:none){.macc-row .mord{display:flex;top:auto;bottom:6px}.macc-row:hover a.macc b{visibility:visible}}
 .mfolders a.macc b{margin-left:auto}
 .mfolders a.macc.cur{background:var(--line2)}
 .macc-t{display:flex;flex-direction:column;min-width:0}
