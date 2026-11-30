@@ -164,3 +164,8 @@ hasło aplikacji), zły serwer albo port.
 ### FAQ
 - **Czy mogę odpowiedzieć z innego adresu?** Nie. Odpowiedź idzie z adresu, na który klient napisał, żeby nie pomylić marek. Nowego maila z innego adresu wyślesz przez „Nowa wiadomość”.
 - **Gdzie zmienić stopkę?** W Poczta → Szablony, w domyślnym szablonie skrzynki.
+
+## Jak często program sprawdza pocztę
+
+- Program pobiera nowe maile ze wszystkich skrzynek co minutę. Otwarta lista wiadomości sama się odświeża, gdy przyjdzie nowy mail (sprawdza co 30 sekund; nie odświeża, gdy coś zaznaczasz albo wpisujesz).
+- Od razu: przycisk ↻ obok wyszukiwarki pobiera pocztę natychmiast.

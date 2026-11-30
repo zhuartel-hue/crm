@@ -16,7 +16,9 @@ COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
 if DATABASE_URL.startswith("postgres") and (SECRET_KEY == "dev-secret-zmien-mnie" or ADMIN_PASSWORD == "admin"):
     raise RuntimeError("Na serwerze ustaw SECRET_KEY i ADMIN_PASSWORD (plik .env tworzy deploy/install.sh).")
 # Co ile minut pobierac poczte w tle (0 = wylaczone, np. w testach).
-MAIL_SYNC_MINUTES = int(os.environ.get("MAIL_SYNC_MINUTES", "5"))
+# Pobieranie poczty co MAIL_SYNC_SECONDS (domyslnie co minute); stara zmienna MAIL_SYNC_MINUTES dalej dziala (0 wylacza).
+MAIL_SYNC_MINUTES = os.environ.get("MAIL_SYNC_MINUTES")
+MAIL_SYNC_SECONDS = int(os.environ.get("MAIL_SYNC_SECONDS") or (int(MAIL_SYNC_MINUTES) * 60 if MAIL_SYNC_MINUTES else 60))
 # Pobieranie faktur kosztowych z KSeF w tle co tyle godzin (0 = tylko recznie przyciskiem).
 KSEF_PURCHASE_SYNC_HOURS = float(os.environ.get("KSEF_PURCHASE_SYNC_HOURS", "6"))
 # Sprawdzanie faktur cyklicznych do wystawienia co tyle minut (0 = wylaczone, tylko przycisk).

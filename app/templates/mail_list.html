@@ -96,5 +96,22 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) location.rel
   });
   upd();
 })();
+
+// Nowe maile pojawiaja sie same: co 30 s sprawdzamy licznik nieprzeczytanych tej firmy; gdy sie zmieni,
+// a nic nie jest zaznaczone ani wpisywane, lista sie odswieza.
+(function () {
+  const co = '{{ company.id }}'; let base = null;
+  setInterval(() => {
+    if (document.hidden) return;
+    fetch('/poczta/nieprzeczytane', {credentials: 'same-origin', headers: {Accept: 'application/json'}})
+      .then((r) => r.ok ? r.json() : null).then((d) => {
+        if (!d || !d.firmy) return;
+        const n = d.firmy[co] || 0;
+        if (base === null) { base = n; return; }
+        const busy = document.querySelector('.mck:checked') || (document.activeElement && document.activeElement.matches('input,textarea,select'));
+        if (n !== base && !busy) location.reload();
+      }).catch(() => {});
+  }, 30000);
+})();
 </script>
 {% endblock %}
