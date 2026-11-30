@@ -7,7 +7,7 @@ subtitle: "PROJEKT z 29.11.2026, do sprawdzenia przez prawnika przed publikacją
 
 # 1. Kogo dotyczy
 
-Polityka dotyczy strony sygnavo.com (z podstronami), programu Sygnavo (app.sygnavo.com) i aplikacji mobilnej. Administratorem danych zbieranych za pomocą plików cookies jest ARI ERDMANN WORLDS sp. z o.o. z siedzibą w Chojnicach (ul. Prochowa 5, 89‑600 Chojnice, NIP 5552144076, KRS 0001179031), kontakt: [E-MAIL KONTAKTOWY]. Więcej o danych osobowych w Polityce prywatności.
+Polityka dotyczy strony sygnavo.com (z podstronami), programu Sygnavo (app.sygnavo.com) i aplikacji mobilnej. Administratorem danych zbieranych za pomocą plików cookies jest ARI ERDMANN WORLDS sp. z o.o. z siedzibą w Chojnicach (ul. Prochowa 5, 89‑600 Chojnice, NIP 5552144076, KRS 0001179031), kontakt: info@sygnavo.com. Więcej o danych osobowych w Polityce prywatności.
 
 # 2. Czym są pliki cookies
 
