@@ -207,3 +207,41 @@ def test_recurring_mail_and_pdf_have_pay_link(client, payu, fake_mail, monkeypat
     with SessionLocal() as db:
         html = pdf.render_invoice_html(db.get(Invoice, inv_id))
     assert "Zapłać online" in html and "https://app.example.pl/zaplac/" in html
+
+
+def test_nightly_recurring_html_template_has_pay_link(client, payu, fake_mail, monkeypatch):  # noqa: F811
+    """Nocny przebieg (run_due, jak zadanie w tle) z szablonem HTML: faktura wystawiona, PDF, link PayU w HTML."""
+    import datetime as dt
+    from app import config, recurring
+    from app.db import SessionLocal
+    from app.models import EmailTemplate, Invoice, RecurringInvoice
+    from test_recurring import _form
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://app.example.pl")
+    _account(client)
+    client.post("/ustawienia/platnosci", data={"mode": "prod", "pos_id": "1", "md5": "m", "client_id": "1",
+                                               "client_secret": "dobry"})
+    today = dt.date.today()
+    r = client.post("/umowy/nowa", data=_form(mode="send", email_to="klient@x.pl", next_date=today.isoformat(),
+                                              day_of_month=str(min(today.day, 28))), follow_redirects=False)
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    with SessionLocal() as db:
+        rec = db.get(RecurringInvoice, rid)
+        tpl = EmailTemplate(company_id=rec.company_id, kind="recurring", name="HTML", subject="Faktura {numer}",
+                            body="", body_html="<p>Dzień dobry, w załączniku faktura {numer}.</p>")
+        db.add(tpl)
+        db.flush()
+        rec.template_id = tpl.id
+        db.commit()
+        made = recurring.run_due(db, today=today)
+        assert made == 1
+        rec = db.get(RecurringInvoice, rid)
+        assert rec.next_date > today and rec.last_error == ""
+        inv = db.scalars(__import__("sqlalchemy").select(Invoice).where(Invoice.recurring_id == rid)).one()
+        assert inv.status == "issued" and inv.number
+    msg = FakeSmtp.sent[-1]
+    assert msg["To"] == "klient@x.pl"
+    html = msg.get_body(("html",)).get_content()
+    assert "https://app.example.pl/zaplac/" in html and inv.number in html
+    assert [a.get_filename() for a in msg.iter_attachments()][-1].endswith(".pdf")
+    with SessionLocal() as db:  # drugi przebieg tego samego dnia nic nie dubluje
+        assert recurring.run_due(db, today=today) == 0
