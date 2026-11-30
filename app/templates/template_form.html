@@ -23,6 +23,8 @@
 </form>
 <div class="card preview">
   <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd (przykładowe dane)</div>
+  {% if mail_accounts %}<div class="row" id="p_acc_row" style="margin-bottom:8px"><label style="margin:0">Podgląd dla skrzynki</label>
+    <select id="p_acc" data-native style="width:auto">{% for a in mail_accounts %}<option value="{{ a.id }}">{{ a.display_name ~ ' <' ~ a.email ~ '>' if a.display_name else a.email }}</option>{% endfor %}</select></div>{% endif %}
   <div class="mail-subj" id="p_subject">{{ preview_subject }}</div>
   <iframe class="tpl-prev" id="p_body" sandbox title="Podgląd treści"></iframe>
 </div>
@@ -30,7 +32,7 @@
 {% if t.id %}<form method="post" action="/szablony/{{ t.id }}/usun" onsubmit="return confirm('Usunąć szablon?')"><button class="btn danger small">Usuń szablon</button></form>{% endif %}
 {% endblock %}
 {% block scripts %}
-<script src="/static/htmledit.js?v=1"></script>
+<script src="/static/htmledit.js?v=2"></script>
 <script>
 (function () {
   const SAMPLE = {{ sample_json|safe }};
@@ -39,10 +41,19 @@
   let last = body;
   [subj, body].forEach((el) => el.addEventListener('focus', () => { last = el; }));
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const LOGO = '<span style="display:inline-block;padding:6px 10px;border:1px dashed #999;color:#666;font:12px Arial">LOGO</span>';
+  // Prawdziwe logo: marka szablonu, inaczej marka skrzynki, inaczej logo firmy.
+  const LOGOS = {{ logos_json|safe }};
+  // Skrzynka podgladu: przypisana do szablonu, a dla szablonu wspolnego wybrana nad podgladem.
+  const curAcc = () => { const a = document.querySelector('select[name="account_id"]'), p = document.getElementById('p_acc');
+    if (a && a.value) return a.value; return p ? p.value : ''; };
+  const logoSrc = () => { const b = document.querySelector('select[name="brand_id"]'), a = document.querySelector('select[name="account_id"]');
+    if (b && b.value && LOGOS['b' + b.value]) return LOGOS['b' + b.value];
+    const id = curAcc(); if (id) return LOGOS[id] || ''; return LOGOS[''] || ''; };
+  const logoTag = () => { const u = logoSrc(); return u ? '<img src="' + u + '" alt="logo" style="max-height:56px;max-width:220px">'
+    : '<span style="display:inline-block;padding:6px 10px;border:1px dashed #c00;color:#c00;font:12px Arial">brak logo: wgraj je w Ustawienia → Marki i wybierz tę markę w ustawieniach skrzynki (Poczta → Skrzynki)</span>'; };
   const stopka = () => { const P = {{ presets_json|safe }}, sel = document.querySelector('select[name="account_id"]');
-    const l = P[sel && sel.value ? sel.value : ''] || P[''] || []; return l.length ? l[0][1] : ''; };
-  const fillHtml = (t) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k === 'logo' ? LOGO : k === 'stopka' ? stopka().replace(/\{logo\}/g, LOGO) : k in SAMPLE ? esc(SAMPLE[k]) : m));
+    const l = P[curAcc()] || P[''] || []; return l.length ? l[0][1] : ''; };
+  const fillHtml = (t) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k === 'logo' ? logoTag() : k === 'stopka' ? stopka().replace(/\{logo\}/g, logoTag()) : k in SAMPLE ? esc(SAMPLE[k]) : m));
   function upd() {
     document.getElementById('p_subject').textContent = fill(subj.value);
     document.getElementById('p_body').srcdoc = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
@@ -68,7 +79,14 @@
       box.append(b);
     });
   }
-  if (accSel) accSel.addEventListener('change', () => { drawPresets(); upd(); });
+  const relogo = () => { if (body._hed) body._hed.setLogo(logoSrc()); upd(); };
+  if (accSel) accSel.addEventListener('change', () => { drawPresets(); relogo(); });
+  const brSel = document.querySelector('select[name="brand_id"]'); if (brSel) brSel.addEventListener('change', relogo);
+  const pAcc = document.getElementById('p_acc'), pRow = document.getElementById('p_acc_row');
+  const pVis = () => { if (pRow) pRow.style.display = accSel && accSel.value ? 'none' : ''; };
+  if (pAcc) pAcc.addEventListener('change', relogo);
+  if (accSel) accSel.addEventListener('change', pVis);
+  pVis(); relogo();
   drawPresets();
 })();
 </script>

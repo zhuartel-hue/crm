@@ -51,7 +51,17 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
-<script src="/static/htmledit.js?v=1"></script>
+<script src="/static/htmledit.js?v=2"></script>
+<script>
+(function () {
+  // Logo w tresci ([logo firmy], stopka) widac w edytorze: marka wybrana w polu Logo, inaczej skrzynka nadawcy.
+  const LOGOS = {{ logos_json|safe }}, ta = document.getElementById('c-body');
+  const from = document.querySelector('[name="account_id"]'), br = document.querySelector('select[name="brand_id"]');
+  const pick = () => (br && br.value && LOGOS['b' + br.value]) || (from && LOGOS[from.value]) || LOGOS[''] || '';
+  const set = () => { if (ta && ta._hed) ta._hed.setLogo(pick()); };
+  [from, br].forEach((el) => el && el.addEventListener('change', set)); set();
+})();
+</script>
 <script>
 (function () {
   const ta = document.getElementById('c-body');

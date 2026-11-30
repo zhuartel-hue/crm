@@ -67,7 +67,13 @@
     ta.parentNode.insertBefore(wrap, ta);
     wrap.append(bar, area, ta);
     ta.classList.add('hed-code');
-    area.innerHTML = clean(ta.value);
+    // Znacznik logo ({logo} / [logo firmy]) widac w edytorze jako obrazek; do pola wraca jako znacznik.
+    let logoSrc = ta.dataset.logoSrc || '';
+    const tok = ta.dataset.logo || '';
+    const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    const show = (h) => (tok && logoSrc ? h.split(tok).join('<img src="' + esc(logoSrc) + '" data-token="' + esc(tok) + '" alt="logo" style="max-height:56px;max-width:220px">') : h);
+    const back = (h) => h.replace(/<img[^>]*\bdata-token="([^"]*)"[^>]*>/g, (m, t) => t.replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+    area.innerHTML = show(clean(ta.value));
     const form = ta.form;
     if (form && !form.querySelector('input[name="body_fmt"]')) {
       const f = document.createElement('input'); f.type = 'hidden'; f.name = 'body_fmt'; f.value = 'html'; form.append(f);
@@ -75,20 +81,20 @@
     let html = false, range = null;
     const save = () => { const s = window.getSelection(); if (s.rangeCount && area.contains(s.anchorNode)) range = s.getRangeAt(0).cloneRange(); };
     const restore = () => { if (range) { const s = window.getSelection(); s.removeAllRanges(); s.addRange(range); } };
-    function sync() { ta.value = area.innerHTML; ta.dispatchEvent(new Event('input', { bubbles: true })); save(); }
+    function sync() { ta.value = back(area.innerHTML); ta.dispatchEvent(new Event('input', { bubbles: true })); save(); }
     area.addEventListener('input', sync);
     area.addEventListener('keyup', save); area.addEventListener('mouseup', save); area.addEventListener('blur', save);
     function mode(toHtml) {
       if (toHtml === html) return;
       html = toHtml;
-      if (!html) area.innerHTML = clean(ta.value);
+      if (!html) area.innerHTML = show(clean(ta.value));
       wrap.classList.toggle('is-html', html);
       bVis.classList.toggle('cur', !html); bHtml.classList.toggle('cur', html);
       (html ? ta : area).focus();
     }
     bVis.addEventListener('click', () => mode(false));
     bHtml.addEventListener('click', () => mode(true));
-    if (form) form.addEventListener('submit', () => { if (!html) ta.value = area.innerHTML; });
+    if (form) form.addEventListener('submit', () => { if (!html) ta.value = back(area.innerHTML); });
     ta._hed = {
       area,
       isHtml: () => html,
@@ -99,7 +105,8 @@
           ta.selectionStart = ta.selectionEnd = a + text.length; ta.dispatchEvent(new Event('input', { bubbles: true }));
         } else { area.focus(); restore(); document.execCommand('insertText', false, text); sync(); }
       },
-      set(value) { ta.value = value; area.innerHTML = clean(value); },
+      set(value) { ta.value = value; area.innerHTML = show(clean(value)); },
+      setLogo(src) { logoSrc = src || ''; if (!html) area.innerHTML = show(clean(ta.value)); },
     };
   }
   window.sygnavoHtmlEditor = { enhance, clean };
