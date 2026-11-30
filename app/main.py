@@ -5768,7 +5768,8 @@ async def _template_save(request: Request, db: Session, t: EmailTemplate):
             base, close = html_[:end.start()], html_[end.start():]
             base = re.sub(LEAD + r"Pozdrawiam[,.!]?" + SEP + r"(\{firma\}|\{stopka\})?" + SEP + "$", "", base)
             base = re.sub(LEAD + r"\{stopka\}" + SEP + "$", "", base)
-            t.body_html = base + "<br><br>{podpis}" + close
+            gap = "" if re.search(r"(?:<br\s*/?>|</(?:div|p)>)\s*$", base) else "<br><br>"
+            t.body_html = base + gap + "{podpis}" + close
             t.body = mail.html_to_text(t.body_html)
     elif t.kind == "podpis":
         t.footer_id = None

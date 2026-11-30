@@ -57,7 +57,9 @@ def attach(db, company: Company, template_id: int, footer: EmailTemplate, person
     m = pat.search(html)
     if m is None:
         raise SystemExit(f"„{t.name}”: treść nie kończy się na „Pozdrawiam … {{stopka}}”, nic nie zmieniam:\n{html[-300:]}")
-    t.body_html = html[:m.start()] + "<br><br>{podpis}" + m.group(1)
+    base = html[:m.start()]
+    gap = "" if re.search(r"(?:<br\s*/?>|</(?:div|p)>)\s*$", base) else "<br><br>"  # odstep tylko gdy go brak
+    t.body_html = base + gap + "{podpis}" + m.group(1)
     t.body = html_to_text(t.body_html)
     t.footer_id = footer.id
     return f"„{t.name}”: końcówka → {{podpis}} ({footer.name})"
