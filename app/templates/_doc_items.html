@@ -2,7 +2,7 @@
    i prosto na podgladzie dokumentu. Wiersz: Lp., nazwa (podpowiedzi produktow, czytnik kodow), ilosc,
    jednostka, cena, VAT, wartosc netto, kwota VAT, wartosc brutto i X do usuniecia. Kolumny (poza nazwa
    i iloscia) kazdy uzytkownik wlacza sam przyciskiem "Kolumny" (app/doc_items.py). Pod ostatnia pozycja
-   "+ Dodaj pozycje". Skrypt: /static/docitems.js. Pola maja stare nazwy (item_name, item_qty...),
+   zawsze czeka pusty wiersz na nastepny produkt (itemrows.js), bez przycisku "Dodaj pozycje". Skrypt: /static/docitems.js. Pola maja stare nazwy (item_name, item_qty...),
    wiec serwer zapisuje je tak samo jak z pelnego formularza. #}
 {% macro items_table(items, prices_gross, products, require_price=False, quick=True) %}
 {% set cols = item_cols() %}
@@ -31,7 +31,6 @@
   {% endfor %}
   </div>
   <div class="di-foot">
-    <button type="button" class="btn small" id="add">+ Dodaj pozycję</button>
     {% if quick %}<button type="button" class="btn small" data-quick="Dojazd" data-unit="km">+ Dojazd (km)</button>
     <button type="button" class="btn small" data-quick="Roboczogodziny" data-unit="rbh">+ Roboczogodziny</button>{% endif %}
     <span class="spacer"></span>

@@ -15,7 +15,7 @@ def test_offer_items_inline_add_edit_delete(client):
 
     oid = _offer(client)
     page = client.get(f"/oferty/{oid}").text
-    assert 'id="di-form"' in page and f'action="/oferty/{oid}/pozycje"' in page and "+ Dodaj pozycję" in page
+    assert 'id="di-form"' in page and f'action="/oferty/{oid}/pozycje"' in page and "data-quick=\"Dojazd\"" in page and "docitems.js" in page
     # zmiana nazwy i ilosci, usuniecie "Dojazd", dodanie nowej pozycji
     r = client.post(f"/oferty/{oid}/pozycje", data=_items(["Przegląd roczny", "Filtr"], ["2", "1"], ["500,00", "80"]))
     assert "Zapisano pozycje" in r.text
@@ -76,3 +76,34 @@ def test_item_columns_per_user(client):
     assert "di-hide-net" not in page and "di-hide-unit" in page and "di-hide-rate" in page
     # formularz Edytuj ma te same kolumny
     assert "di-hide-unit" in client.get(f"/oferty/{oid}/edytuj").text
+
+
+def test_item_forms_load_row_scripts(client):
+    """Regresja 2026-11-30: formularze Nowa/Edytuj (oferta, zamowienie, WZ) mialy pozycje z _doc_items.html, ale nie
+    ladowaly docitems.js, wiec "+ Dodaj pozycje", "+ Dojazd (km)" i "+ Roboczogodziny" nic nie robily.
+    Kazdy formularz z pozycjami laduje itemrows.js (pusty wiersz na nastepna pozycje) i swoj skrypt pozycji."""
+    oid = _offer(client)
+    di_pages = ["/oferty/nowa", f"/oferty/{oid}/edytuj", "/zamowienia/nowe", "/wz/nowa", f"/oferty/{oid}"]
+    for url in di_pages:
+        page = client.get(url).text
+        assert 'class="di' in page, url
+        assert "/static/docitems.js" in page and "/static/itemrows.js" in page, url
+        assert 'id="add"' not in page, url  # zamiast przycisku zawsze pusty wiersz
+    for url, script in (("/faktury/nowa", "/static/invoice.js"), ("/umowy/nowa", "/static/wz.js")):
+        page = client.get(url).text
+        assert script in page and "/static/itemrows.js" in page and 'id="add"' not in page, url
+
+
+def test_trailing_blank_row_is_ignored(client):
+    """Pusty wiersz na koncu (ilosc 1, jedn. szt., bez nazwy i ceny) nie zapisuje sie i nie blokuje zapisu oferty."""
+    from app.db import SessionLocal
+    from app.models import Offer
+
+    oid = _offer(client, item_name=["Przegląd", "Dojazd", ""], item_qty=["1", "40", "1"], item_unit=["szt.", "km", "szt."],
+                 item_price=["500,00", "2,00", ""], item_rate=["23", "23", "23"], item_product=["", "", ""])
+    with SessionLocal() as db:
+        assert [it.name for it in db.get(Offer, oid).items] == ["Przegląd", "Dojazd"]
+    r = client.post(f"/oferty/{oid}/pozycje", data=_items(["Przegląd", ""], ["2", "1"], ["500,00", ""]))
+    assert "Zapisano pozycje" in r.text
+    with SessionLocal() as db:
+        assert [it.name for it in db.get(Offer, oid).items] == ["Przegląd"]

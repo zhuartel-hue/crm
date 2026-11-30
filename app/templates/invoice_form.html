@@ -99,7 +99,6 @@
     {% endfor %}
   </div>
   <datalist id="product-list">{% for pr in products %}<option value="{{ pr.label }}">{% if pr.price_gross is not none %}{{ pr.price_gross|money }} zł brutto{% endif %}</option>{% endfor %}</datalist>
-  <button type="button" class="btn small" id="add">+ Pozycja</button>
   <p id="totals" style="margin-bottom:0"></p>
 </div>
 
@@ -123,6 +122,6 @@
 const CONTRACTORS = {{ contractors_json|safe }};
 const PRODUCTS = {{ products_json|safe }};
 </script>
-<script src="/static/invoice.js?v=3"></script>
+<script src="/static/invoice.js?v=4"></script>
 <script src="/static/nip.js?v=4"></script>
 {% endblock %}
