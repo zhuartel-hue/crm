@@ -1,5 +1,5 @@
 # Kontrahenci i karta kontrahenta
-Aktualizacja: 2026-11-28 (notatki wpisujesz i zmieniasz wprost na karcie)
+Aktualizacja: 2026-11-30 (ikona KSeF na liście: zielony ptaszek albo pusty kwadracik)
 
 ## Link do kontrahenta na każdej liście
 Na listach faktur, należności, WZ, ofert, zamówień, umów, kosztów, zadań, połączeń, poczty, sprzętu i w kalendarzu
@@ -19,6 +19,12 @@ nabywca), nazwa jest zwykłym tekstem.
   zamówienia, umowy, zadania, sprzęt, koszty (faktury od tego kontrahenta, także dopasowane po NIP), osoby
   kontaktowe, historia zmian (kto i kiedy wystawił, zmienił albo zapłacił dokumenty tego kontrahenta).
 - Dane kontrahenta edytujesz po rozwinięciu **Dane kontrahenta (edycja)**.
+
+## Faktury do KSeF automatycznie
+Na liście kontrahentów pierwsza kolumna **KSeF** pokazuje, czy faktury dla kontrahenta idą do KSeF same:
+- **zielony ptaszek**: faktura idzie do KSeF automatycznie zaraz po wystawieniu (także cykliczna),
+- **pusty kwadracik**: faktura czeka, wysyłasz ją ręcznie (zaznacz na liście faktur i kliknij „Wyślij zaznaczone do KSeF”).
+Kliknięcie ikony przełącza ustawienie. To samo pole jest w edycji danych kontrahenta.
 
 ## Dane jak w Firmao
 Przy wpisywaniu NIP-u nowego kontrahenta rozwija się lista „Już w bazie: …” z kontrahentami o pasującym NIP-ie;

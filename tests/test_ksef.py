@@ -352,7 +352,7 @@ def test_bulk_send_and_auto_send(client, db, monkeypatch):
     db.expire_all()
     assert c.ksef_auto is False
     # przelacznik na liscie kontrahentow
-    assert "Niezatwierdzony" in client.get("/kontrahenci").text
+    assert "wysyłasz je ręcznie z listy faktur" in client.get("/kontrahenci").text
     r = client.post(f"/kontrahenci/{c.id}/ksef-auto", data={"back": "/kontrahenci?q=Auto"}, follow_redirects=False)
     assert r.headers["location"] == "/kontrahenci?q=Auto"
     db.expire_all()
