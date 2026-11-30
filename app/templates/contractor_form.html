@@ -203,7 +203,7 @@
 <td style="white-space:nowrap">{% if p.email %}<a class="btn small" href="/kontrahenci/{{ c.id }}/maile?osoba={{ p.id }}">Maile</a>{% endif %}</td></tr>{% endfor %}</table></div>
 {% else %}<p class="muted">Brak osób kontaktowych.</p>{% endif %}
 <div class="row"><h2 id="pliki">Pliki</h2></div>
-<form method="post" action="/kontrahenci/{{ c.id }}/pliki" enctype="multipart/form-data" class="card row">
+<form method="post" action="/kontrahenci/{{ c.id }}/pliki" enctype="multipart/form-data" class="card row" data-upload>
   <input type="file" name="files" multiple required style="max-width:340px" aria-label="Pliki">
   <input name="title" placeholder="Opis (opcjonalnie)" style="max-width:260px" aria-label="Opis"><button class="btn small primary">Dodaj pliki</button>
 </form>

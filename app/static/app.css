@@ -637,3 +637,6 @@ th.n .sort-link{flex-direction:row-reverse}
 @media (min-width:980px){.compose .hed-area,.compose .hed textarea.hed-code{min-height:max(320px,45vh)}}
 .tpl-prev{width:100%;min-height:360px;border:1px solid var(--line);border-radius:6px;background:#fff}
 .hed-area table{width:auto;border-collapse:collapse;margin:0}.hed-area td,.hed-area th{border:0;padding:revert;background:none;font-size:inherit;white-space:normal}
+.fp-hide{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden;pointer-events:none;margin:0!important;padding:0!important;border:0!important}
+.fp{position:relative;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}.fp-name{font-size:12px;overflow-wrap:anywhere}.fp-need{border-color:var(--danger,#d33)!important}
+form[data-upload]{position:relative}

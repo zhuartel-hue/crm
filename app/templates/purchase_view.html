@@ -47,9 +47,9 @@
   {% else %}
   <div class="empty">Brak podglądu: faktura nie ma danych z KSeF ani załącznika.<br>Dodaj skan albo PDF od dostawcy poniżej.</div>
   {% endif %}
-  <form method="post" action="/koszty/{{ pi.id }}/pliki" enctype="multipart/form-data" class="row no-print" style="margin:0">
+  <form method="post" action="/koszty/{{ pi.id }}/pliki" enctype="multipart/form-data" class="row no-print" style="margin:0" data-upload>
     <input type="file" name="files" multiple accept="application/pdf,image/*" required aria-label="Załącznik" style="max-width:260px">
-    <button class="btn small">Dodaj załącznik</button>
+    <button class="btn small primary">Dodaj załącznik</button>
     <span class="muted" style="font-size:12px">PDF albo zdjęcie, do 25 MB</span>
   </form>
   {% if files %}

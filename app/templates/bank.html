@@ -13,7 +13,7 @@
 </div>
 {% endfor %}
 <div class="card">
-<form method="post" action="/bank/import" enctype="multipart/form-data" class="row">
+<form method="post" action="/bank/import" enctype="multipart/form-data" class="row" data-upload>
   <input type="file" name="files" accept=".txt,.sta,.mt940,.940,text/plain" multiple required style="max-width:360px">
   <button class="btn primary">Wczytaj wyciąg MT940</button>
 </form>

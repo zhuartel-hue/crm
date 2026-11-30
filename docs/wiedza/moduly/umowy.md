@@ -31,7 +31,7 @@ Filtr listy: trwające umowy (domyślnie), wystawiają faktury, faktury wstrzyma
 
 ## 3. Dokumenty umowy
 Po prawej stronie umowy, w sekcji **Dokumenty umowy**, dodajesz skany: umowę, aneksy, wypowiedzenie, protokół.
-Każdy plik ma rodzaj, datę dokumentu i opis. Możesz dodać kilka plików naraz albo zdjęcie z telefonu (PDF, JPG, PNG,
+Wybierz rodzaj, datę dokumentu i opis, potem kliknij **Dodaj plik**: otworzy się wybór plików, a po wybraniu pliki od razu się wgrywają. Możesz dodać kilka plików naraz albo zdjęcie z telefonu (PDF, JPG, PNG,
 Word, do 25 MB). Pliki są w bazie, więc wchodzą do kopii zapasowej. Widzi je tylko firma, do której należy umowa.
 
 ## 4. Umowa PDF prosto z karty kontrahenta
