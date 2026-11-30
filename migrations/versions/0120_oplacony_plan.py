@@ -1,13 +1,13 @@
 """Zmiana planu przez klienta: do kiedy jest oplacony plan organizacji. Tylko dodawanie; odwracalna.
 
-Revision ID: 0119
-Revises: 0118
+Revision ID: 0120
+Revises: 0119
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0119"
-down_revision = "0118"
+revision = "0120"
+down_revision = "0119"
 branch_labels = None
 depends_on = None
 
