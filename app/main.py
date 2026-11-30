@@ -144,6 +144,7 @@ templates.env.globals.update(
 templates.env.globals["ksef_cert_info"] = ksef.cert_info
 templates.env.globals["ksef_can_send"] = ksef.can_send
 templates.env.globals["wz_payment"] = wz.payment_state
+templates.env.globals["wz_summary_name"] = wz.SUMMARY_NAME
 templates.env.globals["CUSTOMER_TYPES"] = CUSTOMER_TYPES
 templates.env.globals["TEST_PANEL"] = config.TEST_PANEL
 
@@ -3819,12 +3820,12 @@ async def wz_many_to_invoice(request: Request, db: Session = Depends(get_db)):
     docs = db.scalars(select(Delivery).where(Delivery.company_id == company.id, Delivery.id.in_(ids))).all() \
         if ids else []
     back = form.get("back") or "/wz"
-    if not back.startswith("/wz"):
+    if not (back.startswith("/wz") or back.startswith("/kontrahenci/")) or back.startswith("//"):
         back = "/wz"
     try:
         if len(docs) != len(ids):
             raise ValueError("Nie znaleziono części zaznaczonych WZ.")
-        inv = wz.to_invoice_many(db, web_actor(request), list(docs))
+        inv = wz.to_invoice_many(db, web_actor(request), list(docs), wz.summary_name_from_form(form))
     except ValueError as e:
         db.rollback()
         flash(request, str(e))
@@ -3964,10 +3965,11 @@ async def wz_sign(wid: int, request: Request, db: Session = Depends(get_db)):
 
 
 @app.post("/wz/{wid}/faktura")
-def wz_to_invoice(wid: int, request: Request, db: Session = Depends(get_db)):
+async def wz_to_invoice(wid: int, request: Request, db: Session = Depends(get_db)):
     d = _get_wz(db, request, wid)
+    form = await request.form()
     try:
-        inv = wz.to_invoice(db, web_actor(request), d)
+        inv = wz.to_invoice(db, web_actor(request), d, wz.summary_name_from_form(form))
     except ValueError as e:
         db.rollback()
         flash(request, str(e))
@@ -3977,11 +3979,12 @@ def wz_to_invoice(wid: int, request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/wz/{wid}/pdf")
-def wz_pdf(wid: int, request: Request, db: Session = Depends(get_db), pobierz: int = 0):
+def wz_pdf(wid: int, request: Request, db: Session = Depends(get_db), pobierz: int = 0, ceny: int = 1):
+    """PDF WZ/PZ; ceny=0 drukuje sam towar i ilosci (bez cen, VAT i wartosci)."""
     d = _get_wz(db, request, wid)
-    filename = (d.number or f"wz-szkic-{d.id}").replace("/", "-") + ".pdf"
+    filename = (d.number or f"wz-szkic-{d.id}").replace("/", "-") + ("" if ceny else "-bez-cen") + ".pdf"
     disposition = "attachment" if pobierz else "inline"
-    return Response(wz.render_pdf(d), media_type="application/pdf",
+    return Response(wz.render_pdf(d, prices=bool(ceny)), media_type="application/pdf",
                     headers={"Content-Disposition": f'{disposition}; filename="{filename}"'})
 
 

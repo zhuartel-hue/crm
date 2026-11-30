@@ -98,6 +98,7 @@ SCREENS = [
      "steps": [{"css": "a.btn", "text": "+ Oferta", "label": "przycisk + Oferta"}]},
     {"id": "wz-faktura", "title": "Magazyn: faktura z kilku WZ", "page": "/wz",
      "steps": [{"css": "select[name=rodzaj] + .picker input", "label": "filtr: wybierz WZ bez faktury"},
+               {"css": ".wz-opts label", "text": "pozycja zbiorcza", "label": "na fakturze: wszystkie pozycje z WZ albo jedna pozycja zbiorcza (nazwa do wpisania)"},
                {"css": "button", "text": "Faktura z zaznaczonych WZ", "label": "Faktura z zaznaczonych WZ"}]},
     {"id": "koszty-dodaj", "title": "Koszty: faktura kosztowa spoza KSeF", "page": "/koszty",
      "steps": [{"css": "a.btn", "text": "Dodaj koszt", "label": "Dodaj koszt"}]},

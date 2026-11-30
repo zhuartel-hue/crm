@@ -99,7 +99,7 @@
 {% if bank_payments %}<div class="card"><div class="muted">Wpłaty z banku</div>
 <table class="mini">{% for t in bank_payments %}<tr><td>{{ t.booking_date|date }}</td><td class="n"><b>{{ t.applied_amount|money }} zł</b></td><td class="cut" title="{{ t.counterparty or '' }}">{{ t.counterparty or '—' }}</td><td class="muted">{{ 'auto' if t.state == 'auto' else ('ręcznie' if t.state == 'manual' else 'propozycja') }}</td></tr>{% endfor %}</table>
 <a href="/bank?pokaz=wszystkie">Bank →</a></div>{% endif %}
-{% if deliveries %}<div class="card"><div class="muted">WZ do tej faktury</div>
+{% if deliveries %}<div class="card"><div class="muted">Na podstawie WZ ({{ deliveries|length }})</div>
 <table class="mini">{% for dd in deliveries %}<tr><td><a href="/wz/{{ dd.id }}">{{ dd.display_number }}</a></td><td>{{ dd.issue_date|date }}</td><td>{% if dd.signature_png %}<span class="badge ok">podpisana</span>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
 {% if mails %}<div class="card"><div class="muted">Korespondencja</div>
 <table class="mini">{% for mm in mails %}<tr><td>{{ mm.date.strftime('%d.%m.%Y') if mm.date }}</td><td title="{{ 'wysłany' if mm.direction == 'out' else 'odebrany' }}">{{ '→' if mm.direction == 'out' else '←' }}</td><td class="cut" title="{{ mm.subject or '' }}"><a href="/poczta/{{ mm.id }}">{{ mm.subject or '(bez tematu)' }}</a></td><td class="muted">{{ mm.to_addrs if mm.direction == 'out' else mm.from_addr }}</td></tr>{% endfor %}</table></div>{% endif %}
