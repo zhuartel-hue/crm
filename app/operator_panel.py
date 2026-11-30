@@ -52,6 +52,9 @@ def _org_rows(db: Session) -> list[dict]:
         last = dict(db.execute(select(User.organisation_id, func.max(User.last_login_at))
                                .group_by(User.organisation_id)).all())
         rows = []
+        from .models import Signup
+
+        signed_up = set(db.scalars(select(Signup.organisation_id).where(Signup.organisation_id.is_not(None))))
         plans = features.load_plans(db)
         where = {k: [p["name"] for p in plans if k in p["modules"]] for k in features.MODULES}
         for o in orgs:
@@ -61,7 +64,8 @@ def _org_rows(db: Session) -> list[dict]:
                      for k, f in features.FEATURES.items() if f.stage != "off"]
             rows.append({"org": o, "firms": [(c.short_name or c.name, c.nip) for c in companies.get(o.id, [])],
                          "users": users.get(o.id, 0), "people": people.get(o.id, []), "last_login": last.get(o.id), "modules": mods, "betas": betas,
-                         "on_count": sum(m["on"] for m in mods), "in_trial": features.in_trial(o)})
+                         "on_count": sum(m["on"] for m in mods), "in_trial": features.in_trial(o),
+                         "self_signup": o.id in signed_up and o.plan != features.INTERNAL})
     return rows
 
 
@@ -84,9 +88,11 @@ def panel(request: Request, org: int | None = None, db: Session = Depends(get_db
     from .main import render
 
     _require(db, request)
+    from .users import has_2fa
+
     rows = _org_rows(db)
     return render(request, db, "operator.html", rows=rows, plans=features.plan_names(db), open_org=org,
-                  modules=features.MODULES)
+                  modules=features.MODULES, me_2fa=has_2fa(db.get(User, request.session.get("user_id") or 0)))
 
 
 def _back(oid: int) -> RedirectResponse:
@@ -290,5 +296,40 @@ def restore_access(oid: int, uid: int, request: Request, action: str = Form(""),
     if temp:
         # Haslo pokazujemy tylko w tej odpowiedzi; nie trafia do sesji, dziennika ani logow.
         return render(request, db, "operator.html", rows=_org_rows(db), plans=features.plan_names(db), open_org=oid,
-                      modules=features.MODULES, temp_password={"login": user.login, "password": temp, "org": oid})
+                      modules=features.MODULES, me_2fa=has_2fa(me), temp_password={"login": user.login, "password": temp, "org": oid})
     return back(f"{user.login}: {what}." + (" Link wyjdzie e-mailem w ciągu minuty." if action == "link" else ""))
+
+
+@router.post("/operator/{oid}/usun")
+def delete_org(oid: int, request: Request, confirm: str = Form(""), code: str = Form(""), db: Session = Depends(get_db)):
+    """Calkowite usuniecie organizacji z rejestracji (np. firmy testowej). Wpisanie nazwy + kod 2FA operatora."""
+    from . import org_delete, totp
+    from .users import _secret, has_2fa
+
+    _require(db, request)
+    me = db.get(User, request.session.get("user_id") or 0)
+    with tenancy.scope(None):
+        org = _org(db, oid)
+        name = org.name
+
+        def back(msg: str, to: int | None = oid) -> RedirectResponse:
+            request.session["flash"] = msg
+            return _back(to) if to else RedirectResponse("/operator", status_code=303)
+
+        why = org_delete.can_delete(db, org, me.organisation_id if me else None)
+        if why:
+            return back(why)
+        if " ".join(confirm.split()) != " ".join(name.split()):
+            return back("Nazwa się nie zgadza. Nic nie usunięto.")
+        if has_2fa(me) and not totp.verify(_secret(me), code):
+            return back("Zły kod z Twojego telefonu. Nic nie usunięto.")
+        try:
+            counts = org_delete.delete_org(db, oid)
+        except ValueError as e:
+            db.rollback()
+            return back(str(e))
+        total = sum(counts.values())
+        _log(db, request, "operator.delete_org", f"Usunięto organizację {name} (id {oid}): {total} wierszy, "
+             + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+        db.commit()
+    return back(f"Usunięto „{name}” razem ze wszystkimi danymi ({total} wierszy).", None)

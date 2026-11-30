@@ -57,7 +57,7 @@ TRIAL_DAYS = int(os.environ.get("OKRES_PROBNY_DNI", "30"))
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
 TURNSTILE_SECRET = os.environ.get("TURNSTILE_SECRET", "").strip()
 # Wersja Regulaminu i Umowy powierzenia akceptowana przy rejestracji (zapisywana przy organizacji).
-TERMS_VERSION = os.environ.get("WERSJA_REGULAMINU", "projekt-2026-11-29").strip()
+TERMS_VERSION = os.environ.get("WERSJA_REGULAMINU", "2026-11-30").strip()
 TERMS_URL = os.environ.get("REGULAMIN_URL", "https://sygnavo.com/regulamin")
 DPA_URL = os.environ.get("UMOWA_POWIERZENIA_URL", "https://sygnavo.com/umowa-powierzenia")
 PRIVACY_URL = os.environ.get("POLITYKA_PRYWATNOSCI_URL", "https://sygnavo.com/polityka-prywatnosci")
