@@ -90,6 +90,8 @@
 </header>
 <main>
 {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+{% if readonly_paths and request.url.path.startswith(readonly_paths) %}<div class="flash warn">Ten moduł jest w Twoim planie tylko do odczytu: dane są bezpieczne i możesz je przeglądać. Żeby dodawać i zmieniać, <a href="/ustawienia/plan">zmień plan</a>.</div>{% endif %}
+{% set qs = quota_state() if quota_state is defined else None %}{% if qs and qs.warn %}<div class="flash warn">{% if qs.over %}Skończyło się miejsce na dane ({{ human_size(qs.used) }} z {{ human_size(qs.limit) }}): nowe pliki nie zostaną dodane, a załączniki nowych maili otworzysz z serwera poczty.{% else %}Zajęte {{ qs.pct }}% miejsca na dane ({{ human_size(qs.used) }} z {{ human_size(qs.limit) }}).{% endif %} <a href="/ustawienia/plan#miejsce">Dokup miejsce</a></div>{% endif %}
 {% if error %}<div class="error">{{ error }}</div>{% endif %}
 {% block content %}{% endblock %}
 </main>

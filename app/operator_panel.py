@@ -173,13 +173,17 @@ async def plans_save(request: Request, db: Session = Depends(get_db)):
         name = str(form.get(f"name_{p['key']}", p["name"])).strip()[:40] or p["name"]
         price = str(form.get(f"price_{p['key']}", p["price"])).strip()[:30]
         mods = [m for m in features.MODULES if m in form.getlist(f"mod_{p['key']}")]
-        new.append({"key": p["key"], "name": name, "price": price, "modules": mods})
+        gb = features._int(form.get(f"gb_{p['key']}", p.get("gb", 0)), p.get("gb", 0))
+        inv = features._int(form.get(f"inv_{p['key']}", p.get("invoices", 0)), p.get("invoices", 0))
+        new.append({"key": p["key"], "name": name, "price": price, "modules": mods, "gb": gb, "invoices": inv})
     changes = []
     for old, cur in zip(plans, new):
         added = [features.MODULES[m].label for m in cur["modules"] if m not in old["modules"]]
         removed = [features.MODULES[m].label for m in old["modules"] if m not in cur["modules"]]
         bits = ([f"nazwa {old['name']} → {cur['name']}"] if old["name"] != cur["name"] else []) + \
                ([f"cena {old['price']} → {cur['price']}"] if old["price"] != cur["price"] else []) + \
+               ([f"miejsce {old.get('gb')} → {cur['gb']} GB/os."] if old.get("gb") != cur["gb"] else []) + \
+               ([f"faktur/mies. {old.get('invoices')} → {cur['invoices']}"] if old.get("invoices") != cur["invoices"] else []) + \
                ([f"dodano: {', '.join(added)}"] if added else []) + ([f"usunięto: {', '.join(removed)}"] if removed else [])
         if bits:
             changes.append(f"{cur['name']}: " + "; ".join(bits))
@@ -209,7 +213,8 @@ def plan_add(request: Request, name: str = Form(...), price: str = Form(""), kop
     if not key or key == features.INTERNAL or any(p["key"] == key or p["name"].lower() == name.lower() for p in plans):
         return _plans_page(request, db, error=f"Plan „{name}” już jest albo nazwa jest pusta.")
     src = next((p for p in plans if p["key"] == kopiuj), None)
-    plans = plans + [{"key": key, "name": name, "price": price.strip()[:30], "modules": list(src["modules"]) if src else []}]
+    plans = plans + [{"key": key, "name": name, "price": price.strip()[:30], "modules": list(src["modules"]) if src else [],
+                      "gb": src.get("gb", 0) if src else 0, "invoices": src.get("invoices", 0) if src else 0}]
     features.save_plans(db, plans)
     _log(db, request, "operator.plany", f"Nowy plan {name} ({price})" + (f", moduły jak w {src['name']}" if src else ""))
     db.commit()

@@ -38,6 +38,8 @@ ACCOUNT_MAIL_SECONDS = int(os.environ.get("ACCOUNT_MAIL_SECONDS", "20"))
 PUSH_SEND_SECONDS = int(os.environ.get("PUSH_SEND_SECONDS", "60"))
 # Sprzatanie magazynu plikow (obiekty bez wiersza w bazie), co ile godzin; 0 wylacza.
 FILES_SWEEP_HOURS = float(os.environ.get("PLIKI_SPRZATANIE_GODZINY", "24"))
+# Pomiar miejsca na dane i ostrzezenia 80% / 100% (app/quota.py), co ile minut; 0 wylacza.
+QUOTA_CHECK_MINUTES = int(os.environ.get("LIMITY_MIEJSCA_MINUTY", "60"))
 
 # Panel testowy (test.sygnavo.com): kopia danych, ale ZERO kontaktu ze swiatem - bez wysylki maili, bez
 # pobierania poczty, bez KSeF, bez banku i bez zadan w tle. Ustawiane tylko w .env instancji testowej.

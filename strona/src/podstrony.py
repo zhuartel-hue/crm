@@ -47,7 +47,7 @@ PODSTRONY = [
         ],
         pytania=[
             ("Czy mogę wystawiać faktury do KSeF w darmowym planie?",
-             "Tak. Plan Start za 0 zł obejmuje jedną osobę i do 10 faktur w miesiącu, razem z wysyłką do KSeF."),
+             "Tak. Plan Start za 0 zł obejmuje jedną osobę i do 5 faktur w miesiącu, razem z wysyłką do KSeF."),
             ("Czego potrzebuję, żeby podłączyć KSeF?",
              "Tokenu KSeF albo certyfikatu KSeF dla NIP Twojej firmy. Oba wygenerujesz w Aplikacji Podatnika "
              "KSeF Ministerstwa Finansów. W Sygnavo wklejasz token albo wgrywasz certyfikat w Ustawieniach."),

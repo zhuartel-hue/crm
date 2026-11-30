@@ -28,7 +28,7 @@ from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
 from . import calls, orders, reports, search, start_panel, themes
-from . import ai_text, assistant, features, jobs, tenancy
+from . import ai_text, assistant, features, jobs, quota, tenancy
 from . import storage as storage_mod
 from . import operator_panel as operator_mod
 from . import invoice_delete as invoice_delete_mod
@@ -237,10 +237,14 @@ async def require_login(request: Request, call_next):
         if not users_mod.can_open(request.session.get("role"), path):
             return HTMLResponse("<p>Ta część programu nie jest dostępna dla Twojej roli. "
                                 "<a href=\"/\">Wróć na Start</a></p>", status_code=403)
-        ids, blocked = ids
+        ids, blocked, readonly = ids
         if blocked and path.startswith(blocked):
             return HTMLResponse("<p>Ten moduł nie jest włączony w Twoim planie Sygnavo. "
                                 "<a href=\"/\">Wróć na Start</a></p>", status_code=403)
+        if readonly and request.method not in ("GET", "HEAD") and path.startswith(readonly):
+            return HTMLResponse("<p>Ten moduł jest w Twoim planie tylko do odczytu: dane są bezpieczne i możesz je "
+                                "przeglądać, ale żeby coś dodać lub zmienić, zmień plan w "
+                                "<a href=\"/ustawienia/plan\">Ustawienia → Plan i płatność</a>.</p>", status_code=403)
         # Od tej chwili wszystkie zapytania tej strony widza tylko firmy organizacji (app/tenancy.py).
         token = tenancy.set_scope(ids)
         try:
@@ -257,8 +261,9 @@ async def require_login(request: Request, call_next):
     return response
 
 
-def _check_session(request: Request) -> tuple[list[int], tuple[str, ...]] | None:
-    """Sprawdza konto zalogowanej osoby; zwraca (id firm jej organizacji, strony wylaczonych modulow)
+def _check_session(request: Request) -> tuple[list[int], tuple[str, ...], tuple[str, ...]] | None:
+    """Sprawdza konto zalogowanej osoby; zwraca (id firm jej organizacji, strony wylaczonych modulow,
+    strony modulow tylko do odczytu)
     albo None (wyloguj)."""
     with SessionLocal() as db:
         if not users_mod.refresh_session(db, request):
@@ -267,7 +272,7 @@ def _check_session(request: Request) -> tuple[list[int], tuple[str, ...]] | None
         request.session["must_change"] = bool(user and user.must_change_password)
         org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
         return ([c.id for c in users_mod.org_companies(db, request.session.get("org_id"))],
-                features.blocked_paths(org))
+                features.blocked_paths(org), features.readonly_paths(org))
 
 
 app.include_router(auth.router)
@@ -352,6 +357,8 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx["can_open"] = lambda path: users_mod.can_open(ctx["role"], path) and not (blocked and path.startswith(blocked))
     ctx["is_operator"] = operator_mod.is_operator(db, request)
     ctx["feature"] = lambda key: features.enabled(org, key)
+    ctx["readonly_paths"] = features.readonly_paths(org)
+    ctx["quota_state"] = lambda: quota.state(db, org) if org is not None and not quota.unlimited(org) else None
     ctx["flash"] = request.session.pop("flash", None)
     ctx.setdefault("theme", themes.for_request(request, db))
     ctx.setdefault("item_cols", lambda: doc_items.load(db, ctx["company"].id, request.session.get("user", "")))
@@ -1726,7 +1733,8 @@ async def contractor_file_add(cid: int, request: Request, db: Session = Depends(
         raise HTTPException(404)
     form = await request.form()
     title = (form.get("title") or "").strip()[:200]
-    added, skipped = 0, []
+    added, skipped, full = 0, [], []
+    space = quota.room(db, c.company_id)
     for f in form.getlist("files"):
         if not getattr(f, "filename", None):
             continue
@@ -1735,6 +1743,11 @@ async def contractor_file_add(cid: int, request: Request, db: Session = Depends(
         if not raw or len(raw) > CONTRACT_FILE_MAX:
             skipped.append(name)
             continue
+        if space is not None and len(raw) > space:
+            full.append(name)
+            continue
+        if space is not None:
+            space -= len(raw)
         ctype = (f.content_type or "").split(";")[0].strip().lower()[:100] or "application/octet-stream"
         if raw[:4] == b"%PDF":
             ctype = "application/pdf"
@@ -1749,6 +1762,8 @@ async def contractor_file_add(cid: int, request: Request, db: Session = Depends(
     msg = f"Dodano plików: {added}." if added else "Nie wybrano pliku."
     if skipped:
         msg += " Pominięte (puste albo ponad 25 MB): " + ", ".join(skipped)
+    if full:
+        msg += " " + quota.FULL_MSG.format(names=", ".join(full))
     flash(request, msg)
     return redirect(f"/kontrahenci/{c.id}#pliki")
 
@@ -1806,6 +1821,10 @@ async def contractor_contract_pdf(cid: int, request: Request, db: Session = Depe
         return redirect(back)
     if ctype is None:
         flash(request, "To nie jest PDF ani zdjęcie (JPG, PNG). Zapisz umowę jako PDF i dodaj ponownie.")
+        return redirect(back)
+    space = quota.room(db, c.company_id)
+    if space is not None and len(raw) > space:
+        flash(request, quota.FULL_MSG.format(names=os.path.basename(f.filename.replace("\\", "/"))[:200]))
         return redirect(back)
     name = os.path.basename(f.filename.replace("\\", "/"))[:200] or "umowa.pdf"
     kind = form.get("kind") if form.get("kind") in CONTRACT_FILE_KINDS else "contract"
@@ -2189,7 +2208,20 @@ async def _save_product(request: Request, db: Session, p: Product):
         db.rollback()
         return render(request, db, "product_form.html", product=p, error=str(e))
     files = [(f.filename or "", await f.read()) for f in form.getlist("photos") if getattr(f, "filename", None)]
+    space = quota.room(db, p.company_id) if files else None
+    full = []
+    if space is not None:
+        kept = []
+        for name, raw in files:
+            if len(raw) > space:
+                full.append(name)
+            else:
+                space -= len(raw)
+                kept.append((name, raw))
+        files = kept
     errors = prod.add_photos(p, files)
+    if full:
+        errors.append(quota.FULL_MSG.format(names=", ".join(full)))
     db.add(p)
     db.flush()
     audit(db, web_actor(request), "product.create" if is_new else "product.update",
@@ -3661,15 +3693,17 @@ def mail_attachment(aid: int, request: Request, db: Session = Depends(get_db)):
     if a is None:
         raise HTTPException(404)
     _get_message(db, request, a.message_id)
+    body = None
     if not a.stored and a.size <= mail.MAX_ATTACHMENT:
         try:
-            mail.fetch_attachment(db, a)  # stary mail: zalacznik pobieramy z serwera przy pierwszym otwarciu
+            # stary mail albo organizacja ponad limitem miejsca: zalacznik pobieramy z serwera poczty przy otwarciu
+            body = mail.fetch_attachment(db, a)
         except (mail.MailError, OSError, ValueError, imaplib.IMAP4.error):
             pass
-    if not a.stored:
+    if body is None and not a.stored:
         raise HTTPException(404)
     safe = re.sub(r'[^\w.\- ]', "_", a.filename) or "zalacznik"
-    return Response(a.data, media_type="application/octet-stream",
+    return Response(body if body is not None else a.data, media_type="application/octet-stream",
                     headers={"Content-Disposition": f'attachment; filename="{safe}"',
                              "Content-Security-Policy": "sandbox"})
 
@@ -5451,8 +5485,10 @@ async def purchases_fetch(request: Request, db: Session = Depends(get_db)):
     return redirect("/koszty")
 
 
-async def _purchase_add_files(db: Session, request: Request, p: PurchaseInvoice, files) -> tuple[int, list[str]]:
-    added, skipped = 0, []
+async def _purchase_add_files(db: Session, request: Request, p: PurchaseInvoice, files) -> tuple[int, list[str], list[str]]:
+    """Dodaje pliki do kosztu; zwraca (dodane, pominiete puste/za duze, pominiete z braku miejsca w planie)."""
+    added, skipped, full = 0, [], []
+    space = quota.room(db, p.company_id)
     for f in files:
         if not getattr(f, "filename", None):
             continue
@@ -5461,13 +5497,18 @@ async def _purchase_add_files(db: Session, request: Request, p: PurchaseInvoice,
         if not raw or len(raw) > PURCHASE_FILE_MAX:
             skipped.append(name)
             continue
+        if space is not None and len(raw) > space:
+            full.append(name)
+            continue
+        if space is not None:
+            space -= len(raw)
         ctype = (f.content_type or "").split(";")[0].strip().lower()[:100] or "application/octet-stream"
         if raw[:4] == b"%PDF":
             ctype = "application/pdf"
         p.files.append(PurchaseFile(company_id=p.company_id, filename=name, content_type=ctype, size=len(raw), data=raw,
                                     added_by=str(request.session.get("user", ""))[:60]))
         added += 1
-    return added, skipped
+    return added, skipped, full
 
 
 def _form_date(v) -> dt.date | None:
@@ -5518,7 +5559,7 @@ async def purchase_new(request: Request, db: Session = Depends(get_db)):
                         due_date=_form_date(v["due_date"]), bank_account=v["bank_account"].replace(" ", "")[:40],
                         xml="", status="new", notes=v["notes"])
     db.add(p)
-    added, skipped = await _purchase_add_files(db, request, p, form.getlist("files"))
+    added, skipped, full = await _purchase_add_files(db, request, p, form.getlist("files"))
     db.flush()
     audit(db, web_actor(request), "purchase.create",
           f"Koszt dodany ręcznie {p.invoice_number} od {p.seller_name[:80]} ({calc.format_money(p.gross)} {p.currency}), pliki: {added}",
@@ -5527,6 +5568,8 @@ async def purchase_new(request: Request, db: Session = Depends(get_db)):
     msg = "Dodano koszt. Jest w folderze Do weryfikacji."
     if skipped:
         msg += " Pominięte pliki (puste albo ponad 25 MB): " + ", ".join(skipped)
+    if full:
+        msg += " " + quota.FULL_MSG.format(names=", ".join(full))
     flash(request, msg)
     return redirect(f"/koszty/{p.id}")
 
@@ -5671,7 +5714,7 @@ def purchase_preview_pdf(pid: int, request: Request, db: Session = Depends(get_d
 async def purchase_file_add(pid: int, request: Request, db: Session = Depends(get_db)):
     p = _get_purchase(db, request, pid)
     form = await request.form()
-    added, skipped = await _purchase_add_files(db, request, p, form.getlist("files"))
+    added, skipped, full = await _purchase_add_files(db, request, p, form.getlist("files"))
     if added:
         audit(db, web_actor(request), "purchase.file_add", f"Koszt {p.invoice_number}: dodano załącznik(i): {added}",
               company_id=p.company_id, entity="purchase", entity_id=p.id)
@@ -5679,6 +5722,8 @@ async def purchase_file_add(pid: int, request: Request, db: Session = Depends(ge
     msg = f"Dodano załączników: {added}." if added else "Nie wybrano pliku."
     if skipped:
         msg += " Pominięte (puste albo ponad 25 MB): " + ", ".join(skipped)
+    if full:
+        msg += " " + quota.FULL_MSG.format(names=", ".join(full))
     flash(request, msg)
     return redirect(f"/koszty/{pid}")
 
@@ -6164,7 +6209,8 @@ async def contract_file_add(rid: int, request: Request, db: Session = Depends(ge
         doc_date = dt.date.fromisoformat(form["doc_date"]) if form.get("doc_date") else None
     except ValueError:
         doc_date = None
-    added, skipped = 0, []
+    added, skipped, full = 0, [], []
+    space = quota.room(db, r.company_id)
     for f in form.getlist("files"):
         if not getattr(f, "filename", None):
             continue
@@ -6173,6 +6219,11 @@ async def contract_file_add(rid: int, request: Request, db: Session = Depends(ge
         if not raw or len(raw) > CONTRACT_FILE_MAX:
             skipped.append(name)
             continue
+        if space is not None and len(raw) > space:
+            full.append(name)
+            continue
+        if space is not None:
+            space -= len(raw)
         ctype = (f.content_type or "").split(";")[0].strip().lower()[:100] or "application/octet-stream"
         if raw[:4] == b"%PDF":
             ctype = "application/pdf"
@@ -6188,6 +6239,8 @@ async def contract_file_add(rid: int, request: Request, db: Session = Depends(ge
     msg = f"Dodano plików: {added}." if added else "Nie wybrano pliku."
     if skipped:
         msg += " Pominięte (puste albo ponad 25 MB): " + ", ".join(skipped)
+    if full:
+        msg += " " + quota.FULL_MSG.format(names=", ".join(full))
     flash(request, msg)
     return redirect(f"/umowy/{rid}#pliki")
 

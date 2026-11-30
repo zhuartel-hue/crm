@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from sqlalchemy import false as sa_false
 from sqlalchemy import true as sa_true
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from . import calc
@@ -1758,6 +1758,13 @@ class Organisation(Base):
     trial_reminded: Mapped[str] = mapped_column(String(20), default="", server_default="")
     # Do kiedy oplacony jest plan (zmiana planu w Ustawienia -> Plan i platnosc, app/plan_change.py).
     paid_until: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    # Miejsce na dane (app/quota.py): dokupione GB (pakiety), do kiedy oplacone, ostatni pomiar zajetosci
+    # (bajty, liczony co godzine i po wgraniu pliku) i ostatnie wyslane ostrzezenie (0 / 80 / 100 %).
+    storage_extra_gb: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    storage_extra_until: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    storage_used: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    storage_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    storage_alert: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 

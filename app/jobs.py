@@ -75,6 +75,11 @@ def _files_sweep(db):
     storage.sweep_orphans(db)
 
 
+def _quota(db):
+    from . import quota
+    quota.run_job(db)
+
+
 def all_jobs() -> list[Job]:
     return [
         Job("mail-sync", config.MAIL_SYNC_SECONDS, 20, _mail),
@@ -86,6 +91,7 @@ def all_jobs() -> list[Job]:
         Job("push-send", config.PUSH_SEND_SECONDS, 30, _push),
         Job("mail-scheduled", config.MAIL_SCHEDULED_SECONDS, 15, _mail_scheduled),
         Job("files-sweep", config.FILES_SWEEP_HOURS * 3600, 3600, _files_sweep),
+        Job("storage-quota", config.QUOTA_CHECK_MINUTES * 60, 600, _quota),
     ]
 
 

@@ -725,6 +725,12 @@ def _firmao_twin(db: Session, acc: MailAccount, direction: str, sender: str, sub
     return None
 
 
+def quota_keep(db: Session, acc: MailAccount) -> bool:
+    """Czy zapisywac zalaczniki nowych maili (False, gdy organizacja przekroczyla limit miejsca)."""
+    from .. import quota
+    return quota.mail_keep_attachments(db, acc.company_id)
+
+
 def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | None, direction: str,
           seen: bool = False, aliases: set[str] | None = None, keep_data: bool = True) -> MailMessage | None:
     msg, text, html_body, atts, date = _parse(raw)
@@ -755,9 +761,10 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
             twin.body_html = html_body
         if not twin.attachments:
             for name, ctype, size, data, cid in atts:
+                inl = _inline(cid, html_body)
                 twin.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size,
-                                                       data=data, content_id=cid,
-                                                       inline=_inline(cid, html_body)))
+                                                       data=data if keep_data or inl else None, content_id=cid,
+                                                       inline=inl))
         return twin
     if direction == "in":
         people = [a for _, a in frm]
@@ -818,7 +825,8 @@ def _sync_folder(db: Session, acc: MailAccount, m, folder: str, direction: str, 
         if raw is None:
             continue
         seen = b"\\Seen" in (flags or b"")
-        if store(db, acc, raw, folder, uid, direction, seen=seen, aliases=aliases) is not None:
+        keep = quota_keep(db, acc)
+        if store(db, acc, raw, folder, uid, direction, seen=seen, aliases=aliases, keep_data=keep) is not None:
             count += 1
         last = max(last, uid)
     if not uids and not last:
@@ -1059,9 +1067,16 @@ def fetch_attachment(db: Session, att: MailAttachment) -> bytes | None:
     p = _same_part(_parse(raw)[3], msg, att)
     if p is None or p[3] is None:
         return None
+    from .. import quota
+    if not quota.mail_keep_attachments(db, acc_company(msg)):
+        return p[3]  # organizacja ponad limitem miejsca: tylko podajemy plik, nie zapisujemy
     att.data = p[3]
     db.commit()
     return att.data
+
+
+def acc_company(msg: MailMessage) -> int:
+    return msg.account.company_id
 
 
 def needs_inline(msg: MailMessage) -> bool:

@@ -3,6 +3,8 @@
 Tylko dodanie kolumn i zdjecie NOT NULL z `data` (plik przeniesiony do magazynu ma data = NULL).
 Kolumna `data` zostaje: pliki sprzed przeniesienia i srodowiska bez magazynu dalej trzymaja plik w bazie.
 product_photos dostaje `size` (rozmiar zdjecia) do licznika zajetosci; uzupelniane z istniejacych danych.
+organisations dostaje pola miejsca na dane (app/quota.py): storage_extra_gb, storage_extra_until, storage_used,
+storage_checked_at, storage_alert.
 
 Odwracalna: downgrade usuwa nowe kolumny i przywraca NOT NULL. Przed downgrade trzeba wrocic pliki do bazy
 (python -m app.pliki do-bazy), inaczej NOT NULL sie nie uda (i dobrze, bo pliki bylyby tylko w magazynie).
@@ -32,9 +34,18 @@ def upgrade() -> None:
     with op.batch_alter_table("product_photos") as b:
         b.add_column(sa.Column("size", sa.Integer(), nullable=False, server_default="0"))
     op.execute("UPDATE product_photos SET size = length(data) WHERE data IS NOT NULL")
+    with op.batch_alter_table("organisations") as b:
+        b.add_column(sa.Column("storage_extra_gb", sa.Integer(), nullable=False, server_default="0"))
+        b.add_column(sa.Column("storage_extra_until", sa.Date(), nullable=True))
+        b.add_column(sa.Column("storage_used", sa.BigInteger(), nullable=False, server_default="0"))
+        b.add_column(sa.Column("storage_checked_at", sa.DateTime(), nullable=True))
+        b.add_column(sa.Column("storage_alert", sa.Integer(), nullable=False, server_default="0"))
 
 
 def downgrade() -> None:
+    with op.batch_alter_table("organisations") as b:
+        for c in ("storage_alert", "storage_checked_at", "storage_used", "storage_extra_until", "storage_extra_gb"):
+            b.drop_column(c)
     with op.batch_alter_table("product_photos") as b:
         b.drop_column("size")
     for t in TABLES:

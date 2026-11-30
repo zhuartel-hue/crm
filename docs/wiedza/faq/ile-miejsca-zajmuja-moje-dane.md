@@ -11,4 +11,13 @@ Kopia plików robi się co noc w drugim centrum danych; plik usunięty przez pom
 Oryginały maili zostają też u Twojego dostawcy poczty. Załącznik większy niż 15 MB nie jest kopiowany do
 Sygnavo: program pobiera go ze skrzynki, kiedy go otworzysz.
 
-Limity miejsca w planach: w przygotowaniu.
+Limity miejsca: miejsce firmy to suma limitów wszystkich aktywnych osób w planie (Start 1 GB, Faktury 5 GB,
+Firma 10 GB, Handel 20 GB, Biznes 50 GB na osobę, konto magazynowe 2 GB). Na stronie „Plan i płatność” pasek
+pokazuje, ile z tego jest zajęte. Przy 80% i przy 100% właściciel firmy dostaje maila.
+
+Dodatkowe miejsce dla całej firmy dokupisz tam samo: +10 GB za 9 zł, +100 GB za 49 zł, +1 TB za 299 zł miesięcznie
+netto. Działa od razu, faktura pojawia się poniżej.
+
+Gdy miejsce się skończy, nic nie jest usuwane. Poczta dalej przychodzi razem z treścią, a załączniki nowych
+maili zostają na serwerze poczty i otwierają się po kliknięciu. Nie dodasz tylko nowego pliku, dopóki nie
+dokupisz miejsca, nie zmienisz planu albo nie usuniesz niepotrzebnych plików.

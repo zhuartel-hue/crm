@@ -23,6 +23,8 @@
 <thead>
 <tr><th>Plan</th>{% for p in plans %}<th><input type="text" form="plany" name="name_{{ p.key }}" value="{{ p.name }}" aria-label="Nazwa planu"></th>{% endfor %}</tr>
 <tr><th>Cena za użytkownika / mies.</th>{% for p in plans %}<th><input type="text" form="plany" name="price_{{ p.key }}" value="{{ p.price }}" aria-label="Cena {{ p.name }}"></th>{% endfor %}</tr>
+<tr><th>Miejsce na dane, GB / użytkownika (0 = bez limitu)</th>{% for p in plans %}<th><input type="number" min="0" form="plany" name="gb_{{ p.key }}" value="{{ p.gb }}" aria-label="GB {{ p.name }}"></th>{% endfor %}</tr>
+<tr><th>Faktur w miesiącu (0 = bez limitu)</th>{% for p in plans %}<th><input type="number" min="0" form="plany" name="inv_{{ p.key }}" value="{{ p.invoices }}" aria-label="Limit faktur {{ p.name }}"></th>{% endfor %}</tr>
 <tr><th class="used">Firmy na planie</th>{% for p in plans %}<th class="used">{{ used.get(p.key, 0) }}{% if not used.get(p.key) %} · <form method="post" action="/operator/plany/{{ p.key }}/usun" style="display:inline;margin:0"><button class="del" title="Usuń plan {{ p.name }}">usuń</button></form>{% endif %}</th>{% endfor %}</tr>
 </thead>
 <tbody>

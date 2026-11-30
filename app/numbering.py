@@ -98,6 +98,8 @@ def issue(db: Session, invoice: Invoice) -> None:
     if not invoice.buyer_name.strip():
         raise ValueError("Brak nabywcy.")
     check(invoice)
+    from . import quota
+    quota.check_invoice(db, invoice)  # limit faktur w miesiacu w planie (Start: 5)
     seq, number = next_number(db, invoice.company, series(invoice), invoice.issue_date)
     invoice.seq = seq
     invoice.number = number
