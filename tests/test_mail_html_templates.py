@@ -182,3 +182,37 @@ def test_one_recurring_template_with_mailbox_footer(client, fake_mail):  # noqa:
     assert "biuro@margot.test" not in h  # stopka innej skrzynki nie trafia do tego maila
     page = client.get(f"/szablony/{rows[0].id}").text
     assert "{stopka}" in page and "stopka skrzynki" in page
+
+
+def test_mail_invoice_link_rules(client, fake_mail):  # noqa: F811
+    """Faktura przy mailu: tid Firmao dokladnie; odebrany mail od innego kontrahenta z tym samym numerem nie przypina sie."""
+    acc = _account(client)
+    from app import mail_invoice_links
+    from app.db import SessionLocal
+    from app.mail import service
+    from app.models import Company, Contractor, Invoice, MailMessage
+    with SessionLocal() as db:
+        c = db.query(Company).order_by(Company.id).first()
+        buyer = Contractor(company_id=c.id, name="Nabywca", email="nab@x.test")
+        other = Contractor(company_id=c.id, name="Dostawca", email="dost@x.test")
+        db.add_all([buyer, other]); db.flush()
+        inv = Invoice(company_id=c.id, kind="vat", status="issued", number="2026/10/030", contractor_id=buyer.id,
+                      buyer_name="Nabywca", source_ref="firmao:5856", issue_date=dt.date(2026, 10, 5),
+                      sale_date=dt.date(2026, 10, 5))
+        db.add(inv); db.flush()
+        assert service.invoice_for(db, c.id, "Faktura 2026/10/030", other.id) is None
+        assert service.invoice_for(db, c.id, "Faktura 2026/10/030", buyer.id).id == inv.id
+        assert service.invoice_for(db, c.id, "Monika - Faktura 2026/10/030 (tid 5856)", other.id).id == inv.id
+        good = MailMessage(account_id=acc, direction="out", folder="firmao", subject="X - Faktura 2026/10/030 (tid 5856)",
+                           contractor_id=other.id, invoice_id=inv.id, seen=True)
+        bad = MailMessage(account_id=acc, direction="in", folder="INBOX", subject="Faktura 2026/10/030 od dostawcy",
+                          contractor_id=other.id, invoice_id=inv.id, seen=True)
+        db.add_all([good, bad]); db.commit()
+        r = mail_invoice_links.check(db)
+        assert r["odpiete"] == 1 and r["przepiete"] == 0
+        db.rollback()
+        mail_invoice_links.check(db, fix=True); db.commit()
+        assert db.get(MailMessage, good.id).invoice_id == inv.id and db.get(MailMessage, bad.id).invoice_id is None
+        iid = inv.id
+    page = client.get(f"/faktury/{iid}").text
+    assert "Korespondencja" in page

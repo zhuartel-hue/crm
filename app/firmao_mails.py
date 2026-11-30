@@ -176,7 +176,12 @@ class Importer:
         self.people = {p.source_ref: p.contractor_id for p in db.scalars(select(Contact).where(
             Contact.company_id == cid, Contact.source_ref.like("firmao:%")))}
         self.invoices = {}
+        self.by_ref: dict[str, int] = {}
+        self.inv_contractor: dict[int, int | None] = {}
         for i in db.scalars(select(Invoice).where(Invoice.company_id == cid, Invoice.number.is_not(None))):
+            self.inv_contractor[i.id] = i.contractor_id
+            if i.source_ref:
+                self.by_ref[i.source_ref] = i.id
             key = re.sub(r"[^a-z0-9]", "", (i.number or "").lower())
             if len(key) >= 4:
                 self.invoices.setdefault(key, i.id)
@@ -232,11 +237,19 @@ class Importer:
                 return self.by_email[a]
         return None
 
-    def _invoice(self, subject: str) -> int | None:
+    def _invoice(self, subject: str, contractor_id: int | None = None) -> int | None:
+        """"(tid N)" w temacie = faktura Firmao N (dokladnie); sam numer tylko, gdy kontrahent sie zgadza."""
+        t = re.search(r"\(tid (\d+)\)", subject or "")
+        if t and f"firmao:{t.group(1)}" in self.by_ref:
+            return self.by_ref[f"firmao:{t.group(1)}"]
         for tok in re.findall(r"[0-9A-Za-z][0-9A-Za-z/\-_.]*[0-9]", subject or ""):
             key = re.sub(r"[^a-z0-9]", "", tok.lower())
             if key in self.invoices:
-                return self.invoices[key]
+                iid = self.invoices[key]
+                owner = self.inv_contractor.get(iid)
+                if contractor_id and owner and owner != contractor_id:
+                    continue
+                return iid
         return None
 
     def _imap_twin(self, acc: MailAccount, direction: str, sender: str, subject: str, when: dt.datetime | None):
@@ -303,7 +316,7 @@ class Importer:
             m.box = ""
         people = [sender] if direction == "in" else [a for a in (_bare(x) for x in to + cc) if a]
         m.contractor_id = self._contractor(r, people) or m.contractor_id
-        m.invoice_id = self._invoice(subject) or m.invoice_id
+        m.invoice_id = self._invoice(subject, m.contractor_id if direction == "in" else None) or m.invoice_id
         if not existing:
             self.db.flush()
             known[fid] = m.id

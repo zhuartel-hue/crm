@@ -162,14 +162,27 @@ def contractor_for(db: Session, emails: list[str], company_id: int) -> Contracto
     return None
 
 
-def invoice_for(db: Session, company_id: int, subject: str) -> Invoice | None:
+_FIRMAO_TID = re.compile(r"\(tid (\d+)\)")
+
+
+def invoice_for(db: Session, company_id: int, subject: str, contractor_id: int | None = None) -> Invoice | None:
+    """Faktura, ktorej dotyczy mail. "(tid N)" z Firmao wskazuje fakture dokladnie (firmao:N). Sam numer w temacie
+    wystarcza tylko, gdy kontrahent maila jest nabywca tej faktury (albo mail nie ma kontrahenta): inaczej np. faktura
+    dostawcy o tym samym numerze przypielaby sie do naszej."""
     from ..bank.service import _compact, _number_in_title
 
+    t = _FIRMAO_TID.search(subject or "")
+    if t:
+        inv = db.scalar(select(Invoice).where(Invoice.company_id == company_id, Invoice.source_ref == f"firmao:{t.group(1)}"))
+        if inv is not None:
+            return inv
     subj = _compact(subject)
     if not subj:
         return None
     found = [i for i in db.scalars(select(Invoice).where(Invoice.company_id == company_id, Invoice.number.is_not(None)))
              if _number_in_title(i, subj)]
+    if contractor_id:
+        found = [i for i in found if i.contractor_id in (None, contractor_id)]
     found.sort(key=lambda i: -len(i.number or ""))
     return found[0] if found else None
 
@@ -758,7 +771,8 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
     )
     c = contractor_for(db, people, acc.company_id)
     m.contractor_id = c.id if c else None
-    inv = invoice_for(db, acc.company_id, subject)
+    # Wyslane przez nas: numer naszej faktury w temacie wystarcza (np. kopia do ksiegowej); odebrane: tylko od nabywcy.
+    inv = invoice_for(db, acc.company_id, subject, m.contractor_id if direction == "in" else None)
     m.invoice_id = inv.id if inv else None
     for name, ctype, size, data, cid in atts:
         inl = _inline(cid, html_body)
