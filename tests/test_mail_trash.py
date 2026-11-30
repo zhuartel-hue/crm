@@ -9,6 +9,7 @@ class GmailImap(FakeImap):
     """Serwer jak Gmail: MOVE naprawde przenosi (nowy UID w folderze docelowym), SEARCH po Message-ID, flagi."""
     flags: dict = {}
     next_uid = 100
+    capabilities = ("IMAP4REV1", "UIDPLUS", "MOVE")
 
     def list(self):
         return "OK", [b'(\\HasNoChildren) "/" "INBOX"', b'(\\HasNoChildren \\Sent) "/" "[Gmail]/Wys&AUI-ane"',
@@ -27,6 +28,13 @@ class GmailImap(FakeImap):
                 GmailImap.next_uid += 1
                 self.folders.setdefault(target, {})[GmailImap.next_uid] = msgs.pop(u)
             return "OK", []
+        if cmd == "EXPUNGE":
+            for u in [int(x) for x in args[0].split(",")]:
+                if "(\\Deleted)" in self.flags.get((self.cur, u), set()):
+                    msgs.pop(u, None)
+            return "OK", []
+        if cmd == "SEARCH" and args[-1] == "DELETED":
+            return "OK", [" ".join(str(u) for u in msgs if "(\\Deleted)" in self.flags.get((self.cur, u), set())).encode()]
         if cmd == "STORE":
             for u in [int(x) for x in args[0].split(",")]:
                 self.flags.setdefault((self.cur, u), set())
@@ -172,3 +180,42 @@ def test_mailboxes_in_sidebar_and_remembered(client, fake_mail, monkeypatch):  #
     client.get("/poczta?konto=0")
     assert 'name="konto" value="0"' in client.get("/poczta").text
     assert a1
+
+
+def test_delete_forever_keeps_foreign_deleted(client, fake_mail, monkeypatch):  # noqa: F811
+    """Usun na zawsze kasuje tylko nasz mail; cudzy, oznaczony \\Deleted w innym programie, zostaje."""
+    from app.db import SessionLocal
+    from app.models import MailMessage
+
+    _account(client)
+    ids = _setup(monkeypatch, 1)
+    client.post(f"/poczta/{ids['Temat 1']}/usun")
+    trash = GmailImap.folders["[Gmail]/Kosz"]
+    trash[999] = _raw(999, "Obcy <o@x.test>", "biuro@margot.test", "Obcy", "x")
+    GmailImap.flags[("[Gmail]/Kosz", 999)] = {"(\\Deleted)"}
+    client.post(f"/poczta/{ids['Temat 1']}/usun-na-zawsze")
+    assert list(trash) == [999]
+    with SessionLocal() as db:
+        assert db.get(MailMessage, ids["Temat 1"]) is None
+    # serwer bez UIDPLUS: zwykly EXPUNGE tylko, gdy innych \\Deleted nie ma (tu jest obcy, wiec nie kasujemy)
+    from app.mail import service
+
+    class Old(GmailImap):
+        capabilities = ("IMAP4REV1",)
+
+        def expunge(self):
+            raise AssertionError("EXPUNGE skasowalby obcy mail")
+    im = Old(None)
+    im.select('"[Gmail]/Kosz"')
+    trash[1000] = _raw(1000, "Jan <j@x.test>", "biuro@margot.test", "Nasz", "x")
+    GmailImap.flags[("[Gmail]/Kosz", 1000)] = {"(\\Deleted)"}
+    service._expunge_uids(im, "1000")
+    assert 1000 in trash
+
+    class OldOnlyOurs(GmailImap):
+        capabilities = ("IMAP4REV1",)
+    del GmailImap.flags[("[Gmail]/Kosz", 999)]
+    im = OldOnlyOurs(None)
+    im.select('"[Gmail]/Kosz"')
+    service._expunge_uids(im, "1000")
+    assert 1000 not in trash and 999 in trash
