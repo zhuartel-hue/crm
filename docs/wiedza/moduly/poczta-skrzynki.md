@@ -82,6 +82,8 @@ dawną korespondencję. Załączniki starych maili pobierają się z serwera poc
 ## Szablony maili
 Wszystkie szablony są w **Poczta → Szablony** (zakładki u góry: Wiadomości, Szablony, Skrzynki). Rodzaje: ogólny mail,
 wysyłka faktury, przypomnienie o płatności, WZ, oferta, **zamówienie do dostawcy** i **faktura cykliczna** (automatyczny mail z umowy).
+- W **Nowej wiadomości** u góry jest pole **Szablon**: wybierz szablon, a temat i treść wypełnią się same. W zwykłym mailu
+  nic nie podstawia się bez wyboru; przy wysyłce faktury, oferty albo zamówienia od razu wchodzi szablon domyślny.
 - Gwiazdka ★ oznacza szablon domyślny danego rodzaju; kliknij ☆ przy innym, żeby był domyślny.
 - Domyślny szablon faktury cyklicznej wysyła się sam; w umowie (pole „Szablon maila”) możesz wybrać inny.
 - Szablon może mieć **markę**: jej logo wstawi się w miejscu {logo}, gdy dokument nie ma własnej marki.

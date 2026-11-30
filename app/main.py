@@ -2774,11 +2774,15 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         draft["to"] = draft["to"] or offer.email.split(",")[0].strip() or \
             (offer.contractor.email.split(",")[0].strip() if offer.contractor and offer.contractor.email else "")
         tpl_kind = "offer"
-    if faktura or szablon or oferta or zamowienie:
+    if not odpowiedz:
+        # Lista szablonow zawsze w nowej wiadomosci; domyslny podstawiamy tylko przy dokumencie
+        # (faktura/oferta/zamowienie), w zwyklym mailu dopiero po wyborze z listy.
         mail_templates.ensure_defaults(db, company)
         tpls = db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id)
                           .order_by(EmailTemplate.kind, EmailTemplate.is_default.desc(), EmailTemplate.name)).all()
-        tpl = next((t for t in tpls if t.id == szablon), None) or mail_templates.default_for(db, company, tpl_kind)
+        tpl = next((t for t in tpls if t.id == szablon), None)
+        if tpl is None and (faktura or oferta or zamowienie):
+            tpl = mail_templates.default_for(db, company, tpl_kind)
         db.commit()
         if tpl is not None:
             ctx = mail_templates.context(company, inv, offer=offer, order=order)

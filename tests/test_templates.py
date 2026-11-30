@@ -37,3 +37,17 @@ def test_templates_crud_and_compose(client, fake_mail):  # noqa: F811
     assert "nie usunąć" in client.post(f"/szablony/{old}/usun").text
     client.post("/firma/2")
     assert client.get(f"/szablony/{old}").status_code == 404
+
+
+def test_plain_compose_lists_templates(client, fake_mail):  # noqa: F811
+    """Zwykla nowa wiadomosc tez pokazuje liste szablonow; nic nie podstawia, dopoki nie wybierzesz."""
+    _account(client)
+    page = client.get("/poczta/nowa").text
+    assert 'id="tpl-pick"' in page and "— wybierz szablon —" in page and "Wysyłka faktury" in page
+    from app.db import SessionLocal
+    from app.models import EmailTemplate
+    with SessionLocal() as db:
+        t = db.query(EmailTemplate).filter_by(kind="general").first() or db.query(EmailTemplate).first()
+        tid = t.id
+    page = client.get(f"/poczta/nowa?szablon={tid}").text
+    assert f'value="{tid}" selected' in page and "— wybierz szablon —" not in page
