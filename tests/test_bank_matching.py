@@ -134,3 +134,38 @@ def test_rematch_clears_wrong_suggestion(client):
         db.commit()
     txs, _ = _state()
     assert txs["0000000000000041"][:2] == ("none", None) and paid_inv
+
+
+def test_subscription_without_number_goes_to_invoice_of_payment_month(client):
+    """TARTAK: co miesiac 123 zl z tytulem "FAK VAT", kilka otwartych faktur tego nabywcy na te sama kwote.
+    Wplaty jak z PSD2 (nazwa nadawcy ucieta do "PRZEDSIĘBIORSTWO PRODUKCYJNO")."""
+    import datetime as dt
+
+    from app.bank import service
+    from app.db import SessionLocal
+    from app.models import Company
+
+    _set_account()
+    name = 'PRZEDSIĘBIORSTWO PRODUKCYJNO HANDLOWE "TARTAK" TERESA NOWAK'
+    jan, feb, mar = (_new_invoice(client, "vat", buyer_name=name, buyer_nip="8431203835", issue_date=d, sale_date=d)
+                     for d in ("2027-01-01", "2027-02-01", "2027-03-01"))
+    other = _new_invoice(client, "vat", buyer_name="Jan Kowalski", issue_date="2027-02-01", sale_date="2027-02-01")
+
+    def row(ref, day, title):
+        return {"fingerprint": ref, "bank_ref": ref, "booking_date": day, "amount": Decimal("123.00"),
+                "title": title, "counterparty": "PRZEDSIĘBIORSTWO PRODUKCYJNO"}
+
+    with SessionLocal() as db:
+        service.store(db, "test", db.get(Company, 1), [
+            row("tartak-02", dt.date(2027, 2, 3), "FAK VAT 01,2027"),
+            # kwiecien: brak faktury z tego miesiaca, tylko propozycja najstarszej otwartej z ostatnich 90 dni
+            row("tartak-04", dt.date(2027, 4, 5), "FAK VAT"),
+            # rok pozniej: otwarte faktury sprzed ponad 90 dni, bez propozycji
+            row("tartak-old", dt.date(2028, 4, 5), "FAK VAT"),
+        ], "test")
+        db.commit()
+    txs, paid = _state()
+    assert txs["tartak-02"][:2] == ("auto", feb) and paid[feb] == Decimal("123.00")
+    assert txs["tartak-04"][:2] == ("suggested", mar) and paid[jan] == 0
+    assert txs["tartak-old"][:2] == ("none", None)
+    assert paid[mar] == 0 and paid[other] == 0
