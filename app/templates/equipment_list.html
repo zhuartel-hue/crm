@@ -18,8 +18,8 @@
   <span class="spacer"></span><a class="btn small" href="{{ csv_url }}">CSV</a><a class="btn primary small" href="/sprzet/nowy">+ Sprzęt</a>
 </form>
 <div class="muted eq-total" style="font-size:13px;margin:0 0 6px">{{ totals.count }} szt.{% if totals.priced %} · wartość zakupu: netto <b>{{ totals.net|money }}</b> zł, brutto <b>{{ totals.gross|money }}</b> zł{% if totals.priced < totals.count %} (z {{ totals.priced }} szt. z wpisaną kwotą){% endif %}{% endif %}</div>
-<div class="card tbl"><table>
-<tr><th>Urządzenie</th><th>Klient</th><th class="hide-sm">Nr seryjny</th><th class="hide-sm">Lokalizacja</th><th class="hide-sm">Gwarancja</th><th>Przegląd</th><th class="hide-sm n">Wartość netto</th></tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
+<tr>{{ sth('nazwa', 'Urządzenie') }}{{ sth('klient', 'Klient') }}{{ sth('seryjny', 'Nr seryjny', 'hide-sm') }}{{ sth('lokalizacja', 'Lokalizacja', 'hide-sm') }}{{ sth('gwarancja', 'Gwarancja', 'hide-sm') }}{{ sth('przeglad', 'Przegląd') }}<th class="hide-sm n">Wartość netto</th></tr>
 {% for e in rows %}
 <tr><td><a href="/sprzet/{{ e.id }}">{{ e.name }}</a>{% if e.category %}<br><span class="muted" style="font-size:12px">{{ e.category }}{% if e.inventory_no %} · {{ e.inventory_no }}{% endif %}</span>{% endif %}
   <div>{% include "_equipment_badges.html" %}</div></td>
