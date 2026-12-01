@@ -69,8 +69,19 @@ def _org_rows(db: Session) -> list[dict]:
                          "users": users.get(o.id, 0), "people": people.get(o.id, []), "last_login": last.get(o.id), "modules": mods, "betas": betas,
                          "on_count": sum(m["on"] for m in mods), "in_trial": features.in_trial(o),
                          "self_signup": o.id in signed_up and o.plan != features.INTERNAL,
-                         "space": sum(sum(per_company[c.id].values()) for c in companies.get(o.id, []))})
+                         **_space(db, o, sum(sum(per_company[c.id].values()) for c in companies.get(o.id, [])))})
     return rows
+
+
+def _space(db: Session, org: Organisation, used: int) -> dict:
+    """Zajetosc i limit miejsca organizacji dla Panelu Sygnavo (limit None = bez limitu, np. plan wewnetrzny)."""
+    from . import quota
+
+    limit = quota.limit_bytes(db, org)
+    pct = int(used * 100 / limit) if limit else 0
+    return {"space": used, "space_limit": limit, "space_pct": pct, "space_extra": quota.extra_gb(org),
+            "space_extra_until": org.storage_extra_until if quota.extra_gb(org) else None,
+            "space_level": "over" if limit and used >= limit else ("warn" if limit and pct >= quota.WARN_PCT else "")}
 
 
 def _log(db: Session, request: Request, action: str, summary: str) -> None:
