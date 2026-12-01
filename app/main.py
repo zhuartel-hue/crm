@@ -4286,11 +4286,23 @@ def _equipment_totals(rows) -> dict:
     return {"count": len(rows), "priced": priced, "net": net, "gross": gross}
 
 
+EQUIPMENT_SORT = {
+    "nazwa": scol("Urządzenie", stext(Equipment.name)),
+    "klient": scol("Klient", stext(Contractor.name)),
+    "seryjny": scol("Nr seryjny", Equipment.serial_no),
+    "lokalizacja": scol("Lokalizacja", stext(Equipment.location)),
+    "gwarancja": scol("Gwarancja", Equipment.warranty_until),
+    "przeglad": scol("Przegląd", Equipment.next_service),
+}
+
+
 @app.get("/sprzet", response_class=HTMLResponse)
 def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: str = "", kontrahent: int = 0,
                    od: str = "", do: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
-    every = db.scalars(_equipment_filter(company.id, q, widok, kategoria, kontrahent, od, do)).all()
+    default = "przeglad" if widok == "przeglady" else ("gwarancja" if widok == "gwarancje" else "nazwa")
+    sorter = sorting.resolve(request, db, f"sprzet:{default}", EQUIPMENT_SORT, default, Equipment.id)
+    every = db.scalars(sorter.apply(_equipment_filter(company.id, q, widok, kategoria, kontrahent, od, do))).all()
     categories = [c for c in db.scalars(select(Equipment.category).where(Equipment.company_id == company.id,
                                                                           Equipment.category != "").distinct()
                                         .order_by(Equipment.category))]
@@ -4299,7 +4311,7 @@ def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: st
     from urllib.parse import urlencode
     params = urlencode({k: v for k, v in (("q", q), ("widok", widok), ("kategoria", kategoria),
                                           ("kontrahent", kontrahent or ""), ("od", od), ("do", do)) if v})
-    return render(request, db, "equipment_list.html", rows=every[:500], q=q, widok=widok, kategoria=kategoria,
+    return render(request, db, "equipment_list.html", sorter=sorter, rows=every[:500], q=q, widok=widok, kategoria=kategoria,
                   kontrahent=kontrahent, od=od, do=do, clients=clients, totals=_equipment_totals(every),
                   csv_url="/sprzet/csv" + (f"?{params}" if params else ""), categories=categories,
                   today=dt.date.today())

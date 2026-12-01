@@ -3,7 +3,7 @@ Aktualizacja: 2026-11-29 · wersja: (ten commit)
 
 ## Do czego służy
 Każdą listę (Faktury, Należności, Koszty, WZ, Oferty, Zamówienia, Umowy, Kontrahenci, Kontakty, Produkty, Auta,
-Połączenia) możesz ułożyć według wybranej kolumny, np. od najnowszej do najstarszej daty albo od
+Sprzęt, Połączenia) możesz ułożyć według wybranej kolumny, np. od najnowszej do najstarszej daty albo od
 najwyższej kwoty.
 
 ![Lista faktur ułożona po terminie](../zrzuty/lista-sortowanie.png)
