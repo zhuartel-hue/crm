@@ -27,7 +27,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
-from . import calls, orders, reports, search, start_panel, themes
+from . import calls, global_search, orders, reports, search, start_panel, themes
 from . import ai_text, assistant, features, jobs, quota, tenancy
 from . import storage as storage_mod
 from . import operator_panel as operator_mod
@@ -1398,11 +1398,7 @@ def contractor_list(request: Request, q: str = "", widok: str = "", db: Session 
     elif widok in CUSTOMER_TYPES:
         stmt = stmt.where(Contractor.customer_type == widok)
     if q:
-        stmt = stmt.where(or_(
-            search.match(q, Contractor.name, Contractor.city, Contractor.email, Contractor.phone,
-                         nip_cols=(Contractor.nip,)),
-            Contractor.id.in_(select(Contact.contractor_id).where(search.match(
-                q, Contact.last_name, Contact.first_name, Contact.email, Contact.phone)))))
+        stmt = stmt.where(global_search.contractor_cond(q))
     sorter = sorting.resolve(request, db, "kontrahenci", CONTRACTOR_SORT, "nazwa", Contractor.id)
     return render(request, db, "contractors.html", contractors=db.scalars(sorter.apply(stmt)).all(), q=q,
                   widok=widok, CUSTOMER_TYPES=CUSTOMER_TYPES, today=dt.date.today(), sorter=sorter)
@@ -1509,6 +1505,33 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", d
             if n:
                 inne.append({"id": other.id, "name": other.short_name, "n": n})
     return JSONResponse({"items": items, "inne": inne, "firma": company.short_name})
+
+
+def _can_open_for(request: Request, db: Session):
+    """To samo co can_open w szablonach: rola i moduly planu organizacji."""
+    org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
+    blocked = features.blocked_paths(org)
+    role = request.session.get("role", "wlasciciel")
+    return lambda path: users_mod.can_open(role, path) and not (blocked and path.startswith(blocked))
+
+
+@app.get("/szukaj/wszystko")
+def search_everything(request: Request, q: str = "", db: Session = Depends(get_db)):
+    """Wyszukiwarka calego programu (gorny pasek): kontrahenci, osoby kontaktowe, maile biezacej firmy.
+    Gdy w biezacej firmie nic nie ma, "inne" mowi, w ktorej firmie organizacji sa trafienia."""
+    company = current_company(request, db)
+    can = _can_open_for(request, db)
+    q = q.strip()[:120]
+    groups = global_search.run(db, company.id, q, can)
+    inne = []
+    if groups and not any(g["total"] for g in groups):
+        for other in users_mod.org_companies(db, request.session.get("org_id")):
+            if other.id != company.id:
+                n = global_search.count_only(db, other.id, q, can)
+                if n:
+                    inne.append({"id": other.id, "name": other.short_name, "n": n})
+    return JSONResponse({"q": q, "groups": groups, "inne": inne, "firma": company.short_name},
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/kontrahenci/{cid}", response_class=HTMLResponse)
@@ -2878,6 +2901,7 @@ def _folder_cond(f: str):
         "archiwum": MailMessage.box == "archiwum",
         "spam": MailMessage.box == "spam",
         "kosz": MailMessage.box == "kosz",
+        global_search.MAIL_FOLDER: global_search.mail_search_folder(),
     }[f]
 
 
@@ -2975,7 +2999,8 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
         konto = 0
     if kierunek == "out" and f == "odebrane":
         f = "wyslane"
-    f = f if f in MAIL_FOLDERS else "odebrane"
+    # "szukaj" (z wyszukiwarki calego programu): wszystkie foldery poza roboczymi, zaplanowanymi, spamem i koszem.
+    f = f if f in MAIL_FOLDERS or f == global_search.MAIL_FOLDER else "odebrane"
     ids = [a.id for a in accounts if not konto or a.id == konto]
     rows, counts = [], {}
     labels = [_mail_label(a) for a in accounts]
@@ -2988,8 +3013,7 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
     if ids:
         stmt = select(MailMessage).where(MailMessage.account_id.in_(ids), _folder_cond(f))
         if q:
-            stmt = stmt.where(search.match(q, MailMessage.subject, MailMessage.from_addr, MailMessage.from_name,
-                                           MailMessage.to_addrs))
+            stmt = stmt.where(global_search.mail_cond(q))
         order = (MailMessage.send_at, MailMessage.id) if f == "zaplanowane" else \
             (MailMessage.date.desc(), MailMessage.id.desc())
         rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.blob))
@@ -4154,8 +4178,7 @@ def contact_list(request: Request, q: str = "", db: Session = Depends(get_db)):
     stmt = (select(Contact).outerjoin(Contractor, Contact.contractor_id == Contractor.id)
             .where(Contact.company_id == current_company(request, db).id))
     if q:
-        stmt = stmt.where(search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contact.phone,
-                                       Contact.position, Contractor.name))
+        stmt = stmt.where(global_search.contact_cond(q))
     sorter = sorting.resolve(request, db, "kontakty", CONTACT_SORT, "osoba", Contact.id)
     rows = db.scalars(sorter.apply(stmt).limit(500)).all()
     return render(request, db, "contacts.html", rows=rows, q=q, sorter=sorter)
