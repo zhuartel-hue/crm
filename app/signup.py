@@ -151,9 +151,12 @@ def signup_for_token(db: Session, token: str) -> Signup | None:
     return s
 
 
+def _base() -> str:
+    return (config.PUBLIC_URL or "http://localhost:8000").rstrip("/")
+
+
 def link(s: Signup) -> str:
-    base = (config.PUBLIC_URL or "http://localhost:8000").rstrip("/")
-    return f"{base}/rejestracja/potwierdz/{make_token(s)}"
+    return f"{_base()}/rejestracja/potwierdz/{make_token(s)}"
 
 
 def mail_text(s: Signup) -> tuple[str, str]:
@@ -206,14 +209,15 @@ def trial_mail(db: Session, org: Organisation, days: int) -> tuple[str, str]:
     left = "jutro" if days <= 1 else f"za {days} dni"
     body = (f"Dzień dobry,\n\nokres próbny Sygnavo dla firmy {org.name} kończy się {left} ({when}).\n\n"
             + (f"Przy rejestracji wybrano plan {plan}. " if plan else "")
-            + "Żeby dalej z niego korzystać, opłać plan (napisz do nas, wyślemy fakturę). "
+            + "Żeby dalej z niego korzystać, wybierz plan w Sygnavo: Ustawienia → Plan i płatność "
+            f"({_base()}/ustawienia/plan). Faktura z linkiem do zapłaty (BLIK, szybki przelew) pojawi się tam od razu. "
             "Jeśli nic nie zrobisz, konto przejdzie na darmowy plan Start. Żadne dane nie zostaną usunięte.\n\n"
             f"Pytania? Odpisz na tę wiadomość albo napisz na {config.SYSTEM_MAIL_FROM}.\n\nSygnavo")
     return f"Sygnavo: okres próbny kończy się {left}", body
 
 
 def trial_reminders(db: Session, acc) -> int:
-    """Przypomnienia 7 i 1 dzien przed koncem okresu probnego do wlascicieli (raz kazde)."""
+    """Przypomnienia 3 i 1 dzien przed koncem okresu probnego do wlascicieli (raz kazde)."""
     from .mail import service as mail
 
     t = now()
@@ -360,6 +364,9 @@ def activate(db: Session, s: Signup) -> User:
           f"Rejestracja firmy {company.name} (NIP {company.nip}), plan {org.chosen_plan or FREE_PLAN} "
           f"{org.billing_period}, okres próbny do {org.trial_ends_at:%Y-%m-%d}", company_id=company.id)
     create_contract(db, org, company, data.get("person", ""), s.email)
+    from . import owner_notify
+
+    owner_notify.on_signup(db, org, company, data.get("person", ""), s.email)
     return user
 
 

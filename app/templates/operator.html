@@ -27,6 +27,7 @@
 <span class="muted" style="font-size:13px">
 {% for k, (name, price) in plans.items() if k != 'wewnetrzny' %}{{ name }} {{ price }}{% if not loop.last %} · {% endif %}{% endfor %} (za użytkownika miesięcznie)</span>
 <a class="btn small" href="/operator/plany" style="margin-left:8px">Ustaw plany →</a>
+<a class="btn small" href="/operator/powiadomienia" style="margin-left:4px">Powiadomienia →</a>
 </div>
 
 {% for r in rows %}{% set o = r.org %}

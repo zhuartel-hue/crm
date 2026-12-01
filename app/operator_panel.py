@@ -339,6 +339,8 @@ def delete_org(oid: int, request: Request, confirm: str = Form(""), code: str = 
 
             counts = org_delete.delete_org(db, oid)
             signup.delete_contract(db, oid)
+            from . import owner_notify
+            owner_notify.forget_org(db, oid)
         except ValueError as e:
             db.rollback()
             return back(str(e))
@@ -347,3 +349,61 @@ def delete_org(oid: int, request: Request, confirm: str = Form(""), code: str = 
              + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
         db.commit()
     return back(f"Usunięto „{name}” razem ze wszystkimi danymi ({total} wierszy).", None)
+
+
+# --- powiadomienia dla wlasciciela Sygnavo (app/owner_notify.py) ------------------------------------
+
+
+@router.get("/operator/powiadomienia", response_class=HTMLResponse)
+def notices_page(request: Request, db: Session = Depends(get_db)):
+    from . import owner_notify
+    from .main import render
+
+    _require(db, request)
+    return render(request, db, "operator_notify.html", emails=", ".join(owner_notify.recipients(db)),
+                  samples=owner_notify.samples(db), recent=owner_notify.recent(db),
+                  sender=config.SYSTEM_MAIL_FROM, test_panel=config.TEST_PANEL)
+
+
+def _notices_back(request: Request, msg: str) -> RedirectResponse:
+    request.session["flash"] = msg
+    return RedirectResponse("/operator/powiadomienia", status_code=303)
+
+
+@router.post("/operator/powiadomienia/adresy")
+def notices_emails(request: Request, emails: str = Form(""), db: Session = Depends(get_db)):
+    from . import owner_notify
+
+    _require(db, request)
+    try:
+        lst = owner_notify.parse(emails)
+    except ValueError as e:
+        return _notices_back(request, f"{e}. Nic nie zmieniono.")
+    owner_notify.save_recipients(db, lst)
+    _log(db, request, "operator.notify_emails", "Powiadomienia Sygnavo na: " + (", ".join(lst) or "(nikt)"))
+    db.commit()
+    return _notices_back(request, "Zapisano. Powiadomienia przychodzą na: " + (", ".join(lst) or "nikogo (wyłączone)."))
+
+
+@router.post("/operator/powiadomienia/test")
+def notices_test(request: Request, db: Session = Depends(get_db)):
+    from . import owner_notify
+
+    _require(db, request)
+    to = owner_notify.recipients(db)
+    if not to:
+        return _notices_back(request, "Najpierw wpisz adres, na który mają przychodzić powiadomienia.")
+    n = owner_notify.queue_tests(db)
+    _log(db, request, "operator.notify_test", f"Powiadomienia testowe ({n}) na: {', '.join(to)}")
+    db.commit()
+    return _notices_back(request, f"Wysyłamy {n} powiadomienia testowe na {', '.join(to)}. Dojdą w ciągu minuty.")
+
+
+@router.post("/operator/powiadomienia/{nid}/ponow")
+def notices_retry(nid: int, request: Request, db: Session = Depends(get_db)):
+    from . import owner_notify
+
+    _require(db, request)
+    owner_notify.retry(db, nid)
+    db.commit()
+    return _notices_back(request, "Spróbujemy wysłać jeszcze raz w ciągu minuty.")

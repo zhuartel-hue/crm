@@ -1786,6 +1786,23 @@ class Signup(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class SygnavoNotice(Base):
+    """Mail do wlasciciela Sygnavo o kliencie (nowa firma, zmiana planu, koniec okresu probnego), czeka na wysylke
+    w zadaniu w tle (app/owner_notify.py). org_ref to tylko numer organizacji klienta (bez klucza obcego), wiec
+    wpis zostaje w historii takze po usunieciu firmy testowej."""
+
+    __tablename__ = "sygnavo_notices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    subject: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text, default="")
+    org_ref: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class RateHit(Base):
     """Licznik prob dla limitow (rejestracja, sprawdzanie NIP-u bez logowania). Klucz zawiera skrot IP,
     nie samo IP. Wpisy starsze niz 2 dni usuwa zadanie w tle."""
