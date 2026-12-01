@@ -82,6 +82,8 @@ details>summary{cursor:pointer;color:var(--accent);font-size:calc(14px*var(--fs,
 .btn.danger{color:var(--danger)}.btn.danger:hover{background:var(--danger-weak)}
 .btn.small{padding:3px 8px;font-size:calc(13px*var(--fs,1))}.btn .ico{width:16px;height:16px}
 .btn:disabled{opacity:.55;cursor:default}
+/* Przyciski jednej szerokosci jeden pod drugim (podglad maila: "Wroc do listy" i "Odpowiedz"). */
+.btn.eqw{min-width:136px;justify-content:center}
 /* tabele */
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line2);vertical-align:top}
