@@ -36,6 +36,7 @@ from . import users as users_mod
 from . import sms as sms_mod
 from . import api, auth, calc, config, firmao_import, mail_templates, mcp_server, migrate, nip_lookup, numbering, offers, password, payments, pdf, recurring, secretbox, wz
 from . import address as addr
+from . import bank_accounts as bank_acc
 from . import brands as brands_mod
 from . import countries
 from . import products as prod
@@ -381,6 +382,8 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("item_cols", lambda: doc_items.load(db, ctx["company"].id, request.session.get("user", "")))
     ctx.setdefault("ITEM_COLUMNS", doc_items.COLUMNS)
     ctx.setdefault("brands", lambda: brands_mod.for_company(db, ctx["company"].id))
+    ctx.setdefault("bank_accounts", lambda: bank_acc.for_company(db, ctx["company"].id))
+    ctx.setdefault("bank_selected", lambda doc: bank_acc.selected_id(db, doc, ctx["company"].id))
     ctx.setdefault("scheduled_mails", lambda kind, did: mail_schedule.for_document(db, ctx["company"].id, kind, did))
     ctx.setdefault("mail_unread", lambda: _mail_unread(db, request, ctx["companies"]) if ctx["can_open"]("/poczta") else {})
     return templates.TemplateResponse(request, name, ctx)
@@ -972,6 +975,8 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     inv.due_date = date("due_date", required=False)
     inv.issue_place = form.get("issue_place", "").strip()
     inv.payment_method = form.get("payment_method", "transfer")
+    if "bank_account_id" in form:
+        bank_acc.choose(db, inv, inv.company_id, form.get("bank_account_id"))
     if inv.kind != "correction":  # korekta liczy ceny tak jak faktura korygowana
         inv.prices_gross = margin or form.get("prices_gross") == "1"
     inv.paid = calc.parse_decimal(form.get("paid"), Decimal("0"))
@@ -1325,6 +1330,7 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
         for i in src.after_items
     ]
     inv.company = src.company
+    bank_acc.copy_if_current(db, src, inv)
     calc.recalculate(inv)
     db.add(inv)
     db.commit()
@@ -2386,13 +2392,16 @@ def product_photo(photo_id: int, request: Request, mini: int = 0, db: Session = 
 
 # --- ustawienia firmy -----------------------------------------------------
 
-COMPANY_FIELDS = ["short_name", "name", "nip", "street", "postal_code", "city", "bank_name", "bank_account",
+# Konto bankowe nie jest tu: lista kont w sekcji „Konta bankowe” (/ustawienia/konta), domyslne kopiowane do firmy.
+COMPANY_FIELDS = ["short_name", "name", "nip", "street", "postal_code", "city",
                   "email", "phone", "issue_place", "pattern_vat", "pattern_proforma", "pattern_advance", "pattern_wz",
                   "pattern_pz", "pattern_correction", "pattern_offer", "pattern_margin"]
 
 
 @app.get("/ustawienia", response_class=HTMLResponse)
 def settings_form(request: Request, db: Session = Depends(get_db)):
+    if bank_acc.ensure_rows(db, current_company(request, db)):
+        db.commit()
     return render(request, db, "settings.html", KSEF_ENVS=KSEF_ENVS,
                   pattern_order=numbering.extra_pattern(db, current_company(request, db), "order"))
 
@@ -2587,6 +2596,74 @@ def settings_template_preview(tpl: str, request: Request, db: Session = Depends(
     data = pdf.render_invoice(inv, tpl)
     return Response(data, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="wzor-{tpl}.pdf"'})
+
+
+@app.post("/ustawienia/konta")
+async def settings_bank_account_save(request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    bank_acc.ensure_rows(db, company)
+    form = await request.form()
+    a = bank_acc.own(db, company.id, form.get("id")) if form.get("id") else None
+    if form.get("id") and a is None:
+        raise HTTPException(404)
+    number = bank_acc.clean(form.get("account") or "")
+    if len(re.sub(r"[^0-9A-Za-z]", "", number)) < 10:
+        flash(request, "Wpisz pełny numer konta.")
+        return redirect("/ustawienia#konta")
+    dup = bank_acc.matching(db, company.id, number)
+    if dup is not None and dup is not a:
+        flash(request, "To konto jest już na liście.")
+        return redirect("/ustawienia#konta")
+    new = a is None
+    if new:
+        a = bank_acc.CompanyBankAccount(company_id=company.id, position=len(bank_acc.for_company(db, company.id)))
+        db.add(a)
+    a.account = number
+    a.label = (form.get("label") or "").strip()[:100]
+    a.bank_name = (form.get("bank_name") or "").strip()[:100]
+    if form.get("is_default") == "1":
+        for other in bank_acc.for_company(db, company.id):
+            other.is_default = False
+        a.is_default = True
+    bank_acc.sync_company(db, company)
+    audit(db, web_actor(request), "settings.bank_account",
+          f"{'Dodano' if new else 'Zmieniono'} konto bankowe {a.account}" + (" (domyślne)" if a.is_default else ""),
+          company_id=company.id)
+    db.commit()
+    flash(request, "Dodano konto bankowe." if new else "Zapisano konto bankowe.")
+    return redirect("/ustawienia#konta")
+
+
+@app.post("/ustawienia/konta/{aid}/domyslne")
+def settings_bank_account_default(aid: int, request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    a = bank_acc.own(db, company.id, aid)
+    if a is None:
+        raise HTTPException(404)
+    for other in bank_acc.for_company(db, company.id):
+        other.is_default = other.id == a.id
+    bank_acc.sync_company(db, company)
+    audit(db, web_actor(request), "settings.bank_account", f"Konto domyślne: {a.account}", company_id=company.id)
+    db.commit()
+    flash(request, "Ustawiono konto domyślne. Wystawione faktury zachowują swoje konto.")
+    return redirect("/ustawienia#konta")
+
+
+@app.post("/ustawienia/konta/{aid}/usun")
+def settings_bank_account_delete(aid: int, request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    a = bank_acc.own(db, company.id, aid)
+    if a is None:
+        raise HTTPException(404)
+    db.execute(RecurringInvoice.__table__.update().where(RecurringInvoice.bank_account_id == a.id)
+               .values(bank_account_id=None))
+    audit(db, web_actor(request), "settings.bank_account",
+          f"Usunięto konto bankowe {a.account} (umowy cykliczne z tym kontem: konto domyślne)", company_id=company.id)
+    db.delete(a)
+    bank_acc.sync_company(db, company)
+    db.commit()
+    flash(request, "Usunięto konto. Wystawione dokumenty zachowują swój numer konta.")
+    return redirect("/ustawienia#konta")
 
 
 @app.post("/ustawienia")
@@ -4926,6 +5003,8 @@ async def _offer_save(request: Request, db: Session, o: Offer):
         o.valid_until = dt.date.fromisoformat(form.get("valid_until") or "")
     except ValueError:
         o.valid_until = None
+    if "bank_account_id" in form:
+        bank_acc.choose(db, o, o.company_id, form.get("bank_account_id"))
     if ost.find(db, o.company_id, form.get("status") or "") is not None:
         o.status = form.get("status")
     try:
@@ -6199,6 +6278,9 @@ async def _recurring_save(request: Request, db: Session, r: RecurringInvoice):
     if "brand_id" in form:
         b = brands_mod.own(db, r.company_id, form.get("brand_id"))
         r.brand_id = b.id if b else None
+    if "bank_account_id" in form:
+        ba = bank_acc.own(db, r.company_id or current_company(request, db).id, form.get("bank_account_id"))
+        r.bank_account_id = ba.id if ba else None
     r.notes = (form.get("notes") or "").strip()
     r.number = (form.get("number") or "").strip()[:60]
     r.contract_notes = (form.get("contract_notes") or "").strip()

@@ -90,6 +90,8 @@ def to_invoice(db: Session, actor: str, o: Offer) -> Invoice:
                                                    notes=f"Do oferty {o.number}"))
     except ServiceError as e:
         raise ValueError(str(e)) from None
+    from . import bank_accounts
+    bank_accounts.copy_if_current(db, o, inv)  # konto z oferty, gdy firma wciaz je ma
     o.invoice_id = inv.id
     _accept(o)
     db.commit()
@@ -123,7 +125,7 @@ def duplicate(o: Offer, actor: str = "") -> Offer:
     if o.valid_until:
         c.valid_until = c.issue_date + (o.valid_until - o.issue_date)
     for f in ("title", "heading", "contractor_id", "recipient_name", "recipient_address", "recipient_country", "contact_person", "email",
-              "prices_gross", "notes", "probability"):
+              "prices_gross", "notes", "probability", "bank_account", "bank_name"):
         setattr(c, f, getattr(o, f))
     for it in o.items:
         c.items.append(OfferItem(position=it.position, product_id=it.product_id, code=it.code, name=it.name,

@@ -252,7 +252,7 @@ def invoices(db: Session, org: Organisation) -> list[dict]:
             if pay.invoice_payable(inv) and pay.active(db, company) is not None:
                 link = pay.ensure_link(db, invoice=inv)
             out.append({"inv": inv, "pay": f"/zaplac/{link.token}" if link else "",
-                        "bank": company.bank_account, "seller": company.name})
+                        "bank": inv.pay_account, "seller": company.name})
         db.commit()
     return out
 

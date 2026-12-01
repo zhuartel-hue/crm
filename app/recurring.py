@@ -149,10 +149,13 @@ def generate(db: Session, actor: str, r: RecurringInvoice, advance: bool = True)
         if not row.get("product_id"):
             row.pop("product_id", None)
         rows.append(row)
+    from . import bank_accounts
+    acc = bank_accounts.own(db, r.company_id, r.bank_account_id) if r.bank_account_id else None
     inv = create_invoice_draft(db, actor, dict(
         company=r.company_id, kind="vat", buyer=buyer, items=rows, prices_gross=r.prices_gross,
         payment_method=r.payment_method, due_days=r.due_days, issue_date=max(when, dt.date.today()).isoformat(),
-        sale_date=when.isoformat(), notes=invoice_notes(r, when)))
+        sale_date=when.isoformat(), notes=invoice_notes(r, when),
+        **({"bank_account_id": acc.id} if acc is not None else {})))
     inv.recurring_id = r.id
     inv.brand_id = r.brand_id
     db.commit()
