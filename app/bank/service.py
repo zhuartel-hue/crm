@@ -223,6 +223,18 @@ def match(tx: BankTransaction, invoices: list[Invoice], known: list[Invoice] | N
     buyer = [i for i in same_amount if _buyer_match(i, tx)]
     if len(buyer) == 1:
         return [buyer[0]], "auto", "buyer"
+    if len(buyer) > 1:
+        # Abonament: kilka otwartych faktur tego nabywcy na te sama kwote, tytul bez numeru ("FAK VAT").
+        # Wplata nalezy do faktury z miesiaca wplaty; gdy takiej nie ma, propozycja najstarszej z ostatnich
+        # 90 dni (nie faktury sprzed lat).
+        month = [i for i in buyer if (i.issue_date.year, i.issue_date.month)
+                 == (tx.booking_date.year, tx.booking_date.month)]
+        if len(month) == 1:
+            return month, "auto", "buyer"
+        recent = [i for i in buyer if i.issue_date >= tx.booking_date - dt.timedelta(days=90)]
+        if recent:
+            return [min(recent, key=lambda i: (i.issue_date, i.id))], "suggested", "buyer"
+        return [], "none", ""
     if len(same_amount) == 1:
         cand = same_amount[0]
         # Nadawca to wyraznie inny nasz nabywca (np. Wodnik, a faktura TEMIS): bez propozycji.
