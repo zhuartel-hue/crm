@@ -148,6 +148,25 @@
 <script src="/static/livesearch.js?v=5" defer></script>
 {% if gs_on %}<script src="/static/globalsearch.js?v=1" defer></script>{% endif %}
 <script>
+// Formularze z data-once (wysylka i planowanie maila): drugi klik albo Enter w trakcie wysylania nic nie robi,
+// zeby ten sam mail nie wyszedl (albo nie zostal zaplanowany) kilka razy. Przycisk pokazuje "Chwileczkę…".
+document.addEventListener('submit', function (e) {
+  const f = e.target;
+  if (!f.matches || !f.matches('form[data-once]') || e.defaultPrevented) return;
+  if (f.dataset.busy) { e.preventDefault(); return; }
+  f.dataset.busy = '1';
+  const b = e.submitter;
+  setTimeout(function () {  // po zebraniu danych formularza, zeby wartosc klikniętego przycisku poszla na serwer
+    f.querySelectorAll('button:not([type=button])').forEach(function (x) { x.disabled = true; });
+    if (b) { b.dataset.label = b.textContent; b.textContent = 'Chwileczkę…'; }
+  }, 0);
+});
+window.addEventListener('pageshow', function () {  // powrot Wstecz: formularz znow aktywny
+  document.querySelectorAll('form[data-once][data-busy]').forEach(function (f) {
+    delete f.dataset.busy;
+    f.querySelectorAll('button[disabled]').forEach(function (x) { x.disabled = false; if (x.dataset.label) x.textContent = x.dataset.label; });
+  });
+});
 (function () {
   const side = document.getElementById('side'), scrim = document.getElementById('scrim');
   const toggle = (open) => { document.body.classList.toggle('menu-open', open); };

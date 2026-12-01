@@ -7,7 +7,7 @@
 {% if not accounts %}
 <div class="card">Brak aktywnej skrzynki dla {{ company.short_name }}. <a href="/ustawienia/poczta">Dodaj skrzynkę →</a></div>
 {% else %}
-<form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card compose">
+<form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card compose" data-once>
 <input type="hidden" name="in_reply_to" value="{{ draft.in_reply_to }}">
 <input type="hidden" name="back" value="{{ (query or {}).get('wroc', '') }}">
 <input type="hidden" name="invoice_id" value="{{ draft.invoice_id or '' }}">

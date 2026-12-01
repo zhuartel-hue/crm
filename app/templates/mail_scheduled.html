@@ -6,7 +6,7 @@
 {% elif m.send_state == 'sending' %}<div class="sched-note">⏳ <b>Wysyłanie w toku</b> (termin {{ when }}). Jeśli trwa to dłużej niż kilka minut, sprawdź folder Wysłane, zanim wyślesz ponownie.</div>
 {% else %}<div class="sched-note">🕓 <b>Zaplanowano: {{ when }}</b> (czas polski)<br>Od: {{ m.account.email }}</div>{% endif %}
 
-<form method="post" action="/poczta/{{ m.id }}/termin" class="row" style="gap:6px;margin-bottom:8px">
+<form method="post" action="/poczta/{{ m.id }}/termin" class="row" style="gap:6px;margin-bottom:8px" data-once>
   <button class="btn primary" formaction="/poczta/{{ m.id }}/wyslij-teraz" formnovalidate onclick="return confirm('Wysłać teraz do {{ m.to_addrs|e }}?')">Wyślij teraz</button>
   {% with sd=m.send_at.strftime('%Y-%m-%d') if m.send_at else '', st=m.send_at.strftime('%H:%M') if m.send_at else '', sched_open=open_sheet, sbtn='Zmień termin', sfrom=m.account.email %}{% include "_mail_schedule.html" %}{% endwith %}
   <a class="btn" href="/poczta/nowa?robocza={{ m.id }}">Edytuj</a>

@@ -3645,6 +3645,14 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         except (MailError, ValueError) as e:
             db.rollback()
             return _compose(request, db, list(accounts.values()), draft, error=str(e), sched_open=True, **ctx)
+        twin = None if old_draft is not None else mail_schedule.find_twin(
+            db, acc.id, draft["to"][:2000], draft["subject"][:500], body_text, when, inv.id if inv else None)
+        if twin is not None:
+            # Ten sam mail (np. drugi klik w "Zaplanuj" albo ponowne wyslanie formularza) jest juz zaplanowany.
+            db.rollback()
+            flash(request, f"Ten mail był już zaplanowany na {mail_schedule.label(when, True)} (czas polski). "
+                           "Nie dodano drugiej kopii.")
+            return redirect(f"/poczta/{twin.id}")
         m = old_draft or MailMessage(folder="", seen=True)
         m.direction, m.send_at, m.send_state, m.send_error = "sch", when, "", ""
         m.account_id, m.to_addrs, m.cc_addrs = acc.id, draft["to"][:2000], draft["cc"][:2000]
