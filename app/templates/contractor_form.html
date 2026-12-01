@@ -164,7 +164,7 @@
 {% else %}<p class="muted">Brak WZ i PZ.</p>{% endif %}
 <div class="row"><h2 id="maile">Maile{% if mail_count %} ({{ mail_count }}){% endif %}</h2><span class="spacer"></span><a class="btn small" href="/kontrahenci/{{ c.id }}/maile">Cała historia</a></div>
 {% if accounts %}<details id="napisz" {{ 'open' if request.query_params.get('napisz') }}><summary class="btn small primary" style="display:inline-block;margin-bottom:6px">Napisz e-mail</summary>
-<form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card">
+<form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card" data-once>
   <input type="hidden" name="back" value="/kontrahenci/{{ c.id }}#maile">
   <div class="row" style="flex-wrap:nowrap"><select name="account_id" style="max-width:220px" aria-label="Od">{% for a in accounts %}<option value="{{ a.id }}">{{ a.email }}</option>{% endfor %}</select>
     <input name="to" value="{{ emails[0].split(',')[0].strip() if emails else '' }}" list="k-emails" placeholder="Do" required inputmode="email" aria-label="Do"></div>

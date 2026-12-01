@@ -275,3 +275,32 @@ def test_contractor_card_quick_mail_can_be_scheduled(client, fake_mail):
     assert r.headers["location"] == f"/kontrahenci/{cid}#maile" and not FakeSmtp.sent
     with SessionLocal() as db:
         assert len(_sch(db)) == 1
+
+
+def test_double_submit_schedules_once(client, fake_mail):
+    """Drugi klik w "Zaplanuj" (albo ponowne wyslanie formularza) nie tworzy drugiej kopii maila."""
+    from app.db import SessionLocal
+
+    inv_id = _new_invoice(client, "vat")
+    acc_id = _account(client)
+    form = client.get(f"/poczta/nowa?faktura={inv_id}").text
+    assert "data-once" in form
+    data = {"account_id": str(acc_id), "to": "klient@test.pl", "cc": "", "subject": "Faktura FV/1/01/2027",
+            "body": "W załączniku faktura.", "in_reply_to": "", "invoice_id": str(inv_id), "attach_invoice": "1",
+            "action": "schedule", "send_date": WHEN, "send_time": "13:00"}
+    for _ in range(5):
+        r = client.post("/poczta/nowa", data=data, follow_redirects=False)
+        assert r.status_code == 303
+    with SessionLocal() as db:
+        rows = _sch(db)
+        assert len(rows) == 1
+        mid = rows[0].id
+    assert r.headers["location"] == f"/poczta/{mid}"
+    assert "był już zaplanowany" in client.get(r.headers["location"]).text
+    assert client.get(f"/faktury/{inv_id}").text.count("zaplanowany na") == 1
+    # inny termin albo inna tresc to inny mail
+    client.post("/poczta/nowa", data={**data, "send_time": "14:00"})
+    client.post("/poczta/nowa", data={**data, "body": "Inna treść."})
+    with SessionLocal() as db:
+        assert len(_sch(db)) == 3
+    assert not FakeSmtp.sent

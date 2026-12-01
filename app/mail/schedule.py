@@ -102,6 +102,15 @@ def meta(m: MailMessage) -> dict:
         return {}
 
 
+def find_twin(db: Session, account_id: int, to: str, subject: str, body: str, when: dt.datetime,
+              invoice_id: int | None) -> MailMessage | None:
+    """Ten sam mail juz czeka w Zaplanowanych (ta sama skrzynka, odbiorca, temat, tresc, termin, faktura)."""
+    rows = db.scalars(select(MailMessage).where(
+        MailMessage.direction == "sch", MailMessage.account_id == account_id, MailMessage.send_at == when,
+        MailMessage.to_addrs == to, MailMessage.subject == subject)).all()
+    return next((m for m in rows if (m.body_text or "") == (body or "") and m.invoice_id == invoice_id), None)
+
+
 def deliver(db: Session, m: MailMessage, actor: str) -> MailMessage:
     """Wysyla zaplanowany mail teraz (zadanie w tle albo "Wyslij teraz"). Po wyslaniu kopia jest w Wyslanych,
     a zaplanowany wpis znika. Blad: MailError, wpis zostaje w Zaplanowanych ze stanem "error"."""
