@@ -244,6 +244,9 @@ def test_double_click_reset_does_not_freeze_columns(live_app, tmp_path):
         assert out["dragged"]["table"] > out["start"]["table"], out        # poszerzenie zadzialalo
         for k in ("reset", "reload"):
             assert out[k]["table"] <= out[k]["card"] and out[k]["scroll"] <= out[k]["card"], (vw, k, out)
+        # zapis po przeciagnieciu: tylko ruszone kolumny (Klient=1, Lokalizacja=3), bez zamrozonych pozostalych
+        assert set(out["savedDragged"].get("widths", {})) == {"1", "3"}, out
+        # po dwukliku na obu nic nie zostaje (pozostale kolumny nie maja zmierzonych szerokosci w zapisie)
         saved = c.get("/ustawienia/kolumny", params={"t": "/sprzet#0"}).json()
-        assert "1" not in saved.get("widths", {}) and "3" not in saved.get("widths", {}), saved  # Klient, Lokalizacja
+        assert not saved.get("widths"), saved
         c.post("/ustawienia/kolumny", json={"t": "/sprzet#0", "reset": True})

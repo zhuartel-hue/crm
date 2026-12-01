@@ -48,7 +48,7 @@
     var fth = null, sum = 0, minSum = 0, cols = [];
     cells(h).forEach(function (c) {
       if (flex !== null && c.dataset.ci === flex) { fth = c; return; }
-      var m = +c.dataset.min || 0, w = Math.max(+c.dataset.w || 0, m);
+      var m = +c.dataset.min || 0, w = Math.max(+c.dataset.w || +c.dataset.snap || 0, m);
       cols.push({ c: c, w: w, m: m }); sum += w; minSum += m;
     });
     if (table.dataset.soft === '1') {  // stary zapis: dopasuj do karty, kolumny najwyzej do szerokosci tresci
@@ -86,7 +86,7 @@
     table.dataset.soft = soft ? '1' : '';
     var h = headRow(table), flex = flexCi(table);
     table.style.tableLayout = ''; table.style.width = ''; table.style.minWidth = ''; table.classList.remove('cols-fixed');
-    Array.prototype.forEach.call(h.cells, function (c) { c.style.width = ''; c.dataset.w = ''; });
+    Array.prototype.forEach.call(h.cells, function (c) { c.style.width = ''; c.dataset.w = ''; c.dataset.snap = ''; });
     if (!Object.keys(widths).length && !flexW) return;
     // pomiar w ukladzie automatycznym = najmniejsza szerokosc, przy ktorej kwota, data czy status sie mieszcza;
     // wezej nie zmniejszamy (uciete kwoty "1 000,…" sa mylace), wezsza robi sie tylko kolumna z nazwa
@@ -157,9 +157,11 @@
           }
           cells(h).forEach(function (c) {
             if (c.dataset.ci === flex) return;
-            // w dol: suma zaokraglen w gore wypychala tabele bez kolumny z nazwa (np. Sprzet) o kilka px poza karte;
-            // wezej niz tresc i tak nie bedzie (setFixed bierze max z data-min)
-            c.dataset.w = Math.floor(c.getBoundingClientRect().width);
+            if (flex !== null) { c.dataset.w = Math.ceil(c.getBoundingClientRect().width); return; }
+            // tabela BEZ kolumny z nazwa (np. Sprzet): pozostale kolumny trzymaja miejsce tylko na czas przeciagania
+            // (data-snap) i NIE trafiaja do zapisu. Zamrozone szerokosci zostawaly po resecie dwuklikiem, a ze nikt
+            // nie bierze nadmiaru, tabela wychodzila kilka px za karte. Z kolumna z nazwa nadmiar bierze ona.
+            if (!c.dataset.w) c.dataset.snap = Math.floor(c.getBoundingClientRect().width);
           });
           table.dataset.soft = '';  // od teraz zapis uzytkownika (v2): szerokosci wygrywaja
           document.body.classList.add('col-resizing');

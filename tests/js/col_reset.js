@@ -30,6 +30,7 @@ const { chromium } = require('playwright');
   out.start = await fit();
   await drag('Klient', 100); await drag('Lokalizacja', 60);
   out.dragged = await fit();
+  out.savedDragged = await p.evaluate(async (t) => (await fetch('/ustawienia/kolumny?t=' + encodeURIComponent(t))).json(), '/sprzet#0');
   await dbl('Klient'); await dbl('Lokalizacja');
   out.reset = await fit();
   await p.reload(); await p.waitForTimeout(1000);
