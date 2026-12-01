@@ -39,7 +39,7 @@ def test_tabs_dates_and_statement(client):
     ranged_pl = client.get(f"/faktury?od={pl(od)}&do={pl(do).replace('.', ',')}").text
     assert "Spóźniony SA" in ranged_pl and "Świeży Jan" not in ranged_pl
     assert f'name="od" value="{pl(od)}"' in ranged_pl and 'type="date"' not in ranged_pl
-    month = dt.date.today().strftime("%Y-%m")
+    month = (dt.date.today() - dt.timedelta(days=1)).strftime("%Y-%m")  # miesiac "Swiezego" (wystawiona wczoraj)
     assert "Świeży Jan" in client.get(f"/faktury?miesiac={month}").text
     # linki zakladek zachowuja filtry, zestawienie dostaje komplet
     assert f"od={od}&amp;do={do}&amp;zaplata=nieoplacone" in client.get(f"/faktury?od={od}&do={do}").text
