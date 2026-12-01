@@ -42,7 +42,9 @@ PLACEHOLDERS = {
 }
 
 MAIL_STATES = {"czeka": "czeka na zatwierdzenie", "do_wyslania": "w kolejce", "wyslany": "wysłany",
-               "odrzucony": "nie wysłany (odrzucony)", "blad": "błąd wysyłki"}
+               "odrzucony": "nie wysłany (odrzucony)", "blad": "błąd wysyłki",
+               "nieaktualny": "nie wysłany (nieaktualny)"}
+REMINDERS = ("przyp3", "przyp1")
 
 # key: (nazwa, kiedy wychodzi, domyslnie po zatwierdzeniu, mozna wymagac zatwierdzenia, temat, tresc)
 SYSTEM: dict[str, tuple] = {
@@ -65,7 +67,7 @@ SYSTEM: dict[str, tuple] = {
         "3. Faktury: wystaw pierwszą fakturę i wyślij ją do KSeF.\n\n"
         "Pytania? Odpisz na tę wiadomość albo napisz na {sygnavo}.\n\nSygnavo\nhttps://sygnavo.com"),
     "przyp3": (
-        "Przypomnienie 3 dni przed końcem", "3 dni przed końcem okresu próbnego", False, True,
+        "Przypomnienie 3 dni przed końcem", "3 dni przed końcem okresu próbnego", True, True,
         "Sygnavo: okres próbny kończy się {kiedy}",
         "Dzień dobry,\n\nokres próbny Sygnavo dla firmy {firma} kończy się {kiedy} ({data_konca}).\n\n"
         "Przy rejestracji wybrano plan {plan}. Żeby dalej z niego korzystać, wybierz plan w Sygnavo: "
@@ -73,7 +75,7 @@ SYSTEM: dict[str, tuple] = {
         "pojawi się tam od razu. Jeśli nic nie zrobisz, konto przejdzie na darmowy plan Start. "
         "Żadne dane nie zostaną usunięte.\n\nPytania? Odpisz na tę wiadomość albo napisz na {sygnavo}.\n\nSygnavo"),
     "przyp1": (
-        "Przypomnienie 1 dzień przed końcem", "1 dzień przed końcem okresu próbnego", False, True,
+        "Przypomnienie 1 dzień przed końcem", "1 dzień przed końcem okresu próbnego", True, True,
         "Sygnavo: okres próbny kończy się {kiedy}",
         "Dzień dobry,\n\nokres próbny Sygnavo dla firmy {firma} kończy się {kiedy} ({data_konca}).\n\n"
         "Przy rejestracji wybrano plan {plan}. Żeby dalej z niego korzystać, wybierz plan w Sygnavo: "
@@ -230,10 +232,58 @@ def invoice_extra(db: Session, inv) -> dict:
             "termin": f"{inv.due_date:%d.%m.%Y}" if inv.due_date else "", "link_platnosci": link}
 
 
+def stale_reason(db: Session, m: SygnavoMail) -> str:
+    """Przypomnienie o koncu okresu probnego, ktore stracilo sens (koniec juz minal, klient oplacil plan,
+    firma usunieta). Puste = aktualne."""
+    if m.kind not in REMINDERS:
+        return ""
+    with tenancy.scope(None):
+        org = db.get(Organisation, m.org_ref or 0)
+    if org is None:
+        return "Tej firmy już nie ma."
+    if org.trial_ends_at is None:
+        return "Klient wybrał już płatny plan."
+    if org.trial_ends_at <= now():
+        return "Okres próbny już się skończył."
+    return ""
+
+
+def expire_stale(db: Session) -> int:
+    """Czekajace przypomnienia, ktore stracily sens, oznacza jako nieaktualne (nie wyjda)."""
+    n = 0
+    for m in db.scalars(select(SygnavoMail).where(SygnavoMail.status == "czeka", SygnavoMail.kind.in_(REMINDERS))):
+        why = stale_reason(db, m)
+        if why:
+            m.status, m.error = "nieaktualny", why
+            n += 1
+    return n
+
+
+def _refresh_reminder(db: Session, m: SygnavoMail) -> None:
+    """Przypomnienie zatwierdzone pozniej: temat i tresc liczymy na nowo ("za 2 dni" zamiast "za 3 dni")."""
+    from . import signup
+
+    with tenancy.scope(None):
+        org = db.get(Organisation, m.org_ref or 0)
+    if org is None or org.trial_ends_at is None:
+        return
+    m.subject, m.body, m.body_html = signup._trial_render(db, org, trial_left(org))
+
+
 def approve(db: Session, m: SygnavoMail, who: str, subject: str | None = None, body: str | None = None,
             body_html: str | None = None) -> None:
     if m.status != "czeka":
         raise ValueError("Ten mail nie czeka już na zatwierdzenie.")
+    why = stale_reason(db, m)
+    if why:
+        m.status, m.error, m.approved_by = "nieaktualny", why, who
+        raise ValueError(f"Nie wysłaliśmy: {why} To przypomnienie jest już nieaktualne.")
+    if m.kind in REMINDERS:
+        same = lambda a, b: " ".join((a or "").split()) == " ".join((b or "").split())  # noqa: E731
+        edited = (subject is not None and not same(subject, m.subject)) or (body is not None and not same(body, m.body))
+        if not edited:
+            _refresh_reminder(db, m)
+            subject = body = body_html = None
     if subject is not None:
         m.subject = " ".join(subject.split())[:300] or m.subject
     if body is not None:
@@ -253,6 +303,8 @@ def retry(db: Session, m: SygnavoMail) -> None:
 
 
 def pending(db: Session) -> list[SygnavoMail]:
+    if expire_stale(db):
+        db.commit()
     return list(db.scalars(select(SygnavoMail).where(SygnavoMail.status == "czeka").order_by(SygnavoMail.id)))
 
 
@@ -287,7 +339,10 @@ def send_due(db: Session, acc=None) -> int:
     acc = acc or system_mailbox(db)
     sent = 0
     for m in rows:
-        if acc is None:
+        why = stale_reason(db, m)
+        if why:
+            m.status, m.error = "nieaktualny", why
+        elif acc is None:
             m.status, m.error = "blad", f"Brak skrzynki systemowej {config.SYSTEM_MAIL_FROM}."
         else:
             try:

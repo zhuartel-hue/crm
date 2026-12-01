@@ -54,7 +54,9 @@ Nowa firma dostaje pusty program: bez kontrahentów, faktur i ustawień innych k
   okresu próbnego, mail na koniec okresu próbnego i faktura z PDF po zmianie planu albo dokupieniu miejsca.
   Każdy wzór edytujesz (edytor Grafika/HTML, znaczniki {firma}, {osoba}, {plan}, {data_konca}, {link_planu}…,
   podgląd na przykładowej firmie) i ustawiasz „Wysyłaj dopiero po moim zatwierdzeniu”. Domyślnie po zatwierdzeniu
-  idą: powitanie, koniec okresu próbnego i faktura; przypomnienia idą same. Mail do zatwierdzenia czeka na
+  idą: powitanie, przypomnienia 3 dni i 1 dzień przed końcem, koniec okresu próbnego i faktura.
+  Przypomnienie, które straciło sens (okres próbny już minął, klient opłacił plan albo przyszedł czas na
+  „jutro”), nie wyjdzie: dostaje stan „nieaktualny”. Zatwierdzone później bez zmian w treści liczy dni na nowo. Mail do zatwierdzenia czeka na
   stronie (możesz poprawić temat i treść, potem Wyślij albo Nie wysyłaj), a w powiadomieniu dla Ciebie jest o nim
   zdanie z linkiem. „Przywróć domyślną treść” cofa zmiany wzoru.
 - **Własne maile do firm**: „Napisz do klientów” (albo własny szablon → Wyślij). Adresaci: zaznaczone firmy
