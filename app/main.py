@@ -788,7 +788,7 @@ def _invoice_filters(request: Request, db: Session, rodzaj: str, od: str, do: st
     if end:
         cond.append(Invoice.issue_date <= end)
     if q:
-        cond.append(search.match(q, Invoice.number, Invoice.buyer_name, nip_cols=(Invoice.buyer_nip,)))
+        cond.append(global_search.invoice_cond(q))
     if ksef_f == "do-wyslania":
         cond += [Invoice.status == "issued", Invoice.kind != "proforma",
                  Invoice.ksef_status.in_(("", "rejected", "error"))]
@@ -4965,7 +4965,7 @@ def offer_list(request: Request, q: str = "", status: str = "", db: Session = De
     elif status in all_st:
         stmt = stmt.where(Offer.status == status)
     if q:
-        stmt = stmt.where(search.match(q, Offer.number, Offer.recipient_name, Offer.title))
+        stmt = stmt.where(global_search.offer_cond(q))
     sorter = sorting.resolve(request, db, "oferty", OFFER_SORT, "-data", Offer.id)
     rows = db.scalars(sorter.apply(stmt).limit(300)).all()
     open_rows = [o for o in rows if o.is_open]

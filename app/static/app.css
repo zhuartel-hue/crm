@@ -757,6 +757,9 @@ input[data-datepick]{padding-right:26px;background-image:url("data:image/svg+xml
 .gs-av.p{border-radius:50%}
 .gs-av.m{background:var(--line2);color:var(--muted)}.gs-av.m .ico{width:15px;height:15px}
 .gs-av.m.u{background:var(--accent-weak);color:var(--accent)}
+.gs-av.d-faktury{background:color-mix(in srgb,#2563eb 13%,transparent);color:#2563eb}.gs-av.d-oferty{background:color-mix(in srgb,#7c3aed 13%,transparent);color:#7c3aed}.gs-av.d-produkty{background:color-mix(in srgb,#059669 13%,transparent);color:#059669}
+:root[data-theme=ciemny] .gs-av[class*=d-],:root[data-theme=granat] .gs-av[class*=d-]{filter:brightness(1.6)}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .gs-av[class*=d-]{filter:brightness(1.6)}}
 .gs-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
 .gs-t>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(14px*var(--fs,1))}
 .gs-t>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(12px*var(--fs,1));color:var(--muted)}
