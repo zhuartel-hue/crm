@@ -13,7 +13,9 @@
 @media print{:root{--fs:1!important}}
 /* przy większych literach wiersz „pole + przycisk” (np. NIP + „Pobierz z GUS”) może się zawinąć: przycisk schodzi pod pole, zamiast ucinać pole albo wychodzić poza ekran */
 :root[data-font] .card .row[style*="nowrap"]:has(>input~.btn){flex-wrap:wrap!important}:root[data-font] .row[style*="nowrap"]>input{min-width:0}
-@media (max-width:700px){:root[data-font] .grid>[style*="span 2"]{grid-column:1/-1!important}:root[data-font] .kstat{flex-wrap:wrap;white-space:normal;max-width:100%}:root[data-font] .card.tbl td[style*="nowrap"],:root[data-font] .card.tbl td[style*="nowrap"] .badge{white-space:normal!important}}
+/* telefon: pole na 2 kolumny w siatce jednokolumnowej tworzyło pustą drugą kolumnę i zwężało inne pola (NIP w Ustawieniach ~18 px) */
+@media (max-width:700px){.grid>[style*="span 2"]{grid-column:1/-1!important}}
+@media (max-width:700px){:root[data-font] .kstat{flex-wrap:wrap;white-space:normal;max-width:100%}:root[data-font] .card.tbl td[style*="nowrap"],:root[data-font] .card.tbl td[style*="nowrap"] .badge{white-space:normal!important}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font:calc(15px*var(--fs,1))/1.5 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}

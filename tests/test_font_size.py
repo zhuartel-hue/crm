@@ -111,3 +111,5 @@ def test_largest_size_fits_screen(live_app):
     res = json.loads(out.stdout)
     assert res["std"] == "15px" and res["big"] == "19.5px", res
     assert not res["overflow"], res["overflow"]
+    # Ustawienia na iPhonie, Standardowa: pole NIP ma normalna szerokosc (wczesniej ok. 18 px)
+    assert res["nip_iphone"] > 150, res

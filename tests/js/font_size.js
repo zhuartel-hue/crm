@@ -20,6 +20,9 @@ async function login(ctx, base) {
     await p.request.post(base + '/konto/litery', { form: { size: 'standard' } });
     await p.goto(base + '/faktury');
     res.std = await p.evaluate(() => getComputedStyle(document.body).fontSize);
+    // stary blad: na telefonie pole NIP w Ustawieniach mialo ok. 18 px szerokosci (pusta druga kolumna siatki)
+    await p.goto(base + '/ustawienia');
+    res['nip_' + name] = await p.evaluate(() => Math.round(document.getElementById('f_nip').getBoundingClientRect().width));
     await p.request.post(base + '/konto/litery', { form: { size: 'najwieksza' } });
     for (const u of PAGES) {
       await p.goto(base + u, { waitUntil: 'networkidle' });
