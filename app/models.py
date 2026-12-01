@@ -1803,6 +1803,43 @@ class SygnavoNotice(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class SygnavoTemplate(Base):
+    """Wzor maila Sygnavo do klientow abonamentu (Panel Sygnavo -> Maile). key = wzor systemowy
+    (app/sygnavo_mails.py SYSTEM; wiersz nadpisuje domyslna tresc), NULL = wlasny szablon operatora."""
+
+    __tablename__ = "sygnavo_templates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str | None] = mapped_column(String(30), nullable=True, unique=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    subject: Mapped[str] = mapped_column(String(300), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    body_html: Mapped[str] = mapped_column(Text, default="")
+    approve: Mapped[bool] = mapped_column(default=False)  # wysylka dopiero po zatwierdzeniu operatora
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class SygnavoMail(Base):
+    """Mail Sygnavo do klienta abonamentu: czeka na zatwierdzenie, w kolejce, wyslany albo odrzucony.
+    Dane operatora (nie klienta): bez organisation_id, org_ref tylko do opisu i sprzatania."""
+
+    __tablename__ = "sygnavo_mails"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_ref: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(30), default="")
+    to_email: Mapped[str] = mapped_column(String(500), default="")
+    subject: Mapped[str] = mapped_column(String(300), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    body_html: Mapped[str] = mapped_column(Text, default="")
+    invoice_ref: Mapped[int | None] = mapped_column(Integer, nullable=True)  # PDF faktury w zalaczniku
+    status: Mapped[str] = mapped_column(String(15), default="czeka", index=True)  # MAIL_STATES
+    error: Mapped[str] = mapped_column(Text, default="")
+    approved_by: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class RateHit(Base):
     """Licznik prob dla limitow (rejestracja, sprawdzanie NIP-u bez logowania). Klucz zawiera skrot IP,
     nie samo IP. Wpisy starsze niz 2 dni usuwa zadanie w tle."""

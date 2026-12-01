@@ -159,15 +159,19 @@ def link(s: Signup) -> str:
     return f"{_base()}/rejestracja/potwierdz/{make_token(s)}"
 
 
-def mail_text(s: Signup) -> tuple[str, str]:
+def mail_text(s: Signup, db: Session | None = None) -> tuple[str, str]:
+    """Link aktywacyjny wedlug wzoru "aktywacja" (Panel Sygnavo -> Maile; bez bazy: wzor domyslny)."""
+    from . import sygnavo_mails as sm
+
     data = json.loads(s.data_json or "{}")
-    body = (f"Dzień dobry{(' ' + data.get('person', '')) if data.get('person') else ''},\n\n"
-            f"dziękujemy za rejestrację firmy {data.get('name', '')} w Sygnavo.\n\n"
-            f"Potwierdź adres e-mail i aktywuj konto (link działa 48 godzin):\n{link(s)}\n\n"
-            f"Przez {config.TRIAL_DAYS} dni korzystasz za darmo z wybranego planu, bez karty. Potem opłacasz plan "
-            "albo konto przechodzi na darmowy plan Start. Dane zostają.\n\n"
-            "Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość.\n\nSygnavo\nhttps://sygnavo.com")
-    return "Sygnavo: potwierdź rejestrację firmy", body
+    t = sm.system(db, "aktywacja") if db is not None else dict(zip(("subject", "body"), sm.SYSTEM["aktywacja"][4:]),
+                                                                   body_html="")
+    org = Organisation(name=data.get("name", ""), chosen_plan=data.get("plan", ""))
+    ctx = sm.context(db, org, person=data.get("person", ""), email=s.email, link_aktywacji=link(s)) if db is not None \
+        else {"osoba": data.get("person", ""), "firma": data.get("name", ""), "link_aktywacji": link(s),
+              "dni_proby": str(config.TRIAL_DAYS)}
+    subject, body, _ = sm.render_tpl(t, ctx)
+    return subject, body
 
 
 def send_pending(db: Session) -> int:
@@ -190,7 +194,7 @@ def send_pending(db: Session) -> int:
             log.warning("Brak skrzynki systemowej %s: link aktywacyjny nie wyszedl (zgloszenie %s)",
                         config.SYSTEM_MAIL_FROM, s.id)
         elif s.expires_at > t and s.confirmed_at is None:
-            subject, body = mail_text(s)
+            subject, body = mail_text(s, db)
             try:
                 mail.send(db, acc, s.email, subject, body)
                 sent += 1
@@ -204,24 +208,25 @@ REMIND_DAYS = (3, 1)
 
 
 def trial_mail(db: Session, org: Organisation, days: int) -> tuple[str, str]:
-    when = org.trial_ends_at.strftime("%d.%m.%Y")
-    plan = features.plan_names(db).get(org.chosen_plan or "", ("", ""))[0]
+    """Przypomnienie przed koncem okresu probnego wedlug wzoru przyp3 / przyp1 (Panel Sygnavo -> Maile)."""
+    subject, body, _ = _trial_render(db, org, days)
+    return subject, body
+
+
+def _trial_render(db: Session, org: Organisation, days: int) -> tuple[str, str, str]:
+    from . import sygnavo_mails as sm
+
+    key = "przyp1" if days <= 1 else "przyp3"
     left = "jutro" if days <= 1 else f"za {days} dni"
-    body = (f"Dzień dobry,\n\nokres próbny Sygnavo dla firmy {org.name} kończy się {left} ({when}).\n\n"
-            + (f"Przy rejestracji wybrano plan {plan}. " if plan else "")
-            + "Żeby dalej z niego korzystać, wybierz plan w Sygnavo: Ustawienia → Plan i płatność "
-            f"({_base()}/ustawienia/plan). Faktura z linkiem do zapłaty (BLIK, szybki przelew) pojawi się tam od razu. "
-            "Jeśli nic nie zrobisz, konto przejdzie na darmowy plan Start. Żadne dane nie zostaną usunięte.\n\n"
-            f"Pytania? Odpisz na tę wiadomość albo napisz na {config.SYSTEM_MAIL_FROM}.\n\nSygnavo")
-    return f"Sygnavo: okres próbny kończy się {left}", body
+    return sm.render_tpl(sm.system(db, key), sm.context(db, org, kiedy=left))
 
 
 def trial_reminders(db: Session, acc) -> int:
-    """Przypomnienia 3 i 1 dzien przed koncem okresu probnego do wlascicieli (raz kazde)."""
-    from .mail import service as mail
+    """Przypomnienia 3 i 1 dzien przed koncem okresu probnego do wlascicieli (raz kazde). Wzor z ustawieniem
+    "po zatwierdzeniu" czeka w Panelu Sygnavo -> Maile; inaczej wychodzi od razu (send_due)."""
+    from . import sygnavo_mails as sm
 
     t = now()
-    sent = 0
     orgs = db.scalars(select(Organisation).where(Organisation.trial_ends_at.is_not(None),
                                                  Organisation.trial_ends_at > t,
                                                  Organisation.trial_ends_at <= t + dt.timedelta(days=max(REMIND_DAYS)),
@@ -234,20 +239,17 @@ def trial_reminders(db: Session, acc) -> int:
         days = min(due)
         to = [u.email for u in db.scalars(select(User).where(User.organisation_id == org.id, User.active.is_(True),
                                                              User.role == "wlasciciel")) if u.email]
-        if acc is None or not to:
-            log.warning("Przypomnienie o koncu okresu probnego (organizacja %s) nie wyszlo: brak skrzynki/adresu",
-                        org.id)
+        if not to:
+            log.warning("Przypomnienie o koncu okresu probnego (organizacja %s) nie wyszlo: brak adresu", org.id)
         else:
-            subject, body = trial_mail(db, org, math.ceil((org.trial_ends_at - t).total_seconds() / 86400))
-            try:
-                mail.send(db, acc, ", ".join(to), subject, body)
-                sent += 1
-            except mail.MailError as e:
-                log.warning("Przypomnienie o koncu okresu probnego (organizacja %s) nie wyszlo: %s", org.id, e)
+            left = math.ceil((org.trial_ends_at - t).total_seconds() / 86400)
+            key = "przyp1" if left <= 1 else "przyp3"
+            subject, body, body_html = _trial_render(db, org, left)
+            sm.queue(db, key, org, ", ".join(to), subject, body, body_html, approve=sm.system(db, key)["approve"])
         # Oznaczamy tez wczesniejsze progi, zeby po przerwie nie wyslac dwoch maili naraz.
         org.trial_reminded = ",".join(sorted(done | {str(d) for d in REMIND_DAYS if d >= days}))
         db.commit()
-    return sent
+    return sm.send_due(db, acc)
 
 
 # --- zakladanie firmy ----------------------------------------------------------------------------
@@ -366,7 +368,10 @@ def activate(db: Session, s: Signup) -> User:
     create_contract(db, org, company, data.get("person", ""), s.email)
     from . import owner_notify
 
-    owner_notify.on_signup(db, org, company, data.get("person", ""), s.email)
+    from . import sygnavo_mails
+
+    welcome = sygnavo_mails.event(db, "powitanie", org, person=data.get("person", ""), email=s.email)
+    owner_notify.on_signup(db, org, company, data.get("person", ""), s.email, client_mail=welcome)
     return user
 
 

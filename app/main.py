@@ -290,6 +290,8 @@ app.include_router(mcp_server.router)
 app.include_router(assistant.router)
 app.include_router(ai_text.router)
 app.include_router(operator_mod.router)
+from . import operator_mails  # noqa: E402
+app.include_router(operator_mails.router)
 from . import notify  # noqa: E402
 
 app.include_router(notify.router)
