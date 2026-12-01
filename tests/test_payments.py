@@ -61,3 +61,28 @@ def test_reminder_email(client, fake_mail):  # noqa: F811
     assert FakeSmtp.sent[-1]["To"] == "hurt@test.pl"
     assert "przypomnienia: 1" in r.text
     assert "1 · " in client.get("/naleznosci").text
+
+
+def _boxes(html):
+    """Sumy z kafelkow u gory Naleznosci: (nieoplacone, liczba, po terminie, liczba)."""
+    import re
+    m = re.search(r'Nieopłacone</div><b[^>]*>([^<]+) zł</b><br>(\d+) faktur.*?Po terminie</div><b[^>]*>([^<]+) zł</b><br>'
+                  r'(\d+) faktur', html, re.S)
+    return m.groups()
+
+
+def test_receivables_boxes_follow_search(client):
+    """Z karty kontrahenta (wyszukiwanie po NIP/nazwie) sumy u gory dotycza tylko tego kontrahenta, nie calej firmy."""
+    _overdue_invoice(client, price="100,00", buyer="Auto Kontrahent A")
+    _overdue_invoice(client, price="200,00", buyer="Auto Kontrahent A")
+    today = dt.date.today()
+    _new_invoice(client, "vat", issue_date=today.isoformat(), sale_date=today.isoformat(),
+                 due_date=(today + dt.timedelta(days=3)).isoformat(), item_price=["50,00"], buyer_name="Auto Kontrahent A")
+    _overdue_invoice(client, price="1000,00", buyer="Inny Nabywca")
+    firm = _boxes(client.get("/naleznosci").text)
+    assert firm[1] == "4" and firm[3] == "3"
+    for url in ("/naleznosci?q=kontrahent+a", "/naleznosci?filtr=po-terminie&q=kontrahent+a",
+                "/naleznosci?filtr=7-dni&q=kontrahent+a"):
+        assert _boxes(client.get(url).text) == ("350,00", "3", "300,00", "2"), url
+    # zakladka bez wyszukiwania nadal pokazuje sumy calej firmy
+    assert _boxes(client.get("/naleznosci?filtr=po-terminie").text) == firm
