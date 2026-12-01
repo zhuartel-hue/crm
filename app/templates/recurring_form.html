@@ -46,6 +46,9 @@
   {% set bl = brands() %}<div class="grid" style="margin-top:12px">{% if bl %}
     <div><label>Marka (logo na fakturze i w mailu)</label><select name="brand_id"><option value="">logo firmy</option>
       {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if r.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
+  {% set kb = bank_accounts() %}{% if kb|length > 1 %}<div><label>Konto do przelewu</label><select name="bank_account_id">
+    <option value="">konto domyślne firmy</option>
+    {% for a in kb %}<option value="{{ a.id }}" {{ 'selected' if r.bank_account_id == a.id }}>{{ a.title }}{{ ' (domyślne)' if a.is_default }}</option>{% endfor %}</select></div>{% endif %}
   {% if accounts %}<div><label>Wysyłaj z adresu (skrzynka)</label><select name="mail_account_id" id="tpl-acc"><option value="">pierwsza skrzynka firmy{{ ' (' ~ (accounts|sort(attribute='id')|first).email ~ ')' if accounts }}</option>
       {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == r.mail_account_id }}>{{ mail_label(a) }}{{ ' · ' ~ a.email if mail_label(a) != a.email }}</option>{% endfor %}</select>
       <div class="muted" style="font-size:12px">Z tej skrzynki program wyśle fakturę, gdy wybierzesz „wystawia i wysyła mailem”. Lista szablonów pokazuje szablony tej skrzynki i wspólne.</div></div>{% endif %}

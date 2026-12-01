@@ -121,14 +121,15 @@ def context(company: Company, inv: Invoice | None = None, delivery: Delivery | N
                    data_wystawienia=f"{inv.issue_date:%d.%m.%Y}", kwota=calc.format_money(inv.total_gross),
                    do_zaplaty=calc.format_money(max(inv.to_pay, 0)),
                    termin=f"{inv.due_date:%d.%m.%Y}" if inv.due_date else "",
-                   dni_po_terminie=str(inv.days_overdue))
+                   dni_po_terminie=str(inv.days_overdue), konto=inv.pay_account or "")
     if delivery is not None:
         ctx.update(nabywca=delivery.recipient_name, numer=delivery.display_number, rodzaj=delivery.kind_short,
                    data_wystawienia=f"{delivery.issue_date:%d.%m.%Y}", kwota=calc.format_money(delivery.total_gross))
     if offer is not None:
         ctx.update(nabywca=offer.recipient_name, numer=offer.display_number, rodzaj="oferta",
                    data_wystawienia=f"{offer.issue_date:%d.%m.%Y}", kwota=calc.format_money(offer.total_gross),
-                   termin=f"{offer.valid_until:%d.%m.%Y}" if offer.valid_until else "")
+                   termin=f"{offer.valid_until:%d.%m.%Y}" if offer.valid_until else "",
+                   konto=offer.pay_account or "")
     if order is not None:
         ctx.update(nabywca=order.recipient_name, numer=order.display_number, rodzaj="zamówienie",
                    data_wystawienia=f"{order.issue_date:%d.%m.%Y}", kwota=calc.format_money(order.total_gross),

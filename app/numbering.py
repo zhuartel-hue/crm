@@ -104,6 +104,8 @@ def issue(db: Session, invoice: Invoice) -> None:
     invoice.seq = seq
     invoice.number = number
     invoice.status = "issued"
+    from . import bank_accounts
+    bank_accounts.freeze(invoice)  # konto na fakturze zostaje takie, jak w dniu wystawienia
     if invoice.car is not None:
         # Proforma i zaliczka rezerwuja auto, faktura VAT i koncowa je sprzedaja.
         if invoice.kind in ("vat", "final"):

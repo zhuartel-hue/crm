@@ -24,6 +24,11 @@ COMPANIES = [
 def seed(db: Session) -> None:
     if db.execute(select(Company.id).limit(1)).first():
         return
+    from . import bank_accounts
+
     for data in COMPANIES:
-        db.add(Company(**data))
+        c = Company(**data)
+        db.add(c)
+        db.flush()
+        bank_accounts.ensure_rows(db, c)
     db.commit()

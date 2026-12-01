@@ -77,8 +77,8 @@ def reminder_draft(inv: Invoice) -> tuple[str, str]:
     if inv.due_date:
         days = inv.days_overdue
         lines.append(f"Termin płatności: {inv.due_date:%d.%m.%Y}" + (f", czyli {days} dni temu." if days else "."))
-    if c.bank_account:
-        lines.append(f"Numer konta: {c.bank_account}" + (f" ({c.bank_name})" if c.bank_name else "") + ".")
+    if inv.pay_account:
+        lines.append(f"Numer konta: {inv.pay_account}" + (f" ({inv.pay_bank_name})" if inv.pay_bank_name else "") + ".")
     lines.append(f"W tytule przelewu prosimy wpisać numer faktury: {inv.display_number}.")
     lines += ["", "Jeśli płatność została już wysłana, prosimy potraktować tę wiadomość jako nieaktualną.", "",
               "Pozdrawiam", c.name]

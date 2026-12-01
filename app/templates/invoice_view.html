@@ -35,7 +35,7 @@
 {% with sk="invoice", sid=inv.id %}{% include "_scheduled_note.html" %}{% endwith %}
 <div class="grid">
   <div class="card"><div class="muted">Nabywca</div><b>{{ klink(inv.contractor_id, inv.buyer_name) }}</b>{% if inv.buyer_nip %}<br>NIP {{ inv.buyer_nip }}{% endif %}<br><span style="white-space:pre-line">{{ inv.buyer_address }}</span>{% if inv.buyer_country and inv.buyer_country != 'PL' %}<br>{{ country_name(inv.buyer_country) }}{% endif %}</div>
-  <div class="card">Wystawiona {{ inv.issue_date|date }}, sprzedaż {{ inv.sale_date|date }}<br>{{ inv.payment_label }}{% if inv.due_date %}, termin {{ inv.due_date|date }}{% endif %}
+  <div class="card">Wystawiona {{ inv.issue_date|date }}, sprzedaż {{ inv.sale_date|date }}<br>{{ inv.payment_label }}{% if inv.due_date %}, termin {{ inv.due_date|date }}{% endif %}{% if inv.payment_method == 'transfer' and inv.pay_account and bank_accounts()|length > 1 %}<br><span class="muted">Konto:</span> {{ inv.pay_account }}{% if inv.pay_bank_name %} <span class="muted">· {{ inv.pay_bank_name }}</span>{% endif %}{% endif %}
   {% if inv.car %}<br>Auto: <a href="/auta/{{ inv.car.id }}">{{ inv.car.label }}</a>{% endif %}
   {% if inv.related %}<br>{{ 'Korygowana faktura' if inv.kind == 'correction' else 'Na podstawie' }}: <a href="/faktury/{{ inv.related.id }}">{{ inv.related.kind_label }} {{ inv.related.display_number }}</a>{% endif %}
   {% if inv.kind == 'advance' %}<br>Zamówienie: {{ inv.order_total|money }} zł, zaliczka: {{ inv.advance_gross|money }} zł

@@ -63,6 +63,11 @@ def company_for_account(db: Session, account: str) -> Company | None:
     for c in db.scalars(select(Company)):
         if re.sub(r"\D", "", c.bank_account or "")[-26:] == digits:
             return c
+    # Pozostale (niedomyslne) konta firm z Ustawien → Konta bankowe.
+    from ..models import CompanyBankAccount
+    for a in db.scalars(select(CompanyBankAccount).order_by(CompanyBankAccount.id)):
+        if re.sub(r"\D", "", a.account or "")[-26:] == digits:
+            return db.get(Company, a.company_id)
     return None
 
 

@@ -196,7 +196,7 @@ table.t .lp { color: #9aa3af; width: 7mm; }
   </div>
 </div>
 <div class="pay">
-  {% if c.bank_account %}<div><div class="lbl">Rachunek</div>{{ c.bank_account }}{% if c.bank_name %}<br><span class="mut">{{ c.bank_name }}</span>{% endif %}</div>{% endif %}
+  {% if o.pay_account %}<div><div class="lbl">Rachunek</div>{{ o.pay_account }}{% if o.pay_bank_name %}<br><span class="mut">{{ o.pay_bank_name }}</span>{% endif %}</div>{% endif %}
   <div><div class="lbl">Kontakt</div>{% if c.phone %}{{ c.phone }}<br>{% endif %}{{ c.email }}</div>
   {% if o.valid_until %}<div><div class="lbl">Ważność</div>Oferta ważna do {{ o.valid_until|date }}</div>{% endif %}
 </div>
