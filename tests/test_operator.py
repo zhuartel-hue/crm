@@ -184,3 +184,44 @@ def test_operator_restores_client_access(client):
     assert "obsługa Sygnavo" in log and "telefon od klienta" in log
     # klient nie moze uzyc tej akcji
     assert c2.post(url, data={"action": "haslo", "reason": "telefon od klienta", "code": "1"}).status_code in (303, 404)
+
+
+def test_operator_panel_shows_space_limit_and_packs(client):
+    """Panel Sygnavo: przy kazdej firmie zajete miejsce z limitem puli i dokupionymi pakietami; plan wewnetrzny bez limitu."""
+    import datetime as dt
+    import re
+
+    from app.db import SessionLocal
+
+    with SessionLocal() as db:
+        _second_org(db)
+        ours, other = _orgs(db)
+        ours.plan = "wewnetrzny"
+        other.plan, other.trial_ends_at = "firma", None
+        other.storage_extra_gb, other.storage_extra_until = 10, dt.date.today() + dt.timedelta(days=20)
+        db.commit()
+        oid, qid = other.id, ours.id
+    page = client.get("/operator").text
+
+    def summary(org_id):
+        return re.search(rf'id="org-{org_id}".*?</summary>', page, re.S).group(0)
+
+    s = summary(oid)
+    # Firma 10 GB na osobe x 1 uzytkownik + 10 GB dokupione = 20 GB
+    assert "z 20,0 GB" in s, s
+    assert "+10 GB dokupione" in s
+    assert "(bez limitu)" in summary(qid)
+
+
+def test_operator_space_levels(monkeypatch):
+    """Kolor przy miejscu: ostrzezenie od 80%, czerwony po przekroczeniu, plan wewnetrzny bez limitu."""
+    from app import operator_panel, quota
+    from app.models import Organisation
+
+    monkeypatch.setattr(quota, "limit_bytes", lambda db, o: None if o.plan == "wewnetrzny" else 1000)
+    firma = Organisation(name="k", plan="firma", features="")
+    assert operator_panel._space(None, firma, 500)["space_level"] == ""
+    assert operator_panel._space(None, firma, 850)["space_level"] == "warn"
+    assert operator_panel._space(None, firma, 1000)["space_level"] == "over"
+    wew = operator_panel._space(None, Organisation(name="w", plan="wewnetrzny", features=""), 10 ** 12)
+    assert wew["space_limit"] is None and wew["space_level"] == ""
