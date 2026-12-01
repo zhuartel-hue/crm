@@ -27,6 +27,8 @@ Token i klucz są zapisane w postaci zaszyfrowanej i nigdzie się nie wyświetla
 1. Wystaw fakturę (przycisk **Wystaw fakturę**).
 2. Na wystawionej fakturze kliknij **Wyślij do KSeF**. Po chwili **Sprawdź status** pokaże numer KSeF.
 3. Po przyjęciu możesz pobrać **XML** i **UPO**.
+   Numer KSeF jest w jednym wierszu z przyciskami. Kod QR weryfikacji (ten sam co na PDF) i link do strony MF
+   pokazuje przycisk **Pokaż QR** (drugie kliknięcie, **Ukryj QR**, chowa go). Na PDF kod QR jest zawsze.
 4. Kilka faktur naraz: na liście **Faktury** zaznacz je i kliknij **Wyślij zaznaczone do KSeF**.
    Filtr **KSeF: do wysłania** pokazuje faktury jeszcze niewysłane.
 
