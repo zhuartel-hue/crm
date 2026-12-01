@@ -1224,7 +1224,9 @@ def receivables_view(request: Request, filtr: str = "", q: str = "", db: Session
     filtr = filtr if filtr in payments.FILTERS else ""
     sorter = sorting.resolve(request, db, "naleznosci", RECEIVABLE_SORT, "termin", Invoice.id)
     rows = payments.receivables(db, company, filtr, q, order=sorter.order_by())
-    everything = rows if not filtr and not q else payments.receivables(db, company)
+    # Sumy u gory: cala firma, a przy wyszukiwaniu (np. z karty kontrahenta) tylko to, co pasuje do wyszukiwania;
+    # zakladki (po terminie, 7 dni) nie zmieniaja sum, tylko liste.
+    everything = rows if not filtr else payments.receivables(db, company, q=q)
     return render(request, db, "receivables.html", rows=rows, filtr=filtr, q=q, FILTERS=payments.FILTERS,
                   total=payments.summary(everything), shown=payments.summary(rows), today=dt.date.today(),
                   has_mail=_company_accounts(db, company.id) != [], sorter=sorter)

@@ -13,6 +13,9 @@ nabywca), nazwa jest zwykłym tekstem.
   (np. księgowość klienta). Faktury, przypomnienia o płatności i faktury cykliczne podpowiadają e-mail do faktur,
   a gdy jest pusty, kontaktowy. **Kraj** wybierasz z listy (domyślnie Polska); idzie na faktury i do KSeF.
 - Podsumowanie: **Do zapłaty** (wszystkie nieopłacone faktury), **Po terminie**, **Sprzedaż razem**.
+  Kliknięcie **Do zapłaty** lub **Po terminie** otwiera Należności wyszukane po NIP kontrahenta; sumy u góry
+  (Nieopłacone, Po terminie) dotyczą wtedy tylko tego kontrahenta, tak jak na karcie. Bez wyszukiwania
+  Należności pokazują sumy całej firmy.
 - Pasek skrótów z liczbami, który przenosi do sekcji: Notatki, Maile, Faktury, WZ/PZ, Oferty, Zamówienia, Umowy,
   Zadania, Sprzęt, Koszty, Rozmowy, SMS, Pliki, Osoby, Historia.
 - Sekcje w kolejności: notatki, faktury, WZ i PZ (z kolumną zapłaty), maile, rozmowy telefoniczne, oferty,
