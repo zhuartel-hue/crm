@@ -83,6 +83,9 @@ z kolorami, układem, przyciskami i obrazkami wysłanymi w samym mailu (np. **ko
   Niewidoczne „piksele śledzące” (obrazki 1×1, którymi nadawcy liczą otwarcia) Sygnavo zawsze usuwa.
 - **Pokaż jako tekst** nad mailem pokazuje samą treść bez grafiki, a **Pokaż wygląd oryginalny** wraca do grafiki.
 - Mail dopasowuje się do szerokości telefonu. W ciemnym motywie zostaje na białym tle, tak jak go zaprojektował nadawca.
+- Zwykły mail z Gmaila, Outlooka czy telefonu, w którym nadawca nie wybrał czcionki, pokazuje się czytelną czcionką
+  bezszeryfową (jak w Gmailu). Gdy nadawca ustawił własną czcionkę, rozmiar lub kolory, widać dokładnie jego wygląd.
+  Drobny dopisek pod podpisem (np. klauzula poufności) jest mały, bo tak ustawił go nadawca.
 - Skrypty, formularze i ukryte przekierowania z maili są zawsze wyłączone. Linki otwierają się w nowej karcie.
 - Obrazki z treści maila nie są pokazywane na liście **Załączniki**, bo widać je w samym mailu.
 - Starsze maile pobrane przed tą zmianą: przy pierwszym otwarciu Sygnavo raz doczytuje z serwera poczty brakujące

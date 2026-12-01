@@ -233,3 +233,25 @@ def test_file_size_label():
     from app.main import _rozmiar
 
     assert (_rozmiar(417), _rozmiar(12_800), _rozmiar(3_565_158), _rozmiar(None)) == ("417 B", "12 kB", "3,4 MB", "0 B")
+
+
+def test_plain_gmail_mail_gets_readable_default_font_but_sender_style_wins():
+    """Zwykly mail z Gmaila nie podaje kroju pisma; bez domyslnego stylu ramka pokazywala go szeryfowym
+    Times New Roman (zgloszenie wlasciciela 01.12.2026, mail od ksiegowej). Domyslny krój jest bezszeryfowy,
+    ale ma wage 0 i stoi przed trescia, wiec style nadawcy (newslettery) wygrywaja i wygladaja jak dotad."""
+    from app.mail import html_view
+
+    gmail = ('<div dir="ltr">w załączeniu rachunek<br clear="all"><span class="gmail_signature_prefix">-- </span>'
+             '<div class="gmail_signature"><font size="1"><b>KLAUZULA POUFNOŚCI:</b> Ten e-mail</font></div></div>')
+    out, _ = html_view.render(gmail, lambda c: None, False)
+    base = f"<style>{html_view.BASE_CSS}</style>"
+    assert base in out and out.index(base) < out.index("w załączeniu rachunek")
+    assert "sans-serif" in html_view.BASE_CSS and html_view.BASE_CSS.startswith(":where(body){")
+    # Nic, co zmieniloby zaprojektowane maile: bez !important, bez rozmiaru i interlinii.
+    for zakazane in ("!important", "font-size", "line-height", "font:"):
+        assert zakazane not in html_view.BASE_CSS
+    assert '<font size="1">' in out  # drobna stopka nadawcy zostaje taka, jak ja ustawil
+
+    designed = '<html><head><style>body{font-family:Georgia,serif}</style></head><body><p>Newsletter</p></body></html>'
+    out, _ = html_view.render(designed, lambda c: None, False)
+    assert out.index(base) < out.index("body{font-family:Georgia,serif}")
