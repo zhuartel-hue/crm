@@ -11,6 +11,8 @@
 /* Wielkość liter (ustawienie każdego użytkownika na stronie Konto). Każdy rozmiar liter to calc(Npx*var(--fs,1)). */
 :root{--fs:1}:root[data-font=wieksza]{--fs:1.15}:root[data-font=najwieksza]{--fs:1.3}
 @media print{:root{--fs:1!important}}
+/* większe litery: kolumna „Kto” (osi czasu, historii) może się zawinąć, żeby kolumna „Co” nie była wąska */
+:root[data-font] .card.tbl td.muted[style*="nowrap"]{white-space:normal!important}
 /* przy większych literach wiersz „pole + przycisk” (np. NIP + „Pobierz z GUS”) może się zawinąć: przycisk schodzi pod pole, zamiast ucinać pole albo wychodzić poza ekran */
 :root[data-font] .card .row[style*="nowrap"]:has(>input~.btn){flex-wrap:wrap!important}:root[data-font] .row[style*="nowrap"]>input{min-width:0}
 /* telefon: pole na 2 kolumny w siatce jednokolumnowej tworzyło pustą drugą kolumnę i zwężało inne pola (NIP w Ustawieniach ~18 px) */
@@ -715,10 +717,10 @@ input[data-datepick]{padding-right:26px;background-image:url("data:image/svg+xml
 .kf-form{padding:6px 8px;margin:0 0 6px}
 .kf-row{gap:6px;flex-wrap:wrap;align-items:center}
 .kf-row .kf-t{font-size:.9em;margin-right:2px}
-.kf-in{width:200px;max-width:100%}
-.kf-in.kf-wide{width:300px}
-.kf-in.kf-s{width:90px}
-@media (max-width:640px){.kf-line .kf-v{white-space:normal}.kf-in,.kf-in.kf-wide{width:100%}.kf-in.kf-s{width:110px}.kf-ed{padding:2px 6px;font-size:.95em}}
+.kf-in{width:calc(200px*var(--fs,1));max-width:100%}
+.kf-in.kf-wide{width:calc(300px*var(--fs,1))}
+.kf-in.kf-s{width:calc(90px*var(--fs,1))}
+@media (max-width:640px){.kf-line .kf-v{white-space:normal}.kf-in,.kf-in.kf-wide{width:100%}.kf-in.kf-s{width:calc(110px*var(--fs,1))}.kf-ed{padding:2px 6px;font-size:.95em}}
 /* Wyszukiwarka calego programu (gorny pasek, static/globalsearch.js) */
 .gsbar{display:flex;justify-content:center;padding:10px 16px 0}
 .gsbar+main{padding-top:6px!important}
@@ -779,6 +781,8 @@ input[data-datepick]{padding-right:26px;background-image:url("data:image/svg+xml
   .gs-av{width:34px;height:34px}
   .gs-f{display:none}
   .gs-i.g-kontakty .gs-m{display:none}
+  /* większe litery: pole wyszukiwania może się zwęzić, „Anuluj” i wyniki zostają na ekranie */
+  :root[data-font] .gs-open .gs{grid-template-columns:minmax(0,1fr) auto}
 }
 @media print{.gsbar{display:none!important}}
 .msearch-note{font-size:calc(13px*var(--fs,1));margin:0 0 6px}

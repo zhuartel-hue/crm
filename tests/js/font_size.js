@@ -33,6 +33,18 @@ async function login(ctx, base) {
       res.big = o.fs;
       if (o.sw > o.cw + 1) res.overflow.push(`${name} ${u}: ${o.sw} > ${o.cw}`);
     }
+    if (name === 'iphone' && await p.$('#gs-open')) {
+      // wyszukiwarka calego programu na telefonie: pole, "Anuluj" i wyniki mieszcza sie na ekranie
+      await p.goto(base + '/faktury', { waitUntil: 'networkidle' });
+      await p.click('#gs-open'); await p.waitForTimeout(300);
+      await p.keyboard.type('prz'); await p.waitForTimeout(1200);
+      const r = await p.evaluate(() => {
+        const W = document.documentElement.clientWidth, bad = [];
+        for (const s of ['.gs-cancel', '.gs-box', '.gs-panel']) { const el = document.querySelector(s); if (el && el.getBoundingClientRect().right > W + 1) bad.push(s); }
+        return bad;
+      });
+      for (const s of r) res.overflow.push(`iphone wyszukiwarka: ${s} poza ekranem`);
+    }
     await ctx.close();
   }
   console.log(JSON.stringify(res));
