@@ -27,7 +27,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
-from . import calls, orders, reports, search, start_panel, themes
+from . import calls, font_size, orders, reports, search, start_panel, themes
 from . import ai_text, assistant, features, jobs, quota, tenancy
 from . import storage as storage_mod
 from . import operator_panel as operator_mod
@@ -165,6 +165,7 @@ templates.env.globals["signup_open"] = lambda: config.SIGNUP_OPEN or config.TEST
 from . import storage_usage as _storage_usage
 templates.env.globals["human_size"] = _storage_usage.human
 templates.env.globals["THEMES"] = themes.THEMES
+templates.env.globals["FONT_SIZES"] = font_size.SIZES
 from . import pay_qr as _pay_qr  # noqa: E402
 
 templates.env.globals["pay_qr_svg"] = _pay_qr.invoice_svg
@@ -361,6 +362,7 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx["quota_state"] = lambda: quota.state(db, org) if org is not None and not quota.unlimited(org) else None
     ctx["flash"] = request.session.pop("flash", None)
     ctx.setdefault("theme", themes.for_request(request, db))
+    ctx.setdefault("font_size", font_size.for_request(request, db))
     ctx.setdefault("item_cols", lambda: doc_items.load(db, ctx["company"].id, request.session.get("user", "")))
     ctx.setdefault("ITEM_COLUMNS", doc_items.COLUMNS)
     ctx.setdefault("brands", lambda: brands_mod.for_company(db, ctx["company"].id))
@@ -466,6 +468,22 @@ def account_theme(request: Request, theme: str = Form(""), db: Session = Depends
     request.session["theme"] = theme
     flash(request, f"Ustawiono motyw: {themes.THEMES[theme][0]}.")
     return redirect("/konto#motyw")
+
+
+@app.post("/konto/litery")
+def account_font_size(request: Request, size: str = Form(""), db: Session = Depends(get_db)):
+    uid = request.session.get("user_id")
+    if not uid:
+        return redirect("/login")
+    try:
+        font_size.save(db, uid, size)
+    except ValueError as e:
+        flash(request, str(e))
+        return redirect("/konto#litery")
+    db.commit()
+    request.session["font"] = size
+    flash(request, f"Ustawiono wielkość liter: {font_size.SIZES[size][0]}.")
+    return redirect("/konto#litery")
 
 
 @app.post("/konto/haslo")

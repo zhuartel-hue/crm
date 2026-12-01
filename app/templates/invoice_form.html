@@ -15,7 +15,7 @@
       {% for k, v in MARGIN_PROCEDURES.items() %}<option value="{{ k }}" {{ 'selected' if inv.margin_procedure == k }}>VAT marża: {{ v|replace('procedura marży – ', '')|replace('procedura marży ', '') }}</option>{% endfor %}
     </select></div>
   </div>
-  <p class="muted margin-only" style="margin:6px 0 0;font-size:12px">Faktura VAT marża: wpisujesz cenę brutto dla nabywcy i cenę nabycia. VAT liczy się od marży i nie drukuje się na fakturze; na fakturze jest kwota do zapłaty i adnotacja o procedurze marży.</p>
+  <p class="muted margin-only" style="margin:6px 0 0;font-size:calc(12px*var(--fs,1))">Faktura VAT marża: wpisujesz cenę brutto dla nabywcy i cenę nabycia. VAT liczy się od marży i nie drukuje się na fakturze; na fakturze jest kwota do zapłaty i adnotacja o procedurze marży.</p>
 </div>
 {% elif inv.margin_procedure %}
 <input type="hidden" name="margin_procedure" value="{{ inv.margin_procedure }}">
@@ -71,7 +71,7 @@
     <div><label for="buyer_invoice_email">E-mail do faktur</label><input name="buyer_invoice_email" id="buyer_invoice_email" type="text" inputmode="email" autocomplete="off" value="{{ inv.contractor.invoice_email if inv.contractor else '' }}" placeholder="pusty = na kontaktowy"></div>
     <div><label for="buyer_phone">Telefon</label><input name="buyer_phone" id="buyer_phone" type="tel" autocomplete="off" value="{{ inv.contractor.phone if inv.contractor else '' }}"></div>
   </div>
-  <div class="muted" style="font-size:12px;margin:4px 0 6px">E-maile i telefon zapisują się na karcie kontrahenta. Faktury wysyłamy na e-mail do faktur, a gdy jest pusty, na kontaktowy.</div>
+  <div class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0 6px">E-maile i telefon zapisują się na karcie kontrahenta. Faktury wysyłamy na e-mail do faktur, a gdy jest pusty, na kontaktowy.</div>
   <label id="save-wrap"><input type="checkbox" name="save_contractor" value="1" checked> zapisz jako nowego kontrahenta</label>
 </div>
 

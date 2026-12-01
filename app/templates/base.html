@@ -1,13 +1,14 @@
 <!doctype html>
 {% from "_icons.html" import icon %}
 {% set _th = theme if theme is defined and theme in THEMES else "auto" %}
-<html lang="pl"{% if _th != "auto" %} data-theme="{{ _th }}"{% endif %}>
+{% set _fs = font_size if font_size is defined and font_size in FONT_SIZES else "standard" %}
+<html lang="pl"{% if _th != "auto" %} data-theme="{{ _th }}"{% endif %}{% if _fs != "standard" %} data-font="{{ _fs }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=63">
+<link rel="stylesheet" href="/static/app.css?v=64">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">

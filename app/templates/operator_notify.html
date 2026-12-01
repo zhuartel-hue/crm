@@ -3,12 +3,12 @@
 {% block content %}
 <style>
 .nt-mail{border:1px solid var(--line2);border-radius:4px;margin:0 0 12px;background:var(--card)}
-.nt-head{padding:6px 10px;border-bottom:1px solid var(--line2);font-size:13px}
-.nt-head b{font-size:14px}
-.nt-who{display:inline-block;font-size:11px;padding:1px 6px;border-radius:3px;background:var(--line2);margin-right:6px}
+.nt-head{padding:6px 10px;border-bottom:1px solid var(--line2);font-size:calc(13px*var(--fs,1))}
+.nt-head b{font-size:calc(14px*var(--fs,1))}
+.nt-who{display:inline-block;font-size:calc(11px*var(--fs,1));padding:1px 6px;border-radius:3px;background:var(--line2);margin-right:6px}
 .nt-who.k{background:var(--accent);color:#fff}
 .nt-body{white-space:pre-wrap;font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;padding:10px;margin:0;overflow-wrap:anywhere}
-.nt-list{border-collapse:collapse;width:100%;font-size:13px}
+.nt-list{border-collapse:collapse;width:100%;font-size:calc(13px*var(--fs,1))}
 .nt-list td,.nt-list th{padding:4px 6px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
 .nt-err{color:var(--danger)}
 .nt-btn{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
@@ -18,7 +18,7 @@
 <p class="muted">Dostajesz e-mail, gdy nowa firma założy konto, gdy klient zmieni plan albo dokupi miejsce i gdy skończy się okres próbny bez opłaty. Wysyłamy z {{ sender or "skrzynki systemowej" }}. Klient tych maili nie dostaje.</p>
 
 <form method="post" action="/operator/powiadomienia/adresy" class="card">
-<label for="emails"><b>Wysyłaj na adresy</b> <span class="muted" style="font-size:13px">(kilka po przecinku; puste = bez maili)</span></label>
+<label for="emails"><b>Wysyłaj na adresy</b> <span class="muted" style="font-size:calc(13px*var(--fs,1))">(kilka po przecinku; puste = bez maili)</span></label>
 <input type="text" id="emails" name="emails" value="{{ emails }}" style="width:100%;margin:6px 0" autocomplete="off">
 <button class="btn primary">Zapisz adresy</button>
 </form>

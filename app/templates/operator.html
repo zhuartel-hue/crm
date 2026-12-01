@@ -5,26 +5,26 @@
 .op-org{padding:0;overflow:hidden}
 .op-org>summary{list-style:none;cursor:pointer;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .op-org>summary::-webkit-details-marker{display:none}
-.op-org>summary b{font-size:15px}
+.op-org>summary b{font-size:calc(15px*var(--fs,1))}
 .op-body{border-top:1px solid var(--line);padding:10px 12px}
 .op-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 14px}
-.op-mod{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.op-mod{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line2);font-size:calc(14px*var(--fs,1))}
 .op-mod form{margin:0}
 .op-mod .nm{flex:1;min-width:0}
-.op-mod .nm small{display:block;color:var(--muted);font-size:12px}
+.op-mod .nm small{display:block;color:var(--muted);font-size:calc(12px*var(--fs,1))}
 .tg{width:38px;height:22px;border-radius:11px;border:0;background:var(--line);position:relative;cursor:pointer;flex:0 0 auto;padding:0}
 .tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);transition:left .15s}
 .tg.on{background:var(--ok)}
 .tg.on::after{left:19px}
-.op-users td,.op-users th{font-size:13px;vertical-align:top}
-.op-reset{border:0;background:none;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;padding:0}
+.op-users td,.op-users th{font-size:calc(13px*var(--fs,1));vertical-align:top}
+.op-reset{border:0;background:none;color:var(--accent);font:inherit;font-size:calc(12px*var(--fs,1));cursor:pointer;padding:0}
 </style>
 <h1>Panel Sygnavo</h1>
 <p class="muted">Tylko dla właściciela Sygnavo. Klienci tej strony nie widzą. Każda firma klienta ma plan, a plan ma swój zestaw modułów. Przełącznikiem włączysz moduł spoza planu (dodatek albo moduł zrobiony na zamówienie tego klienta) lub wyłączysz moduł z planu. Wyłączony moduł znika klientowi z menu. Faktury, KSeF, kontrahenci, produkty i Start są zawsze.</p>
 
 <div class="card" style="padding:8px 12px">
 <b>Plany</b>
-<span class="muted" style="font-size:13px">
+<span class="muted" style="font-size:calc(13px*var(--fs,1))">
 {% for k, (name, price) in plans.items() if k != 'wewnetrzny' %}{{ name }} {{ price }}{% if not loop.last %} · {% endif %}{% endfor %} (za użytkownika miesięcznie)</span>
 <a class="btn small" href="/operator/plany" style="margin-left:8px">Ustaw plany →</a>
 <a class="btn small" href="/operator/powiadomienia" style="margin-left:4px">Powiadomienia →</a>
@@ -35,9 +35,9 @@
 <summary>
   <b>{{ o.name }}</b>
   <span class="badge {{ 'ok' if o.plan != 'start' }}">{{ plans[o.plan][0] if o.plan in plans else o.plan }}</span>
-  {% if o.trial_ends_at %}{% if r.in_trial %}<span class="badge" title="Okres próbny: pełna wersja">próbny do {{ o.trial_ends_at.strftime('%d.%m') }}</span>{% endif %}{% if o.chosen_plan %}<span class="muted" style="font-size:12px">wybrany: {{ plans[o.chosen_plan][0] if o.chosen_plan in plans else o.chosen_plan }}{{ ', rocznie' if o.billing_period == 'rok' }}</span>{% endif %}{% endif %}
+  {% if o.trial_ends_at %}{% if r.in_trial %}<span class="badge" title="Okres próbny: pełna wersja">próbny do {{ o.trial_ends_at.strftime('%d.%m') }}</span>{% endif %}{% if o.chosen_plan %}<span class="muted" style="font-size:calc(12px*var(--fs,1))">wybrany: {{ plans[o.chosen_plan][0] if o.chosen_plan in plans else o.chosen_plan }}{{ ', rocznie' if o.billing_period == 'rok' }}</span>{% endif %}{% endif %}
   {% if o.status != 'active' %}<span class="badge" style="background:var(--danger-weak);color:var(--danger)">zablokowana</span>{% endif %}
-  <span class="muted" style="font-size:13px">{{ r.firms|map(attribute=0)|join(', ') or 'bez firmy' }} · użytkownicy: {{ r.users }} · miejsce: {{ human_size(r.space) }} · moduły: {{ r.on_count }}/{{ r.modules|length }}{% if r.last_login %} · ostatnio: {{ r.last_login.strftime('%Y-%m-%d') }}{% endif %}</span>
+  <span class="muted" style="font-size:calc(13px*var(--fs,1))">{{ r.firms|map(attribute=0)|join(', ') or 'bez firmy' }} · użytkownicy: {{ r.users }} · miejsce: {{ human_size(r.space) }} · moduły: {{ r.on_count }}/{{ r.modules|length }}{% if r.last_login %} · ostatnio: {{ r.last_login.strftime('%Y-%m-%d') }}{% endif %}</span>
 </summary>
 <div class="op-body">
   <form method="post" action="/operator/{{ o.id }}/plan" class="row" style="gap:8px;align-items:flex-end;margin-bottom:10px">
@@ -45,7 +45,7 @@
     <div><label>Dostęp</label><select name="status"><option value="active" {{ 'selected' if o.status == 'active' }}>aktywna</option><option value="blocked" {{ 'selected' if o.status != 'active' }}>zablokowana</option></select></div>
     <button class="btn primary">Zapisz plan</button>
   </form>
-  {% if r.firms %}<p class="muted" style="font-size:13px;margin:0 0 8px">{% for n, nip in r.firms %}{{ n }}{% if nip %} (NIP {{ nip }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  {% if r.firms %}<p class="muted" style="font-size:calc(13px*var(--fs,1));margin:0 0 8px">{% for n, nip in r.firms %}{{ n }}{% if nip %} (NIP {{ nip }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   <h3 style="margin:6px 0">Moduły</h3>
   <div class="op-mods">
   {% for m in r.modules %}
@@ -59,7 +59,7 @@
   </div>
   <h3 style="margin:12px 0 6px">Użytkownicy</h3>
   {% if temp_password and temp_password.org == o.id %}
-  <div class="flash warn" style="font-weight:400">Hasło tymczasowe dla <b>{{ temp_password.login }}</b>: <code style="font-size:15px;user-select:all">{{ temp_password.password }}</code><br>Pokazujemy je tylko raz. Przekaż je tej osobie bezpiecznie (telefon, SMS). Przy logowaniu ustawi własne.</div>
+  <div class="flash warn" style="font-weight:400">Hasło tymczasowe dla <b>{{ temp_password.login }}</b>: <code style="font-size:calc(15px*var(--fs,1));user-select:all">{{ temp_password.password }}</code><br>Pokazujemy je tylko raz. Przekaż je tej osobie bezpiecznie (telefon, SMS). Przy logowaniu ustawi własne.</div>
   {% endif %}
   <div class="tbl-wrap"><table class="op-users">
   <thead><tr><th>Login</th><th>Rola</th><th>2FA</th><th>Ostatnio</th><th>Przywróć dostęp (sytuacje wyjątkowe)</th></tr></thead>
@@ -79,7 +79,7 @@
   </tr>
   {% endfor %}
   </tbody></table></div>
-  <p class="muted" style="font-size:12px;margin:4px 0 0">Wymaga Twojego kodu 2FA i powodu. Wpis trafia do dziennika Sygnavo i dziennika klienta, a osoba dostaje e-mail. Obecnych haseł nikt nie widzi.</p>
+  <p class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0 0">Wymaga Twojego kodu 2FA i powodu. Wpis trafia do dziennika Sygnavo i dziennika klienta, a osoba dostaje e-mail. Obecnych haseł nikt nie widzi.</p>
   {% if r.betas %}<h3 style="margin:12px 0 6px">Funkcje próbne</h3>
   <div class="op-mods">
   {% for m in r.betas %}
@@ -91,9 +91,9 @@
   {% endfor %}
   </div>{% endif %}
   {% if r.self_signup %}
-  <details class="op-delete" style="margin-top:12px"><summary class="muted" style="font-size:13px">Usuń tę firmę całkowicie (firma z rejestracji)</summary>
+  <details class="op-delete" style="margin-top:12px"><summary class="muted" style="font-size:calc(13px*var(--fs,1))">Usuń tę firmę całkowicie (firma z rejestracji)</summary>
   <form method="post" action="/operator/{{ o.id }}/usun" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">
-    <p class="muted" style="font-size:12px;margin:0;width:100%">Usuwa organizację, jej firmy, konta, faktury, kontrahentów, maile i wszystkie inne dane. Nie da się tego cofnąć (zostaje tylko godzinowa kopia bazy). Wpisz dokładnie nazwę: <b>{{ o.name }}</b></p>
+    <p class="muted" style="font-size:calc(12px*var(--fs,1));margin:0;width:100%">Usuwa organizację, jej firmy, konta, faktury, kontrahentów, maile i wszystkie inne dane. Nie da się tego cofnąć (zostaje tylko godzinowa kopia bazy). Wpisz dokładnie nazwę: <b>{{ o.name }}</b></p>
     <input name="confirm" placeholder="Nazwa organizacji" style="max-width:260px" autocomplete="off" required>
     {% if me_2fa %}<input name="code" placeholder="Kod 2FA" inputmode="numeric" style="max-width:110px" autocomplete="one-time-code" required>{% endif %}
     <button class="btn danger">Usuń na zawsze</button>

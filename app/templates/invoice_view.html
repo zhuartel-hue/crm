@@ -30,8 +30,8 @@
   {% if inv.kind in NEW_KINDS %}<form method="post" action="/faktury/{{ inv.id }}/kopiuj"><button class="btn">Kopiuj jako nową</button></form>{% endif %}
   {% include "_invoice_delete_btn.html" %}
 </div>
-{% set pq = pay_qr_svg(inv) %}{% if pq %}<details class="payqr-view" style="margin:-6px 0 12px"><summary class="muted" style="font-size:13px;cursor:pointer">Kod QR do przelewu (dla klienta)</summary>
-<div class="row" style="margin-top:6px;gap:12px"><div class="qr-box" style="width:140px">{{ pq|safe }}</div><span class="muted" style="font-size:13px">Klient skanuje go w aplikacji banku: konto, kwota {{ inv.to_pay|money }} zł i tytuł {{ inv.number }} wypełnią się same. Ten sam kod jest na PDF.</span></div></details>{% endif %}
+{% set pq = pay_qr_svg(inv) %}{% if pq %}<details class="payqr-view" style="margin:-6px 0 12px"><summary class="muted" style="font-size:calc(13px*var(--fs,1));cursor:pointer">Kod QR do przelewu (dla klienta)</summary>
+<div class="row" style="margin-top:6px;gap:12px"><div class="qr-box" style="width:140px">{{ pq|safe }}</div><span class="muted" style="font-size:calc(13px*var(--fs,1))">Klient skanuje go w aplikacji banku: konto, kwota {{ inv.to_pay|money }} zł i tytuł {{ inv.number }} wypełnią się same. Ten sam kod jest na PDF.</span></div></details>{% endif %}
 {% with sk="invoice", sid=inv.id %}{% include "_scheduled_note.html" %}{% endwith %}
 <div class="grid">
   <div class="card"><div class="muted">Nabywca</div><b>{{ klink(inv.contractor_id, inv.buyer_name) }}</b>{% if inv.buyer_nip %}<br>NIP {{ inv.buyer_nip }}{% endif %}<br><span style="white-space:pre-line">{{ inv.buyer_address }}</span>{% if inv.buyer_country and inv.buyer_country != 'PL' %}<br>{{ country_name(inv.buyer_country) }}{% endif %}</div>
@@ -132,7 +132,7 @@
   {% if inv.ksef_number %}<p style="margin:8px 0 0">Numer KSeF: <b>{{ inv.ksef_number }}</b></p>{% endif %}
   {% if inv.ksef_message %}<p class="muted" style="margin:8px 0 0;white-space:pre-line">{{ inv.ksef_message }}</p>{% endif %}
   {% if not ksef_enabled and not inv.ksef_status %}<p class="muted" style="margin:8px 0 0">KSeF dla tej firmy jest wyłączony. Włączysz go w <a href="/ustawienia">Ustawieniach</a>.</p>{% endif %}
-  {% if ksef_qr %}<div class="row" style="margin-top:8px"><div class="qr-box">{{ ksef_qr|safe }}</div><a href="{{ ksef_url }}" target="_blank" style="word-break:break-all;font-size:13px">{{ ksef_url }}</a></div>{% endif %}
+  {% if ksef_qr %}<div class="row" style="margin-top:8px"><div class="qr-box">{{ ksef_qr|safe }}</div><a href="{{ ksef_url }}" target="_blank" style="word-break:break-all;font-size:calc(13px*var(--fs,1))">{{ ksef_url }}</a></div>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

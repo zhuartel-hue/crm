@@ -25,7 +25,7 @@
 {% for a in m.files %}{% if a.data is not none %}<a href="/poczta/zalacznik/{{ a.id }}">{{ a.filename }}</a>{% else %}{{ a.filename }} <span class="muted">(za duży, otwórz w poczcie)</span>{% endif %}
  <span class="muted">{{ a.size|rozmiar }}</span><br>{% endfor %}</div>{% endif %}
 {% if as_text %}
-<div class="card">{% if has_html %}<div class="row" style="margin:-4px 0 8px;font-size:13px"><span class="muted">Tekst maila</span><span class="spacer"></span><a href="/poczta/{{ m.id }}">Pokaż wygląd oryginalny</a></div>{% endif %}
+<div class="card">{% if has_html %}<div class="row" style="margin:-4px 0 8px;font-size:calc(13px*var(--fs,1))"><span class="muted">Tekst maila</span><span class="spacer"></span><a href="/poczta/{{ m.id }}">Pokaż wygląd oryginalny</a></div>{% endif %}
 <div style="white-space:pre-wrap;word-break:break-word">{{ m.body_text }}</div>
 {% if not m.body_text and m.folder == 'firmao' %}<p class="muted">Firmao nie oddaje treści maili. Treść i załączniki pojawią się po pobraniu historii skrzynki {{ m.account.email }} z serwera poczty.</p>{% endif %}
 </div>

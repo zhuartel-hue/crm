@@ -23,7 +23,7 @@ Menu po lewej (na telefonie: **Więcej** na dolnym pasku). Co widzisz, zależy o
 - **System**: **Ustawienia** (`/ustawienia`), **Szablony maili** (`/szablony`), **Import z Firmao** (`/import/firmao`),
   **Claude** (`/dostep`: połączenie z Claude), **Dziennik zmian** (`/dziennik`), **Użytkownicy** (`/ustawienia/uzytkownicy`),
   **Powiadomienia** (`/konto/powiadomienia`: powiadomienia na telefon i komputer, [powiadomienia.md](powiadomienia.md)),
-  **Konto** (`/konto`: hasło i weryfikacja dwuetapowa).
+  **Konto** (`/konto`: motyw kolorów, wielkość liter, hasło i weryfikacja dwuetapowa; [wielkość liter](../faq/jak-powiekszyc-litery.md)).
 
 Na karcie kontrahenta przyciski Oś czasu, Notatki, Maile, Faktury, WZ/PZ, Oferty, Zamówienia i inne działają jak zakładki: treść zmienia się pod nimi, strona się nie przewija.
 Przełącznik firm jest u góry menu. Nowy kontrahent: **Kontrahenci → + Kontrahent**. Dane firmy pobierają się po NIP z GUS i białej listy VAT: [Dane firmy po NIP](gus-biala-lista.md).

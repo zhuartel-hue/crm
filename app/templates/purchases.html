@@ -17,21 +17,21 @@
   {% if counts['nieoplacone'] %}<span class="muted">Nieopłacone: {{ counts['nieoplacone'] }} na {{ unpaid_sum|money }} zł</span>{% endif %}
   <span class="spacer"></span>
   {% if ksef_on %}
-  <span class="muted" style="font-size:13px">{% if company.ksef_purchase_synced_at %}KSeF: {{ company.ksef_purchase_synced_at.strftime('%d.%m %H:%M') }}{% endif %}</span>
+  <span class="muted" style="font-size:calc(13px*var(--fs,1))">{% if company.ksef_purchase_synced_at %}KSeF: {{ company.ksef_purchase_synced_at.strftime('%d.%m %H:%M') }}{% endif %}</span>
   {% endif %}
 </form>
-{% if folder == 'new' and rows %}<p class="muted" style="margin:0 0 4px;font-size:13px">Nowe faktury kosztowe trafiają tutaj. Otwórz fakturę, porównaj z załącznikiem i kliknij <b>Zweryfikuj</b>: przejdzie do folderu Zweryfikowane.</p>{% endif %}
+{% if folder == 'new' and rows %}<p class="muted" style="margin:0 0 4px;font-size:calc(13px*var(--fs,1))">Nowe faktury kosztowe trafiają tutaj. Otwórz fakturę, porównaj z załącznikiem i kliknij <b>Zweryfikuj</b>: przejdzie do folderu Zweryfikowane.</p>{% endif %}
 {% if ksef_on %}
 <div class="card no-print" style="padding:8px 10px">
 <form method="post" action="/koszty/pobierz" class="row" style="margin:0">
   {% if not company.ksef_purchase_cursor %}<label>Od dnia <input type="date" name="since" style="max-width:170px"></label>{% endif %}
   <button class="btn small">Pobierz z KSeF</button>
-  <span class="muted" style="font-size:13px">Pobierają się same co kilka godzin. Środowisko: {{ company.ksef_env }}.</span>
+  <span class="muted" style="font-size:calc(13px*var(--fs,1))">Pobierają się same co kilka godzin. Środowisko: {{ company.ksef_env }}.</span>
 </form>
 {% if company.ksef_purchase_error %}<div class="error">Ostatni błąd: {{ company.ksef_purchase_error }}</div>{% endif %}
 </div>
 {% else %}
-<p class="muted" style="margin:0 0 8px;font-size:13px">KSeF jest wyłączony dla tej firmy (czekamy na certyfikat). Do tego czasu dodawaj koszty przyciskiem <b>Dodaj koszt</b> ze skanem. Po włączeniu KSeF w <a href="/ustawienia">Ustawieniach</a> faktury będą spływać same.</p>
+<p class="muted" style="margin:0 0 8px;font-size:calc(13px*var(--fs,1))">KSeF jest wyłączony dla tej firmy (czekamy na certyfikat). Do tego czasu dodawaj koszty przyciskiem <b>Dodaj koszt</b> ze skanem. Po włączeniu KSeF w <a href="/ustawienia">Ustawieniach</a> faktury będą spływać same.</p>
 {% endif %}
 
 {% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
