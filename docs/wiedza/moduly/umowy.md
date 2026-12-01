@@ -1,5 +1,5 @@
 # Umowy: statusy, faktury cykliczne i dokumenty
-Aktualizacja: 2026-11-29 · wersja: 737b428
+Aktualizacja: 2026-12-01 · wersja: nowy wygląd sekcji Faktury cykliczne
 
 Umowa w Sygnavo ma trzy niezależne części.
 
@@ -10,11 +10,17 @@ w umowie. Listę statusów edytujesz pod przyciskiem **Statusy**.
 **Status nie zatrzymuje ani nie włącza faktur.** To wyłącznie informacja.
 
 ## 2. Faktury cykliczne (osobno)
-W umowie, w sekcji **Faktury cykliczne**, włączasz „Wystawiaj faktury cykliczne z tej umowy” i ustawiasz:
-- od kiedy, co ile miesięcy i którego dnia,
-- datę końca (albo bezterminowo),
-- co program robi w tym dniu: tylko szkic, wystawia, albo wystawia i wysyła mailem,
-- pozycje faktury i treść maila.
+W umowie, w sekcji **Faktury cykliczne**, włączasz przełącznik „Wystawiaj faktury cykliczne z tej umowy”.
+Sekcja jest podzielona na cztery kroki:
+1. **Kiedy**: co ile miesięcy, którego dnia (0 = ostatni dzień miesiąca) i data najbliższej faktury,
+2. **Płatność**: sposób i termin płatności, marka (logo) i konto do przelewu, gdy firma ma ich kilka,
+3. **Co program ma zrobić w tym dniu**: tworzy szkic do sprawdzenia, wystawia fakturę, albo wystawia i wysyła mailem,
+4. **Wysyłka mailem**: skrzynka i szablon maila; adres klienta, temat i treść maila pokazują się, gdy wybierzesz
+   „wystawia i wysyła mailem”.
+
+Obok tytułu sekcji jedno zdanie mówi, co się stanie, np. „Najbliższa faktura: 20.12.2026, potem co miesiąc,
+20. dnia”. Zmienia się od razu, gdy zmieniasz pola. Datę końca umowy (albo bezterminowo) ustawiasz wyżej,
+w „Obowiązuje do”. Pozycje faktury są w osobnej sekcji **Pozycje**.
 
 Gdy firma ma włączony KSeF (Ustawienia → KSeF), a kontrahent ma na karcie zaznaczone „wysyłaj faktury do KSeF
 automatycznie”, wystawiona faktura cykliczna od razu idzie do KSeF, a dopiero potem mailem do klienta. Bez tego

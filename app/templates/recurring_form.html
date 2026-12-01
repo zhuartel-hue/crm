@@ -28,45 +28,98 @@
     <div style="grid-column:1/-1"><label>Adnotacje do umowy (tylko w programie)</label><textarea name="contract_notes" rows="2" placeholder="np. warunki, zakres serwisu, aneksy">{{ r.contract_notes or '' }}</textarea></div>
   </div>
 </div>
-<div class="card">
-  <h2 style="margin-top:0">Faktury cykliczne</h2>
-  <p><label><input type="checkbox" name="invoicing" value="1" id="invoicing" {{ 'checked' if r.invoicing }}> Wystawiaj faktury cykliczne z tej umowy</label></p>
+<div class="card rec" id="rec-card">
+  <style>
+  /* Faktury cykliczne: tylko wyglad i uklad (kroki), nazwy pol i dzialanie bez zmian. Rozmiary liter przez var(--fs,1). */
+  .rec-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+  .rec-head h2{margin:0}
+  .rec-sum{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:4px;background:var(--accent-weak);color:var(--accent);font-size:calc(13px*var(--fs,1));font-weight:600;line-height:1.4}
+  .rec-sum.off{background:var(--line2);color:var(--muted)}
+  .rec-sum svg{width:14px;height:14px;flex:none}
+  .rec-toggle{display:inline-flex;align-items:center;gap:8px;margin:10px 0 0;color:var(--text);font-size:calc(14px*var(--fs,1));font-weight:500;cursor:pointer}
+  .rec-toggle input{appearance:none;-webkit-appearance:none;width:34px;height:20px;margin:0;border-radius:10px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .15s}
+  .rec-toggle input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+  .rec-toggle input:checked{background:var(--accent)}
+  .rec-toggle input:checked::after{transform:translateX(14px)}
+  .rec-toggle input:focus-visible{outline:0;box-shadow:0 0 0 3px var(--accent-weak)}
+  .rec-step{border-top:1px solid var(--line2);margin-top:12px;padding-top:12px}
+  .rec-st{display:flex;align-items:baseline;gap:8px;margin:0 0 10px}
+  .rec-no{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--accent-weak);color:var(--accent);font-size:calc(12px*var(--fs,1));font-weight:700;flex:none;align-self:center}
+  .rec-st b{font-size:calc(15px*var(--fs,1));font-weight:650;color:var(--text)}
+  .rec-st span.muted{font-size:calc(13px*var(--fs,1))}
+  .rec-g{display:grid;gap:10px 14px;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .rec-g>div{grid-column:span 2;min-width:0}
+  .rec-g>.w3{grid-column:span 3}.rec-g>.w4{grid-column:span 4}.rec-g>.w6{grid-column:1/-1}
+  .rec-g label{margin-bottom:4px}
+  .rec-hint{color:var(--muted);font-size:calc(12px*var(--fs,1));line-height:1.4;margin-top:4px}
+  .rec-modes{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rec-modes .choice{align-items:flex-start;gap:8px;padding:9px 11px}
+  .rec-modes .choice input{margin:3px 0 0}
+  .rec-modes .choice span{display:block}
+  .rec-mode-t{font-weight:600;font-size:calc(14px*var(--fs,1))}
+  .rec-mode-d{color:var(--muted);font-size:calc(12px*var(--fs,1));line-height:1.4;margin-top:1px}
+  .rec-save{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+  .rec-save .choice{border:0;padding:0;background:none;font-size:calc(13px*var(--fs,1))}
+  .rec-save .choice:has(input:checked){background:none}
+  .rec-save input[name=tpl_name]{flex:1 1 220px;width:auto}
+  @media (max-width:700px){.rec-g{grid-template-columns:1fr 1fr}.rec-g>div,.rec-g>.w3,.rec-g>.w4{grid-column:1/-1}
+    .rec-g>.half{grid-column:span 1}.rec-modes{grid-template-columns:1fr}}
+  </style>
+  <div class="rec-head"><h2>Faktury cykliczne</h2>
+    <span class="rec-sum{{ '' if r.invoicing else ' off' }}" id="rec-sum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="rec-sum-t">{% if r.invoicing and r.next_date %}Najbliższa faktura: {{ r.next_date|date }}{% elif not r.invoicing %}wyłączone{% endif %}</span></span></div>
+  <label class="rec-toggle"><input type="checkbox" name="invoicing" value="1" id="invoicing" {{ 'checked' if r.invoicing }}> Wystawiaj faktury cykliczne z tej umowy</label>
   <div id="inv-opts">
-  <div class="grid">
-    <div><label>Co ile</label><select name="interval_months">{% for k, v in INTERVALS.items() %}<option value="{{ k }}" {{ 'selected' if r.interval_months == k }}>{{ v }}</option>{% endfor %}</select></div>
-    <div><label>Dzień miesiąca (0 = ostatni)</label><input name="day_of_month" type="number" min="0" max="28" value="{{ r.day_of_month }}"></div>
-    <div><label>Najbliższa faktura</label><input type="date" name="next_date" value="{{ r.next_date.isoformat() if r.next_date }}" required></div>
-    <div><label>Termin płatności (dni)</label><input name="due_days" type="number" min="0" value="{{ r.due_days }}"></div>
-    <div><label>Płatność</label><select name="payment_method">{% for k, v in PAYMENT_METHODS.items() %}<option value="{{ k }}" {{ 'selected' if r.payment_method == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="rec-step">
+    <div class="rec-st"><span class="rec-no">1</span><b>Kiedy</b><span class="muted">termin pierwszej i kolejnych faktur</span></div>
+    <div class="rec-g">
+      <div class="half"><label>Co ile</label><select name="interval_months">{% for k, v in INTERVALS.items() %}<option value="{{ k }}" {{ 'selected' if r.interval_months == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="half"><label>Dzień miesiąca</label><input name="day_of_month" type="number" min="0" max="28" value="{{ r.day_of_month }}">
+        <div class="rec-hint">0 = ostatni dzień miesiąca</div></div>
+      <div><label>Najbliższa faktura</label><input type="date" name="next_date" value="{{ r.next_date.isoformat() if r.next_date }}" required></div>
+    </div>
   </div>
-  <h2>Co program ma zrobić w tym dniu</h2>
-  <div class="grid">
-    {% for k, v in MODES.items() %}<label class="choice"><input type="radio" name="mode" value="{{ k }}" {{ 'checked' if r.mode == k }}> {{ v[:1]|upper }}{{ v[1:] }}</label>{% endfor %}
+  <div class="rec-step">
+    <div class="rec-st"><span class="rec-no">2</span><b>Płatność</b><span class="muted">co trafi na fakturę</span></div>
+    {% set bl = brands() %}{% set kb = bank_accounts() %}
+    <div class="rec-g">
+      <div class="half"><label>Płatność</label><select name="payment_method">{% for k, v in PAYMENT_METHODS.items() %}<option value="{{ k }}" {{ 'selected' if r.payment_method == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="half"><label>Termin płatności (dni)</label><input name="due_days" type="number" min="0" value="{{ r.due_days }}"></div>
+      {% if bl %}<div><label>Marka (logo na fakturze i w mailu)</label><select name="brand_id"><option value="">logo firmy</option>
+        {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if r.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
+      {% if kb|length > 1 %}<div class="w4"><label>Konto do przelewu</label><select name="bank_account_id">
+        <option value="">konto domyślne firmy</option>
+        {% for a in kb %}<option value="{{ a.id }}" {{ 'selected' if r.bank_account_id == a.id }}>{{ a.title }}{{ ' (domyślne)' if a.is_default }}</option>{% endfor %}</select></div>{% endif %}
+    </div>
   </div>
-  {% set bl = brands() %}<div class="grid" style="margin-top:12px">{% if bl %}
-    <div><label>Marka (logo na fakturze i w mailu)</label><select name="brand_id"><option value="">logo firmy</option>
-      {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if r.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
-  {% set kb = bank_accounts() %}{% if kb|length > 1 %}<div><label>Konto do przelewu</label><select name="bank_account_id">
-    <option value="">konto domyślne firmy</option>
-    {% for a in kb %}<option value="{{ a.id }}" {{ 'selected' if r.bank_account_id == a.id }}>{{ a.title }}{{ ' (domyślne)' if a.is_default }}</option>{% endfor %}</select></div>{% endif %}
-  {% if accounts %}<div><label>Wysyłaj z adresu (skrzynka)</label><select name="mail_account_id" id="tpl-acc"><option value="">pierwsza skrzynka firmy{{ ' (' ~ (accounts|sort(attribute='id')|first).email ~ ')' if accounts }}</option>
-      {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == r.mail_account_id }}>{{ mail_label(a) }}{{ ' · ' ~ a.email if mail_label(a) != a.email }}</option>{% endfor %}</select>
-      <div class="muted" style="font-size:12px">Z tej skrzynki program wyśle fakturę, gdy wybierzesz „wystawia i wysyła mailem”. Lista szablonów pokazuje szablony tej skrzynki i wspólne.</div></div>{% endif %}
-  <div><label>Szablon maila (treść i stopka)</label><select name="template_id" id="tpl">
-      {% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" data-html="{{ '1' if t.body_html }}" data-name="{{ t.name }}" data-subject="{{ t.subject }}" data-body="{{ t.body }}" {{ 'selected' if t.id == (r.template_id or default_tpl_id) }}>{{ t.name }}</option>{% endfor %}</select></div>
+  <div class="rec-step">
+    <div class="rec-st"><span class="rec-no">3</span><b>Co program ma zrobić w tym dniu</b></div>
+    {% set MODE_HINTS = {'draft': 'Faktura czeka, aż ją sprawdzisz i wystawisz.', 'issue': 'Faktura wystawiona, bez maila do klienta.', 'send': 'Faktura wystawiona, PDF idzie mailem do klienta.'} %}
+    <div class="rec-modes">
+      {% for k, v in MODES.items() %}<label class="choice"><input type="radio" name="mode" value="{{ k }}" {{ 'checked' if r.mode == k }}><span><span class="rec-mode-t">{{ v[:1]|upper }}{{ v[1:] }}</span>{% if MODE_HINTS[k] %}<span class="rec-mode-d">{{ MODE_HINTS[k] }}</span>{% endif %}</span></label>{% endfor %}
+    </div>
+  </div>
+  <div class="rec-step">
+    <div class="rec-st"><span class="rec-no">4</span><b>Wysyłka mailem</b><span class="muted">używana, gdy wybierzesz „wystawia i wysyła mailem”</span></div>
+    <div class="rec-g">
+    {% if accounts %}<div class="w3"><label>Wysyłaj z adresu (skrzynka)</label><select name="mail_account_id" id="tpl-acc"><option value="">pierwsza skrzynka firmy{{ ' (' ~ (accounts|sort(attribute='id')|first).email ~ ')' if accounts }}</option>
+        {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == r.mail_account_id }}>{{ mail_label(a) }}{{ ' · ' ~ a.email if mail_label(a) != a.email }}</option>{% endfor %}</select>
+        <div class="rec-hint">Lista szablonów obok pokazuje szablony tej skrzynki i wspólne.</div></div>{% endif %}
+    <div class="w3"><label>Szablon maila (treść i stopka)</label><select name="template_id" id="tpl">
+        {% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" data-html="{{ '1' if t.body_html }}" data-name="{{ t.name }}" data-subject="{{ t.subject }}" data-body="{{ t.body }}" {{ 'selected' if t.id == (r.template_id or default_tpl_id) }}>{{ t.name }}</option>{% endfor %}</select></div>
+    </div>
     <input type="hidden" id="tpl-explicit" value="{{ '1' if r.template_id }}">
+    <div class="rec-g" id="send-opts" style="margin-top:10px">
+      <div class="w6"><label>Wyślij fakturę na e-mail</label><input name="email_to" id="email_to" value="{{ r.email_to }}" inputmode="email">
+        <div class="rec-hint">Podpowiada się e-mail do faktur z karty klienta. Możesz wpisać inny tylko dla tej umowy.</div></div>
+      <div class="w6"><label>Temat maila</label><input name="mail_subject" id="mail_subject"></div>
+      <div class="w6"><label>Treść maila</label><textarea name="mail_body" id="mail_body" rows="6"></textarea>
+        <div class="rec-hint">Program wstawi: <code>{numer}</code> faktury, <code>{kwota}</code>, <code>{termin}</code> płatności, <code>{konto}</code>, <code>{nabywca}</code>, <code>{firma}</code>, <code>{miesiac}</code> ({{ period.miesiac }}), <code>{okres}</code> ({{ period.okres }}). Faktura w PDF idzie w załączniku.</div></div>
+      <div class="w6 rec-save"><label class="choice"><input type="radio" name="tpl_save" value="update" checked> Zmiany zapisz w tym szablonie (dotyczy wszystkich umów z tym szablonem)</label>
+        <label class="choice"><input type="radio" name="tpl_save" value="new"> Zapisz jako nowy szablon o nazwie:</label>
+        <input name="tpl_name" placeholder="np. Rozliczenie usługi – klienci prywatni"></div>
+    </div>
+    {% if not has_mail %}<p class="muted" style="margin-bottom:0">Wysyłka mailem wymaga skrzynki w <a href="/ustawienia/poczta">Ustawieniach poczty</a>.</p>{% endif %}
   </div>
-  <div class="grid" id="send-opts" style="margin-top:12px">
-    <div><label>Wyślij fakturę na e-mail</label><input name="email_to" id="email_to" value="{{ r.email_to }}" inputmode="email">
-      <div class="muted" style="font-size:12px">Podpowiada się e-mail do faktur z karty klienta. Możesz wpisać inny tylko dla tej umowy.</div></div>
-    <div style="grid-column:1/-1"><label>Temat maila</label><input name="mail_subject" id="mail_subject"></div>
-    <div style="grid-column:1/-1"><label>Treść maila</label><textarea name="mail_body" id="mail_body" rows="6"></textarea>
-      <div class="muted" style="font-size:12px">Program wstawi: <code>{numer}</code> faktury, <code>{kwota}</code>, <code>{termin}</code> płatności, <code>{konto}</code>, <code>{nabywca}</code>, <code>{firma}</code>, <code>{miesiac}</code> ({{ period.miesiac }}), <code>{okres}</code> ({{ period.okres }}). Faktura w PDF idzie w załączniku.</div></div>
-    <div style="grid-column:1/-1"><label class="choice"><input type="radio" name="tpl_save" value="update" checked> Zmiany zapisz w tym szablonie (dotyczy wszystkich umów z tym szablonem)</label>
-      <label class="choice"><input type="radio" name="tpl_save" value="new"> Zapisz jako nowy szablon o nazwie:</label>
-      <input name="tpl_name" placeholder="np. Rozliczenie usługi – klienci prywatni"></div>
-  </div>
-  {% if not has_mail %}<p class="muted">Wysyłka mailem wymaga skrzynki w <a href="/ustawienia/poczta">Ustawieniach poczty</a>.</p>{% endif %}
   </div>
 </div>
 <div class="card">
@@ -153,7 +206,7 @@
   const upd2 = () => { io.style.display = inv.checked ? '' : 'none'; };
   inv.addEventListener('change', upd2); upd2();
   const tpl = document.getElementById('tpl'), subj = document.getElementById('mail_subject'), body = document.getElementById('mail_body');
-  const htmlNote = document.createElement('div'); htmlNote.className = 'muted'; htmlNote.style.fontSize = '12px';
+  const htmlNote = document.createElement('div'); htmlNote.className = 'rec-hint';
   body.after(htmlNote);
   const fillTpl = () => { const o = tpl.selectedOptions[0]; if (o) { subj.value = o.dataset.subject || ''; body.value = o.dataset.body || '';
     const rich = o.dataset.html === '1'; subj.readOnly = body.readOnly = rich;
@@ -210,8 +263,19 @@
     if (!inv) dateEl.textContent = 'faktury cykliczne wyłączone';
     else if (d && end && d > end) dateEl.textContent = 'brak: umowa kończy się ' + pl(end);
     else dateEl.textContent = pl(d);
+    // Jedno zdanie w naglowku sekcji: najblizsza faktura i rytm (z tych samych wyliczen co podglad).
+    const sum = document.getElementById('rec-sum'), sumT = document.getElementById('rec-sum-t');
+    if (sum) {
+      const ivs = $('interval_months'), dy = Math.max(0, Math.min(28, parseInt($('day_of_month').value || '1', 10) || 0));
+      sum.classList.toggle('off', !inv || !d || !!(end && d > end));
+      if (!inv) sumT.textContent = 'wyłączone';
+      else if (!d) sumT.textContent = 'podaj datę najbliższej faktury';
+      else if (end && d > end) sumT.textContent = 'brak kolejnej faktury: umowa kończy się ' + pl(end);
+      else sumT.textContent = 'Najbliższa faktura: ' + pl(d) + ', potem ' + (ivs ? ivs.selectedOptions[0].textContent : '')
+        + ', ' + (dy === 0 ? 'ostatniego dnia miesiąca' : dy + '. dnia');
+    }
     const iv = $('interval_months'), md = document.querySelector('[name=mode]:checked');
-    document.getElementById('pv-rule').textContent = (iv ? iv.selectedOptions[0].textContent : '') + (md ? ' · ' + md.parentNode.textContent.trim() : '');
+    document.getElementById('pv-rule').textContent = (iv ? iv.selectedOptions[0].textContent : '') + (md ? ' · ' + (md.parentNode.querySelector('.rec-mode-t') || md.parentNode).textContent.trim() : '');
     document.getElementById('pv-buyer').textContent = $('recipient_name').value || '—';
     const nip = $('buyer_nip').value; document.getElementById('pv-nip').textContent = nip ? 'NIP ' + nip : '';
     const st = $('recipient_address__street'), pc = $('recipient_address__postal'), ci = $('recipient_address__city');

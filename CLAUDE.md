@@ -17,3 +17,11 @@ Zasady obowiązkowe przy każdej zmianie:
 8. Zmiana zasad z dokumentu architektury wymaga zgody właściciela i wpisu w jego „Dzienniku decyzji”.
 9. Baza wiedzy: każda nowa lub zmieniona funkcja aktualizuje `docs/wiedza/` (strona modułu, FAQ z pytań
    właściciela). To źródło dla centrum pomocy, bloga i asystenta AI dla klientów. Bez danych osobowych.
+10. Wygląd: Sygnavo jest nowoczesnym rozwiązaniem i tak ma wyglądać na każdym ekranie. Cel: numer 1 na rynku.
+    Właściciel, 2026-12-01 18:33 (Warszawa): „jesteśmy nowoczesnym rozwiązaniem i tak to musi wyglądać, musimy
+    być numer 1”. Razem z zasadą, że interfejs jest zwarty i gęsty, z małymi zaokrągleniami: nowocześnie
+    i czytelnie nie znaczy rozdmuchanie. W praktyce: pola pogrupowane w jasne kroki lub sekcje z krótkim tytułem,
+    równe szerokości pól (długi adres czy numer nie może być ucięty), podpowiedzi zawsze w tym samym miejscu pod
+    polem, jedno krótkie zdanie podsumowania tam, gdzie pomaga zrozumieć skutek, wspólne komponenty (lista
+    z wyszukiwaniem w każdym polu wyboru), jasny i ciemny motyw, telefon. Rozmiary liter jako
+    `calc(Npx*var(--fs,1))`. Zmiana wyglądu nie zmienia działania ani zapisywanych danych; sprawdź to testem.
