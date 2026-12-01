@@ -19,7 +19,9 @@ def test_contract_status_change_still_works(client):
     with SessionLocal() as db:
         rid = db.query(RecurringInvoice).one().id
     page = client.get("/umowy").text
-    assert 'class="searchable status-pick' in page and "app.css?v=68" in page
+    import re
+    v = re.search(r"app\.css\?v=(\d+)", page)
+    assert 'class="searchable status-pick' in page and v and int(v.group(1)) >= 68  # styl z wezsza kolumna Status
     r = client.post(f"/umowy/{rid}/status", data={"status": "accepted", "back": "/umowy"}, follow_redirects=False)
     assert r.status_code == 303
     with SessionLocal() as db:
