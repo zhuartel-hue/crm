@@ -25,7 +25,7 @@
     {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == draft.account_id }}>{{ a.label }}</option>{% endfor %}</select></div>{% endif %}
   {% set bl = brands() %}{% if bl %}<div style="grid-column:1/-1"><label>Logo w mailu (w miejscu znacznika [logo firmy])</label><select name="brand_id">
     <option value="">jak w skrzynce</option>{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if (draft.brand_id|string) == (b.id|string) }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
-  <div><label>Do (kilka adresów po przecinku)</label><input name="to" value="{{ draft.to }}" required inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
+  <div><label>Do (kilka adresów po przecinku)</label><input name="to" id="c-to" value="{{ draft.to }}" required inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
   <div><label>DW</label><input name="cc" value="{{ draft.cc }}" inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
   <div style="grid-column:1/-1"><label>Temat</label><input name="subject" value="{{ draft.subject }}"></div>
   {% if footers %}<div style="grid-column:1/-1"><label>Podpis (kto pisze; <a href="/szablony?rodzaj=podpis">zarządzaj</a>)</label><select id="c-podpis">
@@ -92,6 +92,14 @@
 })();
 </script>
 <script>
+(function () {
+  // Nowa wiadomosc bez odbiorcy: kursor od razu w polu "Do" (wpisujesz kontrahenta albo osobe). Odpowiedz,
+  // wiadomosc z dokumentu z adresem albo robocza z odbiorca: bez zmian.
+  const to = document.getElementById('c-to');
+  if (to && !to.value.trim() && !{{ 'true' if draft.reply_id or draft.in_reply_to else 'false' }}) {
+    try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); }
+  }
+})();
 (function () {
   const ta = document.getElementById('c-body');
   if (ta) { const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, window.innerHeight * 0.75) + 'px'; };

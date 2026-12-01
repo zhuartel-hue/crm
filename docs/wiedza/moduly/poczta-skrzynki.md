@@ -212,4 +212,4 @@ hasło aplikacji), zły serwer albo port.
 ## Dlaczego w nowej wiadomości jest mało szablonów
 
 - W „Nowej wiadomości” bez dokumentu są tylko szablony rodzaju „Ogólny” (wspólne i przypisane do wybranej skrzynki). Szablony faktury, oferty, WZ i przypomnienia mają znaczniki dokumentu ({numer}, {kwota}), więc pojawiają się, gdy wysyłasz dokument przyciskiem „Wyślij e-mailem”.
-
+- Nowa wiadomość bez odbiorcy: kursor od razu stoi w polu „Do”. Wpisz fragment nazwy kontrahenta, osoby kontaktowej, adresu albo NIP, a lista podpowie adresy. Przy odpowiedzi i mailu z dokumentu (adres już wpisany) kursor zostaje bez zmian.

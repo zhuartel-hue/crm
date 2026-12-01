@@ -1484,14 +1484,15 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", d
 
     if typ == "email":
         # Pole "Do" w poczcie: kontrahenci i ich osoby kontaktowe, ktore maja adres e-mail.
-        cond = [search.match(q, Contractor.name, Contractor.email, Contractor.invoice_email),
+        cond = [search.match(q, Contractor.name, Contractor.email, Contractor.invoice_email, nip_cols=(Contractor.nip,)),
                 or_(Contractor.email != "", Contractor.invoice_email != "")]
         found = [(c.name, c.email or c.invoice_email, c.name, f"/kontrahenci/{c.id}") for c in db.scalars(
             select(Contractor).where(Contractor.company_id == company.id, *cond).order_by(Contractor.name).limit(40))]
         found += [(f"{p.first_name} {p.last_name}".strip(), p.email, (p.contractor.name if p.contractor else ""), "")
                   for p in db.scalars(select(Contact).outerjoin(Contractor, Contact.contractor_id == Contractor.id).where(
                       Contact.company_id == company.id, Contact.email != "",
-                      search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contractor.name))
+                      search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contractor.name,
+                                   nip_cols=(Contractor.nip,)))
                       .order_by(Contact.last_name).limit(40))]
         seen, items = set(), []
         for label, email, firm, url in sorted(found, key=lambda x: rank(x[0])):

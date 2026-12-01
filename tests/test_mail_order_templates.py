@@ -169,3 +169,18 @@ def test_default_mailbox_for_new_message(client, fake_mail):  # noqa: F811
     client.post("/poczta/skrzynki/domyslna", data={"konto": str(fid)}, follow_redirects=False)
     assert re.search(rf'<option value="{a2}"[^>]*selected', client.get("/poczta/nowa").text)  # obca skrzynka ignorowana
     assert "szablony rodzaju „Ogólny”" in client.get("/poczta/nowa").text
+
+
+def test_new_message_focuses_to_and_suggests_by_nip(client, fake_mail):  # noqa: F811
+    _account(client)
+    page = client.get("/poczta/nowa").text
+    assert 'id="c-to"' in page and "!to.value.trim() && !false)" in page  # nowa wiadomosc: kursor w "Do"
+    from app.db import SessionLocal
+    from app.models import Company, Contractor
+    with SessionLocal() as db:
+        cid = db.query(Company).order_by(Company.id).first().id
+        db.add(Contractor(company_id=cid, name="Nipowa Sp. z o.o.", nip="5559876543", email="nip@x.test"))
+        db.commit()
+    r = client.get("/szukaj/podpowiedzi", params={"typ": "email", "q": "987654"}).json()
+    items = r["items"] if isinstance(r, dict) else r
+    assert any(i.get("email") == "nip@x.test" for i in items)
