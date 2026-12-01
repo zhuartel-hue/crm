@@ -84,3 +84,56 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', touch); else touch();
 })();
+
+// Pole godziny w stylu Sygnavo: <input type="text" data-timepick> pokazuje siatke godzin co 30 min (6:00-22:00),
+// a godzine mozna tez wpisac reka: 8, 830, 8.30, 8:30 -> 08:30. Wybor wywoluje zdarzenie "change".
+(function () {
+  var pop = null, cur = null;
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function norm(v) {
+    v = (v || '').trim().replace(/[.,\- h]/g, ':');
+    var m = v.match(/^(\d{1,2})(?::?(\d{2}))?$/) || v.match(/^(\d{1,2}):(\d{1,2})$/);
+    if (!m) return null;
+    var h = +m[1], mi = m[2] === undefined ? 0 : +m[2];
+    return h < 24 && mi < 60 ? pad(h) + ':' + pad(mi) : null;
+  }
+  function close() { if (pop) { pop.remove(); pop = null; cur = null; } }
+  function pick(v) { var i = cur; close(); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }
+  function open(input) {
+    if (cur === input && pop) return;
+    close(); cur = input;
+    pop = document.createElement('div'); pop.className = 'dp-pop tp-pop'; pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Wybierz godzinę');
+    var sel = norm(input.value), h = '<div class="tp-grid">';
+    for (var t = 6 * 60; t <= 22 * 60; t += 30) {
+      var v = pad(Math.floor(t / 60)) + ':' + pad(t % 60);
+      h += '<button type="button" class="dp-d' + (v === sel ? ' on' : '') + '" data-t="' + v + '">' + v + '</button>';
+    }
+    pop.innerHTML = h + '</div>';
+    pop.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    pop.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var b = e.target.closest('button[data-t]'); if (b) pick(b.dataset.t);
+    });
+    document.body.appendChild(pop);
+    var r = input.getBoundingClientRect(), w = pop.offsetWidth;
+    var left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - w - 8));
+    var top = r.bottom + window.scrollY + 4;
+    if (r.bottom + pop.offsetHeight + 8 > window.innerHeight) top = r.top + window.scrollY - pop.offsetHeight - 4;  // nad polem
+    pop.style.left = left + 'px'; pop.style.top = Math.max(window.scrollY + 8, top) + 'px';
+    var on = pop.querySelector('.on');  // przewin tylko liste godzin (scrollIntoView przesunalby cala strone)
+    if (on) pop.scrollTop = on.offsetTop - pop.clientHeight / 2 + on.offsetHeight / 2;
+  }
+  document.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches('input[data-timepick]')) open(e.target); });
+  document.addEventListener('click', function (e) {
+    if (e.target.matches && e.target.matches('input[data-timepick]')) { open(e.target); return; }
+    if (pop && !pop.contains(e.target) && !(cur && e.target.contains(cur))) close();  // BODY: nacisniecie w polu, puszczenie obok
+  });
+  document.addEventListener('keydown', function (e) { if (pop && (e.key === 'Escape' || (e.key === 'Enter' && e.target === cur))) close(); });
+  document.addEventListener('focusout', function (e) {
+    if (!e.target.matches || !e.target.matches('input[data-timepick]')) return;
+    var i = e.target, v = norm(i.value);
+    if (v && v !== i.value) { i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (pop && i === cur) setTimeout(function () { if (document.activeElement !== i) close(); }, 150);
+  });
+})();

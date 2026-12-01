@@ -712,6 +712,7 @@ input[data-datepick]{padding-right:26px;background-image:url("data:image/svg+xml
 .dp-d{border:0;background:transparent;color:var(--text);font:inherit;font-size:calc(13px*var(--fs,1));height:30px;border-radius:4px;cursor:pointer;font-variant-numeric:tabular-nums}
 .dp-d:hover{background:var(--line2)}.dp-d.today{box-shadow:inset 0 0 0 1px var(--accent)}.dp-d.on{background:var(--accent);color:var(--on-accent)}
 .dp-foot{display:flex;justify-content:space-between;margin-top:6px}
+.tp-pop{width:236px;max-height:220px;overflow-y:auto}.tp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
 .kf-line .kf-v{white-space:nowrap}
 .kf-ed{border:0;background:none;padding:0 3px;margin-left:1px;color:var(--muted);opacity:.55;cursor:pointer;font:inherit;font-size:.85em;line-height:1;vertical-align:baseline}
 .kf-ed:hover,.kf-ed:focus-visible{opacity:1;color:var(--accent)}

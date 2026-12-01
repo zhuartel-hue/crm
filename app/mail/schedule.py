@@ -84,7 +84,7 @@ def parse(date_s: str, time_s: str, ref: dt.datetime | None = None) -> dt.dateti
     if d is None:
         raise ValueError("Niepoprawna data wysyłki.")
     try:
-        t = dt.datetime.strptime(time_s[:5], "%H:%M").time()
+        t = dt.datetime.strptime(time_s.replace(".", ":")[:5], "%H:%M").time()
     except ValueError:
         raise ValueError("Niepoprawna godzina wysyłki.") from None
     when = dt.datetime.combine(d, t)

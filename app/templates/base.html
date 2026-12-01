@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=70">
+<link rel="stylesheet" href="/static/app.css?v=71">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -144,7 +144,7 @@
 <script src="/static/address.js?v=2"></script>
 <script src="/static/clientname.js?v=2" defer></script>
 <script src="/static/tables.js?v=9" defer></script>
-<script src="/static/datepick.js?v=1" defer></script>
+<script src="/static/datepick.js?v=2" defer></script>
 <script src="/static/livesearch.js?v=5" defer></script>
 {% if gs_on %}<script src="/static/globalsearch.js?v=2" defer></script>{% endif %}
 <script>
@@ -157,14 +157,14 @@ document.addEventListener('submit', function (e) {
   f.dataset.busy = '1';
   const b = e.submitter;
   setTimeout(function () {  // po zebraniu danych formularza, zeby wartosc klikniętego przycisku poszla na serwer
-    f.querySelectorAll('button:not([type=button])').forEach(function (x) { x.disabled = true; });
+    Array.prototype.forEach.call(f.elements, function (x) { if (x.tagName === 'BUTTON' && x.type !== 'button') x.disabled = true; });
     if (b) { b.dataset.label = b.textContent; b.textContent = 'Chwileczkę…'; }
   }, 0);
 });
 window.addEventListener('pageshow', function () {  // powrot Wstecz: formularz znow aktywny
   document.querySelectorAll('form[data-once][data-busy]').forEach(function (f) {
     delete f.dataset.busy;
-    f.querySelectorAll('button[disabled]').forEach(function (x) { x.disabled = false; if (x.dataset.label) x.textContent = x.dataset.label; });
+    Array.prototype.forEach.call(f.elements, function (x) { if (x.tagName === 'BUTTON' && x.disabled) { x.disabled = false; if (x.dataset.label) x.textContent = x.dataset.label; } });
   });
 });
 (function () {

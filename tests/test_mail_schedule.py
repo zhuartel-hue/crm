@@ -46,6 +46,7 @@ def test_presets_and_parse():
         except ValueError as e:
             assert msg in str(e)
     assert schedule.label(dt.datetime(2026, 12, 4, 8, 0), True) == "pt. 4 gru 2026, 8:00"
+    assert schedule.parse("4.12.2026", "8.30", thu) == dt.datetime(2026, 12, 4, 8, 30)
 
 
 def test_schedule_invoice_mail_sends_on_time(client, fake_mail, monkeypatch):
@@ -57,6 +58,9 @@ def test_schedule_invoice_mail_sends_on_time(client, fake_mail, monkeypatch):
     form = client.get(f"/poczta/nowa?faktura={inv_id}&przypomnienie=1").text
     assert "🕓 Zaplanuj" in form and 'name="send_date"' in form and 'name="send_time"' in form
     assert "Czas polski" in form and "Kiedy wysłać?" in form
+    # wlasne pola Sygnavo (kalendarz i lista godzin), nie natywne pola przegladarki
+    assert 'name="send_date" data-datepick' in form and 'name="send_time" data-timepick' in form
+    assert 'type="date"' not in form.split('class="sched"')[1][:2000] and 'type="time"' not in form
     r = client.post("/poczta/nowa", data={
         "account_id": str(acc_id), "to": "klient@test.pl", "cc": "ksiegowa@test.pl", "subject": "Faktura FV/1/01/2027",
         "body": "W załączniku faktura.", "in_reply_to": "", "invoice_id": str(inv_id), "attach_invoice": "1",
