@@ -19,7 +19,7 @@ Nowa firma dostaje pusty program: bez kontrahentów, faktur i ustawień innych k
 
 ## Okres próbny
 - Przez **14 dni** korzystasz za darmo z planu wybranego przy rejestracji, bez karty.
-- 3 dni i 1 dzień przed końcem dostajesz e-mail z przypomnieniem.
+- 3 dni i 1 dzień przed końcem dostajesz e-mail z przypomnieniem i linkiem do Ustawienia → Plan i płatność.
 - Po okresie próbnym, jeśli nie opłacisz planu, konto samo przechodzi na darmowy plan **Start**.
   Żadne dane nie są usuwane; moduły spoza planu Start tylko znikają z menu, dopóki nie wybierzesz planu.
 - Okres próbny przysługuje raz na NIP.
@@ -43,6 +43,12 @@ Nowa firma dostaje pusty program: bez kontrahentów, faktur i ustawień innych k
   są gotowe). W panelu testowym działa zawsze, a link aktywacyjny pokazuje się na ekranie (bez maili).
 - Inne ustawienia: `OKRES_PROBNY_DNI` (14), `WERSJA_REGULAMINU`, `REGULAMIN_URL`, `UMOWA_POWIERZENIA_URL`,
   `POLITYKA_PRYWATNOSCI_URL`, `TURNSTILE_SITE_KEY` i `TURNSTILE_SECRET` (Cloudflare Turnstile, opcjonalnie).
+- **Powiadomienia dla właściciela Sygnavo** (Panel Sygnavo → Powiadomienia): e-mail z info@sygnavo.com, gdy
+  nowa firma założy konto, klient zmieni plan albo dokupi miejsce i gdy skończy się okres próbny bez opłaty.
+  Adresy (kilka po przecinku) ustawiasz na tej stronie; bez zapisu idą na `SYGNAVO_POWIADOMIENIA`
+  albo info@sygnavo.com. Na tej samej stronie są wzory wszystkich maili (Twoich i klienta), przycisk
+  „Wyślij powiadomienia testowe” (temat z [TEST]) i lista ostatnich powiadomień z ich stanem.
+  Klient tych powiadomień nie dostaje ani nie widzi.
 - Opłacenie planu (PayU) podłączamy w osobnym kroku; wtedy plan firmy zmienia się na wybrany.
 
 ## FAQ

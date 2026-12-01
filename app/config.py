@@ -69,3 +69,8 @@ TERMS_VERSION = os.environ.get("WERSJA_REGULAMINU", "2026-11-30-v2").strip()
 TERMS_URL = os.environ.get("REGULAMIN_URL", "https://sygnavo.com/regulamin")
 DPA_URL = os.environ.get("UMOWA_POWIERZENIA_URL", "https://sygnavo.com/umowa-powierzenia")
 PRIVACY_URL = os.environ.get("POLITYKA_PRYWATNOSCI_URL", "https://sygnavo.com/polityka-prywatnosci")
+# Dokad ida powiadomienia dla wlasciciela Sygnavo o klientach (nowa firma, zmiana planu, koniec okresu probnego).
+# Kilka adresow po przecinku. Domyslnie adres marki Sygnavo (SYSTEM_MAIL_FROM). Operator zmienia liste w Panelu
+# Sygnavo -> Powiadomienia (zapis w bazie ma pierwszenstwo). "nie" = bez maili (zostaje lista w Panelu Sygnavo).
+OWNER_NOTIFY_EMAILS = [a.strip().lower() for a in (os.environ.get("SYGNAVO_POWIADOMIENIA", "").strip()
+                                                    or SYSTEM_MAIL_FROM).replace(";", ",").split(",") if a.strip()]

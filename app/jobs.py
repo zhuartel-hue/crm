@@ -68,6 +68,8 @@ def _account_mail(db):
     recovery.send_pending(db)
     from . import signup
     signup.send_pending(db)
+    from . import owner_notify
+    owner_notify.send_pending(db)
 
 
 def _files_sweep(db):
