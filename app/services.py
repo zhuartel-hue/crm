@@ -65,7 +65,15 @@ def company_dict(c: Company) -> dict:
 
 
 def list_companies(db: Session) -> list[dict]:
-    return [company_dict(c) for c in db.scalars(select(Company).order_by(Company.id))]
+    from . import bank_accounts
+
+    out = []
+    for c in db.scalars(select(Company).order_by(Company.id)):
+        d = company_dict(c)
+        d["bank_accounts"] = [dict(id=a.id, label=a.label, bank_name=a.bank_name, account=a.account,
+                                   is_default=a.is_default) for a in bank_accounts.for_company(db, c.id)]
+        out.append(d)
+    return out
 
 
 def resolve_company(db: Session, ref) -> Company:
@@ -208,7 +216,7 @@ def invoice_dict(inv: Invoice, base_url: str = "", with_items: bool = True) -> d
                    country=inv.buyer_country),
         car_id=inv.car_id, total_net=_money(inv.total_net), total_vat=_money(inv.total_vat),
         total_gross=_money(inv.total_gross), paid=_money(inv.paid), to_pay=_money(inv.to_pay), notes=inv.notes,
-        internal_notes=inv.internal_notes or "",
+        internal_notes=inv.internal_notes or "", bank_account=inv.pay_account, bank_name=inv.pay_bank_name,
     )
     if inv.related is not None:
         d["related"] = dict(id=inv.related.id, number=inv.related.display_number, kind=inv.related.kind)
@@ -354,6 +362,12 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
     if margin:
         inv.prices_gross = True
     inv.company = company
+    if data.get("bank_account_id") not in (None, ""):
+        from . import bank_accounts
+        acc = bank_accounts.own(db, company.id, data.get("bank_account_id"))
+        if acc is None:
+            raise ServiceError(f"Firma {company.short_name} nie ma konta bankowego o id {data.get('bank_account_id')}.")
+        inv.bank_account, inv.bank_name = acc.account, acc.bank_name or ""
     if kind == "advance":
         inv.advance_gross = _dec(data.get("advance_gross"), "advance_gross")
         if inv.advance_gross is None or inv.advance_gross <= 0:
@@ -442,6 +456,8 @@ def _derived_draft(src: Invoice, kind: str) -> Invoice:
         # Korekta i faktura z proformy zostaja w procedurze marzy zrodla (koncowa z zaliczkowej: marza nie dotyczy).
         margin_procedure=(src.margin_procedure or "") if kind in MARGIN_KINDS else "",
     )
+    # Korekta, faktura z proformy i koncowa: to samo konto do przelewu co dokument zrodlowy.
+    inv.bank_account, inv.bank_name = src.bank_account or "", src.bank_name or ""
     inv.company = src.company
     inv.car = src.car
     return inv

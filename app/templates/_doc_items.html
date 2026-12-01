@@ -18,7 +18,7 @@
   {% for it in (items or [none]) %}
     <div class="item di-row">
       <span class="di-lp">{{ loop.index }}</span>
-      <span class="di-name"><input name="item_name" list="product-list" autocomplete="off" aria-label="Nazwa" placeholder="Nazwa, kod albo EAN" value="{{ it.name if it else '' }}">{% if it and it.code %}<span class="di-code muted">{{ it.code }}</span>{% endif %}<input type="hidden" name="item_product" value="{{ (it.product_id or '') if it else '' }}"></span>
+      <span class="di-name"><input name="item_name" list="product-list" autocomplete="off" aria-label="Nazwa" placeholder="Nazwa, kod albo EAN" value="{{ it.name if it else '' }}">{% if it and it.product_id %}<a class="plink" href="/produkty/{{ it.product_id|int }}" target="_blank" rel="noopener" tabindex="-1" title="Karta produktu (nowa karta)" aria-label="Karta produktu">↗</a>{% endif %}{% if it and it.code %}<span class="di-code muted">{{ it.code }}</span>{% endif %}<input type="hidden" name="item_product" value="{{ (it.product_id or '') if it else '' }}"></span>
       <input name="item_qty" class="di-qty n" inputmode="decimal" aria-label="Ilość" value="{{ it.quantity|qty if it else '1' }}">
       <input name="item_unit" class="di-unit" aria-label="Jednostka" value="{{ it.unit if it else 'szt.' }}">
       {# Cena netto i brutto: obie do wpisania, druga przelicza sie od razu (docitems.js). Do zapisu idzie ta,

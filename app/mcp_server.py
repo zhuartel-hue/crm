@@ -216,6 +216,9 @@ TOOLS = [
              "issue_date": {"type": "string", "format": "date"},
              "sale_date": {"type": "string", "format": "date"},
              "payment_method": {"type": "string", "enum": list(PAYMENT_METHODS)},
+             "bank_account_id": {"type": "integer",
+                                 "description": "Konto do przelewu (id z list_companies → bank_accounts). "
+                                                "Bez tego: konto domyślne firmy."},
              "due_days": {"type": "integer"},
              "notes": {"type": "string", "description": "Informacje widoczne na dokumencie (PDF i KSeF)."},
              "internal_notes": {"type": "string",

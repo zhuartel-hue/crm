@@ -27,7 +27,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
-from . import calls, orders, reports, search, start_panel, themes
+from . import calls, global_search, orders, reports, search, start_panel, themes
 from . import ai_text, assistant, features, jobs, quota, tenancy
 from . import storage as storage_mod
 from . import operator_panel as operator_mod
@@ -36,6 +36,7 @@ from . import users as users_mod
 from . import sms as sms_mod
 from . import api, auth, calc, config, firmao_import, mail_templates, mcp_server, migrate, nip_lookup, numbering, offers, password, payments, pdf, recurring, secretbox, wz
 from . import address as addr
+from . import bank_accounts as bank_acc
 from . import brands as brands_mod
 from . import countries
 from . import products as prod
@@ -188,6 +189,21 @@ def _klink(contractor_id, name, cls: str = "klink", inner: bool = False):
 
 
 templates.env.globals["klink"] = _klink
+
+
+def _plink(product_id, name, new_tab: bool = False):
+    """Nazwa produktu z bazy jako link do karty produktu, w tym samym wygladzie co nazwa kontrahenta (klink).
+
+    Pozycja wpisana recznie (bez produktu z bazy) zostaje zwyklym tekstem."""
+    from markupsafe import Markup, escape
+    if not product_id:
+        return escape(name or "")
+    extra = Markup(' target="_blank" rel="noopener"') if new_tab else Markup("")
+    return Markup('<a class="klink" href="/produkty/{}" title="Karta produktu"{}>{}</a>').format(
+        int(product_id), extra, name or "produkt")
+
+
+templates.env.globals["plink"] = _plink
 templates.env.globals["INVOICE_TEMPLATES"] = INVOICE_TEMPLATES
 templates.env.globals["OFFER_PDF_TEMPLATES"] = OFFER_PDF_TEMPLATES
 templates.env.globals["ksef_status_label"] = ksef.status_label
@@ -366,6 +382,8 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("item_cols", lambda: doc_items.load(db, ctx["company"].id, request.session.get("user", "")))
     ctx.setdefault("ITEM_COLUMNS", doc_items.COLUMNS)
     ctx.setdefault("brands", lambda: brands_mod.for_company(db, ctx["company"].id))
+    ctx.setdefault("bank_accounts", lambda: bank_acc.for_company(db, ctx["company"].id))
+    ctx.setdefault("bank_selected", lambda doc: bank_acc.selected_id(db, doc, ctx["company"].id))
     ctx.setdefault("scheduled_mails", lambda kind, did: mail_schedule.for_document(db, ctx["company"].id, kind, did))
     ctx.setdefault("mail_unread", lambda: _mail_unread(db, request, ctx["companies"]) if ctx["can_open"]("/poczta") else {})
     return templates.TemplateResponse(request, name, ctx)
@@ -957,6 +975,8 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     inv.due_date = date("due_date", required=False)
     inv.issue_place = form.get("issue_place", "").strip()
     inv.payment_method = form.get("payment_method", "transfer")
+    if "bank_account_id" in form:
+        bank_acc.choose(db, inv, inv.company_id, form.get("bank_account_id"))
     if inv.kind != "correction":  # korekta liczy ceny tak jak faktura korygowana
         inv.prices_gross = margin or form.get("prices_gross") == "1"
     inv.paid = calc.parse_decimal(form.get("paid"), Decimal("0"))
@@ -1224,7 +1244,9 @@ def receivables_view(request: Request, filtr: str = "", q: str = "", db: Session
     filtr = filtr if filtr in payments.FILTERS else ""
     sorter = sorting.resolve(request, db, "naleznosci", RECEIVABLE_SORT, "termin", Invoice.id)
     rows = payments.receivables(db, company, filtr, q, order=sorter.order_by())
-    everything = rows if not filtr and not q else payments.receivables(db, company)
+    # Sumy u gory: cala firma, a przy wyszukiwaniu (np. z karty kontrahenta) tylko to, co pasuje do wyszukiwania;
+    # zakladki (po terminie, 7 dni) nie zmieniaja sum, tylko liste.
+    everything = rows if not filtr else payments.receivables(db, company, q=q)
     return render(request, db, "receivables.html", rows=rows, filtr=filtr, q=q, FILTERS=payments.FILTERS,
                   total=payments.summary(everything), shown=payments.summary(rows), today=dt.date.today(),
                   has_mail=_company_accounts(db, company.id) != [], sorter=sorter)
@@ -1308,6 +1330,7 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
         for i in src.after_items
     ]
     inv.company = src.company
+    bank_acc.copy_if_current(db, src, inv)
     calc.recalculate(inv)
     db.add(inv)
     db.commit()
@@ -1400,11 +1423,7 @@ def contractor_list(request: Request, q: str = "", widok: str = "", db: Session 
     elif widok in CUSTOMER_TYPES:
         stmt = stmt.where(Contractor.customer_type == widok)
     if q:
-        stmt = stmt.where(or_(
-            search.match(q, Contractor.name, Contractor.city, Contractor.email, Contractor.phone,
-                         nip_cols=(Contractor.nip,)),
-            Contractor.id.in_(select(Contact.contractor_id).where(search.match(
-                q, Contact.last_name, Contact.first_name, Contact.email, Contact.phone)))))
+        stmt = stmt.where(global_search.contractor_cond(q))
     sorter = sorting.resolve(request, db, "kontrahenci", CONTRACTOR_SORT, "nazwa", Contractor.id)
     return render(request, db, "contractors.html", contractors=db.scalars(sorter.apply(stmt)).all(), q=q,
                   widok=widok, CUSTOMER_TYPES=CUSTOMER_TYPES, today=dt.date.today(), sorter=sorter)
@@ -1512,6 +1531,33 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", d
             if n:
                 inne.append({"id": other.id, "name": other.short_name, "n": n})
     return JSONResponse({"items": items, "inne": inne, "firma": company.short_name})
+
+
+def _can_open_for(request: Request, db: Session):
+    """To samo co can_open w szablonach: rola i moduly planu organizacji."""
+    org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
+    blocked = features.blocked_paths(org)
+    role = request.session.get("role", "wlasciciel")
+    return lambda path: users_mod.can_open(role, path) and not (blocked and path.startswith(blocked))
+
+
+@app.get("/szukaj/wszystko")
+def search_everything(request: Request, q: str = "", db: Session = Depends(get_db)):
+    """Wyszukiwarka calego programu (gorny pasek): kontrahenci, osoby kontaktowe, maile biezacej firmy.
+    Gdy w biezacej firmie nic nie ma, "inne" mowi, w ktorej firmie organizacji sa trafienia."""
+    company = current_company(request, db)
+    can = _can_open_for(request, db)
+    q = q.strip()[:120]
+    groups = global_search.run(db, company.id, q, can)
+    inne = []
+    if groups and not any(g["total"] for g in groups):
+        for other in users_mod.org_companies(db, request.session.get("org_id")):
+            if other.id != company.id:
+                n = global_search.count_only(db, other.id, q, can)
+                if n:
+                    inne.append({"id": other.id, "name": other.short_name, "n": n})
+    return JSONResponse({"q": q, "groups": groups, "inne": inne, "firma": company.short_name},
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/kontrahenci/{cid}", response_class=HTMLResponse)
@@ -1707,19 +1753,42 @@ def _contractor_registry(db: Session, c: Contractor, force: bool = False) -> lis
     return errors
 
 
+def _apply_contractor_form(c: Contractor, form, only: set[str] | None = None) -> None:
+    """Przepisuje pola z formularza do kontrahenta (pelny formularz albo, z only, tylko wybrane pola z karty)."""
+    want = (lambda f: True) if only is None else (lambda f: f in only)
+    for f in CONTRACTOR_FIELDS:
+        if want(f):
+            setattr(c, f, (form.get(f) or "").strip())
+    if want("nip"):
+        c.nip = c.nip.replace("-", "").replace(" ", "")
+    if want("country"):
+        c.country = (c.country or "PL").upper()[:2]
+    if only is None:
+        c.is_company = form.get("is_company") == "1"
+        c.ksef_auto = form.get("ksef_auto") == "1"
+    if want("customer_type"):
+        c.customer_type = form.get("customer_type") if form.get("customer_type") in CUSTOMER_TYPES else ""
+    if want("next_contact"):
+        try:
+            c.next_contact = dt.date.fromisoformat(form.get("next_contact") or "")
+        except ValueError:
+            c.next_contact = None
+
+
+# Pola edytowane wprost w naglowku karty kontrahenta: nazwa pola na karcie -> pola w bazie i etykieta do historii.
+CARD_FIELDS = {
+    "name": (("name",), "nazwa"), "nip": (("nip",), "NIP"), "regon": (("regon",), "REGON"), "krs": (("krs",), "KRS"),
+    "adres": (("street", "postal_code", "city", "country"), "adres"), "phone": (("phone",), "telefon"),
+    "email": (("email",), "e-mail"), "invoice_email": (("invoice_email",), "e-mail do faktur"),
+    "website": (("website",), "strona www"), "bank_account": (("bank_account",), "numer konta"),
+    "corr_address": (("corr_address",), "adres do korespondencji"), "customer_type": (("customer_type",), "typ"),
+    "next_contact": (("next_contact",), "następny kontakt"),
+}
+
+
 async def _save_contractor(request: Request, db: Session, c: Contractor):
     form = await request.form()
-    for f in CONTRACTOR_FIELDS:
-        setattr(c, f, (form.get(f) or "").strip())
-    c.nip = c.nip.replace("-", "").replace(" ", "")
-    c.country = (c.country or "PL").upper()[:2]
-    c.is_company = form.get("is_company") == "1"
-    c.ksef_auto = form.get("ksef_auto") == "1"
-    c.customer_type = form.get("customer_type") if form.get("customer_type") in CUSTOMER_TYPES else ""
-    try:
-        c.next_contact = dt.date.fromisoformat(form.get("next_contact") or "")
-    except ValueError:
-        c.next_contact = None
+    _apply_contractor_form(c, form)
     if not c.name:
         if c.id:
             db.rollback()
@@ -1980,6 +2049,42 @@ async def contractor_note_edit(cid: int, nid: int, request: Request, db: Session
         db.commit()
         flash(request, "Zapisano notatkę.")
     return redirect(f"/kontrahenci/{cid}#notatka-{nid}")
+
+
+@app.post("/kontrahenci/{cid}/pole")
+async def contractor_field(cid: int, request: Request, db: Session = Depends(get_db)):
+    """Edycja jednego pola (albo adresu) wprost w naglowku karty; reszta danych zostaje bez zmian."""
+    c = _own(db, request, Contractor, cid)
+    if c is None:
+        raise HTTPException(404)
+    form = await request.form()
+    spec = CARD_FIELDS.get(form.get("pole") or "")
+    if spec is None:
+        raise HTTPException(400)
+    fields, label = spec
+    def show() -> str:
+        vals = [c.customer_type_label if f == "customer_type" else
+                c.next_contact.strftime("%d.%m.%Y") if f == "next_contact" and c.next_contact else str(getattr(c, f))
+                for f in fields if getattr(c, f)]
+        return ", ".join(vals) or "(puste)"
+
+    before, old_nip = show(), c.nip
+    _apply_contractor_form(c, form, set(fields))
+    if not c.name:
+        db.rollback()
+        flash(request, "Podaj nazwę albo imię i nazwisko.")
+        return redirect(f"/kontrahenci/{cid}")
+    after = show()
+    if after != before:
+        audit(db, web_actor(request), "contractor.field", f"{c.name}: {label}: {before} → {after}",
+              entity="contractor", entity_id=c.id)
+        db.commit()
+        if c.nip != old_nip:
+            _contractor_registry(db, c)
+        flash(request, f"Zapisano: {label}.")
+    else:
+        db.rollback()
+    return redirect(f"/kontrahenci/{cid}")
 
 
 @app.post("/kontrahenci/{cid}/notatka-stala")
@@ -2311,13 +2416,16 @@ def product_photo(photo_id: int, request: Request, mini: int = 0, db: Session = 
 
 # --- ustawienia firmy -----------------------------------------------------
 
-COMPANY_FIELDS = ["short_name", "name", "nip", "street", "postal_code", "city", "bank_name", "bank_account",
+# Konto bankowe nie jest tu: lista kont w sekcji „Konta bankowe” (/ustawienia/konta), domyslne kopiowane do firmy.
+COMPANY_FIELDS = ["short_name", "name", "nip", "street", "postal_code", "city",
                   "email", "phone", "issue_place", "pattern_vat", "pattern_proforma", "pattern_advance", "pattern_wz",
                   "pattern_pz", "pattern_correction", "pattern_offer", "pattern_margin"]
 
 
 @app.get("/ustawienia", response_class=HTMLResponse)
 def settings_form(request: Request, db: Session = Depends(get_db)):
+    if bank_acc.ensure_rows(db, current_company(request, db)):
+        db.commit()
     return render(request, db, "settings.html", KSEF_ENVS=KSEF_ENVS,
                   pattern_order=numbering.extra_pattern(db, current_company(request, db), "order"))
 
@@ -2512,6 +2620,74 @@ def settings_template_preview(tpl: str, request: Request, db: Session = Depends(
     data = pdf.render_invoice(inv, tpl)
     return Response(data, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="wzor-{tpl}.pdf"'})
+
+
+@app.post("/ustawienia/konta")
+async def settings_bank_account_save(request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    bank_acc.ensure_rows(db, company)
+    form = await request.form()
+    a = bank_acc.own(db, company.id, form.get("id")) if form.get("id") else None
+    if form.get("id") and a is None:
+        raise HTTPException(404)
+    number = bank_acc.clean(form.get("account") or "")
+    if len(re.sub(r"[^0-9A-Za-z]", "", number)) < 10:
+        flash(request, "Wpisz pełny numer konta.")
+        return redirect("/ustawienia#konta")
+    dup = bank_acc.matching(db, company.id, number)
+    if dup is not None and dup is not a:
+        flash(request, "To konto jest już na liście.")
+        return redirect("/ustawienia#konta")
+    new = a is None
+    if new:
+        a = bank_acc.CompanyBankAccount(company_id=company.id, position=len(bank_acc.for_company(db, company.id)))
+        db.add(a)
+    a.account = number
+    a.label = (form.get("label") or "").strip()[:100]
+    a.bank_name = (form.get("bank_name") or "").strip()[:100]
+    if form.get("is_default") == "1":
+        for other in bank_acc.for_company(db, company.id):
+            other.is_default = False
+        a.is_default = True
+    bank_acc.sync_company(db, company)
+    audit(db, web_actor(request), "settings.bank_account",
+          f"{'Dodano' if new else 'Zmieniono'} konto bankowe {a.account}" + (" (domyślne)" if a.is_default else ""),
+          company_id=company.id)
+    db.commit()
+    flash(request, "Dodano konto bankowe." if new else "Zapisano konto bankowe.")
+    return redirect("/ustawienia#konta")
+
+
+@app.post("/ustawienia/konta/{aid}/domyslne")
+def settings_bank_account_default(aid: int, request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    a = bank_acc.own(db, company.id, aid)
+    if a is None:
+        raise HTTPException(404)
+    for other in bank_acc.for_company(db, company.id):
+        other.is_default = other.id == a.id
+    bank_acc.sync_company(db, company)
+    audit(db, web_actor(request), "settings.bank_account", f"Konto domyślne: {a.account}", company_id=company.id)
+    db.commit()
+    flash(request, "Ustawiono konto domyślne. Wystawione faktury zachowują swoje konto.")
+    return redirect("/ustawienia#konta")
+
+
+@app.post("/ustawienia/konta/{aid}/usun")
+def settings_bank_account_delete(aid: int, request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    a = bank_acc.own(db, company.id, aid)
+    if a is None:
+        raise HTTPException(404)
+    db.execute(RecurringInvoice.__table__.update().where(RecurringInvoice.bank_account_id == a.id)
+               .values(bank_account_id=None))
+    audit(db, web_actor(request), "settings.bank_account",
+          f"Usunięto konto bankowe {a.account} (umowy cykliczne z tym kontem: konto domyślne)", company_id=company.id)
+    db.delete(a)
+    bank_acc.sync_company(db, company)
+    db.commit()
+    flash(request, "Usunięto konto. Wystawione dokumenty zachowują swój numer konta.")
+    return redirect("/ustawienia#konta")
 
 
 @app.post("/ustawienia")
@@ -2881,6 +3057,7 @@ def _folder_cond(f: str):
         "archiwum": MailMessage.box == "archiwum",
         "spam": MailMessage.box == "spam",
         "kosz": MailMessage.box == "kosz",
+        global_search.MAIL_FOLDER: global_search.mail_search_folder(),
     }[f]
 
 
@@ -2978,7 +3155,8 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
         konto = 0
     if kierunek == "out" and f == "odebrane":
         f = "wyslane"
-    f = f if f in MAIL_FOLDERS else "odebrane"
+    # "szukaj" (z wyszukiwarki calego programu): wszystkie foldery poza roboczymi, zaplanowanymi, spamem i koszem.
+    f = f if f in MAIL_FOLDERS or f == global_search.MAIL_FOLDER else "odebrane"
     ids = [a.id for a in accounts if not konto or a.id == konto]
     rows, counts = [], {}
     labels = [_mail_label(a) for a in accounts]
@@ -2991,8 +3169,7 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
     if ids:
         stmt = select(MailMessage).where(MailMessage.account_id.in_(ids), _folder_cond(f))
         if q:
-            stmt = stmt.where(search.match(q, MailMessage.subject, MailMessage.from_addr, MailMessage.from_name,
-                                           MailMessage.to_addrs))
+            stmt = stmt.where(global_search.mail_cond(q))
         order = (MailMessage.send_at, MailMessage.id) if f == "zaplanowane" else \
             (MailMessage.date.desc(), MailMessage.id.desc())
         rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.blob))
@@ -4157,8 +4334,7 @@ def contact_list(request: Request, q: str = "", db: Session = Depends(get_db)):
     stmt = (select(Contact).outerjoin(Contractor, Contact.contractor_id == Contractor.id)
             .where(Contact.company_id == current_company(request, db).id))
     if q:
-        stmt = stmt.where(search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contact.phone,
-                                       Contact.position, Contractor.name))
+        stmt = stmt.where(global_search.contact_cond(q))
     sorter = sorting.resolve(request, db, "kontakty", CONTACT_SORT, "osoba", Contact.id)
     rows = db.scalars(sorter.apply(stmt).limit(500)).all()
     return render(request, db, "contacts.html", rows=rows, q=q, sorter=sorter)
@@ -4851,6 +5027,8 @@ async def _offer_save(request: Request, db: Session, o: Offer):
         o.valid_until = dt.date.fromisoformat(form.get("valid_until") or "")
     except ValueError:
         o.valid_until = None
+    if "bank_account_id" in form:
+        bank_acc.choose(db, o, o.company_id, form.get("bank_account_id"))
     if ost.find(db, o.company_id, form.get("status") or "") is not None:
         o.status = form.get("status")
     try:
@@ -6124,6 +6302,9 @@ async def _recurring_save(request: Request, db: Session, r: RecurringInvoice):
     if "brand_id" in form:
         b = brands_mod.own(db, r.company_id, form.get("brand_id"))
         r.brand_id = b.id if b else None
+    if "bank_account_id" in form:
+        ba = bank_acc.own(db, r.company_id or current_company(request, db).id, form.get("bank_account_id"))
+        r.bank_account_id = ba.id if ba else None
     r.notes = (form.get("notes") or "").strip()
     r.number = (form.get("number") or "").strip()[:60]
     r.contract_notes = (form.get("contract_notes") or "").strip()

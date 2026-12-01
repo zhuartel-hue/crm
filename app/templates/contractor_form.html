@@ -2,10 +2,40 @@
 {% block title %}Kontrahent{% endblock %}
 {% block content %}
 {% if c.id %}
-<div class="row" style="margin-bottom:4px"><h1 style="margin:0 6px 0 0">{{ c.name }}</h1>{% if not c.is_company %}<span class="badge">prywatny</span>{% endif %}{% if c.customer_type %}<span class="badge">{{ c.customer_type_label }}</span>{% endif %}{% if c.next_contact %}<span class="badge {{ 'due' if c.next_contact <= today }}" title="Następny kontakt">kontakt {{ c.next_contact|date }}</span>{% endif %}
+{% macro kf(key, label) %}<button type="button" class="kf-ed" data-kf="{{ key }}" title="Edytuj: {{ label }}" aria-label="Edytuj: {{ label }}">✎</button>{% endmacro %}
+<div class="row" style="margin-bottom:4px"><h1 style="margin:0 2px 0 0">{{ c.name }}</h1>{{ kf("name", "nazwa") }}{% if not c.is_company %}<span class="badge">prywatny</span>{% endif %}{% if c.customer_type %}<span class="badge">{{ c.customer_type_label }}</span>{{ kf("customer_type", "typ") }}{% endif %}{% if c.next_contact %}<span class="badge {{ 'due' if c.next_contact <= today }}" title="Następny kontakt">kontakt {{ c.next_contact|date }}</span>{{ kf("next_contact", "następny kontakt") }}{% endif %}
   <span class="spacer"></span><a class="btn small primary" href="/faktury/nowa?kontrahent={{ c.id }}">+ Faktura</a><a class="btn small" href="/wz/nowa?kontrahent={{ c.id }}">+ WZ</a>
   <a class="btn small" href="/oferty/nowa?kontrahent={{ c.id }}">+ Oferta</a><a class="btn small" href="/kontrahenci/{{ c.id }}?napisz=1#napisz">E-mail</a><a class="btn small" href="#sms">SMS</a></div>
-<div class="muted" style="margin-bottom:6px">{% if c.nip %}NIP {{ c.nip }} · {% endif %}{% if c.regon %}REGON {{ c.regon }} · {% endif %}{% if c.krs %}KRS {{ c.krs }} · {% endif %}{{ c.address_lines|join(', ') }}{% if c.phone %} · <a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% endif %}{% if c.email %} · <a href="/poczta/nowa?kontrahent={{ c.id }}">{{ c.email }}</a>{% endif %}{% if c.invoice_email %} · faktury na: {{ c.invoice_email }}{% endif %}{% if c.website %} · <a href="{{ c.website if '://' in c.website else 'https://' ~ c.website }}" target="_blank" rel="noopener">{{ c.website }}</a>{% endif %}{% if c.corr_address %}<br>Adres do korespondencji: {{ c.corr_address }}{% endif %}{% if c.bank_account %}<br>Konto: {{ c.bank_account }}{% endif %}</div>
+<div class="muted kf-line" style="margin-bottom:6px">{% set sep = joiner(' · ') %}
+{%- if c.nip %}{{ sep() }}<span class="kf-v">NIP {{ c.nip }}{{ kf("nip", "NIP") }}</span>{% endif %}
+{%- if c.regon %}{{ sep() }}<span class="kf-v">REGON {{ c.regon }}{{ kf("regon", "REGON") }}</span>{% endif %}
+{%- if c.krs %}{{ sep() }}<span class="kf-v">KRS {{ c.krs }}{{ kf("krs", "KRS") }}</span>{% endif %}
+{%- if c.address_lines %}{{ sep() }}<span class="kf-v">{{ c.address_lines|join(', ') }}{{ kf("adres", "adres") }}</span>{% endif %}
+{%- if c.phone %}{{ sep() }}<span class="kf-v"><a href="tel:{{ c.phone }}">{{ c.phone }}</a>{{ kf("phone", "telefon") }}</span>{% endif %}
+{%- if c.email %}{{ sep() }}<span class="kf-v"><a href="/poczta/nowa?kontrahent={{ c.id }}">{{ c.email }}</a>{{ kf("email", "e-mail") }}</span>{% endif %}
+{%- if c.invoice_email %}{{ sep() }}<span class="kf-v">faktury na: {{ c.invoice_email }}{{ kf("invoice_email", "e-mail do faktur") }}</span>{% endif %}
+{%- if c.website %}{{ sep() }}<span class="kf-v"><a href="{{ c.website if '://' in c.website else 'https://' ~ c.website }}" target="_blank" rel="noopener">{{ c.website }}</a>{{ kf("website", "strona www") }}</span>{% endif %}
+{%- set empty = [] %}{% for key, label, val in [('nip', 'NIP', c.nip), ('regon', 'REGON', c.regon), ('krs', 'KRS', c.krs), ('adres', 'adres', c.address_lines), ('phone', 'telefon', c.phone), ('email', 'e-mail', c.email), ('invoice_email', 'e-mail do faktur', c.invoice_email), ('website', 'strona www', c.website), ('bank_account', 'numer konta', c.bank_account), ('corr_address', 'adres do korespondencji', c.corr_address), ('customer_type', 'typ', c.customer_type), ('next_contact', 'następny kontakt', c.next_contact)] if not val %}{% set _ = empty.append((key, label)) %}{% endfor %}
+{%- if empty %} <span class="kf-add"><button type="button" class="kf-plus" aria-expanded="false" title="Uzupełnij puste pole">+ dodaj</button><span class="kf-menu" hidden>{% for key, label in empty %}<button type="button" class="kf-ed kf-chip" data-kf="{{ key }}">{{ label }}</button>{% endfor %}</span></span>{% endif %}
+{%- if c.corr_address %}<br><span class="kf-v">Adres do korespondencji: {{ c.corr_address }}{{ kf("corr_address", "adres do korespondencji") }}</span>{% endif %}
+{%- if c.bank_account %}<br><span class="kf-v">Konto: {{ c.bank_account }}{{ kf("bank_account", "numer konta") }}</span>{% endif %}</div>
+<div id="kf-forms">
+{%- macro kform(key, title) %}<form method="post" action="/kontrahenci/{{ c.id }}/pole" class="card kf-form" data-kf="{{ key }}" hidden><input type="hidden" name="pole" value="{{ key }}">
+<div class="row kf-row"><b class="kf-t">{{ title }}</b>{{ caller() }}<button class="btn small primary">Zapisz</button><button type="button" class="btn small kf-cancel">Anuluj</button></div></form>{% endmacro %}
+{% call kform("name", "Nazwa") %}<input name="name" value="{{ c.name or '' }}" required class="kf-in kf-wide" aria-label="Nazwa">{% endcall %}
+{% call kform("nip", "NIP") %}<input name="nip" id="kf_nip" value="{{ c.nip or '' }}" inputmode="numeric" class="kf-in" aria-label="NIP" data-client-nip-remote='{"go":1,"skip":{{ c.id }}}'>{% endcall %}
+{% call kform("regon", "REGON") %}<input name="regon" value="{{ c.regon or '' }}" inputmode="numeric" class="kf-in" aria-label="REGON">{% endcall %}
+{% call kform("krs", "KRS") %}<input name="krs" value="{{ c.krs or '' }}" inputmode="numeric" class="kf-in" aria-label="KRS">{% endcall %}
+{% call kform("adres", "Adres") %}<input name="street" value="{{ c.street or '' }}" placeholder="ulica i numer" class="kf-in kf-wide" aria-label="Ulica i numer"><input name="postal_code" value="{{ c.postal_code or '' }}" placeholder="kod" class="kf-in kf-s" aria-label="Kod pocztowy"><input name="city" value="{{ c.city or '' }}" placeholder="miasto" class="kf-in" aria-label="Miasto">{% set cc = (c.country or 'PL')|upper %}<select name="country" aria-label="Kraj" style="width:150px">{% for k, v in COUNTRIES.items() %}<option value="{{ k }}" {{ 'selected' if k == cc }}>{{ v }}</option>{% endfor %}{% if cc not in COUNTRIES %}<option value="{{ cc }}" selected>{{ cc }}</option>{% endif %}</select>{% endcall %}
+{% call kform("phone", "Telefon") %}<input name="phone" type="tel" value="{{ c.phone or '' }}" class="kf-in" aria-label="Telefon">{% endcall %}
+{% call kform("email", "E-mail") %}<input name="email" type="email" value="{{ c.email or '' }}" class="kf-in kf-wide" aria-label="E-mail kontaktowy">{% endcall %}
+{% call kform("invoice_email", "E-mail do faktur") %}<input name="invoice_email" type="text" inputmode="email" value="{{ c.invoice_email or '' }}" placeholder="pusty = na e-mail kontaktowy" class="kf-in kf-wide" aria-label="E-mail do faktur">{% endcall %}
+{% call kform("website", "Strona www") %}<input name="website" value="{{ c.website or '' }}" inputmode="url" class="kf-in kf-wide" aria-label="Strona www">{% endcall %}
+{% call kform("bank_account", "Numer konta") %}<input name="bank_account" value="{{ c.bank_account or '' }}" class="kf-in kf-wide" aria-label="Numer konta">{% endcall %}
+{% call kform("corr_address", "Adres do korespondencji") %}<input name="corr_address" value="{{ c.corr_address or '' }}" class="kf-in kf-wide" aria-label="Adres do korespondencji">{% endcall %}
+{% call kform("customer_type", "Typ") %}<select name="customer_type" aria-label="Typ" style="width:180px"><option value="">—</option>{% for k, v in (CUSTOMER_TYPES or {}).items() %}<option value="{{ k }}" {{ 'selected' if c.customer_type == k }}>{{ v }}</option>{% endfor %}</select>{% endcall %}
+{% call kform("next_contact", "Następny kontakt") %}<input type="date" name="next_contact" value="{{ c.next_contact.isoformat() if c.next_contact }}" class="kf-in" aria-label="Następny kontakt">{% endcall %}
+</div>
 {% if c.is_company and c.nip %}<form method="post" action="/kontrahenci/{{ c.id }}/biala-lista" id="dane-rejestry" class="row wl-line">
   {% if reg.checked %}
   <span class="badge {{ 'ok' if reg.active else 'warn' }}" title="Wykaz podatników VAT Ministerstwa Finansów">VAT: {{ reg.status if reg.status != 'brak' else 'brak w wykazie' }}</span>
@@ -225,4 +255,4 @@
 {% else %}<p class="muted">Brak wpisów.</p>{% endif %}
 </div>{% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/nip.js?v=4"></script><script src="/static/ktabs.js?v=2"></script>{% endblock %}
+{% block scripts %}<script src="/static/nip.js?v=4"></script><script src="/static/ktabs.js?v=2"></script><script src="/static/kfields.js?v=1"></script>{% endblock %}

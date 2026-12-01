@@ -13,12 +13,27 @@ nabywca), nazwa jest zwykłym tekstem.
   (np. księgowość klienta). Faktury, przypomnienia o płatności i faktury cykliczne podpowiadają e-mail do faktur,
   a gdy jest pusty, kontaktowy. **Kraj** wybierasz z listy (domyślnie Polska); idzie na faktury i do KSeF.
 - Podsumowanie: **Do zapłaty** (wszystkie nieopłacone faktury), **Po terminie**, **Sprzedaż razem**.
+  Kliknięcie **Do zapłaty** lub **Po terminie** otwiera Należności wyszukane po NIP kontrahenta; sumy u góry
+  (Nieopłacone, Po terminie) dotyczą wtedy tylko tego kontrahenta, tak jak na karcie. Bez wyszukiwania
+  Należności pokazują sumy całej firmy.
 - Pasek skrótów z liczbami, który przenosi do sekcji: Notatki, Maile, Faktury, WZ/PZ, Oferty, Zamówienia, Umowy,
   Zadania, Sprzęt, Koszty, Rozmowy, SMS, Pliki, Osoby, Historia.
 - Sekcje w kolejności: notatki, faktury, WZ i PZ (z kolumną zapłaty), maile, rozmowy telefoniczne, oferty,
   zamówienia, umowy, zadania, sprzęt, koszty (faktury od tego kontrahenta, także dopasowane po NIP), osoby
   kontaktowe, historia zmian (kto i kiedy wystawił, zmienił albo zapłacił dokumenty tego kontrahenta).
-- Dane kontrahenta edytujesz po rozwinięciu **Dane kontrahenta (edycja)**.
+- Dane kontrahenta edytujesz wprost w nagłówku karty (opis niżej) albo wszystkie naraz w zakładce **Dane**.
+
+## Edycja pól wprost na karcie
+
+- Przy każdej danej w nagłówku karty (nazwa, typ, następny kontakt, NIP, REGON, KRS, adres, telefon, e-mail,
+  e-mail do faktur, strona www, adres do korespondencji, numer konta) jest mały ołówek **✎**. Kliknij go: pod
+  nagłówkiem otwiera się pole tylko tej danej, wpisz nową wartość i kliknij **Zapisz** (Esc albo **Anuluj** zamyka bez zmian).
+- Puste pola uzupełnisz przez **+ dodaj** na końcu linii z danymi: pojawia się lista brakujących pól do wyboru.
+- Kliknięcie samego numeru telefonu dalej dzwoni, e-maila otwiera nową wiadomość, a strony www otwiera stronę.
+- Adres zmienia się razem: ulica i numer, kod, miasto i kraj. Kraj i typ wybierasz, wpisując fragment nazwy.
+- Przy zmianie NIP program podpowiada, jeśli taki NIP ma już inny kontrahent w bazie, a po zapisie od nowa sprawdza
+  białą listę VAT i GUS.
+- Każda zmiana trafia do zakładki **Historia** i na **Oś czasu**: co zmieniono, z jakiej wartości na jaką i kto.
 
 ## Faktury do KSeF automatycznie
 Na liście kontrahentów pierwsza kolumna **KSeF** pokazuje, czy faktury dla kontrahenta idą do KSeF same:

@@ -124,3 +124,9 @@ def test_deleting_test_firm_removes_its_notices(anon, client, monkeypatch):  # n
     assert "Usunięto" in client.post(f"/operator/{oid}/usun", data={"confirm": name}, follow_redirects=True).text
     with SessionLocal() as db:
         assert db.scalar(sa.select(sa.func.count()).where(SygnavoNotice.org_ref == oid)) == 0
+
+
+def test_operator_user_table_scrolls_on_phone(client):
+    # Tabela uzytkownikow w karcie firmy jest szersza niz telefon; karta ma overflow:hidden, wiec przewija sie owijka.
+    page = client.get("/operator").text
+    assert ".op-body .tbl-wrap{overflow-x:auto" in page and '<div class="tbl-wrap"><table class="op-users">' in page

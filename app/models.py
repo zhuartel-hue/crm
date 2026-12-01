@@ -355,6 +355,9 @@ class Invoice(Base):
     # Marka (logo) na PDF i w mailach; NULL = logo firmy (app/brands.py).
     brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
     brand: Mapped["CompanyBrand | None"] = relationship()
+    # Konto do przelewu wybrane na dokumencie (kopia z chwili wyboru/wystawienia); "" = konto domyslne firmy.
+    bank_account: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    bank_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
     # Przypomnienia o platnosci wyslane mailem.
     reminder_count: Mapped[int] = mapped_column(Integer, default=0)
     last_reminder_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
@@ -439,6 +442,19 @@ class Invoice(Base):
     @property
     def display_number(self) -> str:
         return self.number or f"Szkic #{self.id}"
+
+    @property
+    def pay_account(self) -> str:
+        """Numer konta na dokumencie: wybrany (kopia) albo domyslny firmy."""
+        if self.bank_account:
+            return self.bank_account
+        return (self.company.bank_account or "") if self.company is not None else ""
+
+    @property
+    def pay_bank_name(self) -> str:
+        if self.bank_account:
+            return self.bank_name or ""
+        return (self.company.bank_name or "") if self.company is not None else ""
 
 
 class InvoiceItem(Base):
@@ -790,6 +806,28 @@ class CompanyBrand(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class CompanyBankAccount(Base):
+    """Konto bankowe firmy. Jedno jest domyslne (lustro w companies.bank_account/bank_name); na dokumencie
+    mozna wybrac inne. Dokument trzyma kopie numeru z chwili wystawienia (app/bank_accounts.py)."""
+
+    __tablename__ = "company_bank_accounts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    label: Mapped[str] = mapped_column(String(100), default="", server_default="")  # np. "PLN", "EUR", "Allegro"
+    bank_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    account: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    is_default: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    @property
+    def title(self) -> str:
+        """Napis na liscie wyboru: opis, bank i numer."""
+        head = " · ".join(x for x in (self.label, self.bank_name) if x)
+        return f"{head}: {self.account}" if head else self.account
+
+
 class MailBlock(Base):
     """Zablokowany nadawca firmy: adres (jan@x.pl) albo domena (@x.pl). Takich maili Sygnavo nie pobiera."""
 
@@ -1047,6 +1085,9 @@ class Offer(Base):
     # Marka (logo) na PDF i w mailach; NULL = logo firmy (app/brands.py).
     brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
     brand: Mapped["CompanyBrand | None"] = relationship()
+    # Konto do przelewu na PDF oferty (kopia); "" = konto domyslne firmy.
+    bank_account: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    bank_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
     delivery_id: Mapped[int | None] = mapped_column(ForeignKey("deliveries.id", ondelete="SET NULL"), nullable=True)
     sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
@@ -1065,6 +1106,18 @@ class Offer(Base):
     @property
     def display_number(self) -> str:
         return self.number or f"Oferta #{self.id}"
+
+    @property
+    def pay_account(self) -> str:
+        if self.bank_account:
+            return self.bank_account
+        return (self.company.bank_account or "") if self.company is not None else ""
+
+    @property
+    def pay_bank_name(self) -> str:
+        if self.bank_account:
+            return self.bank_name or ""
+        return (self.company.bank_name or "") if self.company is not None else ""
 
     @property
     def status_label(self) -> str:
@@ -1323,6 +1376,9 @@ class RecurringInvoice(Base):
     # Marka (logo) na PDF i w mailach; NULL = logo firmy (app/brands.py).
     brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
     brand: Mapped["CompanyBrand | None"] = relationship()
+    # Konto na fakturach z umowy; NULL = konto domyslne firmy w dniu wystawienia.
+    bank_account_id: Mapped[int | None] = mapped_column(ForeignKey("company_bank_accounts.id", ondelete="SET NULL"),
+                                                        nullable=True)
     contract_notes: Mapped[str] = mapped_column(Text, default="", server_default="")  # adnotacje do umowy
     source_ref: Mapped[str] = mapped_column(String(120), default="", server_default="", index=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())

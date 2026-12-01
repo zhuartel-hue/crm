@@ -27,7 +27,7 @@
   <p class="muted">Z dnia {{ inv.related.issue_date|date if inv.related }}. Poniżej stan przed korektą; zmień pozycje „po korekcie” (ilość 0 albo × na końcu wiersza usuwa pozycję).</p>
   <div class="tbl"><table>
   <tr><th>Przed korektą</th><th class="n">Ilość</th><th class="n">Cena</th><th class="n">VAT</th><th class="n">Brutto</th></tr>
-  {% for it in inv.before_items %}<tr><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td><td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.gross|money }}</td></tr>{% endfor %}
+  {% for it in inv.before_items %}<tr><td>{{ plink(it.product_id, it.name, new_tab=True) }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td><td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.gross|money }}</td></tr>{% endfor %}
   </table></div>
   <p><label>Przyczyna korekty (drukowana na fakturze)</label><textarea name="correction_reason" required placeholder="np. rabat udzielony po sprzedaży, zwrot towaru, błędna cena">{{ inv.correction_reason }}</textarea></p>
 </div>
@@ -51,6 +51,7 @@
   <div><label>Płatność</label><select name="payment_method">{% for k, v in PAYMENT_METHODS.items() %}<option value="{{ k }}" {{ 'selected' if inv.payment_method == k }}>{{ v }}</option>{% endfor %}</select></div>
   <div><label>Termin płatności</label><input type="date" name="due_date" value="{{ inv.due_date or '' }}"></div>
   <div><label>Zapłacono</label><input name="paid" inputmode="decimal" value="{{ inv.paid|money if inv.paid else '' }}" placeholder="0,00"></div>
+  {% with doc=inv %}{% include "_bank_pick.html" %}{% endwith %}
 </div>
 
 <div class="card">

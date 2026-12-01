@@ -313,9 +313,9 @@ def _platnosc(fa, inv):
     else:
         _sub(p, "PlatnoscInna", "1")
         _sub(p, "OpisPlatnosci", inv.payment_label)
-    nrb = re.sub(r"[\s-]", "", inv.company.bank_account or "")
+    nrb = re.sub(r"[\s-]", "", inv.pay_account or "")
     if inv.payment_method == "transfer" and 10 <= len(nrb) <= 34:
         rb = _sub(p, "RachunekBankowy")
         _sub(rb, "NrRB", nrb[2:] if nrb[:2] == "PL" else nrb)
-        if inv.company.bank_name:
-            _sub(rb, "NazwaBanku", _clean(inv.company.bank_name))
+        if inv.pay_bank_name:
+            _sub(rb, "NazwaBanku", _clean(inv.pay_bank_name))

@@ -36,6 +36,7 @@
   {% else %}{{ folders(konto, multi) }}{% endif %}
 </nav>
 <div>
+{% if folder == 'szukaj' %}<div class="msearch-note muted">{% if q %}Wyniki dla „{{ q }}” we wszystkich folderach{% else %}Wszystkie foldery{% endif %} (odebrane, wysłane i archiwum{{ ', wszystkie skrzynki' if multi and not konto }}).{% if rows|length >= 200 %} Pokazujemy 200 najnowszych.{% endif %}</div>{% endif %}
 {% set bulk = folder != 'zaplanowane' and rows %}
 {% if bulk %}
 <form id="mbulk" method="post" action="/poczta/zaznaczone" class="mbulk">
@@ -64,7 +65,7 @@
   <span class="mtags">{% if m.files %}📎{% endif %}{% if m.invoice %}<span class="badge">{{ m.invoice.number }}</span>{% endif %}{% if m.contractor %}<span class="badge" title="{{ m.contractor.name }}">{{ klink(m.contractor_id, m.contractor.name[:18], inner=True) }}</span>{% endif %}</span>
   <span class="mdate">{% if m.direction == 'sch' %}<span class="badge {{ 'due' if m.send_state == 'error' else 'sch' }}" title="{{ m.send_error if m.send_state == 'error' else 'Wyjdzie ' ~ when_label(m.send_at, True) }}">{{ '⚠ nie wysłano' if m.send_state == 'error' else '🕓 ' ~ when_label(m.send_at) }}</span>{% elif m.date %}{{ m.date.strftime('%H:%M') if m.date.date() == today else m.date.strftime('%d.%m') }}{% endif %}</span>
 </a>
-{% else %}<div class="muted" style="padding:14px">{% if folder == 'odebrane' %}Brak wiadomości. Kliknij ↻, żeby pobrać pocztę.{% elif folder == 'zaplanowane' %}Brak zaplanowanych wiadomości. Napisz maila i kliknij „🕓 Zaplanuj” obok „Wyślij”.{% elif folder == 'kosz' %}Kosz jest pusty.{% else %}Pusto.{% endif %}</div>{% endfor %}
+{% else %}<div class="muted" style="padding:14px">{% if folder == 'odebrane' %}Brak wiadomości. Kliknij ↻, żeby pobrać pocztę.{% elif folder == 'zaplanowane' %}Brak zaplanowanych wiadomości. Napisz maila i kliknij „🕓 Zaplanuj” obok „Wyślij”.{% elif folder == 'kosz' %}Kosz jest pusty.{% elif folder == 'szukaj' %}Brak maili pasujących do „{{ q }}”.{% else %}Pusto.{% endif %}</div>{% endfor %}
 </div>
 </div>
 </div>

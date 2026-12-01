@@ -146,7 +146,7 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
 <div class="pay">
   <div>
     Sposób płatności: <b>{{ inv.payment_label }}</b>{% if inv.due_date and inv.payment_method == 'transfer' %}, termin: <b>{{ inv.due_date|date }}</b>{% endif %}<br>
-    {% if inv.payment_method == 'transfer' and c.bank_account %}Nr konta: <b>{{ c.bank_account }}</b>{% if c.bank_name %} ({{ c.bank_name }}){% endif %}<br>{% endif %}
+    {% if inv.payment_method == 'transfer' and inv.pay_account %}Nr konta: <b>{{ inv.pay_account }}</b>{% if inv.pay_bank_name %} ({{ inv.pay_bank_name }}){% endif %}<br>{% endif %}
     {% if inv.paid and inv.paid > 0 %}Zapłacono: {{ inv.paid|money }} PLN<br>{% endif %}
   </div>
   <div style="text-align:right">

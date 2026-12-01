@@ -29,3 +29,6 @@ który zmienia firmę i zostawia wpisaną frazę.
 **Dla programistów:** podpowiedzi zwraca `GET /szukaj/podpowiedzi?typ=kontrahent|produkt|email&q=…`
 (tylko bieżąca firma). Wspólne dopasowanie tekstu jest w `app/search.py`, a lista pod polem w
 `static/livesearch.js` (atrybut `data-suggest` na polu). Każde nowe pole wyszukiwania lub kontrahenta musi z nich korzystać.
+
+Wyszukiwarka całego programu (górny pasek: kontrahenci, osoby kontaktowe, maile naraz) jest opisana w
+[wyszukiwarka-calego-programu.md](wyszukiwarka-calego-programu.md).

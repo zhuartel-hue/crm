@@ -38,7 +38,7 @@ def for_invoice(inv) -> str:
     if inv.status != "issued" or inv.kind not in PAYABLE_KINDS or inv.payment_method != "transfer" or c is None:
         return ""
     due = Decimal(inv.to_pay or 0)
-    return payload(c.nip, c.bank_account, due, c.short_name or c.name, inv.number or "")
+    return payload(c.nip, getattr(inv, "pay_account", c.bank_account), due, c.short_name or c.name, inv.number or "")
 
 
 def svg(text: str, scale: int = 3) -> str:
