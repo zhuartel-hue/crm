@@ -6,6 +6,7 @@ Gdzie: **Finanse → Bank** (`/bank`), połączenie: **Bank → Połączenie z b
 ## Skąd program bierze wpłaty
 - **Połączenie z bankiem** (Enable Banking, dostęp tylko do odczytu, zgoda w banku ważna do ok. 180 dni). Każda firma podłącza swój rachunek osobno.
 - Program pobiera operacje **co 6 godzin** (oraz chwilę po każdym uruchomieniu programu). Bierze tylko operacje już zaksięgowane przez bank, więc wpłata pojawia się najpóźniej ok. 6 godzin po zaksięgowaniu.
+- **Historia wstecz:** zaraz po podłączeniu (albo ponownym podłączeniu) banku program pobiera całą historię, jaką bank udostępni, do 2 lat wstecz. Banki dają pełną historię zwykle tylko przez ok. godzinę po wydaniu zgody, później tylko ostatnie 90 dni. Wpłaty starsze niż 90 dni nie księgują się same, pojawiają się jako propozycje do zatwierdzenia.
 - Zamiast połączenia można wczytać plik **MT940** z banku (np. iPKO → Raporty → MT940).
 - 14 dni przed końcem zgody program ostrzega na Start i w Banku.
 

@@ -59,10 +59,11 @@ class FakeEB:
         return httpx.Response(404, json={"message": "Not found"}, request=req)
 
 
-def _tx(ref, amount, title, name="FIRMA TESTOWA SP Z O O", ind="CRDT", status="BOOK"):
+def _tx(ref, amount, title, name="FIRMA TESTOWA SP Z O O", ind="CRDT", status="BOOK", day=None):
+    day = (day or dt.date.today()).isoformat()
     return {"entry_reference": ref, "transaction_amount": {"amount": amount, "currency": "PLN"},
-            "credit_debit_indicator": ind, "status": status, "booking_date": dt.date.today().isoformat(),
-            "value_date": dt.date.today().isoformat(), "remittance_information": [title],
+            "credit_debit_indicator": ind, "status": status, "booking_date": day,
+            "value_date": day, "remittance_information": [title],
             "debtor": {"name": name}, "debtor_account": {"iban": "PL61109010140000071219812874"}}
 
 
@@ -119,10 +120,14 @@ def test_full_flow_connect_sync_match(client, fake):
     assert "PKO Bank Polski" in r.text and "Podłącz wybrany bank" in r.text
 
     inv_id = _new_invoice(client, "vat")
+    old_id = _new_invoice(client, "vat")
     with SessionLocal() as db:
         inv = db.get(Invoice, inv_id)
         number, gross = inv.number, inv.total_gross
-    fake.txs = [_tx("ref-1", f"{gross:.2f}", f"Zapłata {number}"), _tx("ref-2", "50.00", "Opłata", ind="DBIT")]
+        old_number = db.get(Invoice, old_id).number
+    # ref-3: wplata sprzed ponad 90 dni (pelna historia po nowej zgodzie): tylko propozycja
+    fake.txs = [_tx("ref-1", f"{gross:.2f}", f"Zapłata {number}"), _tx("ref-2", "50.00", "Opłata", ind="DBIT"),
+                _tx("ref-3", f"{gross:.2f}", f"Zapłata {old_number}", day=dt.date.today() - dt.timedelta(days=200))]
 
     r = client.post("/bank/polaczenie/nowe", data={"aspsp": "PKO Bank Polski", "psu_type": "business"},
                     follow_redirects=False)
@@ -139,18 +144,25 @@ def test_full_flow_connect_sync_match(client, fake):
         conn = db.scalar(__import__("sqlalchemy").select(BankConnection))
         assert conn.state == "active" and conn.session_id == "sess-1" and conn.accounts[0]["uid"] == "acc-1"
         assert conn.days_left >= 178
-        txs = db.scalars(__import__("sqlalchemy").select(BankTransaction)).all()
-        assert len(txs) == 2
-        paid = [t for t in txs if t.amount > 0][0]
-        assert paid.state == "auto" and paid.invoice_id == inv_id
+        txs = {t.bank_ref: t for t in db.scalars(__import__("sqlalchemy").select(BankTransaction))}
+        assert len(txs) == 3
+        assert txs["ref-1"].state == "auto" and txs["ref-1"].invoice_id == inv_id
         assert db.get(Invoice, inv_id).to_pay == 0
+        assert txs["ref-3"].state == "suggested" and txs["ref-3"].invoice_id == old_id
+        assert db.get(Invoice, old_id).paid == 0
         cid = conn.id
+    first = [c for c in fake.calls if c[1] == "/accounts/acc-1/transactions"][0][2]
+    assert first["strategy"] == "longest" and "date_to" not in first
+    assert first["date_from"] == (dt.date.today() - dt.timedelta(days=730)).isoformat()
+    calls_before = len(fake.calls)
 
     # Drugie pobranie nie dubluje operacji
     r = client.post(f"/bank/polaczenie/{cid}/pobierz", follow_redirects=False)
     assert r.status_code == 303
     with SessionLocal() as db:
-        assert len(db.scalars(__import__("sqlalchemy").select(BankTransaction)).all()) == 2
+        assert len(db.scalars(__import__("sqlalchemy").select(BankTransaction)).all()) == 3
+    again = [c for c in fake.calls[calls_before:] if c[1] == "/accounts/acc-1/transactions"][0][2]
+    assert "strategy" not in again and "date_to" in again
 
     assert "pobiera automatycznie" in client.get("/bank").text
 
