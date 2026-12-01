@@ -245,7 +245,17 @@ def trial_reminders(db: Session, acc) -> int:
             left = math.ceil((org.trial_ends_at - t).total_seconds() / 86400)
             key = "przyp1" if left <= 1 else "przyp3"
             subject, body, body_html = _trial_render(db, org, left)
-            sm.queue(db, key, org, ", ".join(to), subject, body, body_html, approve=sm.system(db, key)["approve"])
+            m = sm.queue(db, key, org, ", ".join(to), subject, body, body_html, approve=sm.system(db, key)["approve"])
+            if m.status == "czeka":
+                # Starsze przypomnienie (3 dni), ktore jeszcze czeka, zastepuje to nowsze (1 dzien).
+                for old in db.scalars(select(sm.SygnavoMail).where(sm.SygnavoMail.org_ref == org.id,
+                                                                   sm.SygnavoMail.status == "czeka",
+                                                                   sm.SygnavoMail.kind.in_(sm.REMINDERS),
+                                                                   sm.SygnavoMail.id != m.id)):
+                    old.status, old.error = "nieaktualny", "Zastąpione nowszym przypomnieniem."
+                from . import owner_notify
+
+                owner_notify.on_reminder(db, org, left, client_mail=m)
         # Oznaczamy tez wczesniejsze progi, zeby po przerwie nie wyslac dwoch maili naraz.
         org.trial_reminded = ",".join(sorted(done | {str(d) for d in REMIND_DAYS if d >= days}))
         db.commit()

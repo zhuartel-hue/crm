@@ -205,3 +205,80 @@ def test_deleting_test_firm_removes_its_mails(anon, client, monkeypatch):  # noq
         name = db.get(Organisation, oid).name
     client.post(f"/operator/{oid}/usun", data={"confirm": name})
     assert not _mails(org_ref=oid)
+
+
+def _trial_org(ends_in):
+    from app import password as pw
+    from app.db import SessionLocal
+    from app.models import Organisation, User
+
+    with SessionLocal() as db:
+        org = Organisation(name="Próbna", plan="start", chosen_plan="handel", trial_ends_at=_now() + ends_in)
+        db.add(org)
+        db.flush()
+        db.add(User(organisation_id=org.id, login="p@p.pl", email="p@p.pl", role="wlasciciel",
+                    password_hash=pw.hash_password("x" * 12)))
+        db.commit()
+        return org.id
+
+
+def _set_trial_end(oid, ends_in):
+    from app.db import SessionLocal
+    from app.models import Organisation
+
+    with SessionLocal() as db:
+        db.get(Organisation, oid).trial_ends_at = _now() + ends_in if ends_in is not None else None
+        db.commit()
+
+
+def test_reminders_wait_by_default_with_owner_notice(client, monkeypatch):
+    from app.db import SessionLocal
+    from app.models import SygnavoNotice
+
+    _system_mailbox()
+    assert "po zatwierdzeniu" in client.get("/operator/maile").text.split("Przypomnienie 3 dni")[1].split("</tr>")[0]
+    oid = _trial_org(dt.timedelta(days=2, hours=3))
+    assert _send(monkeypatch) == 0 and not _FakeSMTP.sent
+    [m] = _mails(kind="przyp3")
+    assert m.status == "czeka" and "za 3 dni" in m.subject and m.org_ref == oid
+    assert _send(monkeypatch) == 0 and len(_mails(kind="przyp3")) == 1  # raz
+    with SessionLocal() as db:
+        n = db.scalar(sa.select(SygnavoNotice).where(SygnavoNotice.kind == "przypomnienie"))
+        assert "czeka na Ciebie" in n.subject and "czeka na Twoje zatwierdzenie" in n.body and "za 3 dni" in n.body
+    # zatwierdzone dzien pozniej (bez zmian w tresci): temat liczony na nowo
+    _set_trial_end(oid, dt.timedelta(days=1, hours=12))
+    client.post(f"/operator/maile/{m.id}/wyslij", data={"subject": m.subject, "body": m.body})
+    assert _deliver(monkeypatch) == 1
+    assert _FakeSMTP.sent[-1]["Subject"] == "Sygnavo: okres próbny kończy się za 2 dni"
+    assert _FakeSMTP.sent[-1]["To"] == "p@p.pl"
+
+
+def test_late_reminder_becomes_stale(client, monkeypatch):
+    _system_mailbox()
+    oid = _trial_org(dt.timedelta(days=2, hours=3))
+    _send(monkeypatch)
+    [m3] = _mails(kind="przyp3")
+    # przyszedl czas na "jutro": stare "za 3 dni" nie wyjdzie, czeka tylko nowe
+    _set_trial_end(oid, dt.timedelta(hours=20))
+    _send(monkeypatch)
+    assert _mails(kind="przyp3")[0].status == "nieaktualny"
+    [m1] = _mails(kind="przyp1")
+    assert m1.status == "czeka" and "jutro" in m1.subject
+    r = client.post(f"/operator/maile/{m3.id}/wyslij", follow_redirects=True)
+    assert "nie czeka" in r.text
+    # okres probny minal, zanim operator kliknal: nie wysylamy, stan "nieaktualny"
+    _set_trial_end(oid, dt.timedelta(hours=-1))
+    r = client.post(f"/operator/maile/{m1.id}/wyslij", data={"subject": m1.subject, "body": m1.body},
+                    follow_redirects=True)
+    assert "Okres próbny już się skończył" in r.text
+    assert _mails(kind="przyp1")[0].status == "nieaktualny" and _deliver(monkeypatch) == 0
+    assert "nie wysłany (nieaktualny)" in client.get("/operator/maile").text
+
+
+def test_paid_plan_expires_waiting_reminder(client, monkeypatch):
+    _system_mailbox()
+    oid = _trial_org(dt.timedelta(days=2, hours=3))
+    _send(monkeypatch)
+    _set_trial_end(oid, None)  # klient oplacil plan
+    page = client.get("/operator/maile").text
+    assert "Nic nie czeka" in page and _mails(kind="przyp3")[0].error == "Klient wybrał już płatny plan."

@@ -170,6 +170,20 @@ def on_pack(db: Session, org: Organisation, label: str, amount, number: str, who
     queue(db, "miejsce", *pack_text(org, label, amount, number, who), org_ref=org.id, client_mail=client_mail)
 
 
+def reminder_text(org: Organisation, days: int, email: str) -> tuple[str, str]:
+    left = "jutro" if days <= 1 else f"za {days} dni"
+    when = f"{org.trial_ends_at:%d.%m.%Y}" if org.trial_ends_at else "-"
+    body = (f"Klientowi kończy się okres próbny {left} ({when}). Przypomnienie dla niego jest gotowe.\n\n"
+            f"Firma: {org.name}\nE-mail właściciela: {email or '-'}" + _footer(org.id))
+    return f"Sygnavo: przypomnienie dla {org.name} czeka na Ciebie", body
+
+
+def on_reminder(db: Session, org: Organisation, days: int, client_mail=None) -> None:
+    owner = _owner(db, org.id)
+    queue(db, "przypomnienie", *reminder_text(org, days, owner.email if owner else ""), org_ref=org.id,
+          client_mail=client_mail)
+
+
 def trial_ends(db: Session) -> int:
     """Organizacje, ktorym wlasnie skonczyl sie okres probny (bez zmiany planu): jedno powiadomienie na firme."""
     t = now()

@@ -72,6 +72,7 @@ async def mail_approve(mid: int, request: Request, db: Session = Depends(get_db)
     try:
         sm.approve(db, m, _who(request), subject=form.get("subject"), body=body, body_html=html_)
     except ValueError as e:
+        db.commit()  # przypomnienie nieaktualne: zapisujemy ten stan
         return _back(request, str(e))
     _log(db, request, "operator.client_mail", f"Zatwierdzony mail do {m.to_email}: {m.subject}")
     db.commit()
