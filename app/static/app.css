@@ -233,6 +233,10 @@ td.num-wrap>a,td.num-wrap>.badge{white-space:nowrap}
 table.cols-fixed td.cut{max-width:none;min-width:0;width:auto}
 .picker-sm{min-width:150px}.picker-sm input{padding:4px 8px;font-size:calc(13px*var(--fs,1))}
 .picker-sm input.status-pick{width:100%}
+/* status w tabeli (umowy, oferty, zamowienia, karta kontrahenta): kolumna tylko tak szeroka, jak najdluzszy
+   status ("zaakceptowana") z krzyzykiem. Lista podpowiedzi i tak ma min. 220 px (picker.js).
+   Tylko szerokosc domyslna: zapisane szerokosci kolumn (tables.js) dzialaja jak dotad. */
+td .picker-sm:has(> input.status-pick){min-width:calc(132px*var(--fs,1))}
 
 /* nazwa kontrahenta: zwykla czcionka, bez podkreslenia; po najechaniu pogrubiona (text-shadow, zeby tabela nie skakala) */
 .klink{font-weight:400;color:var(--text);text-decoration:none}.klink[data-href]{cursor:pointer}b>.klink{font-weight:inherit}.klink:hover,.klink:focus-visible{color:var(--accent);text-decoration:none;text-shadow:0 0 .65px currentColor,0 0 .65px currentColor}
