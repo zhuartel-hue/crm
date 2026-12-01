@@ -73,7 +73,7 @@
   <div id="items">
   {% for it in rows %}
     <div class="item grid">
-      <div class="name" style="grid-column:1/-1"><label>Nazwa</label>
+      <div class="name" style="grid-column:1/-1"><label>Nazwa{% if it and it.product_id %}<a class="plink" href="/produkty/{{ it.product_id|int }}" target="_blank" rel="noopener" tabindex="-1" title="Karta produktu (nowa karta)" aria-label="Karta produktu">↗</a>{% endif %}</label>
         <input name="item_name" list="product-list" autocomplete="off" value="{{ it.name if it else '' }}" placeholder="np. Abonament serwisowy za {miesiac}">
         <input type="hidden" name="item_product" value="{{ (it.product_id or '') if it else '' }}"></div>
       <div><label>Ilość</label><input name="item_qty" inputmode="decimal" value="{{ it.quantity if it else '1' }}"></div>

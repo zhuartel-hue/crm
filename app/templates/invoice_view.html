@@ -50,7 +50,7 @@
 <div class="card tbl"><table>
 <tr><th>{{ title }}</th><th class="n">Ilość</th><th class="n">Cena brutto</th><th class="n">Nabycie</th><th class="n">Marża</th><th class="n">VAT od marży</th><th class="n">Brutto</th></tr>
 {% for it in items %}
-<tr><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td>
+<tr><td>{{ plink(it.product_id, it.name) }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td>
 <td class="n">{{ it.purchase_price|money if it.purchase_price is not none }}</td><td class="n">{{ it.margin|money if it.margin is not none }}</td>
 <td class="n">{{ it.vat|money }} <span class="muted">({{ it.vat_rate }}%)</span></td><td class="n">{{ it.gross|money }}</td></tr>
 {% endfor %}
@@ -59,7 +59,7 @@
 <div class="card tbl"><table>
 <tr><th>{{ title }}</th><th class="n">Ilość</th><th class="n">Cena</th><th class="n">VAT</th><th class="n">Netto</th><th class="n">VAT zł</th><th class="n">Brutto</th></tr>
 {% for it in items %}
-<tr><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td>
+<tr><td>{{ plink(it.product_id, it.name) }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td>
 <td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.net|money }}</td><td class="n">{{ it.vat|money }}</td>
 <td class="n">{{ it.gross|money }}</td></tr>
 {% endfor %}

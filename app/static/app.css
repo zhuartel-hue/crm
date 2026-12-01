@@ -221,6 +221,7 @@ table.cols-fixed td.cut{max-width:none;min-width:0;width:auto}
 
 /* nazwa kontrahenta: zwykla czcionka, bez podkreslenia; po najechaniu pogrubiona (text-shadow, zeby tabela nie skakala) */
 .klink{font-weight:400;color:var(--text);text-decoration:none}.klink[data-href]{cursor:pointer}b>.klink{font-weight:inherit}.klink:hover,.klink:focus-visible{color:var(--accent);text-decoration:none;text-shadow:0 0 .65px currentColor,0 0 .65px currentColor}
+.plink{flex:none;color:var(--muted);text-decoration:none;font-size:13px;line-height:1;padding:2px 3px;border-radius:3px;opacity:0;transition:opacity .12s}.item:hover .plink,.item:focus-within .plink,.plink:focus-visible{opacity:1}.plink:hover{color:var(--accent);background:var(--accent-weak)}.name label .plink{margin-left:6px}@media (hover:none){.plink{opacity:.75}}
 .kcard p.muted{margin:2px 0 6px}.kcard h2{margin:10px 0 4px}.kcard .card{margin-bottom:6px}
 /* foldery (Koszty: Do weryfikacji / Zweryfikowane / Wszystkie) i raporty */
 .folders{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:0 0 8px}

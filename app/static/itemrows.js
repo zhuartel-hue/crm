@@ -67,5 +67,39 @@
     ensure(items);
   }
 
-  window.sygItemRows = { init, ensure, blank, next, isEmpty };
+  // Link do karty produktu przy nazwie pozycji (jak nazwa kontrahenta prowadzi do jego karty). Tylko gdy
+  // pozycja jest produktem z bazy (ukryte pole item_product); wpisana recznie zostaje bez linku. Otwiera
+  // nowa karte przegladarki, zeby nie stracic niezapisanych zmian w pozycjach. Wiersz klonowany (nowy pusty)
+  // albo zmieniony produkt: link dopasowuje sie sam.
+  function plink(row) {
+    const h = row.querySelector('input[name=item_product]');
+    const name = nameOf(row);
+    if (!h || !name) return;
+    const id = /^\d+$/.test(h.value) ? h.value : '';
+    let a = row.querySelector('a.plink');
+    if (!id) { if (a) a.remove(); return; }
+    if (!a) {
+      a = document.createElement('a');
+      a.className = 'plink'; a.target = '_blank'; a.rel = 'noopener'; a.tabIndex = -1;
+      a.title = 'Karta produktu (nowa karta)'; a.setAttribute('aria-label', 'Karta produktu'); a.textContent = '↗';
+      const lab = name.closest('.di-name') ? null : row.querySelector('.name label');
+      if (lab) lab.append(a); else name.after(a);
+    }
+    a.href = '/produkty/' + id;
+  }
+  const plinkAll = (root) => (root.querySelectorAll ? root.querySelectorAll('.item') : []).forEach(plink);
+  const onEdit = (e) => { const r = e.target.closest && e.target.closest('.item'); if (r && e.target.name === 'item_name') plink(r); };
+  // Faza bubbling na document: skrypty formularza (docitems.js, wz.js, czytnik) ustawiaja item_product wczesniej.
+  document.addEventListener('input', onEdit);
+  document.addEventListener('change', onEdit);
+  const start = () => {
+    plinkAll(document);
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
+      if (n.nodeType !== 1) return;
+      if (n.classList.contains('item')) plink(n); else plinkAll(n);
+    }))).observe(document.body, { childList: true, subtree: true });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  window.sygItemRows = { init, ensure, blank, next, isEmpty, plink };
 })();

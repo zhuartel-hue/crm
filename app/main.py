@@ -188,6 +188,21 @@ def _klink(contractor_id, name, cls: str = "klink", inner: bool = False):
 
 
 templates.env.globals["klink"] = _klink
+
+
+def _plink(product_id, name, new_tab: bool = False):
+    """Nazwa produktu z bazy jako link do karty produktu, w tym samym wygladzie co nazwa kontrahenta (klink).
+
+    Pozycja wpisana recznie (bez produktu z bazy) zostaje zwyklym tekstem."""
+    from markupsafe import Markup, escape
+    if not product_id:
+        return escape(name or "")
+    extra = Markup(' target="_blank" rel="noopener"') if new_tab else Markup("")
+    return Markup('<a class="klink" href="/produkty/{}" title="Karta produktu"{}>{}</a>').format(
+        int(product_id), extra, name or "produkt")
+
+
+templates.env.globals["plink"] = _plink
 templates.env.globals["INVOICE_TEMPLATES"] = INVOICE_TEMPLATES
 templates.env.globals["OFFER_PDF_TEMPLATES"] = OFFER_PDF_TEMPLATES
 templates.env.globals["ksef_status_label"] = ksef.status_label
