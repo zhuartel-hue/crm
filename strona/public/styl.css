@@ -281,3 +281,13 @@ background:radial-gradient(60% 80% at 10% 10%,#3b82f6 0%,transparent 60%),radial
 .blog-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.blog-grid .eyebrow{display:block;margin-bottom:6px}
 .soon{display:inline-block;font:600 11px/1.5 var(--sans,inherit);color:#b45309;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:0 6px;white-space:nowrap;vertical-align:1px}
 .f .tag.soon-tag{color:#b45309;background:#fef3c7;border-color:#fcd34d}
+
+/* makieta okna maila (sekcja Poczta) */
+.mailmock{background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden;font-size:14px;color:#1f2937}
+.mm-head{padding:14px 16px;border-bottom:1px solid var(--line)}.mm-head span{color:#6b7280}
+.mm-subj{font-size:16px;font-weight:600;margin-top:4px}
+.mm-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:12px 16px 0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#f9fafb;font-size:13px}
+.mm-btns{display:flex;flex-wrap:wrap;gap:6px}.mm-btns i{font-style:normal;font-weight:600;padding:4px 9px;border:1px solid #d1d5db;border-radius:5px;background:#fff;white-space:nowrap}
+.mm-body{padding:14px 16px 18px}.mm-body p{margin:8px 0;color:#374151}
+.mm-img{height:90px;border:1px dashed #d1d5db;border-radius:6px;background:repeating-linear-gradient(45deg,#f9fafb,#f9fafb 8px,#f3f4f6 8px,#f3f4f6 16px);display:grid;place-items:center;color:#9ca3af;font-size:12px;margin-bottom:10px}
+.mm-line{height:8px;border-radius:4px;background:#eef0f3;margin-top:10px}.mm-line.s{width:60%}
