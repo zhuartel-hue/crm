@@ -1,34 +1,118 @@
 {% extends "base.html" %}
 {% block title %}Poczta{% endblock %}
 {% block content %}
-{% if not accounts %}<div class="row"><h1>Poczta · {{ company.short_name }}</h1></div>{% endif %}
+{% include "_mail_tabs.html" %}
 {% if not accounts %}
+<div class="row"><h1>Poczta · {{ company.short_name }}</h1></div>
 <div class="card">Nie ma jeszcze skrzynki dla {{ company.short_name }}. <a href="/ustawienia/poczta">Dodaj skrzynkę →</a></div>
 {% else %}
-<form class="row" style="margin-bottom:6px" method="get"><h1 style="margin:0 6px 0 0">Poczta · {{ company.short_name }}</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
-  <select name="konto" style="max-width:240px" onchange="this.form.submit()" aria-label="Skrzynka"><option value="0">Wszystkie skrzynki</option>
-    {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == konto }}>{{ a.email }}</option>{% endfor %}</select>
-  <select name="kierunek" style="max-width:160px" onchange="this.form.submit()" aria-label="Kierunek">
-    <option value="">odebrane i wysłane</option>
-    <option value="in" {{ 'selected' if kierunek == 'in' }}>odebrane</option>
-    <option value="out" {{ 'selected' if kierunek == 'out' }}>wysłane</option></select>
-  <input name="q" value="{{ q }}" type="search" placeholder="Temat albo nadawca" style="max-width:240px" aria-label="Szukaj">
-  <span class="spacer"></span><button class="btn small" formaction="/poczta/odswiez" formmethod="post">Odśwież</button>
-  <a class="btn primary small" href="/poczta/nowa">+ Nowa wiadomość</a>
+{% set multi = accounts|length > 1 %}
+{% set kq = '&konto=%d' % konto %}
+<form class="row mbar" method="get"><input type="hidden" name="f" value="{{ folder }}"><input type="hidden" name="konto" value="{{ konto }}"><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
+  <a class="btn primary" href="/poczta/nowa{{ '?konto=%d' % konto if konto }}">+ Nowa wiadomość</a>
+  <input name="q" data-suggest="kontrahent" data-suggest-pick="maile" value="{{ q }}" type="search" placeholder="Szukaj: temat albo nadawca" aria-label="Szukaj" class="mbar-q">
+  <button class="iconbtn" formaction="/poczta/odswiez" formmethod="post" title="Pobierz nową pocztę" aria-label="Pobierz nową pocztę">{{ icon('refresh') }}</button>
 </form>
 {% for a in accounts %}{% if a.last_error %}<div class="error">{{ a.email }}: {{ a.last_error }}</div>{% endif %}{% endfor %}
-<div class="card tbl"><table>
-<tr><th>Data</th><th>{{ 'Do' if kierunek == 'out' else 'Od / do' }}</th><th>Temat</th></tr>
-{% for m in rows %}
-<tr style="{{ '' if m.seen else 'font-weight:600' }}">
-<td style="white-space:nowrap">{{ m.date.strftime('%d.%m %H:%M') if m.date }}</td>
-<td>{% if m.direction == 'out' %}<span class="muted">do</span> {{ m.to_addrs[:60] }}{% else %}{{ m.from_name or m.from_addr }}{% endif %}
-  {% if m.contractor %}<br>{{ klink(m.contractor_id, m.contractor.name) }}{% endif %}</td>
-<td><a href="/poczta/{{ m.id }}">{{ m.subject or '(bez tematu)' }}</a>{% if m.attachments %} 📎{% endif %}
-  {% if m.invoice %} <span class="badge">{{ m.invoice.number }}</span>{% endif %}
-  <br><span class="muted">{{ m.snippet }}</span></td>
-</tr>
-{% else %}<tr><td colspan="3" class="muted">Brak wiadomości. Kliknij „Odśwież”.</td></tr>{% endfor %}
-</table></div>
+{% macro folders(acc_id, multi) %}{% set c = counts if acc_id == konto else meta[acc_id].counts if acc_id else {} %}
+  {% for k, label in FOLDERS.items() %}<a href="/poczta?f={{ k }}&konto={{ acc_id }}" class="{{ 'on' if folder == k and konto == acc_id }}{{ ' sub' if multi }}{{ ' oth' if acc_id != konto }}">{{ label }}{% if c.get(k) %}<b>{{ c[k] }}</b>{% endif %}</a>{% endfor %}
+{% endmacro %}
+{% if multi %}
+<nav class="maccs-m" aria-label="Skrzynki">
+  <a href="/poczta?f={{ folder }}&konto=0" class="{{ 'on' if not konto }}">Wszystkie{% if all_unread %}<b>{{ all_unread }}</b>{% endif %}</a>
+  {% for a in accounts %}<a href="/poczta?f={{ folder }}&konto={{ a.id }}" class="{{ 'on' if konto == a.id }}"><span class="mkdot" style="background:{{ meta[a.id].color }}"></span>{{ meta[a.id].label }}{% if meta[a.id].unread %}<b>{{ meta[a.id].unread }}</b>{% endif %}</a>{% endfor %}
+</nav>
 {% endif %}
+<div class="mbox">
+{% if multi %}<form id="mord" method="post" action="/poczta/skrzynki/kolejnosc" hidden><input type="hidden" name="wroc" value="{{ request.url.path }}?{{ request.url.query }}"></form>{% endif %}
+<nav class="mfolders{{ ' multi' if multi }}" aria-label="Foldery">
+  {% if multi %}
+  <a href="/poczta?f=odebrane&konto=0" class="macc-all{{ ' on' if not konto }}">Wszystkie skrzynki{% if all_unread %}<b>{{ all_unread }}</b>{% endif %}</a>
+  {% if not konto %}{{ folders(0, multi) }}{% endif %}
+  {% for a in accounts %}<div class="macc-row">
+  <span class="mord">{% if not loop.first %}<button form="mord" name="ruch" value="gora:{{ a.id }}" title="Przesuń wyżej" aria-label="Przesuń {{ a.email }} wyżej">▲</button>{% endif %}{% if not loop.last %}<button form="mord" name="ruch" value="dol:{{ a.id }}" title="Przesuń niżej" aria-label="Przesuń {{ a.email }} niżej">▼</button>{% endif %}{% if a.active and a.id != mail_default %}<button form="mord" formaction="/poczta/skrzynki/domyslna" name="konto" value="{{ a.id }}" title="Ustaw jako domyślną: z niej startuje nowa wiadomość" aria-label="Ustaw {{ a.email }} jako domyślną">☆</button>{% endif %}</span>
+  <a class="macc{{ ' cur' if konto == a.id }}" href="/poczta?f=odebrane&konto={{ a.id }}" title="{{ a.email }}"><span class="mkdot" style="background:{{ meta[a.id].color }}"></span><span class="macc-t"><span>{{ meta[a.id].label }}</span><small>{% if a.id == mail_default %}<span class="mdef" title="Z niej startuje nowa wiadomość">★ domyślna</span> · {% endif %}{{ a.email }}{% if not a.active %} · archiwum{% endif %}</small></span>{% if konto != a.id and meta[a.id].unread %}<b>{{ meta[a.id].unread }}</b>{% endif %}</a></div>
+  {% if konto == a.id %}{{ folders(a.id, multi) }}{% endif %}{% endfor %}
+  {% else %}{{ folders(konto, multi) }}{% endif %}
+</nav>
+<div>
+{% if folder == 'szukaj' %}<div class="msearch-note muted">{% if q %}Wyniki dla „{{ q }}” we wszystkich folderach{% else %}Wszystkie foldery{% endif %} (odebrane, wysłane i archiwum{{ ', wszystkie skrzynki' if multi and not konto }}).{% if rows|length >= 200 %} Pokazujemy 200 najnowszych.{% endif %}</div>{% endif %}
+{% set bulk = folder != 'zaplanowane' and rows %}
+{% if bulk %}
+<form id="mbulk" method="post" action="/poczta/zaznaczone" class="mbulk">
+  <input type="hidden" name="f" value="{{ folder }}"><input type="hidden" name="konto" value="{{ konto }}"><input type="hidden" name="q" value="{{ q }}">
+  <label class="mall" title="Zaznacz wszystkie"><input type="checkbox" id="mall" aria-label="Zaznacz wszystkie"></label>
+  <span class="mcount muted" id="mcount">Zaznacz ptaszkami</span>
+  {% if folder == 'kosz' %}
+  <button class="btn small" name="akcja" value="przywroc" disabled>Przywróć</button>
+  <button class="btn small danger" name="akcja" value="usun_na_zawsze" disabled data-confirm="Usunąć zaznaczone na zawsze? Znikną z Sygnavo i z kosza na serwerze poczty. Tego nie da się cofnąć.">Usuń na zawsze</button>
+  {% else %}
+  <button class="btn small" name="akcja" value="usun" disabled>🗑 Usuń</button>
+  {% if folder not in ('robocze', 'spam') %}<button class="btn small" name="akcja" value="archiwum" disabled>{{ 'Przywróć z archiwum' if folder == 'archiwum' else 'Archiwizuj' }}</button>{% endif %}
+  {% if folder not in ('robocze', 'wyslane') %}<button class="btn small" name="akcja" value="przeczytane" disabled>Przeczytane</button>
+  <button class="btn small" name="akcja" value="nieprzeczytane" disabled>Nieprzeczytane</button>{% endif %}
+  {% endif %}
+</form>
+{% endif %}
+<div class="card mlist{{ ' sch' if folder == 'zaplanowane' }}{{ ' sel' if bulk }}{{ ' chips' if multi and not konto }}">
+{% for m in rows %}
+{% set who = (m.to_addrs.split(',')[0] if m.direction != 'in' else (m.from_name or m.from_addr)) %}
+<a class="mrow {{ 'unread' if not m.seen and m.direction == 'in' }}" href="/poczta/{{ m.id }}"{% if multi and not konto %} style="--c:{{ meta[m.account_id].color }}"{% endif %}>
+  {% if bulk %}<span class="mck"><input type="checkbox" name="ids" value="{{ m.id }}" form="mbulk" aria-label="Zaznacz"></span>{% endif %}
+  {% if multi and not konto %}<span class="mchip" title="{{ m.account.email }}">{{ meta[m.account_id].label }}</span>{% endif %}
+  <span class="mwho">{% if m.direction == 'out' %}<span class="muted">do:</span> {% elif m.direction == 'drf' %}<span class="badge warn">robocza</span> {% elif m.direction == 'sch' %}<span class="muted">do:</span> {% endif %}{{ who or '(brak)' }}</span>
+  <span class="msub"><span class="mt">{{ m.subject or '(bez tematu)' }}</span><span class="ms"> – {{ m.snippet }}</span></span>
+  <span class="mtags">{% if m.files %}📎{% endif %}{% if m.invoice %}<span class="badge">{{ m.invoice.number }}</span>{% endif %}{% if m.contractor %}<span class="badge" title="{{ m.contractor.name }}">{{ klink(m.contractor_id, m.contractor.name[:18], inner=True) }}</span>{% endif %}</span>
+  <span class="mdate">{% if m.direction == 'sch' %}<span class="badge {{ 'due' if m.send_state == 'error' else 'sch' }}" title="{{ m.send_error if m.send_state == 'error' else 'Wyjdzie ' ~ when_label(m.send_at, True) }}">{{ '⚠ nie wysłano' if m.send_state == 'error' else '🕓 ' ~ when_label(m.send_at) }}</span>{% elif m.date %}{{ m.date.strftime('%H:%M') if m.date.date() == today else m.date.strftime('%d.%m') }}{% endif %}</span>
+</a>
+{% else %}<div class="muted" style="padding:14px">{% if folder == 'odebrane' %}Brak wiadomości. Kliknij ↻, żeby pobrać pocztę.{% elif folder == 'zaplanowane' %}Brak zaplanowanych wiadomości. Napisz maila i kliknij „🕓 Zaplanuj” obok „Wyślij”.{% elif folder == 'kosz' %}Kosz jest pusty.{% elif folder == 'szukaj' %}Brak maili pasujących do „{{ q }}”.{% else %}Pusto.{% endif %}</div>{% endfor %}
+</div>
+</div>
+</div>
+{% endif %}
+<script>
+// Powrot przyciskiem Wstecz (telefon, Safari) potrafi pokazac liste z pamieci przegladarki, sprzed otwarcia maila.
+window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+(function () {
+  const f = document.getElementById('mbulk'); if (!f) return;
+  const boxes = () => Array.from(document.querySelectorAll('.mlist input[name="ids"]'));
+  const all = document.getElementById('mall'), cnt = document.getElementById('mcount');
+  const upd = () => {
+    const n = boxes().filter(b => b.checked).length, t = boxes().length;
+    f.querySelectorAll('button[name="akcja"]').forEach(b => { b.disabled = !n; });
+    all.checked = n > 0 && n === t; all.indeterminate = n > 0 && n < t;
+    cnt.textContent = n ? 'Zaznaczone: ' + n : 'Zaznacz ptaszkami';
+    f.classList.toggle('has', n > 0);
+    boxes().forEach(b => b.closest('.mrow').classList.toggle('picked', b.checked));
+  };
+  // Klik w ptaszek nie otwiera maila.
+  document.querySelectorAll('.mlist .mck').forEach(s => s.addEventListener('click', e => {
+    e.stopPropagation();
+    if (e.target.tagName !== 'INPUT') { e.preventDefault(); const b = s.querySelector('input'); b.checked = !b.checked; upd(); }
+  }));
+  boxes().forEach(b => b.addEventListener('change', upd));
+  all.addEventListener('change', () => { boxes().forEach(b => { b.checked = all.checked; }); upd(); });
+  f.addEventListener('submit', e => {
+    const b = e.submitter; if (b && b.dataset.confirm && !confirm(b.dataset.confirm)) e.preventDefault();
+  });
+  upd();
+})();
+
+// Nowe maile pojawiaja sie same: co 30 s sprawdzamy licznik nieprzeczytanych tej firmy; gdy sie zmieni,
+// a nic nie jest zaznaczone ani wpisywane, lista sie odswieza.
+(function () {
+  const co = '{{ company.id }}'; let base = null;
+  setInterval(() => {
+    if (document.hidden) return;
+    fetch('/poczta/nieprzeczytane', {credentials: 'same-origin', headers: {Accept: 'application/json'}})
+      .then((r) => r.ok ? r.json() : null).then((d) => {
+        if (!d || !d.firmy) return;
+        const n = d.firmy[co] || 0;
+        if (base === null) { base = n; return; }
+        const busy = document.querySelector('.mck:checked') || (document.activeElement && document.activeElement.matches('input,textarea,select'));
+        if (n !== base && !busy) location.reload();
+      }).catch(() => {});
+  }, 30000);
+})();
+</script>
 {% endblock %}

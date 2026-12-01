@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import INTEGRATION_KINDS, Integration, Order, Product, ProductLink, Shipment
+from ..models import INTEGRATION_KINDS, Contractor, ContractorNote, Integration, Order, Product, ProductLink, Shipment
 from ..services import audit
-from . import allegro, apaczka, shopify
+from . import allegro, apaczka, meta_leads, shopify
 from .common import IntegrationError, secrets_of, store_secrets, update_settings
 from .service import sync_one
 
@@ -27,7 +27,7 @@ def _m():
 
 def _get(db: Session, request: Request, iid: int) -> Integration:
     integ = db.get(Integration, iid)
-    if integ is None or integ.company_id != _m().current_company(request, db).id:
+    if integ is None or integ.kind not in INTEGRATION_KINDS or integ.company_id != _m().current_company(request, db).id:
         raise HTTPException(404)
     return integ
 
@@ -35,6 +35,21 @@ def _get(db: Session, request: Request, iid: int) -> Integration:
 def _redirect_allegro(request: Request) -> str:
     from .. import auth
     return auth.base_url(request) + BASE + "/allegro/powrot"
+
+
+def _device(integ: Integration) -> dict | None:
+    """Trwajace laczenie aplikacji Allegro typu Device (kod do zatwierdzenia na allegro.pl)."""
+    from .common import now, parse_time
+    d = integ.settings.get("device") if integ.kind == "allegro" else None
+    if not d or not d.get("url"):
+        return None
+    until = parse_time(d.get("until"))
+    if until is None or until <= now():
+        return None
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    local = until.replace(tzinfo=dt.UTC).astimezone(ZoneInfo("Europe/Warsaw"))
+    return {**d, "until_local": local.strftime("%H:%M")}
 
 
 def mask(v: str) -> str:
@@ -45,7 +60,8 @@ def mask(v: str) -> str:
 def integrations_list(request: Request, db: Session = Depends(get_db)):
     m = _m()
     company = m.current_company(request, db)
-    rows = db.scalars(select(Integration).where(Integration.company_id == company.id).order_by(Integration.id)).all()
+    rows = db.scalars(select(Integration).where(Integration.company_id == company.id,
+                                         Integration.kind.in_(list(INTEGRATION_KINDS))).order_by(Integration.id)).all()
     return m.render(request, db, "integrations.html", rows=rows, KINDS=INTEGRATION_KINDS)
 
 
@@ -107,11 +123,16 @@ def integration_view(iid: int, request: Request, db: Session = Depends(get_db)):
     stats = {"links": len(links), "linked": sum(1 for x in links if x.product_id),
              "orders": db.scalar(select(func.count(Order.id))
                                  .where(Order.integration_id == integ.id)) or 0}
+    if integ.kind == "meta_leads":
+        stats["leads"] = db.scalar(select(func.count(ContractorNote.id)).join(Contractor)
+                                   .where(Contractor.company_id == integ.company_id,
+                                          ContractorNote.source_ref.like(f"meta-lead:{integ.id}:%"))) or 0
     return m.render(request, db, "integration.html", i=integ, s=integ.settings,
                     masked={k: mask(v) for k, v in sec.items() if k in ("client_id", "client_secret", "admin_token",
-                                                                         "app_id", "app_secret")},
-                    connected=bool(sec.get("refresh_token") or sec.get("admin_token") or sec.get("access_token")),
-                    stats=stats, redirect_url=_redirect_allegro(request))
+                                                                         "app_id", "app_secret", "page_token")},
+                    connected=bool(sec.get("refresh_token") or sec.get("admin_token") or sec.get("access_token")
+                                   or sec.get("page_token")),
+                    stats=stats, redirect_url=_redirect_allegro(request), device=_device(integ))
 
 
 @router.post(BASE + "/{iid}/klucze")
@@ -120,7 +141,7 @@ async def integration_keys(iid: int, request: Request, db: Session = Depends(get
     integ = _get(db, request, iid)
     form = await request.form()
     sec = secrets_of(integ)
-    for k in ("client_id", "client_secret", "admin_token", "app_id", "app_secret"):
+    for k in ("client_id", "client_secret", "admin_token", "app_id", "app_secret", "page_token"):
         v = (form.get(k) or "").strip()
         if v:
             sec[k] = v
@@ -139,6 +160,14 @@ async def integration_keys(iid: int, request: Request, db: Session = Depends(get
             update_settings(integ, env="sandbox" if form.get("env") == "sandbox" else "prod",
                             first_days=int(form.get("first_days") or 30))
             store_secrets(integ, sec)
+        elif integ.kind == "meta_leads":
+            update_settings(integ, page_id=meta_leads.normalize_page(form.get("page_id") or integ.settings.get("page_id") or ""),
+                            first_days=min(90, int(form.get("first_days") or 30)))
+            store_secrets(integ, sec)
+            integ.name = meta_leads.test(integ)
+            integ.state = "active"
+            m.flash(request, f"Połączono ze stroną {integ.name}: formularzy {integ.settings.get('forms', 0)}. "
+                             "Zgłoszenia pobiorą się w ciągu kilku minut albo kliknij „Pobierz teraz”.")
         elif integ.kind == "apaczka":
             sender = {f: (form.get(f"sender_{f}") or "").strip() for f in
                       ("name", "line1", "line2", "postal_code", "city", "contact_person", "email", "phone")}
@@ -172,12 +201,42 @@ def allegro_start(iid: int, request: Request, db: Session = Depends(get_db)):
     m = _m()
     integ = _get(db, request, iid)
     try:
+        dev = allegro.start_device(db, integ)
+        if dev:
+            db.commit()
+            return m.redirect(f"{BASE}/{iid}")
         url = allegro.authorize_url(db, integ, _redirect_allegro(request))
         db.commit()
     except IntegrationError as e:
+        db.rollback()
         m.flash(request, str(e))
         return m.redirect(f"{BASE}/{iid}")
     return m.redirect(url)
+
+
+@router.post(BASE + "/{iid}/allegro/sprawdz")
+def allegro_check(iid: int, request: Request, db: Session = Depends(get_db)):
+    """Strona z kodem Allegro (aplikacja Device) pyta co kilka sekund, czy zgoda juz jest."""
+    m = _m()
+    integ = _get(db, request, iid)
+    try:
+        res = allegro.poll_device(db, integ)
+        if res == "ok":
+            audit(db, m.web_actor(request), "integration.connect", f"Połączono Allegro ({integ.name})",
+                  company_id=integ.company_id, entity="integration", entity_id=integ.id)
+            m.flash(request, f"Połączono z Allegro: {integ.name}. Zamówienia pobiorą się w ciągu kilku minut.")
+        db.commit()
+        return {"state": res}
+    except IntegrationError as e:
+        db.rollback()
+        integ = _get(db, request, iid)
+        sec = secrets_of(integ)
+        sec.pop("device_code", None)
+        store_secrets(integ, sec)
+        update_settings(integ, device=None)
+        db.commit()
+        m.flash(request, str(e))
+        return {"state": "error", "msg": str(e)}
 
 
 @router.post(BASE + "/{iid}/pobierz")
@@ -186,7 +245,11 @@ def integration_sync(iid: int, request: Request, db: Session = Depends(get_db)):
     integ = _get(db, request, iid)
     try:
         res = sync_one(db, integ, m.web_actor(request))
-        m.flash(request, f"Pobrano: {res.get('new', 0)} nowych, {res.get('updated', 0)} zaktualizowanych zamówień.")
+        if integ.kind == "meta_leads":
+            m.flash(request, f"Pobrano: {res.get('new', 0)} nowych zgłoszeń "
+                             f"(nowych kontrahentów: {res.get('new_contractors', 0)}).")
+        else:
+            m.flash(request, f"Pobrano: {res.get('new', 0)} nowych, {res.get('updated', 0)} zaktualizowanych zamówień.")
     except IntegrationError as e:
         m.flash(request, str(e))
     return m.redirect(f"{BASE}/{iid}")

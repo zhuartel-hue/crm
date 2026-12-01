@@ -23,6 +23,7 @@ MAX_SIGNATURE = 2 * 1024 * 1024
 def from_invoice(inv: Invoice) -> Delivery:
     d = Delivery(company_id=inv.company_id, kind="wz", status="draft", issue_date=dt.date.today(),
                  contractor_id=inv.contractor_id, recipient_name=inv.buyer_name, recipient_address=inv.buyer_address,
+                 recipient_country=inv.buyer_country or "PL",
                  invoice_id=inv.id, notes="", signed_by="", prices_gross=inv.prices_gross)
     for i, it in enumerate(inv.after_items, start=1):
         d.items.append(DeliveryItem(position=i, product_id=it.product_id, code=it.product.code if it.product else "",
@@ -119,9 +120,46 @@ def adjust_stock(db: Session, product: Product, new_stock: Decimal, note: str = 
                          note=(note or "Korekta stanu")[:200]))
 
 
-def to_invoice(db: Session, actor: str, d: Delivery) -> Invoice:
+SUMMARY_NAME = "Sprzedaż towarów wg dokumentów WZ"
+
+
+def to_invoice(db: Session, actor: str, d: Delivery, summary_name: str | None = None) -> Invoice:
     """Szkic faktury VAT z pozycji jednej WZ."""
-    return to_invoice_many(db, actor, [d])
+    return to_invoice_many(db, actor, [d], summary_name)
+
+
+def summary_name_from_form(form) -> str | None:
+    """Tryb pozycji z formularza: None = wszystkie pozycje z WZ, tekst = jedna pozycja zbiorcza o tej nazwie."""
+    if form.get("pozycje") != "zbiorcza":
+        return None
+    return " ".join((form.get("nazwa_zbiorcza") or "").split())[:500] or SUMMARY_NAME
+
+
+def basis_note(docs: list[Delivery]) -> str:
+    """Adnotacja na fakturze (widoczna na PDF i w KSeF): z jakich WZ ja wystawiono."""
+    numbers = ", ".join(d.number for d in docs)
+    return ("Wystawiono na podstawie dokumentu WZ: " if len(docs) == 1 else
+            "Wystawiono na podstawie dokumentów WZ: ") + numbers
+
+
+def _summarize(db: Session, company_id: int, items: list[dict], prices_gross: bool, name: str) -> list[dict]:
+    """Wszystkie pozycje WZ jako jedna pozycja (po jednej na kazda stawke VAT, bo stawek nie wolno laczyc).
+
+    Ceny liczone jak na zwyklej fakturze (z WZ albo z katalogu), suma wartosci w cenach netto albo brutto WZ.
+    """
+    from .services import _parse_items
+
+    parsed = _parse_items(items, db=db, prices_gross=prices_gross, company_id=company_id)
+    sums: dict[str, Decimal] = {}
+    for it in parsed:
+        line = calc.vat_line(it.quantity, it.unit_price, it.vat_rate, prices_gross)
+        sums[it.vat_rate] = sums.get(it.vat_rate, Decimal("0")) + (line.gross if prices_gross else line.net)
+    order = [r for r in VAT_RATES if r in sums] + [r for r in sums if r not in VAT_RATES]
+    out = []
+    for rate in order:
+        label = name if len(order) == 1 else f"{name} – VAT {rate}{'%' if rate.isdigit() else ''}"
+        out.append(dict(name=label[:500], quantity="1", unit="kpl.", unit_price=str(sums[rate]), vat_rate=rate))
+    return out
 
 
 def _buyer_key(d: Delivery):
@@ -130,10 +168,12 @@ def _buyer_key(d: Delivery):
     return ("n", " ".join(d.recipient_name.lower().split()))
 
 
-def to_invoice_many(db: Session, actor: str, docs: list[Delivery]) -> Invoice:
+def to_invoice_many(db: Session, actor: str, docs: list[Delivery], summary_name: str | None = None) -> Invoice:
     """Jeden szkic faktury VAT z kilku WZ tego samego odbiorcy i tej samej firmy.
 
     Ceny z WZ, a gdy brak, z katalogu produktow. Na fakturze sama nazwa pozycji (bez kodu produktu).
+    summary_name: zamiast wszystkich pozycji jedna pozycja zbiorcza o tej nazwie (po jednej na stawke VAT).
+    W informacjach widocznych na fakturze adnotacja z numerami WZ.
     Po utworzeniu szkicu kazda WZ wskazuje te fakture (jest „zafakturowana”); usuniecie szkicu to zwalnia.
     """
     from .services import ServiceError, create_invoice_draft
@@ -168,12 +208,13 @@ def to_invoice_many(db: Session, actor: str, docs: list[Delivery]) -> Invoice:
             items.append(row)
     first = docs[0]
     buyer = {"contractor_id": first.contractor_id} if first.contractor_id else \
-        {"name": first.recipient_name, "address": first.recipient_address}
-    numbers = ", ".join(d.number for d in docs)
+        {"name": first.recipient_name, "address": first.recipient_address, "country": first.recipient_country}
     try:
+        if summary_name:
+            items = _summarize(db, first.company_id, items, bool(first.prices_gross), summary_name)
         inv = create_invoice_draft(db, actor, dict(company=first.company_id, kind="vat", buyer=buyer, items=items,
                                                    prices_gross=bool(first.prices_gross),
-                                                   notes=f"Do {numbers}"[:2000]))
+                                                   notes=basis_note(docs)[:2000]))
     except ServiceError as e:
         raise ValueError(str(e)) from None
     for d in docs:
@@ -225,10 +266,10 @@ def signature_data_url(d: Delivery) -> str:
     return "data:image/png;base64," + base64.b64encode(d.signature_png).decode() if d.signature_png else ""
 
 
-def render_pdf(d: Delivery) -> bytes:
+def render_pdf(d: Delivery, prices: bool = True) -> bytes:
     from weasyprint import HTML
 
     from .pdf import HERE, _env
 
-    html = _env.get_template("wz_pdf.html").render(d=d, signature=signature_data_url(d))
+    html = _env.get_template("wz_pdf.html").render(d=d, signature=signature_data_url(d), show_prices=prices)
     return HTML(string=html, base_url=str(HERE)).write_pdf()

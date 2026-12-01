@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 from . import calc, config, features, push
 from .db import get_db
 from .payments import PAYABLE_KINDS
-from .models import Company, Invoice, Notification, NotificationPref, Organisation, PushSubscription, User
+from .models import Company, Invoice, RecurringInvoice, Notification, NotificationPref, Organisation, PushSubscription, User
 from .services import audit
 
 log = logging.getLogger("sygnavo.push")
@@ -53,9 +53,12 @@ class Event:
 EVENTS: dict[str, Event] = {
     "koszt_ksef": Event("Nowy koszt z KSeF", "Faktura kosztowa pobrana z KSeF czeka na zatwierdzenie.", "/koszty"),
     "zamowienie": Event("Nowe zamówienie ze sklepu", "Zamówienie z Shopify, Allegro lub innego sklepu.", "/zamowienia"),
+    "lead": Event("Nowe zgłoszenie z reklamy", "Formularz z reklamy na Facebooku lub Instagramie.", "/kontrahenci"),
     "wplata": Event("Wpłata od klienta", "Wpłata z banku dopasowana do faktury.", "/faktury"),
     "po_terminie": Event("Faktura po terminie", "Raz dziennie rano: faktury, którym wczoraj minął termin.", "/naleznosci"),
+    "umowa_konczy": Event("Umowa się kończy", "30 dni i 7 dni przed końcem umowy z kontrahentem.", "/umowy"),
 }
+CONTRACT_WARN_DAYS = (30, 7)
 
 
 def now() -> dt.datetime:
@@ -119,6 +122,17 @@ def shop_orders(db: Session, company_id: int, source: str, new: int) -> None:
          "Otwórz Zamówienia, żeby je przygotować.", "/zamowienia")
 
 
+def leads(db: Session, company_id: int, new: int, contractor_id: int | None = None) -> None:
+    if new <= 0:
+        return
+    company = db.get(Company, company_id)
+    name = company.short_name if company else ""
+    url = f"/kontrahenci/{contractor_id}" if new == 1 and contractor_id else "/kontrahenci"
+    emit(db, company_id, "lead",
+         f"{name}: {new} {plural(new, 'nowe zgłoszenie', 'nowe zgłoszenia', 'nowych zgłoszeń')} z reklamy",
+         "Zadzwoń dziś. Odpowiedzi z formularza są w notatce na karcie kontrahenta.", url)
+
+
 def payment(db: Session, inv: Invoice, amount: Decimal, key: str) -> None:
     company = db.get(Company, inv.company_id)
     name = company.short_name if company else ""
@@ -147,6 +161,34 @@ def overdue_scan(db: Session, today: dt.date | None = None) -> int:
                  f"{company.short_name}: {count} {plural(count, 'faktura', 'faktury', 'faktur')} po terminie",
                  f"Do zapłaty {money(total)} zł. Termin minął {yesterday:%d.%m}.", "/naleznosci?filtr=po-terminie",
                  dedupe_key=f"po_terminie:{company.id}:{today.isoformat()}")
+        added += 1 if n else 0
+    db.commit()
+    return added
+
+
+def contracts_ending_scan(db: Session, today: dt.date | None = None) -> int:
+    """Raz dziennie: umowy, ktore koncza sie za 30 albo za 7 dni (osobno dla kazdej umowy i progu)."""
+    local = dt.datetime.now(WARSAW)
+    today = today or local.date()
+    if today == local.date() and local.hour < OVERDUE_HOUR:
+        return 0
+    added = 0
+    horizon = today + dt.timedelta(days=max(CONTRACT_WARN_DAYS))
+    rows = db.scalars(select(RecurringInvoice).where(RecurringInvoice.active.is_(True),
+                                                     RecurringInvoice.end_date.is_not(None),
+                                                     RecurringInvoice.end_date >= today,
+                                                     RecurringInvoice.end_date <= horizon)
+                      .order_by(RecurringInvoice.id)).all()
+    for r in rows:
+        left = (r.end_date - today).days
+        step = min((d for d in CONTRACT_WARN_DAYS if left <= d), default=None)
+        if step is None:
+            continue
+        who = (r.contractor.name if r.contractor else r.buyer_name)[:60]
+        days = "jutro" if left == 1 else ("dziś" if left == 0 else f"za {left} {plural(left, 'dzień', 'dni', 'dni')}")
+        n = emit(db, r.company_id, "umowa_konczy", f"Umowa kończy się {days}",
+                 f"{r.number or r.name}, {who}. Koniec {r.end_date:%d.%m.%Y}.", f"/umowy/{r.id}",
+                 dedupe_key=f"umowa_konczy:{r.id}:{r.end_date.isoformat()}:{step}")
         added += 1 if n else 0
     db.commit()
     return added
@@ -306,6 +348,7 @@ def send_pending(db: Session, client=None, limit: int = 200) -> int:
 
 def run_job(db: Session) -> None:
     overdue_scan(db)
+    contracts_ending_scan(db)
     send_pending(db)
 
 

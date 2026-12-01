@@ -140,6 +140,13 @@ def test_advance_and_final_xml(db):
     assert len(doc.findall(".//f:FaWiersz", NS)) == 2
 
 
+def test_not_sent_invoice_has_no_qr_button(client, db):
+    inv = _issue(db, items=[{"name": "Opony", "unit_price": "400.00"}])
+    page = client.get(f"/faktury/{inv.id}").text
+    assert 'class="card ksef-card"' in page and f'/faktury/{inv.id}/ksef/xml' in page
+    assert "Pokaż QR" not in page and 'id="ksef-qr"' not in page
+
+
 def test_proforma_not_sent(db):
     from app.services import ServiceError
 
@@ -222,6 +229,9 @@ def test_send_flow_with_fake_client(client, db, monkeypatch):
     assert inv.ksef_xml.encode() == FakeClient.sent[-1] and inv.ksef_upo == "<UPO/>"
     page = client.get(f"/faktury/{inv.id}").text
     assert inv.ksef_number in page and "qr-test.ksef.mf.gov.pl/invoice/5551859956/" in page
+    # panel KSeF jest niski: numer w jednym wierszu z przyciskami, QR schowany pod "Pokaz QR"
+    assert '<div class="row" id="ksef-qr" hidden' in page and ">Pokaż QR</button>" in page
+    assert page.index(inv.ksef_number) < page.index(f'/faktury/{inv.id}/ksef/xml')
     pdf = client.get(f"/faktury/{inv.id}/pdf")
     assert pdf.status_code == 200
     # drugi raz nie wysyla
@@ -289,7 +299,7 @@ def test_certificate_settings_and_xades_login(client, db):
             seen["xml"] = req.content
             assert req.headers["content-type"] == "application/xml"
             return httpx.Response(202, json={"referenceNumber": "R1", "authenticationToken": {"token": "AT"}})
-        if "/auth/rev2/R1" in req.url.path:
+        if req.url.path.endswith("/auth/R1"):
             return httpx.Response(200, json={"status": {"code": 200, "description": "OK"}})
         if req.url.path.endswith("/auth/token/redeem"):
             return httpx.Response(200, json={"accessToken": {"token": "ACCESS"}, "refreshToken": {"token": "R"}})
@@ -352,7 +362,7 @@ def test_bulk_send_and_auto_send(client, db, monkeypatch):
     db.expire_all()
     assert c.ksef_auto is False
     # przelacznik na liscie kontrahentow
-    assert "Niezatwierdzony" in client.get("/kontrahenci").text
+    assert "wysyłasz je ręcznie z listy faktur" in client.get("/kontrahenci").text
     r = client.post(f"/kontrahenci/{c.id}/ksef-auto", data={"back": "/kontrahenci?q=Auto"}, follow_redirects=False)
     assert r.headers["location"] == "/kontrahenci?q=Auto"
     db.expire_all()
@@ -368,3 +378,62 @@ def test_invoice_list_is_limited(client, db, monkeypatch):
     page = client.get("/faktury").text
     assert "Pokazano 2 najnowszych z 3" in page and "30,00 zł" in page
     assert "Pokazano" not in client.get("/faktury?wszystkie=1").text
+
+
+def test_foreign_buyer_country_in_address(db):
+    """Kraj nabywcy z faktury idzie do Adres/KodKraju (i przy zagranicznym numerze do DaneIdentyfikacyjne)."""
+    inv = _issue(db, buyer={"name": "Muster GmbH", "nip": "HRB12345", "street": "Hauptstr. 3", "postal_code": "10115",
+                            "city": "Berlin", "country": "DE"},
+                 items=[{"name": "Usługa", "unit_price": "100.00"}])
+    assert inv.buyer_country == "DE" and inv.buyer_address == "Hauptstr. 3\n10115 Berlin"
+    doc = validate(_xml(inv))
+    assert t(doc, ".//f:Podmiot2/f:Adres/f:KodKraju") == ["DE"]
+    assert t(doc, ".//f:Podmiot2/f:Adres/f:AdresL1") == ["Hauptstr. 3"]
+    assert t(doc, ".//f:Podmiot2/f:DaneIdentyfikacyjne/f:KodKraju") == ["DE"]
+    pl = _issue(db, items=[{"name": "Usługa", "unit_price": "100.00"}])
+    assert t(validate(_xml(pl)), ".//f:Podmiot2/f:Adres/f:KodKraju") == ["PL"]
+
+
+def test_eu_vat_number_with_country(db):
+    inv = _issue(db, buyer={"name": "Muster GmbH", "nip": "DE123456789", "address": "Hauptstr. 3\n10115 Berlin",
+                            "country": "DE"}, items=[{"name": "Usługa", "unit_price": "100.00"}])
+    doc = validate(_xml(inv))
+    assert t(doc, ".//f:Podmiot2/f:DaneIdentyfikacyjne/f:KodUE") == ["DE"]
+    assert t(doc, ".//f:Podmiot2/f:DaneIdentyfikacyjne/f:NrVatUE") == ["123456789"]
+    assert t(doc, ".//f:Podmiot2/f:Adres/f:KodKraju") == ["DE"]
+
+
+def test_uploaded_cert_switches_auth_to_cert_but_not_env(db):
+    """Wgranie certyfikatu przy domyslnym "token" w formularzu ustawia logowanie certyfikatem; srodowisko zostaje."""
+    from app.ksef import service
+    from app.models import Company
+
+    c = db.query(Company).order_by(Company.id).first()
+    cert, key = _self_signed()
+    service.set_token(db, "test", c, "off", None, auth="token", cert=cert, key=key, key_password="haslo-do-klucza")
+    db.refresh(c)
+    assert c.ksef_auth == "cert" and c.ksef_env == "off" and c.ksef_cert_pem
+
+
+def test_new_contractor_gets_ksef_auto_when_company_ksef_on(client):
+    """Wlasciciel: kazdy nowy kontrahent ma od razu "KSeF automatycznie", gdy firma ma wlaczony KSeF."""
+    import sqlalchemy as sa
+    from app import services
+    from app.db import SessionLocal
+    from app.ksef import service as ksef
+    from app.models import Company, Contractor
+
+    with SessionLocal() as db:
+        co = db.scalars(sa.select(Company).order_by(Company.id)).first()
+        off = services.create_contractor(db, "t", {"name": "Bez KSeF", "company": co.id})
+        assert db.get(Contractor, off["id"]).ksef_auto is False
+    orig = ksef.enabled
+    ksef.enabled = lambda company: True
+    try:
+        with SessionLocal() as db:
+            co = db.scalars(sa.select(Company).order_by(Company.id)).first()
+            on = services.create_contractor(db, "t", {"name": "Z KSeF", "company": co.id})
+            assert db.get(Contractor, on["id"]).ksef_auto is True
+        assert 'name="ksef_auto" value="1" checked' in client.get("/kontrahenci/nowy").text
+    finally:
+        ksef.enabled = orig

@@ -30,7 +30,7 @@ def test_recurring_draft_and_catch_up(client):
     assert r.status_code == 303, r.text
     rid = int(r.headers["location"].rsplit("/", 1)[1])
     page = client.get(f"/umowy/{rid}").text
-    assert "123,00 zł" in page and "10.10.2026" in page and "10.11.2026" in page
+    assert "Podgląd faktury" in page and "2026-10-10" in page and "Najbliższe terminy" not in page
     assert "Serwis X" in client.get("/umowy").text
     from app import recurring
     from app.db import SessionLocal
@@ -154,3 +154,92 @@ def test_contract_files(client):
     client.post(f"/umowy/{rid}/pliki/{fid}/usun")
     with SessionLocal() as db:
         assert db.query(ContractFile).filter_by(recurring_id=rid).count() == 1
+
+
+def test_first_invoice_not_before_start(client):
+    """Pierwsza faktura nie wypada przed 'Obowiazuje od'; formularz pokazuje podglad faktury zamiast listy dat."""
+    form = client.get("/umowy/nowa").text
+    assert "Podgląd faktury" in form and "Najbliższe terminy" not in form
+    r = client.post("/umowy/nowa", data=_form(number="10/2026", start_date="2026-12-02", next_date="2026-12-01",
+                                              day_of_month="1"), follow_redirects=False)
+    assert r.status_code == 303, r.text
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    from app.db import SessionLocal
+    from app.models import RecurringInvoice
+    with SessionLocal() as db:
+        assert db.get(RecurringInvoice, rid).next_date == dt.date(2027, 1, 1)
+
+
+def test_list_filter_paused(client):
+    """Umowa trwajaca z wstrzymanymi fakturami jest w domyslnym widoku i w filtrze 'faktury wstrzymane'."""
+    r = client.post("/umowy/nowa", data=_form(number="11/2026", name="Wstrzymana Y", invoicing=""), follow_redirects=False)
+    assert r.status_code == 303, r.text
+    assert "Wstrzymana Y" in client.get("/umowy").text
+    assert "Wstrzymana Y" in client.get("/umowy?status=wstrzymane").text
+    assert "Wstrzymana Y" not in client.get("/umowy?status=wystawiaja").text
+
+
+def test_recurring_send_goes_to_ksef_before_mail_and_never_twice(client, fake_mail, monkeypatch):  # noqa: F811
+    """Tryb "wystaw i wyślij": faktura idzie do KSeF, potem mail. Blad KSeF: bez maila, bez drugiej faktury."""
+    from app import recurring
+    from app.db import SessionLocal
+    from app.ksef import service as ksef
+    from app.models import Invoice, RecurringInvoice
+
+    _account(client)
+    today = dt.date.today()
+    r = client.post("/umowy/nowa", data=_form(mode="send", email_to="klient@x.pl", next_date=today.isoformat(),
+                                              day_of_month=str(min(today.day, 28))), follow_redirects=False)
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    calls = []
+
+    def fake_send(db, actor, invoice_id):
+        calls.append(invoice_id)
+        if len(calls) == 1:
+            raise ksef.ServiceError("KSeF nie odpowiada")
+        inv = db.get(Invoice, invoice_id)
+        inv.ksef_status, inv.ksef_number = "accepted", "KSEF-1"
+        db.commit()
+        return inv
+
+    monkeypatch.setattr(ksef, "enabled", lambda company: True)
+    monkeypatch.setattr(ksef, "send", fake_send)
+    from app.models import Contractor
+    with SessionLocal() as db:                                  # kontrahent z ptaszkiem "do KSeF automatycznie"
+        c = db.get(RecurringInvoice, rid)
+        k = Contractor(company_id=c.company_id, name="Firma X", ksef_auto=True)
+        db.add(k)
+        db.flush()
+        c.contractor_id = k.id
+        db.commit()
+    with SessionLocal() as db:
+        assert recurring.run_due(db, today=today) == 1
+        assert recurring.run_due(db, today=today) == 0          # blad KSeF nie tworzy drugiej faktury
+        c = db.get(RecurringInvoice, rid)
+        assert c.next_date > today and "KSeF nie odpowiada" in c.last_error and "mail" in c.last_error
+        assert db.query(Invoice).filter_by(recurring_id=rid).count() == 1
+    assert FakeSmtp.sent == []                                  # bez KSeF nie wysylamy klientowi
+    with SessionLocal() as db:                                  # nastepny termin: KSeF OK, potem mail
+        c = db.get(RecurringInvoice, rid)
+        c.next_date = today
+        db.commit()
+        assert recurring.run_due(db, today=today) == 1
+        assert db.get(RecurringInvoice, rid).last_error == ""
+    assert len(calls) == 2 and FakeSmtp.sent[-1]["To"] == "klient@x.pl"
+
+
+def test_recurring_send_without_ksef_tick_only_mails(client, fake_mail, monkeypatch):  # noqa: F811
+    """Kontrahent bez ptaszka "do KSeF automatycznie": faktura idzie mailem, do KSeF wlasciciel wysyla recznie."""
+    from app import recurring
+    from app.db import SessionLocal
+    from app.ksef import service as ksef
+
+    _account(client)
+    today = dt.date.today()
+    client.post("/umowy/nowa", data=_form(mode="send", email_to="klient@x.pl", next_date=today.isoformat(),
+                                          day_of_month=str(min(today.day, 28))), follow_redirects=False)
+    monkeypatch.setattr(ksef, "enabled", lambda company: True)
+    monkeypatch.setattr(ksef, "send", lambda *a: (_ for _ in ()).throw(AssertionError("bez ptaszka nie wysylamy")))
+    with SessionLocal() as db:
+        assert recurring.run_due(db, today=today) == 1
+    assert FakeSmtp.sent[-1]["To"] == "klient@x.pl"

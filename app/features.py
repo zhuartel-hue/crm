@@ -10,6 +10,13 @@ Etapy funkcji:
 - "off": wylaczona wszystkim (np. awaryjnie).
 Nowa funkcja: dopisz ja do FEATURES ze stage="beta", w kodzie/szablonie sprawdzaj enabled()/feature(),
 po sprawdzeniu zmien stage na "all", a gdy jest u wszystkich - usun przelacznik z kodu.
+
+Moduly (MODULES) to czesci programu sprzedawane w planach (Start, Faktury, Firma, Handel, Biznes).
+Modul ma sciezki stron (paths): gdy jest wylaczony, znika z menu i jego strony sa zablokowane.
+Domyslnie organizacja ma moduly swojego planu (PLANS); wlasciciel Sygnavo moze w Panelu Sygnavo
+(/operator) recznie wlaczyc modul spoza planu (dodatek, modul na zamowienie klienta) albo wylaczyc
+modul z planu. Reczne ustawienia sa w Organisation.features: "klucz" = wlaczony, "-klucz" = wylaczony.
+Plan "wewnetrzny" (Margot, ARI) ma wszystkie moduly.
 """
 from __future__ import annotations
 
@@ -24,6 +31,8 @@ from .models import Organisation
 class Feature:
     label: str
     stage: str  # beta / all / off
+    paths: tuple[str, ...] = ()  # strony modulu (prefiksy); puste = zwykla funkcja, nie modul
+    plan: str = ""  # najnizszy plan z tym modulem; "" = tylko recznie (dodatek)
 
 
 FEATURES: dict[str, Feature] = {
@@ -31,8 +40,164 @@ FEATURES: dict[str, Feature] = {
     "dwuetapowe_wymuszone": Feature("Wymuszona weryfikacja dwuetapowa dla właściciela i księgowości", "beta"),
     "asystent_ai": Feature("Asystent AI (okienko Pomoc ze zrzutami ekranu)", "beta"),
     "czytnik_kodow": Feature("Czytnik kodów kreskowych na fakturze, WZ, zamówieniu i ofercie", "beta"),
-    "powiadomienia": Feature("Powiadomienia push na telefon i komputer (app/notify.py)", "all"),
+    "powiadomienia": Feature("Powiadomienia push na telefon i komputer", "all"),
 }
+
+
+# Plany od najmniejszego. Cena za uzytkownika miesiecznie (cennik v5, netto, docs/wiedza i raport cennika).
+PLANS: dict[str, tuple[str, str]] = {
+    "start": ("Start", "0 zł"),
+    "faktury": ("Faktury", "24 zł"),
+    "firma": ("Firma", "89 zł"),
+    "handel": ("Handel", "139 zł"),
+    "biznes": ("Biznes", "199 zł"),
+    "wewnetrzny": ("Wewnętrzny (wszystko)", "bez opłat"),
+}
+_PLAN_ORDER = list(PLANS)
+
+# Miejsce na dane (GB na uzytkownika, sumowane w pule organizacji) i limit faktur w miesiacu (0 = bez limitu).
+# Decyzja wlasciciela 30.11.2026: wariant B; Start po okresie probnym 5 faktur/mies. z KSeF, reszta tylko odczyt.
+PLAN_GB: dict[str, int] = {"start": 1, "faktury": 5, "firma": 10, "handel": 20, "biznes": 50}
+PLAN_INVOICES: dict[str, int] = {"start": 5}
+
+# Moduly sprzedawane w planach (zgodnie z cennikiem na sygnavo.com, strona/src/_plany.html). Plan "" = dodatek
+# wlaczany recznie (Bank 5 zl/konto, API 49 zl w Firma/Handel, Auta).
+# Moduly sprzedawane w planach. Faktury, kontrahenci, produkty, Start, ustawienia i konto sa zawsze.
+MODULES: dict[str, Feature] = {
+    "naleznosci": Feature("Należności i przypomnienia", "all", ("/naleznosci",), "faktury"),
+    "platnosci_online": Feature("Płatności online (BLIK, szybki przelew, karta) z linkiem w mailu", "all",
+                                ("/ustawienia/platnosci",), "faktury"),
+    "umowy": Feature("Umowy i faktury cykliczne", "all", ("/umowy", "/cykliczne"), "firma"),
+    "koszty": Feature("Koszty z KSeF", "all", ("/koszty",), "start"),
+    "poczta": Feature("Poczta i szablony maili", "all", ("/poczta", "/szablony"), "faktury"),
+    "poprawki_ai": Feature("Poprawianie tekstu maili przez AI (przycisk „Popraw tekst”)", "all", (), "faktury"),
+    "raporty": Feature("Raporty sprzedaży i kosztów", "all", ("/raporty",), "faktury"),
+    "oferty": Feature("Oferty", "all", ("/oferty",), "firma"),
+    "magazyn": Feature("Magazyn WZ / PZ", "all", ("/wz",), "firma"),
+    "kontakty": Feature("Osoby kontaktowe", "all", ("/kontakty",), "firma"),
+    "zadania": Feature("Zadania", "all", ("/zadania",), "firma"),
+    "kalendarz": Feature("Kalendarz", "all", ("/kalendarz",), "firma"),
+    "sprzet": Feature("Sprzęt i serwis", "all", ("/sprzet",), "firma"),
+    "polaczenia": Feature("Połączenia telefoniczne", "all", ("/polaczenia",), "firma"),
+    "zamowienia": Feature("Zamówienia", "all", ("/zamowienia",), "firma"),
+    "integracje": Feature("Integracje (sklep, Allegro, kurierzy)", "all", ("/ustawienia/integracje",), "handel"),
+    "bank": Feature("Bank (operacje i dopasowanie wpłat)", "all", ("/bank",), ""),
+    "api": Feature("API i połączenie z Claude", "all", ("/dostep",), "biznes"),
+    "auta": Feature("Auta (komis)", "all", ("/auta",), ""),
+}
+
+
+def get(key: str) -> Feature | None:
+    return FEATURES.get(key) or MODULES.get(key)
+
+
+def all_keys() -> list[str]:
+    return [*FEATURES, *MODULES]
+
+
+# --- plany zapisane w bazie (edytor w Panelu Sygnavo) -----------------------------------------------
+# PLANS i Feature.plan to tylko stan poczatkowy. Wlasciciel Sygnavo zmienia sklad, nazwy i ceny planow
+# oraz dodaje nowe plany w /operator; zapis w app_settings pod kluczem PLANS_KEY (JSON).
+PLANS_KEY = "plany"
+INTERNAL = "wewnetrzny"  # zawsze wszystkie moduly, nieedytowalny
+
+
+def default_plans() -> list[dict]:
+    out = []
+    for key, (name, price) in PLANS.items():
+        if key == INTERNAL:
+            continue
+        idx = _PLAN_ORDER.index(key)
+        mods = [k for k, f in MODULES.items() if f.plan and _PLAN_ORDER.index(f.plan) <= idx]
+        out.append({"key": key, "name": name, "price": price, "modules": mods,
+                    "gb": PLAN_GB.get(key, 0), "invoices": PLAN_INVOICES.get(key, 0)})
+    return out
+
+
+def _int(v, default: int) -> int:
+    try:
+        return max(0, int(v))
+    except (TypeError, ValueError):
+        return default
+
+
+def load_plans(db: Session | None) -> list[dict]:
+    """Plany do sprzedazy (bez wewnetrznego), w kolejnosci. Odczyt raz na sesje bazy."""
+    import json
+
+    if db is None:
+        return default_plans()
+    cached = db.info.get(PLANS_KEY)
+    if cached is not None:
+        return cached
+    from .models import AppSetting
+
+    plans = default_plans()
+    row = db.get(AppSetting, PLANS_KEY)
+    if row is not None and row.value:
+        try:
+            data = json.loads(row.value)
+            plans = [{"key": str(p["key"]), "name": str(p["name"]), "price": str(p.get("price", "")),
+                      "modules": [m for m in p.get("modules", []) if m in MODULES],
+                      "gb": _int(p.get("gb"), PLAN_GB.get(str(p["key"]), 0)),
+                      "invoices": _int(p.get("invoices"), PLAN_INVOICES.get(str(p["key"]), 0))}
+                     for p in data if p.get("key") and p["key"] != INTERNAL]
+        except (ValueError, TypeError, KeyError):
+            pass
+    db.info[PLANS_KEY] = plans
+    return plans
+
+
+def save_plans(db: Session, plans: list[dict]) -> None:
+    import json
+
+    from .models import AppSetting
+
+    row = db.get(AppSetting, PLANS_KEY)
+    if row is None:
+        row = AppSetting(key=PLANS_KEY, value="")
+        db.add(row)
+    row.value = json.dumps(plans, ensure_ascii=False)
+    db.info[PLANS_KEY] = plans
+
+
+def plan_names(db: Session | None) -> dict[str, tuple[str, str]]:
+    """{klucz: (nazwa, cena)} wszystkich planow, z wewnetrznym na koncu."""
+    out = {p["key"]: (p["name"], p["price"]) for p in load_plans(db)}
+    out[INTERNAL] = PLANS[INTERNAL]
+    return out
+
+
+def plan_info(db: Session | None, plan: str | None) -> dict | None:
+    """Caly wpis planu (moduly, GB na osobe, limit faktur); None dla wewnetrznego albo nieznanego."""
+    for p in load_plans(db):
+        if p["key"] == plan:
+            return p
+    return None
+
+
+def plan_modules(db: Session | None, plan: str | None) -> set[str] | None:
+    """Moduly planu; None = wszystkie (plan wewnetrzny albo nieznany, jak dotad)."""
+    if plan == INTERNAL:
+        return None
+    for p in load_plans(db):
+        if p["key"] == plan:
+            return set(p["modules"])
+    return None
+
+
+def _db_of(org: Organisation | None) -> Session | None:
+    from sqlalchemy.orm import object_session
+
+    return object_session(org) if org is not None else None
+
+
+def plan_has(plan: str | None, key: str, db: Session | None = None) -> bool:
+    """Czy modul jest w planie."""
+    if key not in MODULES:
+        return False
+    mods = plan_modules(db, plan)
+    return mods is None or key in mods
 
 
 def org_keys(org: Organisation | None) -> set[str]:
@@ -40,18 +205,84 @@ def org_keys(org: Organisation | None) -> set[str]:
 
 
 def enabled(org: Organisation | None, key: str) -> bool:
-    f = FEATURES.get(key)
+    f = get(key)
     if f is None or f.stage == "off":
         return False
-    return f.stage == "all" or key in org_keys(org)
-
-
-def set_enabled(db: Session, org: Organisation, key: str, on: bool) -> None:
-    if key not in FEATURES:
-        raise ValueError(f"Nieznana funkcja: {key}")
     keys = org_keys(org)
-    keys.add(key) if on else keys.discard(key)
+    if "-" + key in keys:
+        return False
+    if key in keys:
+        return True
+    if key in MODULES:
+        return org is None or plan_has(effective_plan(org), key, _db_of(org))
+    return f.stage == "all"
+
+
+def in_trial(org: Organisation | None) -> bool:
+    import datetime as dt
+
+    if org is None or org.trial_ends_at is None:
+        return False
+    return org.trial_ends_at > dt.datetime.now(dt.UTC).replace(tzinfo=None)
+
+
+def top_plan(db: Session | None) -> str:
+    plans = load_plans(db)
+    return plans[-1]["key"] if plans else "biznes"
+
+
+def effective_plan(org: Organisation | None) -> str | None:
+    """Plan, wedlug ktorego dzialaja moduly: w okresie probnym plan wybrany przy rejestracji, potem `plan`
+    (po rejestracji "start", po oplaceniu wybrany)."""
+    if org is None:
+        return None
+    if org.plan != INTERNAL and in_trial(org):
+        keys = {p["key"] for p in load_plans(_db_of(org))}
+        return org.chosen_plan if org.chosen_plan in keys else top_plan(_db_of(org))
+    return org.plan
+
+
+def source(org: Organisation | None, key: str) -> str:
+    """Skad bierze sie stan: "plan" (domyslny) albo "recznie" (ustawione w Panelu Sygnavo)."""
+    keys = org_keys(org)
+    return "recznie" if key in keys or "-" + key in keys else "plan"
+
+
+def set_enabled(db: Session, org: Organisation, key: str, on: bool | None) -> None:
+    """on=True/False ustawia recznie, on=None przywraca domyslny stan z planu."""
+    f = get(key)
+    if f is None:
+        raise ValueError(f"Nieznana funkcja: {key}")
+    keys = org_keys(org) - {key, "-" + key}
+    if on is True:
+        keys.add(key)
+    elif on is False and (key in MODULES or f.stage == "all"):
+        keys.add("-" + key)
     org.features = ",".join(sorted(keys))
+
+
+def trial_ended(org: Organisation | None) -> bool:
+    return org is not None and org.trial_ends_at is not None and not in_trial(org)
+
+
+def readonly_keys(org: Organisation | None) -> set[str]:
+    """Moduly spoza planu po okresie probnym (decyzja wlasciciela 30.11.2026): dane zostaja i mozna je
+    ogladac, ale nie mozna nic dodac ani zmienic. Moduly wylaczone recznie w Panelu Sygnavo sa zamkniete."""
+    if not trial_ended(org) or org.plan == INTERNAL:
+        return set()
+    return {k for k, f in MODULES.items() if f.paths and f.stage != "off" and not enabled(org, k)
+            and source(org, k) == "plan"}
+
+
+def readonly_paths(org: Organisation | None) -> tuple[str, ...]:
+    """Prefiksy stron modulow tylko do odczytu."""
+    return tuple(p for k in sorted(readonly_keys(org)) for p in MODULES[k].paths)
+
+
+def blocked_paths(org: Organisation | None) -> tuple[str, ...]:
+    """Prefiksy stron wylaczonych modulow tej organizacji (bez modulow tylko do odczytu)."""
+    ro = readonly_keys(org)
+    return tuple(p for k, f in MODULES.items() if k not in ro and not enabled(org, k) for p in f.paths)
 
 
 def _cli(argv: list[str]) -> int:
@@ -60,9 +291,9 @@ def _cli(argv: list[str]) -> int:
 
     from .db import SessionLocal
 
-    if len(argv) != 3 or argv[0] not in ("wlacz", "wylacz") or argv[1] not in FEATURES:
+    if len(argv) != 3 or argv[0] not in ("wlacz", "wylacz") or argv[1] not in all_keys():
         print(_cli.__doc__)
-        print("Klucze: " + ", ".join(FEATURES))
+        print("Klucze: " + ", ".join(all_keys()))
         return 2
     with SessionLocal() as db:
         q = select(Organisation)

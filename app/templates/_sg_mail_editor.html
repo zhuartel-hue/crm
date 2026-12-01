@@ -1,0 +1,5 @@
+{# Temat + tresc (edytor Grafika/HTML, jak szablony skrzynek) + znaczniki + podglad na zywo. Wymaga: t (subject), editor_html, PLACEHOLDERS, sample, preview_subject. #}
+<div style="grid-column:1/-1"><label>Temat</label><input name="subject" id="t_subject" value="{{ t.subject }}" required></div>
+<div style="grid-column:1/-1"><label>Treść (przełącz: Grafika albo HTML)</label><textarea name="body" id="t_body" rows="14" data-html-editor data-logo="{logo}">{{ editor_html }}</textarea></div>
+<div style="grid-column:1/-1"><p class="muted" style="margin:4px 0">Kliknij znacznik, żeby wstawić go w miejsce kursora (każda firma dostanie swoje dane):</p>
+<div class="row" style="margin-bottom:6px">{% for k, v in PLACEHOLDERS.items() %}<button type="button" class="btn small tag" data-tag="{{ '{' ~ k ~ '}' }}" title="{{ v }}">{{ '{' ~ k ~ '}' }}</button>{% endfor %}</div></div>

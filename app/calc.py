@@ -1,4 +1,4 @@
-"""Wyliczenia kwot na fakturach VAT."""
+"""Wyliczenia kwot na fakturach VAT i VAT marza (art. 119 i 120 ustawy o VAT)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -34,6 +34,7 @@ class Line:
     net: Decimal
     vat: Decimal
     gross: Decimal
+    margin: Decimal | None = None
 
 
 def vat_line(quantity: Decimal, unit_price: Decimal, rate: str, prices_gross: bool) -> Line:
@@ -51,7 +52,36 @@ def vat_line(quantity: Decimal, unit_price: Decimal, rate: str, prices_gross: bo
     return Line(net=net, vat=vat, gross=gross)
 
 
-RATE_ORDER = ["23", "8", "5", "0", "zw", "np"]
+def margin_line(quantity: Decimal, unit_price_gross: Decimal, purchase_price: Decimal, rate: str) -> Line:
+    """Pozycja w procedurze marzy (art. 119 ust. 3-4, art. 120 ust. 4 ustawy o VAT).
+
+    Marza = kwota od nabywcy (brutto) minus cena nabycia. VAT jest "w srodku" marzy: VAT = marza * s / (100 + s).
+    net = podstawa opodatkowania (marza minus VAT). Marza ujemna albo zero: VAT i podstawa 0.
+    gross = kwota do zaplaty przez nabywce (jedyna kwota na fakturze dla klienta).
+    """
+    gross = money(quantity * unit_price_gross)
+    margin = gross - money(purchase_price)
+    if margin <= 0:
+        return Line(net=Decimal("0.00"), vat=Decimal("0.00"), gross=gross, margin=margin)
+    pct = rate_percent(rate)
+    vat = money(margin * pct / (Decimal("100") + pct))
+    return Line(net=margin - vat, vat=vat, gross=gross, margin=margin)
+
+
+def margin_key(rate: str) -> str:
+    """Klucz zestawienia dla sprzedazy w procedurze marzy (osobno od zwyklej sprzedazy w tej samej stawce)."""
+    return "m" + rate
+
+
+def rate_label(rate: str) -> str:
+    """Stawka do wyswietlenia: "23%", "zw", "marża 23%"."""
+    rate = str(rate or "")
+    if rate.startswith("m") and rate[1:].isdigit():
+        return f"marża {rate[1:]}%"
+    return rate + "%" if rate.isdigit() else rate
+
+
+RATE_ORDER = ["23", "8", "5", "0", "zw", "np", "m23", "m8", "m5"]
 
 
 def _sort_rates(rows: list[dict]) -> list[dict]:
@@ -62,7 +92,8 @@ def vat_summary(items) -> list[dict]:
     """Zestawienie wg stawek (do tabelki pod pozycjami)."""
     sums: dict[str, dict] = {}
     for it in items:
-        s = sums.setdefault(it.vat_rate, {"rate": it.vat_rate, "net": Decimal("0"), "vat": Decimal("0"), "gross": Decimal("0")})
+        key = margin_key(it.vat_rate) if getattr(it, "margin", None) is not None else it.vat_rate
+        s = sums.setdefault(key, {"rate": key, "net": Decimal("0"), "vat": Decimal("0"), "gross": Decimal("0")})
         s["net"] += it.net
         s["vat"] += it.vat
         s["gross"] += it.gross
@@ -114,6 +145,10 @@ def invoice_summary(inv) -> list[dict]:
 def recalculate(invoice) -> None:
     """Przelicza pozycje i sumy faktury na miejscu (sumy z invoice_summary)."""
     after = before = 0
+    margin = bool(getattr(invoice, "margin_procedure", ""))
+    margin_total = Decimal("0")
+    if margin:
+        invoice.prices_gross = True
     for it in invoice.items:
         if it.is_before:
             before += 1
@@ -121,9 +156,15 @@ def recalculate(invoice) -> None:
         else:
             after += 1
             it.position = after
-        line = vat_line(it.quantity, it.unit_price, it.vat_rate, invoice.prices_gross)
-        it.purchase_price = None
-        it.margin = None
+        if margin:
+            # Procedura marzy: ceny zawsze brutto; brak ceny nabycia blokuje wystawienie (numbering.check_margin).
+            line = margin_line(it.quantity, it.unit_price, it.purchase_price or Decimal("0"), it.vat_rate)
+            it.margin = line.margin
+            margin_total += -line.margin if it.is_before else line.margin  # korekta: roznica po - przed
+        else:
+            line = vat_line(it.quantity, it.unit_price, it.vat_rate, invoice.prices_gross)
+            it.purchase_price = None
+            it.margin = None
         it.net, it.vat, it.gross = line.net, line.vat, line.gross
     if invoice.kind in ("advance", "final"):
         invoice.order_total = sum((i.gross for i in invoice.items), Decimal("0"))
@@ -131,7 +172,7 @@ def recalculate(invoice) -> None:
     invoice.total_net = sum((r["net"] for r in rows), Decimal("0"))
     invoice.total_vat = sum((r["vat"] for r in rows), Decimal("0"))
     invoice.total_gross = sum((r["gross"] for r in rows), Decimal("0"))
-    invoice.margin_total = Decimal("0")
+    invoice.margin_total = margin_total
 
 
 # --- Kwota slownie -------------------------------------------------------

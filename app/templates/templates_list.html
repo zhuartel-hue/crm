@@ -1,17 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Szablony{% endblock %}
 {% block content %}
-<div class="row"><h1>Szablony maili</h1><span class="spacer"></span><a class="btn primary" href="/szablony/nowy">+ Szablon</a></div>
-<p class="muted">Treści maili wysyłanych z programu: faktura, przypomnienie o płatności, WZ, faktura cykliczna. Znaczniki w nawiasach,
-np. <code>{numer}</code> czy <code>{do_zaplaty}</code>, program wypełnia danymi dokumentu. Szablon „domyślny” podstawia się sam; przy wysyłce możesz wybrać inny.</p>
-{% for kind, label in KINDS.items() %}
-{% set items = rows|selectattr('kind', 'equalto', kind)|list %}
-<h2>{{ label }}</h2>
-<div class="card tbl"><table>
-{% for t in items %}
-<tr><td><a href="/szablony/{{ t.id }}">{{ t.name }}</a> {% if t.is_default %}<span class="badge ok">domyślny</span>{% endif %}</td>
-<td class="muted hide-sm">{{ t.subject }}</td><td class="n"><a class="btn small" href="/szablony/{{ t.id }}">Edytuj</a></td></tr>
-{% else %}<tr><td class="muted">Brak. <a href="/szablony/nowy?rodzaj={{ kind }}">Dodaj szablon</a></td></tr>{% endfor %}
+{% include "_mail_tabs.html" %}
+<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Szablony maili</h1>
+  <select name="rodzaj" style="max-width:220px" aria-label="Rodzaj" onchange="this.form.submit()"><option value="">wszystkie rodzaje</option>
+    {% for k, v in KINDS.items() %}<option value="{{ k }}" {{ 'selected' if rodzaj == k }}>{{ v }}</option>{% endfor %}</select>
+  {% if mail_multi %}<select name="skrzynka" style="max-width:260px" aria-label="Skrzynka" onchange="this.form.submit()"><option value="">wszystkie skrzynki</option>
+    <option value="wspolne" {{ 'selected' if skrzynka == 'wspolne' }}>wspólne (każda skrzynka)</option>
+    {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if skrzynka == a.id|string }}>{{ a.email }}</option>{% endfor %}</select>{% endif %}
+  <span class="spacer"></span><a class="btn primary small" href="/szablony/nowy{{ '?rodzaj=' ~ rodzaj if rodzaj }}">+ Szablon</a>
+</form>
+<p class="muted" style="margin:0 0 8px;font-size:calc(13px*var(--fs,1))">Domyślny szablon podstawia się sam przy wysyłce i w automatycznych fakturach cyklicznych; „☆ ustaw” zmienia domyślny. Szablon „wspólny” działa w każdej skrzynce bez własnego domyślnego. W „Nowej wiadomości” wybierasz szablony rodzaju „Ogólny”; szablony faktury, oferty, WZ i przypomnienia podstawiają się, gdy wysyłasz dokument („Wyślij e-mailem”).
+Znaczniki w nawiasach, np. <code>{numer}</code>, <code>{stopka}</code>, <code>{logo}</code>, program wypełnia sam.</p>
+<div class="card tbl"><table class="one-line">
+<tr><th>Nazwa</th><th>Rodzaj</th>{% if mail_multi %}<th>Skrzynka</th>{% endif %}<th>Domyślny</th><th class="hide-sm">Temat</th><th></th></tr>
+{% for t in rows %}
+<tr><td class="cut cut-title" title="{{ t.name }}"><a href="/szablony/{{ t.id }}">{{ t.name }}</a>{% if t.brand %} <span class="badge">{{ t.brand.name }}</span>{% endif %}</td>
+<td>{{ KINDS.get(t.kind, t.kind) }}</td>
+{% if mail_multi %}<td>{% if t.account %}<span class="badge" title="{{ t.account.email }}">✉ {{ t.account.display_name or t.account.email }}</span>{% else %}<span class="muted">wspólny</span>{% endif %}</td>{% endif %}
+<td>{% if t.kind == "podpis" %}<span class="muted" title="Podpis wybierasz w szablonie albo przy pisaniu maila">—</span>{% elif t.is_default %}<span class="badge ok">★ domyślny</span>{% else %}<form method="post" action="/szablony/{{ t.id }}/domyslny" style="margin:0"><button class="btn small" title="Ustaw jako domyślny{{ ' w tej skrzynce' if t.account }}">☆ ustaw</button></form>{% endif %}</td>
+<td class="cut muted hide-sm" title="{{ t.subject }}">{{ t.subject }}</td>
+<td class="n"><a class="btn small" href="/szablony/{{ t.id }}">Edytuj</a></td></tr>
+{% else %}<tr><td class="muted" colspan="6">Brak szablonów. <a href="/szablony/nowy{{ '?rodzaj=' ~ rodzaj if rodzaj }}">Dodaj szablon</a></td></tr>{% endfor %}
 </table></div>
-{% endfor %}
 {% endblock %}

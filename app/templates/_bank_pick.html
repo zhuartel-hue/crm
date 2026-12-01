@@ -1,0 +1,6 @@
+{# Wybor konta do przelewu na dokumencie (tylko gdy firma ma kilka kont); doc = faktura albo oferta. #}
+{% set kb = bank_accounts() %}{% if kb|length > 1 %}{% set sel = bank_selected(doc) %}
+<div><label for="bank_account_id">Konto do przelewu</label><select name="bank_account_id" id="bank_account_id">
+{% if sel == 'keep' %}<option value="keep" selected>{{ doc.bank_account }}{{ ' · ' ~ doc.bank_name if doc.bank_name }} (z dokumentu)</option>{% endif %}
+{% for a in kb %}<option value="{{ a.id }}" {{ 'selected' if a.id == sel }}>{{ a.title }}{{ ' (domyślne)' if a.is_default }}</option>{% endfor %}
+</select></div>{% endif %}

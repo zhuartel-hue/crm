@@ -1,0 +1,85 @@
+<div class="plans" id="plany">
+ <div class="plan k7">
+  <div class="nm">Start</div>
+  <div class="for">Na początek i dla małej działalności.</div>
+  <div class="pr" data-m="0 zł" data-y="0 zł">0 zł</div>
+  <div class="per">na zawsze, 1 osoba</div>
+  <a class="btn" href="{TRIAL}?plan=start" data-rej>Zacznij za darmo</a>
+  <ul>
+   <li>do 5 faktur w miesiącu</li>
+   <li>KSeF: wysyłka i koszty</li>
+   <li>dane klienta z GUS po NIP</li>
+   <li>produkty i kontrahenci</li>
+   <li>1 GB miejsca na dane</li>
+  </ul>
+ </div>
+ <div class="plan k1">
+  <div class="nm">Faktury</div>
+  <div class="for">Wszystko do faktur i płatności.</div>
+  <div class="pr" data-m="24 zł" data-y="240 zł">24 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <a class="btn" href="{TRIAL}?plan=faktury" data-rej>Wypróbuj 14 dni</a>
+  <ul>
+   <li class="plus">Wszystko ze Start, oraz:</li>
+   <li>faktury bez limitu, zaliczki, waluty, faktura VAT marża</li>
+   <li>płatności online: BLIK, przelew, karta</li>
+   <li>przypomnienia o płatności</li>
+   <li>koszty z weryfikacją</li>
+   <li>raport dla księgowej</li>
+   <li>własne logo i skrzynka</li>
+   <li>5 GB miejsca na dane na osobę</li>
+  </ul>
+ </div>
+ <div class="plan hot k3">
+  <div class="nm">Firma <span class="pill">Polecany</span></div>
+  <div class="for">Klienci, oferty i magazyn w jednym.</div>
+  <div class="pr" data-m="89 zł" data-y="890 zł">89 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <a class="btn grad" href="{TRIAL}?plan=firma" data-rej>Wypróbuj 14 dni</a>
+  <ul>
+   <li class="plus">Wszystko z Faktur, oraz:</li>
+   <li>karta klienta: historia, maile, pliki</li>
+   <li>faktury cykliczne i umowy</li>
+   <li>oferty i zamówienia</li>
+   <li>magazyn, WZ i czytnik kodów</li>
+   <li>kalendarz, zadania, sprzęt</li>
+   <li>role i uprawnienia</li>
+   <li>10 GB miejsca na dane na osobę</li>
+  </ul>
+ </div>
+ <div class="plan k2">
+  <div class="nm">Handel</div>
+  <div class="for">Dla firm, które sprzedają w sieci.</div>
+  <div class="pr" data-m="139 zł" data-y="1 390 zł">139 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <a class="btn" href="{TRIAL}?plan=handel" data-rej>Wypróbuj 14 dni</a>
+  <ul>
+   <li class="plus">Wszystko z Firmy, oraz:</li>
+   <li>Shopify i Allegro</li>
+   <li>kurierzy i etykiety</li>
+   <li>wiele magazynów <span class="soon">w trakcie realizacji</span></li>
+   <li>20 GB miejsca na dane na osobę</li>
+  </ul>
+ </div>
+ <div class="plan k4">
+  <div class="nm">Biznes</div>
+  <div class="for">Kilka firm i własne połączenia.</div>
+  <div class="pr" data-m="199 zł" data-y="1 990 zł">199 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <a class="btn" href="{TRIAL}?plan=biznes" data-rej>Wypróbuj 14 dni</a>
+  <ul>
+   <li class="plus">Wszystko z Handlu, oraz:</li>
+   <li>do 3 firm (NIP) na jednym koncie</li>
+   <li>API w cenie</li>
+   <li>asystent AI: 100 pytań / mies.</li>
+   <li>historia działań, pierwszeństwo wsparcia</li>
+   <li>50 GB miejsca na dane na osobę</li>
+  </ul>
+ </div>
+</div>
+<script>
+(function(){var t=document.querySelectorAll('[data-okres]');t.forEach(function(b){b.addEventListener('click',function(){
+var k=b.dataset.okres;t.forEach(function(x){x.classList.toggle('on',x===b)});
+document.querySelectorAll('#plany [data-'+k+']').forEach(function(e){e.textContent=e.dataset[k]});
+document.querySelectorAll('#plany a[data-rej]').forEach(function(a){a.href=a.href.replace(/&okres=rok$/,'')+(k==='y'?'&okres=rok':'')})})})})();
+</script>

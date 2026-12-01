@@ -1,21 +1,24 @@
 <!doctype html>
 {% from "_icons.html" import icon %}
-<html lang="pl">
+{% set _th = theme if theme is defined and theme in THEMES else "auto" %}
+{% set _fs = font_size if font_size is defined and font_size in FONT_SIZES else "standard" %}
+<html lang="pl"{% if _th != "auto" %} data-theme="{{ _th }}"{% endif %}{% if _fs != "standard" %} data-font="{{ _fs }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=21">
+<link rel="stylesheet" href="/static/app.css?v=68">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
-<link rel="icon" href="/static/icons/icon-192.png">
-<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/static/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
+<meta name="theme-color" content="{{ THEMES[_th][3] }}">
 <meta name="apple-mobile-web-app-title" content="Sygnavo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
-{% if TEST_PANEL %}<div style="background:#b45309;color:#fff;text-align:center;font-size:12px;padding:3px 8px;position:sticky;top:0;z-index:1000">PANEL TESTOWY · kopia danych · maile, KSeF i bank wyłączone · zmiany tutaj nie trafiają do programu</div>{% endif %}
+{% if TEST_PANEL %}<div style="background:#b45309;color:#fff;text-align:center;font-size:12px;padding:3px 8px;position:sticky;top:0;z-index:1000;pointer-events:none">PANEL TESTOWY · kopia danych · maile, KSeF i bank wyłączone · zmiany tutaj nie trafiają do programu</div>{% endif %}
 {% set p = request.url.path %}
 {% set groups = [
   ('', [('/', 'Start', 'home', p == '/')]),
@@ -23,7 +26,8 @@
                 ('/naleznosci', 'Należności', 'cash', p.startswith('/naleznosci')),
                 ('/oferty', 'Oferty', 'doc', p.startswith('/oferty')),
                 ('/umowy', 'Umowy i cykliczne', 'repeat', p.startswith('/umowy')),
-                ('/zamowienia', 'Zamówienia', 'cart', p.startswith('/zamowienia'))]),
+                ('/zamowienia', 'Zamówienia', 'cart', p.startswith('/zamowienia')),
+                ('/poczta', 'Poczta', 'mail', p.startswith(('/poczta', '/szablony', '/ustawienia/poczta')))]),
   ('Zakupy i magazyn', [('/koszty', 'Koszty (KSeF)', 'cost', p.startswith('/koszty')),
                 ('/wz', 'Magazyn WZ / PZ', 'box', p.startswith('/wz')),
                 ('/produkty', 'Produkty', 'tag', p.startswith('/produkty'))]),
@@ -31,14 +35,14 @@
                ('/kontakty', 'Osoby kontaktowe', 'user', p.startswith('/kontakty')),
                ('/auta', 'Auta', 'car', p.startswith('/auta')),
                ('/sprzet', 'Sprzęt i serwis', 'tool', p.startswith('/sprzet')),
-               ('/poczta', 'Poczta', 'mail', p.startswith('/poczta')),
                ('/polaczenia', 'Połączenia', 'phone', p.startswith('/polaczenia'))]),
   ('Organizacja', [('/zadania', 'Zadania', 'check', p.startswith('/zadania')),
                ('/kalendarz', 'Kalendarz', 'calendar', p.startswith('/kalendarz')),
                ('', 'Projekty', 'folder', False),
                ('/raporty', 'Raporty', 'chart', p.startswith('/raporty'))]),
-  ('Finanse', [('/bank', 'Bank', 'bank', p.startswith('/bank'))]),
-  ('System', [('/ustawienia', 'Ustawienia', 'gear', p.startswith('/ustawienia') and not p.startswith(('/ustawienia/integracje', '/ustawienia/uzytkownicy'))),
+  ('Finanse', [('/bank', 'Bank', 'bank', p.startswith('/bank')),
+               ('/ustawienia/platnosci', 'Płatności online', 'bank', p.startswith('/ustawienia/platnosci'))]),
+  ('System', [('/ustawienia', 'Ustawienia', 'gear', p.startswith('/ustawienia') and not p.startswith(('/ustawienia/integracje', '/ustawienia/uzytkownicy', '/ustawienia/platnosci'))),
               ('/ustawienia/integracje', 'Integracje', 'repeat', p.startswith('/ustawienia/integracje')),
               ('/szablony', 'Szablony maili', 'doc', p.startswith('/szablony')),
               ('/import/firmao', 'Import z Firmao', 'repeat', p.startswith('/import')),
@@ -46,7 +50,8 @@
               ('/dziennik', 'Dziennik zmian', 'log', p.startswith('/dziennik')),
               ('/ustawienia/uzytkownicy', 'Użytkownicy', 'user', p.startswith('/ustawienia/uzytkownicy')),
               ('/konto/powiadomienia', 'Powiadomienia', 'bell', p.startswith('/konto/powiadomienia')),
-              ('/konto', 'Konto', 'user', p.startswith('/konto') and not p.startswith('/konto/powiadomienia'))]),
+              ('/konto', 'Konto', 'user', p.startswith('/konto') and not p.startswith('/konto/powiadomienia'))]
+              + ([('/operator', 'Panel Sygnavo', 'spark', p.startswith('/operator'))] if is_operator is defined and is_operator else [])),
 ] %}
 {# "+" przy pozycji menu: od razu nowy dokument / wpis. #}
 {% set NEW_LINKS = {'/faktury': ('/faktury/nowa', 'Nowa faktura'), '/oferty': ('/oferty/nowa', 'Nowa oferta'),
@@ -55,18 +60,22 @@
   '/kontrahenci': ('/kontrahenci/nowy', 'Nowy kontrahent'), '/kontakty': ('/kontakty/nowy', 'Nowa osoba kontaktowa'),
   '/auta': ('/auta/nowe', 'Nowe auto'), '/sprzet': ('/sprzet/nowy', 'Nowy sprzęt'), '/poczta': ('/poczta/nowa', 'Nowy mail'),
   '/zadania': ('/zadania/nowe', 'Nowe zadanie')} %}
+{% set gs_on = can_open is not defined or can_open('/kontrahenci') or can_open('/kontakty') or can_open('/poczta') %}
 <div class="app">
 <aside class="side" id="side">
-  <div class="row" style="flex-wrap:nowrap"><a class="brand" href="/" title="Start"><img src="/static/icons/icon-192.png" alt=""><span>Sygnavo</span></a>
+{% set unread = mail_unread() if mail_unread is defined else {} %}
+{% macro mbadge(cid, cls='') %}{% set n = unread.get(cid, 0) %}<span class="mbadge {{ cls }}" data-mnew-co="{{ cid }}"{% if not n %} hidden{% endif %}>{{ '99+' if n > 99 else n }}</span>{% endmacro %}
+  <div class="row" style="flex-wrap:nowrap"><a class="co-head" href="/" title="Start">{% if company.logo %}<img class="co-logo" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% else %}<span class="co-name">{{ company.short_name }}</span>{% endif %}</a>{% if unread %}<a class="mlink" href="/poczta?f=odebrane" title="Nieprzeczytane maile" aria-label="Nieprzeczytane maile">{{ mbadge(company.id) }}</a>{% endif %}
   <span class="spacer"></span><button class="iconbtn hide-sm" type="button" onclick="location.reload()" aria-label="Odśwież" title="Odśwież">{{ icon('refresh') }}</button></div>
   <div class="switch">
     {% for c in companies %}
-    <form method="post" action="/firma/{{ c.id }}"><button title="{{ c.name }}" class="{{ 'on' if c.id == company.id }}">{{ c.short_name }}</button></form>
+    <form method="post" action="/firma/{{ c.id }}"><button title="{{ c.name }}" class="{{ 'on' if c.id == company.id }}"><span class="sw-n">{{ c.short_name }}</span>{% if unread %}{{ mbadge(c.id, 'sm') }}{% endif %}</button></form>
     {% endfor %}
   </div>
   <nav>
   {% for title, links in groups %}
-    {% if title %}<div class="nav-h">{{ title }}</div>{% endif %}
+    {% set ns = namespace(any=can_open is not defined) %}{% for l in links if not ns.any and l[0] and can_open(l[0]) %}{% set ns.any = true %}{% endfor %}
+    {% if title and ns.any %}<div class="nav-h">{{ title }}</div>{% endif %}
     {% for href, label, ic, on in links %}{% if href and can_open is defined and not can_open(href) %}{% elif href and NEW_LINKS.get(href) and (can_open is not defined or can_open(NEW_LINKS[href][0])) %}<div class="nav-i"><a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span></a><a class="nav-plus" href="{{ NEW_LINKS[href][0] }}" title="{{ NEW_LINKS[href][1] }}" aria-label="{{ NEW_LINKS[href][1] }}">+</a></div>
     {%- elif href %}<a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span></a>
     {%- else %}<span class="soon" title="W budowie">{{ icon(ic) }}<span>{{ label }}</span><em>wkrótce</em></span>{% endif %}{% endfor %}
@@ -76,14 +85,29 @@
 <div class="scrim" id="scrim"></div>
 <div class="content">
 <header class="top only-sm-block">
-  <button class="iconbtn only-sm" id="menu-btn" aria-label="Menu">{{ icon('menu') }}</button>
-  <a class="brand only-sm" href="/" title="Start"><img src="/static/icons/icon-192.png" alt=""><span>Sygnavo</span></a>
-  <span class="co only-sm">{{ company.short_name }}</span>
+  <button class="iconbtn only-sm" id="menu-btn" aria-label="Menu">{{ icon('menu') }}{% if unread %}{% set others = unread.items()|rejectattr(0, 'equalto', company.id)|map(attribute=1)|sum %}<i class="mdot" id="mdot" title="Nowe maile w innej firmie"{% if not others %} hidden{% endif %}></i>{% endif %}</button>
+  <a class="co-head only-sm" href="/" title="Start">{% if company.logo %}<img class="co-logo sm" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% else %}<span class="co-name">{{ company.short_name }}</span>{% endif %}</a>{% if unread %}<a class="mlink only-sm" href="/poczta?f=odebrane" title="Nieprzeczytane maile" aria-label="Nieprzeczytane maile">{{ mbadge(company.id) }}</a>{% endif %}
   <span class="spacer"></span>
+  {% if gs_on %}<button class="iconbtn" id="gs-open" type="button" aria-label="Szukaj w całym programie" title="Szukaj">{{ icon('search') }}</button>{% endif %}
   <button class="iconbtn" id="reload-btn" aria-label="Odśwież" title="Odśwież">{{ icon('refresh') }}</button>
 </header>
+{% if gs_on %}{# Wyszukiwarka calego programu: kontrahenci, osoby kontaktowe, maile (static/globalsearch.js). #}
+<div class="gsbar no-print" id="gsbar">
+  <div class="gs" id="gs" data-firma="{{ company.short_name }}">
+    <div class="gs-box">{{ icon('search') }}
+      <input id="gs-q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+             placeholder="Szukaj kontrahenta, osoby kontaktowej, maila…" aria-label="Szukaj w całym programie"
+             role="combobox" aria-expanded="false" aria-controls="gs-panel" aria-autocomplete="list">
+      <i class="gs-spin" aria-hidden="true"></i><kbd class="gs-kbd hide-sm" title="Skrót klawiszowy">Ctrl K</kbd>
+    </div>
+    <button type="button" class="gs-cancel" id="gs-cancel">Anuluj</button>
+    <div class="gs-panel" id="gs-panel" role="listbox" aria-label="Wyniki wyszukiwania" hidden></div>
+  </div>
+</div>{% endif %}
 <main>
 {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+{% if readonly_paths and request.url.path.startswith(readonly_paths) %}<div class="flash warn">Ten moduł jest w Twoim planie tylko do odczytu: dane są bezpieczne i możesz je przeglądać. Żeby dodawać i zmieniać, <a href="/ustawienia/plan">zmień plan</a>.</div>{% endif %}
+{% set qs = quota_state() if quota_state is defined else None %}{% if qs and qs.warn %}<div class="flash warn">{% if qs.over %}Skończyło się miejsce na dane ({{ human_size(qs.used) }} z {{ human_size(qs.limit) }}): nowe pliki nie zostaną dodane, a załączniki nowych maili otworzysz z serwera poczty.{% else %}Zajęte {{ qs.pct }}% miejsca na dane ({{ human_size(qs.used) }} z {{ human_size(qs.limit) }}).{% endif %} <a href="/ustawienia/plan#miejsce">Dokup miejsce</a></div>{% endif %}
 {% if error %}<div class="error">{{ error }}</div>{% endif %}
 {% block content %}{% endblock %}
 </main>
@@ -92,13 +116,14 @@
 <nav class="tabs only-sm">
   <a href="/" class="{{ 'on' if p == '/' }}">{{ icon('home') }}<span>Start</span></a>
   <a href="/faktury" class="{{ 'on' if p.startswith('/faktury') }}">{{ icon('invoice') }}<span>Faktury</span></a>
-  <a href="/wz" class="{{ 'on' if p.startswith('/wz') }}">{{ icon('box') }}<span>Magazyn</span></a>
-  <a href="/naleznosci" class="{{ 'on' if p.startswith('/naleznosci') }}">{{ icon('cash') }}<span>Należności</span></a>
+  {% if can_open is not defined or can_open('/wz') %}<a href="/wz" class="{{ 'on' if p.startswith('/wz') }}">{{ icon('box') }}<span>Magazyn</span></a>{% endif %}
+  {% if can_open is not defined or can_open('/naleznosci') %}<a href="/naleznosci" class="{{ 'on' if p.startswith('/naleznosci') }}">{{ icon('cash') }}<span>Należności</span></a>{% endif %}
   <a href="#" id="tab-menu">{{ icon('menu') }}<span>Więcej</span></a>
 </nav>
+<script src="/static/itemrows.js?v=2"></script>
 {% block scripts %}{% endblock %}
 <script src="/static/productpicker.js?v=1" defer></script>
-{% if feature is defined and feature('czytnik_kodow') %}<script src="/static/scanner.js?v=2" defer></script>{% endif %}
+{% if feature is defined and feature('czytnik_kodow') %}<script src="/static/scanner.js?v=3" defer></script>{% endif %}
 {% if feature is defined and feature('asystent_ai') %}
 <div class="pz no-print" id="pz">
   <button type="button" class="pz-btn" aria-label="Pomoc" title="Pomoc: zapytaj asystenta">?</button>
@@ -114,9 +139,14 @@
 </div>
 <script src="/static/pomoc.js?v=2" defer></script>
 {% endif %}
-<script src="/static/picker.js?v=2"></script>
-<script src="/static/tables.js?v=1" defer></script>
-<script src="/static/livesearch.js?v=4" defer></script>
+<script src="/static/picker.js?v=4"></script>
+<script src="/static/filepick.js?v=1" defer></script>
+<script src="/static/address.js?v=2"></script>
+<script src="/static/clientname.js?v=2" defer></script>
+<script src="/static/tables.js?v=9" defer></script>
+<script src="/static/datepick.js?v=1" defer></script>
+<script src="/static/livesearch.js?v=5" defer></script>
+{% if gs_on %}<script src="/static/globalsearch.js?v=1" defer></script>{% endif %}
 <script>
 (function () {
   const side = document.getElementById('side'), scrim = document.getElementById('scrim');
@@ -125,6 +155,36 @@
   document.getElementById('tab-menu').addEventListener('click', (e) => { e.preventDefault(); toggle(true); });
   scrim.addEventListener('click', () => toggle(false));
   document.getElementById('reload-btn').addEventListener('click', () => location.reload());
+  // Nazwa kontrahenta wewnatrz innego linku (klink inner=True): klik otwiera karte kontrahenta, nie wiersz.
+  const kgo = (e) => {
+    const k = e.target.closest('.klink[data-href]');
+    if (!k || (e.type === 'keydown' && e.key !== 'Enter')) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.metaKey || e.ctrlKey) window.open(k.dataset.href, '_blank'); else location.href = k.dataset.href;
+  };
+  document.addEventListener('click', kgo, true);
+  document.addEventListener('keydown', kgo, true);
+  {% if unread %}// Licznik nieprzeczytanych maili przy firmach: odswiezany co minute i po powrocie do karty.
+  if (document.querySelector('[data-mnew-co]')) {
+    const cur = '{{ company.id }}';
+    const paint = (firmy) => {
+      document.querySelectorAll('[data-mnew-co]').forEach((el) => {
+        const n = firmy[el.dataset.mnewCo] || 0;
+        el.textContent = n > 99 ? '99+' : String(n); el.hidden = !n;
+      });
+      const dot = document.getElementById('mdot');
+      if (dot) dot.hidden = !Object.keys(firmy).some((k) => k !== cur && firmy[k] > 0);
+    };
+    let last = Date.now();
+    const poll = () => {
+      last = Date.now();
+      fetch('/poczta/nieprzeczytane', {credentials: 'same-origin', headers: {Accept: 'application/json'}})
+        .then((r) => r.ok ? r.json() : null).then((d) => { if (d && d.firmy) paint(d.firmy); }).catch(() => {});
+    };
+    setInterval(() => { if (!document.hidden) poll(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 5000) poll(); });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) poll(); });
+  }{% endif %}
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(() => {}); }
 })();
 </script>

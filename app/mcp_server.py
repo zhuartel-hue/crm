@@ -18,14 +18,15 @@ from . import products as prod
 from . import services as svc
 from .auth import Principal, authenticate, base_url, unauthorized
 from .db import get_db
-from .models import CAR_STATUSES, PAYMENT_METHODS, VAT_RATES
+from .models import CAR_STATUSES, MARGIN_PROCEDURES, PAYMENT_METHODS, VAT_RATES
 
 PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"]
-SERVER_INFO = {"name": "sygnavo", "title": "Sygnavo: faktury i CRM (Margot, ARI ERDMANN WORLDS)", "version": "0.3.0"}
+SERVER_INFO = {"name": "sygnavo", "title": "Sygnavo: faktury i CRM", "version": "0.3.0"}
 INSTRUCTIONS = (
-    "Sygnavo: program do faktur i CRM autokomisu, dwie firmy: Margot (JDG) i ARI ERDMANN WORLDS (spółka). "
+    "Sygnavo: program do faktur i CRM. Firmy tej organizacji pokazuje narzędzie list_companies. "
     "Kwoty w PLN jako tekst z kropką (np. \"36150.00\"). Rodzaje: faktura VAT, proforma, zaliczkowa, "
-    "końcowa (rozlicza zaliczki) i korygująca. "
+    "końcowa (rozlicza zaliczki) i korygująca. Faktura VAT marża (komis, towary używane): kind=vat z margin_procedure "
+    "i ceną nabycia w każdej pozycji; VAT liczony od marży nie drukuje się na fakturze dla klienta. "
     "Zasady: najpierw create_invoice_draft, pokaż użytkownikowi nabywcę, pozycje, kwoty netto, VAT i brutto, "
     "a issue_invoice wywołaj dopiero po wyraźnym potwierdzeniu użytkownika w tej rozmowie. "
     "Gdy nie wiesz, której firmy dotyczy prośba, zapytaj. "
@@ -51,7 +52,7 @@ def _obj(props: dict, required: list[str] | None = None) -> dict:
     return {"type": "object", "properties": props, "required": required or [], "additionalProperties": False}
 
 
-COMPANY = {"type": "string", "description": "Firma: id albo nazwa, np. \"Margot\" albo \"ARI\"."}
+COMPANY = {"type": "string", "description": "Firma: id albo krótka nazwa z list_companies."}
 MONEY = {"type": ["string", "number"], "description": "Kwota w PLN, np. \"36150.00\"."}
 
 
@@ -142,7 +143,8 @@ ITEM = _obj({
     "quantity": {"type": ["string", "number"], "description": "Domyślnie 1."},
     "unit": {"type": "string", "description": "Domyślnie szt."},
     "unit_price": {**MONEY, "description": "Cena jednostkowa: brutto, albo netto gdy prices_gross=false. Wymagana, gdy nie ma product_id albo produkt nie ma ceny."},
-    "vat_rate": {"type": "string", "enum": VAT_RATES, "description": "Domyślnie 23."},
+    "vat_rate": {"type": "string", "enum": VAT_RATES, "description": "Domyślnie 23. Przy marży: stawka VAT od marży, 23, 8 albo 5."},
+    "purchase_price": {**MONEY, "description": "Tylko faktura VAT marża: łączna cena nabycia pozycji (podstawa marży)."},
 })
 
 TOOLS = [
@@ -157,7 +159,9 @@ TOOLS = [
     Tool("create_contractor", "Nowy kontrahent", "Dodaje kontrahenta do podanej firmy. Dla osoby prywatnej bez NIP.", "write",
          _obj({"company": COMPANY, "name": {"type": "string"}, "nip": {"type": "string"}, "is_company": {"type": "boolean"},
                "street": {"type": "string"}, "postal_code": {"type": "string"}, "city": {"type": "string"},
-               "email": {"type": "string"}, "phone": {"type": "string"}, "notes": {"type": "string"}}, ["company", "name"]),
+               "email": {"type": "string", "description": "E-mail kontaktowy."},
+               "invoice_email": {"type": "string", "description": "Osobny e-mail do faktur (pusty = faktury na e-mail kontaktowy)."},
+               "phone": {"type": "string"}, "notes": {"type": "string"}}, ["company", "name"]),
          _t_create_contractor, read_only=False),
     Tool("search_cars", "Szukaj aut",
          "Szuka aut po marce, modelu, VIN lub numerze rejestracyjnym (kilka słów = wszystkie muszą pasować).", "read",
@@ -188,14 +192,22 @@ TOOLS = [
     Tool("create_invoice_draft", "Szkic faktury",
          "Tworzy SZKIC faktury (bez numeru). Nabywca: buyer.contractor_id albo buyer.name/nip/address. "
          "Sprzedaż auta: podaj car_id; bez items pozycja powstaje z danych auta (VIN, rocznik, przebieg), "
-         "cena brutto = price albo cena z karty auta, VAT 23%.", "write",
+         "cena brutto = price albo cena z karty auta, VAT 23%. Faktura VAT marża: margin_procedure, ceny zawsze brutto, "
+         "przy car_id cena nabycia z karty auta.", "write",
          _obj({
              "company": COMPANY,
              "kind": {"type": "string", "enum": ["vat", "proforma", "advance"], "default": "vat",
                       "description": "vat, proforma albo advance (zaliczkowa: items = całe zamówienie)."},
              "advance_gross": {**MONEY, "description": "Tylko advance: otrzymana zaliczka brutto."},
+             "margin_procedure": {"type": "string", "enum": list(MARGIN_PROCEDURES),
+                                  "description": "Faktura VAT marża (kind vat albo proforma): " + "; ".join(
+                                      f"{k} = {v}" for k, v in MARGIN_PROCEDURES.items()) + ". Pusty = zwykła faktura."},
              "buyer": _obj({"contractor_id": {"type": "integer"}, "name": {"type": "string"}, "nip": {"type": "string"},
-                            "address": {"type": "string", "description": "Ulica, w drugiej linii kod i miasto."},
+                            "street": {"type": "string", "description": "Ulica i numer."},
+                            "postal_code": {"type": "string", "description": "Kod pocztowy, np. 00-001."},
+                            "city": {"type": "string", "description": "Miejscowość."},
+                            "country": {"type": "string", "description": "Kod kraju ISO, np. PL, DE (domyślnie PL)."},
+                            "address": {"type": "string", "description": "Stary sposób: ulica, w drugiej linii kod i miasto (gdy nie podajesz street/postal_code/city)."},
                             "save_as_contractor": {"type": "boolean"}}),
              "car_id": {"type": "integer"},
              "price": {**MONEY, "description": "Cena brutto auta, gdy nie podajesz items."},
@@ -204,8 +216,13 @@ TOOLS = [
              "issue_date": {"type": "string", "format": "date"},
              "sale_date": {"type": "string", "format": "date"},
              "payment_method": {"type": "string", "enum": list(PAYMENT_METHODS)},
+             "bank_account_id": {"type": "integer",
+                                 "description": "Konto do przelewu (id z list_companies → bank_accounts). "
+                                                "Bez tego: konto domyślne firmy."},
              "due_days": {"type": "integer"},
-             "notes": {"type": "string"},
+             "notes": {"type": "string", "description": "Informacje widoczne na dokumencie (PDF i KSeF)."},
+             "internal_notes": {"type": "string",
+                                "description": "Informacje niewidoczne na dokumencie (tylko w programie)."},
          }, ["company", "buyer"]), _t_create_draft, read_only=False),
     Tool("create_correction_draft", "Szkic korekty",
          "Szkic faktury korygującej do wystawionej faktury VAT/końcowej. items = pozycje PO korekcie "

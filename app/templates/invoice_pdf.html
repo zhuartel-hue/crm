@@ -25,6 +25,13 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
 .notes { margin-top: 4mm; white-space: pre-line; }
 .ksef { margin-top: 5mm; display: flex; gap: 4mm; align-items: center; font-size: 8.5pt; }
 .ksef .qr svg { width: 30mm; height: 30mm; display: block; }
+.payqr { margin-top: 4mm; display: flex; gap: 6mm; font-size: 8.5pt; }
+.payqr > div { display: flex; gap: 3mm; align-items: center; }
+.payqr svg { width: 24mm; height: 24mm; display: block; }
+.payqr a.payqrlink { display: block; }
+.payqr a.paybtn { display: inline-block; background: #16a34a; color: #fff; font-weight: bold; font-size: 10pt;
+  padding: 1.6mm 5mm; border-radius: 1.2mm; text-decoration: none; margin-bottom: 1.2mm; }
+.payqr a.payurl { font-size: 7pt; word-break: break-all; color: #1d4ed8; text-decoration: underline; }
 .sign { margin-top: 18mm; display: flex; justify-content: space-between; color: #555; font-size: 7.5pt; }
 .sign div { width: 40%; border-top: 1px solid #999; text-align: center; padding-top: 1mm; }
 .draft { color: #b42318; font-weight: bold; }
@@ -88,11 +95,21 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
     {% for l in c.address_lines %}{{ l }}<br>{% endfor %}NIP: {{ c.nip }}
     {% if c.phone %}<br>tel. {{ c.phone }}{% endif %}{% if c.email %}<br>{{ c.email }}{% endif %}</div>
   <div class="party"><div class="h">Nabywca</div><b>{{ inv.buyer_name }}</b><br>
-    <span style="white-space:pre-line">{{ inv.buyer_address }}</span>{% if inv.buyer_nip %}<br>NIP: {{ inv.buyer_nip }}{% endif %}</div>
+    <span style="white-space:pre-line">{{ inv.buyer_address }}</span>{% if inv.buyer_country and inv.buyer_country != 'PL' %}<br>{{ country_name(inv.buyer_country) }}{% endif %}{% if inv.buyer_nip %}<br>NIP: {{ inv.buyer_nip }}{% endif %}</div>
 </div>
 
 {% macro items_table(items, title) %}
 {% if title %}<div style="font-weight:bold;margin:2mm 0 1mm">{{ title }}</div>{% endif %}
+{% if inv.margin_procedure %}
+{# Procedura marzy (art. 106e ust. 3): bez ceny netto, stawki i kwoty VAT; tylko cena i wartosc dla nabywcy. #}
+<table class="items">
+  <tr><th>Lp.</th><th>Nazwa towaru lub usługi</th><th class="n">Ilość</th><th>Jm.</th><th class="n">Cena jedn.</th><th class="n">Wartość</th></tr>
+  {% for it in items %}
+  <tr><td>{{ loop.index }}</td><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }}</td><td>{{ it.unit }}</td>
+  <td class="n">{{ it.unit_price|money }}</td><td class="n">{{ it.gross|money }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}
 <table class="items">
   <tr><th>Lp.</th><th>Nazwa towaru lub usługi</th><th class="n">Ilość</th><th>Jm.</th>
   <th class="n">Cena jedn. {{ 'brutto' if inv.prices_gross else 'netto' }}</th><th class="n">Stawka</th><th class="n">Netto</th><th class="n">VAT</th><th class="n">Brutto</th></tr>
@@ -101,6 +118,7 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
   <td class="n">{{ it.unit_price|money }}</td><td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.net|money }}</td><td class="n">{{ it.vat|money }}</td><td class="n">{{ it.gross|money }}</td></tr>
   {% endfor %}
 </table>
+{% endif %}
 {% endmacro %}
 {% if inv.kind == 'correction' %}
 <div style="margin-bottom:3mm">Przyczyna korekty: <b>{{ inv.correction_reason }}</b></div>
@@ -115,16 +133,20 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
 {{ items_table(inv.after_items, '') }}
 {% endif %}
 
+{% if inv.margin_procedure %}
+{% if inv.kind == 'correction' %}<table class="summary"><tr class="total"><td class="n">Różnica wartości</td><td class="n">{{ inv.total_gross|money }} PLN</td></tr></table>{% endif %}
+{% else %}
 <table class="summary">
   <tr><th>{{ 'Różnica' if inv.kind == 'correction' else ('Zaliczka' if inv.kind == 'advance' else ('Pozostało' if inv.kind == 'final' else 'Stawka')) }}</th><th>Netto</th><th>VAT</th><th>Brutto</th></tr>
-  {% for s in summary %}<tr><td class="n">{{ s.rate }}{{ '%' if s.rate.isdigit() }}</td><td class="n">{{ s.net|money }}</td><td class="n">{{ s.vat|money }}</td><td class="n">{{ s.gross|money }}</td></tr>{% endfor %}
+  {% for s in summary %}<tr><td class="n">{{ s.rate|rate }}</td><td class="n">{{ s.net|money }}</td><td class="n">{{ s.vat|money }}</td><td class="n">{{ s.gross|money }}</td></tr>{% endfor %}
   <tr class="total"><td class="n">Razem</td><td class="n">{{ inv.total_net|money }}</td><td class="n">{{ inv.total_vat|money }}</td><td class="n">{{ inv.total_gross|money }}</td></tr>
 </table>
+{% endif %}
 
 <div class="pay">
   <div>
     Sposób płatności: <b>{{ inv.payment_label }}</b>{% if inv.due_date and inv.payment_method == 'transfer' %}, termin: <b>{{ inv.due_date|date }}</b>{% endif %}<br>
-    {% if inv.payment_method == 'transfer' and c.bank_account %}Nr konta: <b>{{ c.bank_account }}</b>{% if c.bank_name %} ({{ c.bank_name }}){% endif %}<br>{% endif %}
+    {% if inv.payment_method == 'transfer' and inv.pay_account %}Nr konta: <b>{{ inv.pay_account }}</b>{% if inv.pay_bank_name %} ({{ inv.pay_bank_name }}){% endif %}<br>{% endif %}
     {% if inv.paid and inv.paid > 0 %}Zapłacono: {{ inv.paid|money }} PLN<br>{% endif %}
   </div>
   <div style="text-align:right">
@@ -135,6 +157,13 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
   </div>
 </div>
 
+{% if transfer_qr or pay_qr %}
+<div class="payqr">
+  {% if pay_qr %}<div><a href="{{ pay_url }}" class="payqrlink">{{ pay_qr|safe }}</a><span><a href="{{ pay_url }}" class="paybtn">Zapłać online</a><br>kliknij przycisk albo zeskanuj kod<br>aparatem telefonu: BLIK, szybki przelew, karta<br><a href="{{ pay_url }}" class="payurl">{{ pay_url }}</a></span></div>{% endif %}
+  {% if transfer_qr %}<div>{{ transfer_qr|safe }}<span><b>Przelew z aplikacji banku</b><br>otwórz aplikację banku i wybierz<br>„skanuj kod QR”; przelew wypełni się sam.<br><span style="color:#777">Zwykły aparat telefonu tego kodu nie otworzy.</span></span></div>{% endif %}
+</div>
+{% endif %}
+{% if inv.margin_procedure %}<div class="note">{{ inv.margin_note }}</div>{% endif %}
 {% if inv.notes %}<div class="notes">{{ inv.notes }}</div>{% endif %}
 {% if inv.exemption_basis and inv.items|selectattr('vat_rate', 'equalto', 'zw')|list %}<div class="notes">Podstawa zwolnienia z VAT: {{ inv.exemption_basis }}</div>{% endif %}
 {% if inv.split_payment %}<div class="notes"><b>Mechanizm podzielonej płatności</b></div>{% endif %}

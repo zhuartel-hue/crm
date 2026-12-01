@@ -2,7 +2,7 @@
 {% macro rates_table(rows, title) %}
 <table class="rep">
 <tr><th>{{ title }}</th><th class="n">Netto</th><th class="n">VAT</th><th class="n">Brutto</th></tr>
-{% for r in rows %}<tr><td>{{ r.rate }}{{ '%' if r.rate.isdigit() }}</td><td class="n">{{ r.net|money }}</td><td class="n">{{ r.vat|money }}</td><td class="n">{{ r.gross|money }}</td></tr>{% else %}<tr><td colspan="4" class="muted">—</td></tr>{% endfor %}
+{% for r in rows %}<tr><td>{{ r.rate|rate }}</td><td class="n">{{ r.net|money }}</td><td class="n">{{ r.vat|money }}</td><td class="n">{{ r.gross|money }}</td></tr>{% else %}<tr><td colspan="4" class="muted">—</td></tr>{% endfor %}
 </table>
 {% endmacro %}
 {% macro inv_rows(rows, start) %}
@@ -17,7 +17,8 @@
 {% endmacro %}
 {% set t = rep.totals %}
 <div class="rep-grid">
-  {{ rates_table(rep.rates.total, 'Razem wg stawek VAT') }}
+  <div>{{ rates_table(rep.rates.total, 'Razem wg stawek VAT') }}
+  {% if rep.has_margin %}<p class="muted" style="font-size:12px">Procedura marży (art. 119 i 120 ustawy o VAT): netto = podstawa opodatkowania (marża pomniejszona o VAT), VAT = podatek od marży, brutto = kwota zapłacona przez nabywcę.</p>{% endif %}</div>
   <table class="rep">
   <tr><th>Podsumowanie</th><th class="n">Liczba</th><th class="n">Netto</th><th class="n">VAT</th><th class="n">Brutto</th></tr>
   <tr><td>Faktury</td><td class="n">{{ t.invoices.count }}</td><td class="n">{{ t.invoices.net|money }}</td><td class="n">{{ t.invoices.vat|money }}</td><td class="n">{{ t.invoices.gross|money }}</td></tr>

@@ -33,6 +33,11 @@ def _mail(db):
     mail.sync_all(db)
 
 
+def _mail_scheduled(db):
+    from .mail import schedule
+    schedule.run_due(db)
+
+
 def _recurring(db):
     from . import recurring
     recurring.run_due(db)
@@ -58,14 +63,37 @@ def _push(db):
     notify.run_job(db)
 
 
+def _account_mail(db):
+    from . import recovery
+    recovery.send_pending(db)
+    from . import signup
+    signup.send_pending(db)
+    from . import owner_notify
+    owner_notify.send_pending(db)
+
+
+def _files_sweep(db):
+    from . import storage
+    storage.sweep_orphans(db)
+
+
+def _quota(db):
+    from . import quota
+    quota.run_job(db)
+
+
 def all_jobs() -> list[Job]:
     return [
-        Job("mail-sync", config.MAIL_SYNC_MINUTES * 60, None, _mail),
+        Job("mail-sync", config.MAIL_SYNC_SECONDS, 20, _mail),
         Job("recurring", config.RECURRING_CHECK_MINUTES * 60, 0, _recurring),
         Job("ksef-purchases", config.KSEF_PURCHASE_SYNC_HOURS * 3600, None, _purchases),
         Job("bank-sync", config.BANK_SYNC_HOURS * 3600, 120, _bank),
         Job("integrations-sync", config.INTEGRATIONS_SYNC_MINUTES * 60, 180, _integrations),
+        Job("account-mail", config.ACCOUNT_MAIL_SECONDS, 5, _account_mail),
         Job("push-send", config.PUSH_SEND_SECONDS, 30, _push),
+        Job("mail-scheduled", config.MAIL_SCHEDULED_SECONDS, 15, _mail_scheduled),
+        Job("files-sweep", config.FILES_SWEEP_HOURS * 3600, 3600, _files_sweep),
+        Job("storage-quota", config.QUOTA_CHECK_MINUTES * 60, 600, _quota),
     ]
 
 

@@ -1,0 +1,63 @@
+<main class="sub k2">
+<section class="sub-hero"><div class="wrap"><div class="head">
+ <div class="eyebrow">Darmowe narzędzie</div>
+ <h1>Kalkulator VAT: netto, brutto, marża</h1>
+ <p>Policz brutto z netto, netto z brutto, VAT w procedurze marży i kwotę słownie do faktury. Bez logowania, wszystko liczy się w Twojej przeglądarce.</p>
+</div></div></section>
+<section><div class="wrap">
+ <div class="kalk">
+  <div class="karta">
+   <h2>Netto i brutto</h2>
+   <label>Kwota <input id="k-kw" inputmode="decimal" value="1000"></label>
+   <div class="rad"><label><input type="radio" name="k-typ" value="n" checked> to netto</label><label><input type="radio" name="k-typ" value="b"> to brutto</label></div>
+   <label>Stawka VAT <select id="k-st"><option value="23">23%</option><option value="8">8%</option><option value="5">5%</option><option value="0">0%</option></select></label>
+   <table class="wyn"><tr><td>Netto</td><td id="k-n"></td></tr><tr><td>VAT</td><td id="k-v"></td></tr><tr><td>Brutto</td><td id="k-b"></td></tr></table>
+  </div>
+  <div class="karta">
+   <h2>VAT marża</h2>
+   <p class="mini">Procedura marży (np. komis, używane auta): VAT liczy się od marży brutto, czyli różnicy między ceną sprzedaży a ceną zakupu.</p>
+   <label>Cena zakupu <input id="m-z" inputmode="decimal" value="40000"></label>
+   <label>Cena sprzedaży brutto <input id="m-s" inputmode="decimal" value="46150"></label>
+   <label>Stawka VAT <select id="m-st"><option value="23">23%</option><option value="8">8%</option></select></label>
+   <table class="wyn"><tr><td>Marża brutto</td><td id="m-mb"></td></tr><tr><td>VAT od marży</td><td id="m-v"></td></tr><tr><td>Marża netto</td><td id="m-mn"></td></tr></table>
+  </div>
+  <div class="karta">
+   <h2>Kwota słownie</h2>
+   <label>Kwota w zł <input id="s-kw" inputmode="decimal" value="1230,50"></label>
+   <p class="slownie" id="s-wyn"></p>
+  </div>
+ </div>
+ <p class="fine">Wynik ma charakter pomocniczy. Zaokrąglamy do grosza. W razie wątpliwości co do stawki zapytaj księgową.</p>
+</div></section>
+<section class="tint-blue"><div class="wrap"><div class="head txt">
+ <h2>Jak policzyć VAT?</h2>
+ <p>Brutto = netto × (1 + stawka). Przy 23%: 1000 zł netto to 230 zł VAT i 1230 zł brutto. Netto z brutto: brutto ÷ 1,23.</p>
+ <h2 style="margin-top:28px">Jak policzyć VAT marża?</h2>
+ <p>Marża brutto = cena sprzedaży − cena zakupu. VAT = marża brutto × 23/123. Gdy cena sprzedaży jest niższa od ceny zakupu, VAT wynosi 0 zł. Na fakturze w procedurze marży nie wykazuje się kwoty VAT, tylko dopisek „procedura marży”.</p>
+</div></div></section>
+<section><div class="wrap"><div class="final"><h2>Faktury liczą się same</h2><p>W Sygnavo kwoty, VAT i kwota słownie wypełniają się na fakturze automatycznie. Start za 0 zł.</p><a class="btn" href="{TRIAL}">Wypróbuj za darmo</a></div></div></section>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+function num(v){v=String(v).replace(/\s/g,'').replace(',','.');var x=parseFloat(v);return isFinite(x)?x:0}
+function r2(x){return Math.round((x+Number.EPSILON)*100)/100}
+function zl(x){return r2(x).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' zł'}
+function vat(){var k=num($('k-kw').value),s=num($('k-st').value)/100,t=document.querySelector('input[name=k-typ]:checked').value;
+ var n=t==='n'?r2(k):r2(k/(1+s)),b=t==='n'?r2(k*(1+s)):r2(k);$('k-n').textContent=zl(n);$('k-v').textContent=zl(b-n);$('k-b').textContent=zl(b)}
+function marza(){var z=num($('m-z').value),s=num($('m-s').value),st=num($('m-st').value);var mb=Math.max(0,s-z),v=r2(mb*st/(100+st));
+ $('m-mb').textContent=zl(mb);$('m-v').textContent=zl(v);$('m-mn').textContent=zl(mb-v)}
+var J=['','jeden','dwa','trzy','cztery','pięć','sześć','siedem','osiem','dziewięć'],N=['dziesięć','jedenaście','dwanaście','trzynaście','czternaście','piętnaście','szesnaście','siedemnaście','osiemnaście','dziewiętnaście'],
+D=['','','dwadzieścia','trzydzieści','czterdzieści','pięćdziesiąt','sześćdziesiąt','siedemdziesiąt','osiemdziesiąt','dziewięćdziesiąt'],
+S=['','sto','dwieście','trzysta','czterysta','pięćset','sześćset','siedemset','osiemset','dziewięćset'],
+G=[['','',''],['tysiąc','tysiące','tysięcy'],['milion','miliony','milionów'],['miliard','miliardy','miliardów']];
+function form(n,f){if(n===1)return f[0];var j=n%10,d=n%100;return(j>=2&&j<=4&&!(d>=12&&d<=14))?f[1]:f[2]}
+function trzy(n){var o=[];if(Math.floor(n/100))o.push(S[Math.floor(n/100)]);var r=n%100;if(r>=10&&r<20)o.push(N[r-10]);else{if(Math.floor(r/10))o.push(D[Math.floor(r/10)]);if(r%10)o.push(J[r%10])}return o.join(' ')}
+function slowa(n){if(n===0)return'zero';var o=[],g=0;while(n>0){var t=n%1000;if(t){var w=(g>0&&t===1)?'':trzy(t);o.unshift((w+' '+(g?form(t,G[g]):'')).trim())}n=Math.floor(n/1000);g++}return o.join(' ')}
+function sl(){var k=r2(Math.abs(num($('s-kw').value))),z=Math.floor(k),g=Math.round((k-z)*100);
+ $('s-wyn').textContent=slowa(z)+' '+form(z,['złoty','złote','złotych'])+' '+(g<10?'0':'')+g+'/100'}
+['k-kw','k-st','m-z','m-s','m-st','s-kw'].forEach(function(i){$(i).addEventListener('input',function(){vat();marza();sl()})});
+document.querySelectorAll('input[name=k-typ]').forEach(function(e){e.addEventListener('change',vat)});
+vat();marza();sl();
+})();
+</script>

@@ -28,11 +28,11 @@ table.items th.n { text-align: right; }
 </div>
 <div class="parties">
   <div class="party"><div class="h">{{ 'Przyjmujący' if d.kind == 'pz' else 'Wydający' }}</div><b>{{ d.company.name }}</b><br>{% for l in d.company.address_lines %}{{ l }}<br>{% endfor %}{% if d.company.nip %}NIP {{ d.company.nip }}{% endif %}</div>
-  <div class="party"><div class="h">{{ 'Dostawca' if d.kind == 'pz' else 'Odbiorca' }}</div><b>{{ d.recipient_name }}</b><br><span style="white-space:pre-line">{{ d.recipient_address }}</span>
+  <div class="party"><div class="h">{{ 'Dostawca' if d.kind == 'pz' else 'Odbiorca' }}</div><b>{{ d.recipient_name }}</b><br><span style="white-space:pre-line">{{ d.recipient_address }}</span>{% if d.recipient_country and d.recipient_country != 'PL' %}<br>{{ country_name(d.recipient_country) }}{% endif %}
     {% if d.contractor and d.contractor.nip %}<br>NIP {{ d.contractor.nip }}{% endif %}</div>
 </div>
 <table class="items">
-{% set priced = d.items|selectattr('unit_price', 'ne', none)|list %}
+{% set priced = d.items|selectattr('unit_price', 'ne', none)|list if show_prices else [] %}
 <tr><th>Lp.</th><th>Nazwa</th><th class="n">Ilość</th><th>J.m.</th>{% if priced %}<th class="n">Cena {{ 'brutto' if d.prices_gross else 'netto' }}</th><th class="n">VAT</th><th class="n">Netto</th><th class="n">Brutto</th>{% endif %}</tr>
 {% for it in d.items %}<tr><td>{{ it.position }}</td><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }}</td><td>{{ it.unit }}</td>
 {% if priced %}<td class="n">{{ it.unit_price|money if it.unit_price is not none }}</td><td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.net|money if it.unit_price is not none }}</td><td class="n">{{ it.gross|money if it.unit_price is not none }}</td>{% endif %}</tr>{% endfor %}

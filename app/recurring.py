@@ -142,30 +142,76 @@ def generate(db: Session, actor: str, r: RecurringInvoice, advance: bool = True)
     """Tworzy fakture za termin r.next_date. advance=True przesuwa harmonogram na kolejny termin."""
     when = r.next_date
     buyer = {"contractor_id": r.contractor_id} if r.contractor_id else \
-        {"name": r.buyer_name, "nip": r.buyer_nip, "address": r.buyer_address}
+        {"name": r.buyer_name, "nip": r.buyer_nip, "address": r.buyer_address, "country": r.buyer_country}
     rows = []
     for it in items(r):
         row = dict(it, name=fill(it["name"], when))
         if not row.get("product_id"):
             row.pop("product_id", None)
         rows.append(row)
+    from . import bank_accounts
+    acc = bank_accounts.own(db, r.company_id, r.bank_account_id) if r.bank_account_id else None
     inv = create_invoice_draft(db, actor, dict(
         company=r.company_id, kind="vat", buyer=buyer, items=rows, prices_gross=r.prices_gross,
         payment_method=r.payment_method, due_days=r.due_days, issue_date=max(when, dt.date.today()).isoformat(),
-        sale_date=when.isoformat(), notes=invoice_notes(r, when)))
+        sale_date=when.isoformat(), notes=invoice_notes(r, when),
+        **({"bank_account_id": acc.id} if acc is not None else {})))
     inv.recurring_id = r.id
+    inv.brand_id = r.brand_id
     db.commit()
     if r.mode in ("issue", "send"):
-        inv = issue_invoice(db, actor, inv.id)
-    if r.mode == "send":
-        _send(db, actor, r, inv)
+        inv = issue_invoice(db, actor, inv.id, auto_ksef=False)  # KSeF nizej, z zapisem bledu
+    # Harmonogram przesuwamy od razu po utworzeniu faktury: blad KSeF albo maila nie moze sprawic,
+    # ze za godzine powstanie druga faktura za ten sam termin.
     if advance:
         r.next_date = add_months(when, r.interval_months, r.day_of_month)
         if r.end_date and r.next_date > r.end_date:
             r.active = False
     r.last_error = ""
     db.commit()
+    errors = []
+    if r.mode in ("issue", "send"):
+        errors += _ksef(db, actor, inv)
+    if r.mode == "send":
+        if errors:
+            errors.append("mail do klienta nie poszedł, bo faktury nie ma w KSeF; wyślij ją ręcznie po wysyłce do KSeF")
+        else:
+            try:
+                _send(db, actor, r, inv)
+                db.commit()
+            except Exception as e:  # noqa: BLE001
+                db.rollback()
+                errors.append(f"mail: {e}")
+    if errors:
+        r = db.get(RecurringInvoice, r.id)
+        r.last_error = (f"{inv.number}: " + "; ".join(errors))[:1000]
+        db.commit()
+        log.warning("Faktura cykliczna %s: %s", r.name, r.last_error)
     return inv
+
+
+def _ksef(db: Session, actor: str, inv: Invoice) -> list[str]:
+    """Wystawiona faktura cykliczna idzie do KSeF tak jak przy wystawieniu recznym: gdy firma ma wlaczony KSeF,
+    a kontrahent ma zaznaczone "wysylaj faktury do KSeF automatycznie". Bez ptaszka wlasciciel wysyla recznie."""
+    from .ksef import service as ksef
+
+    c = inv.contractor
+    if c is None or not c.ksef_auto or not ksef.enabled(inv.company) or not ksef.can_send(inv):
+        return []
+    try:
+        ksef.send(db, actor, inv.id)
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        return [f"KSeF: {e}"]
+    return []
+
+
+def _html_body(tpl: EmailTemplate, ctx: dict, pay_url: str, body: str = "") -> str:
+    """Tresc HTML maila: szablon z grafika albo (gdy jest link do platnosci) tekst z przyciskiem "Zaplac online"."""
+    from .online_pay import service as online_pay
+    if not tpl.body_html:
+        return online_pay.text_to_html_with_button(body, pay_url) if pay_url and pay_url in body else ""
+    return online_pay.insert_into_html(mail_templates.render_html(tpl.body_html, ctx), pay_url)
 
 
 def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
@@ -177,12 +223,25 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
     if acc is None:
         raise ServiceError("Faktura wystawiona, ale nie wysłana: firma nie ma skrzynki pocztowej (Ustawienia → Poczta).")
     tpl = db.get(EmailTemplate, r.template_id) if r.template_id else None
-    tpl = tpl or mail_templates.default_for(db, r.company, "recurring") or mail_templates.default_for(db, r.company, "invoice")
-    ctx = mail_templates.context(r.company, inv)
+    if tpl is not None and (tpl.company_id != r.company_id or tpl.account_id not in (None, acc.id)):
+        tpl = None  # szablon innej skrzynki (innej marki) nie idzie z tej skrzynki
+    tpl = (tpl or mail_templates.default_for(db, r.company, "recurring", acc.id)
+           or mail_templates.default_for(db, r.company, "invoice", acc.id))
+    ctx = mail_templates.with_account(mail_templates.context(r.company, inv), r.company, acc)
+    mail_templates.with_footer(ctx, tpl.footer)
     ctx.update(period_ctx(inv.issue_date or dt.date.today()))
+    from . import config
+    from .online_pay import service as online_pay
+    pay_url = online_pay.link_for_mail(db, r.company, config.PUBLIC_URL, invoice=inv) if config.PUBLIC_URL else ""
+    ctx["link_platnosci"] = pay_url
+    body = mail_templates.render(tpl.body, ctx)
+    if "{link_platnosci}" not in (tpl.body or ""):
+        body = online_pay.insert_into_body(body, pay_url)
     name = (inv.number or f"faktura-{inv.id}").replace("/", "-") + ".pdf"
-    mail.send(db, acc, r.email_to, mail_templates.render(tpl.subject, ctx), mail_templates.render(tpl.body, ctx),
-              attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id)
+    mail.send(db, acc, r.email_to, mail_templates.render_subject(tpl.subject, ctx), body,
+              attachments=[(name, "application/pdf", pdf.render_invoice(inv))], invoice_id=inv.id,
+              brand=inv.brand or tpl.brand,
+              body_html=_html_body(tpl, ctx, pay_url, body))
     audit(db, actor, "mail.send", f"Faktura cykliczna {inv.number} wysłana do {r.email_to}",
           company_id=r.company_id, entity="invoice", entity_id=inv.id)
 
@@ -219,7 +278,8 @@ def from_invoice(inv: Invoice) -> RecurringInvoice:
     return RecurringInvoice(
         company_id=inv.company_id, name=f"{inv.buyer_name} – co miesiąc", contractor_id=inv.contractor_id,
         buyer_name=inv.buyer_name, buyer_nip=inv.buyer_nip, buyer_address=inv.buyer_address,
+        buyer_country=inv.buyer_country or "PL",
         items_json=json.dumps(rows, ensure_ascii=False), prices_gross=inv.prices_gross, payment_method=inv.payment_method,
         due_days=max(0, due), interval_months=1, day_of_month=min(inv.issue_date.day, 28), next_date=start,
-        mode="draft", email_to=(contractor.email.split(",")[0].strip() if contractor and contractor.email else ""),
+        mode="draft", email_to=(contractor.invoice_to if contractor else ""),
         notes="", active=True, last_error="", invoicing=True, number="", contract_notes="", start_date=start)

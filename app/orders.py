@@ -53,7 +53,7 @@ def set_status(o: Order, status: str) -> None:
 def from_offer(o: Offer, actor: str = "") -> Order:
     """Nowe zamowienie z pozycji oferty (oferta zostaje, dostaje status 'zamówiona')."""
     z = new(o.company_id, actor)
-    for f in ("contractor_id", "recipient_name", "recipient_address", "contact_person", "email", "prices_gross"):
+    for f in ("contractor_id", "recipient_name", "recipient_address", "recipient_country", "contact_person", "email", "prices_gross"):
         setattr(z, f, getattr(o, f))
     z.title = o.title or (o.heading or "")
     z.offer_id = o.id
@@ -87,7 +87,7 @@ def to_invoice(db: Session, actor: str, o: Order) -> Invoice:
             row["product_id"] = it.product_id
         items.append(row)
     buyer = {"contractor_id": o.contractor_id} if o.contractor_id else \
-        {"name": o.recipient_name, "address": o.recipient_address}
+        {"name": o.recipient_name, "address": o.recipient_address, "country": o.recipient_country}
     try:
         inv = create_invoice_draft(db, actor, dict(company=o.company_id, kind="vat", buyer=buyer, items=items,
                                                    prices_gross=bool(o.prices_gross),
@@ -107,7 +107,7 @@ def to_wz(db: Session, o: Order) -> Delivery:
     kind = "wz" if o.direction == "sale" else "pz"
     d = Delivery(company_id=o.company_id, kind=kind, status="draft", issue_date=dt.date.today(),
                  contractor_id=o.contractor_id, recipient_name=o.recipient_name,
-                 recipient_address=o.recipient_address, notes=f"Do zamówienia {o.number}", signed_by="",
+                 recipient_address=o.recipient_address, recipient_country=o.recipient_country, notes=f"Do zamówienia {o.number}", signed_by="",
                  prices_gross=o.prices_gross)
     for it in o.items:
         d.items.append(DeliveryItem(position=it.position, product_id=it.product_id, code=it.code, name=it.name,
@@ -126,7 +126,7 @@ def duplicate(o: Order, actor: str = "") -> Order:
     c = new(o.company_id, actor)
     if o.due_date:
         c.due_date = c.issue_date + (o.due_date - o.issue_date)
-    for f in ("direction", "title", "contractor_id", "recipient_name", "recipient_address", "contact_person", "email",
+    for f in ("direction", "title", "contractor_id", "recipient_name", "recipient_address", "recipient_country", "contact_person", "email",
               "phone", "prices_gross", "notes"):
         setattr(c, f, getattr(o, f))
     for it in o.items:
@@ -144,3 +144,22 @@ def due_soon(db: Session, company_id: int, days: int = 3, limit: int = 8) -> lis
     return list(db.scalars(select(Order).where(Order.company_id == company_id, Order.status.in_(open_keys),
                                                Order.due_date.is_not(None), Order.due_date <= limit_date)
                            .order_by(Order.due_date).limit(limit)))
+
+
+def render_html(o: Order, prices: bool = True) -> str:
+    from .pdf import _env, logo_uri
+
+    return _env.get_template("order_pdf.html").render(o=o, prices=prices, logo_uri=logo_uri(o.company))
+
+
+def render_pdf(o: Order, prices: bool = True) -> bytes:
+    """PDF zamowienia; bez cen (prices=False) do wysylki dostawcy."""
+    from weasyprint import HTML
+
+    from .pdf import HERE
+
+    return HTML(string=render_html(o, prices), base_url=str(HERE)).write_pdf()
+
+
+def pdf_name(o: Order, prices: bool = True) -> str:
+    return "zamowienie-" + (o.number or str(o.id)).replace("/", "-") + ("" if prices else "-bez-cen") + ".pdf"

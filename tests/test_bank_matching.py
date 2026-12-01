@@ -1,0 +1,171 @@
+"""Dopasowanie wplat z banku na przykladach z produkcji (audyt 30.11.2026): przelew na kilka faktur, skrocone numery,
+numer faktury juz zaplaconej, wplata od innego klienta z ta sama kwota, przeliczenie starych propozycji."""
+from decimal import Decimal
+
+from sqlalchemy import select
+
+from test_app import _new_invoice
+from test_bank import _file, _op, _set_account
+
+
+def test_title_refs_real_titles():
+    from app.bank.service import invoice_key, title_refs
+
+    assert title_refs("Faktura 2026/10/003,004 TRANSFER-IN") == {(2026, 10, 3), (2026, 10, 4)}
+    assert title_refs("Faktura 2026/11/004,003") == {(2026, 11, 3), (2026, 11, 4)}
+    assert title_refs("F.2026/09/057,2026/10/028PŁ.DZIEL.") == {(2026, 9, 57), (2026, 10, 28)}
+    assert title_refs("FAKTURA 10,11/09/2026") == {(2026, 9, 10), (2026, 9, 11)}
+    assert title_refs("F-a:2026/09/07") == {(2026, 9, 7)}
+    assert title_refs("fakt.26/10/029 usluga sereisowa") == {(2026, 10, 29)}
+    assert title_refs("PRZELEWFAKT NR2026./07/034") == {(2026, 7, 34)}
+    assert (2026, 9, 39) in title_refs("/NIP/5551859956/TXT/2026/09/039")
+    assert title_refs("2026/09/0082026/09/008 FZP /2026/10027") == {(2026, 9, 8)}
+    # Daty z kropkami i numery KSeF to nie numery faktur
+    assert title_refs("2026/08/042 Z DNIA 20.08.2026") == {(2026, 8, 42)}
+    assert title_refs("fra 5551859956-20261101-315FAA00000C-C0") == set()
+    # Numer KSeF sklejony z numerem faktury (Uniwersytet Lodzki, Powiat Chojnicki)
+    assert title_refs("5551859956-20261101-315FAA000008-A62026/11/006 FZP /2026/13117") == {(2026, 11, 6)}
+    assert title_refs("5551859956-20261006-911CC7800000-DA2026/10/032") == {(2026, 10, 32)}
+    assert invoice_key("2026/09/032") == (2026, 9, 32)
+    assert invoice_key("FV/4/01/2027") == (2027, 1, 4)
+    assert invoice_key("PRO/2026/1") is None
+
+
+def _import(client, ops):
+    r = client.post("/bank/import", files=[("files", ("wyciag.txt", _file(ops), "text/plain"))],
+                    follow_redirects=False)
+    assert r.status_code == 303
+
+
+def _state():
+    from app.db import SessionLocal
+    from app.models import BankTransaction, Invoice
+
+    with SessionLocal() as db:
+        txs = {t.bank_ref: (t.state, t.invoice_id, [(a.invoice_id, a.amount) for a in t.extra])
+               for t in db.scalars(select(BankTransaction))}
+        paid = {i.id: i.paid for i in db.scalars(select(Invoice))}
+    return txs, paid
+
+
+def test_one_transfer_for_two_invoices_and_undo(client):
+    _set_account()
+    a = _new_invoice(client, "vat", item_price=["246,00"], buyer_name="Gospodarstwo Rolne Andrzej Krefft")  # FV/1/01/2027
+    b = _new_invoice(client, "vat", item_price=["467,40"], buyer_name="Gospodarstwo Rolne Andrzej Krefft")  # FV/2/01/2027
+    _import(client, [_op("270115", "713,40", "C", "150", "Faktura 2,1/01/2027", "KREFFT ANDRZEJ I JOLANTA",
+                         opno="0000000000000011")])
+    txs, paid = _state()
+    state, first, extra = txs["0000000000000011"]
+    assert state == "auto" and paid[a] == Decimal("246.00") and paid[b] == Decimal("467.40")
+    assert first == a and extra == [(b, Decimal("467.40"))]
+    assert "Wpłaty z banku" in client.get(f"/faktury/{b}").text
+    assert "FV/2/01/2027" in client.get("/bank?pokaz=wszystkie").text
+
+    from app.db import SessionLocal
+    from app.models import BankTransaction
+
+    with SessionLocal() as db:
+        tx_id = db.scalar(select(BankTransaction.id))
+    client.post(f"/bank/{tx_id}/cofnij")
+    txs, paid = _state()
+    assert txs["0000000000000011"] == ("none", None, []) and paid[a] == 0 and paid[b] == 0
+
+
+def test_transfer_for_two_invoices_one_already_paid(client):
+    _set_account()
+    a = _new_invoice(client, "vat", item_price=["246,00"], buyer_name="Gospodarstwo Rolne Andrzej Krefft", paid="246,00")
+    b = _new_invoice(client, "vat", item_price=["467,40"], buyer_name="Gospodarstwo Rolne Andrzej Krefft")
+    _import(client, [_op("270115", "713,40", "C", "150", "Faktura 1,2/01/2027", "KREFFT ANDRZEJ I JOLANTA",
+                         opno="0000000000000012")])
+    txs, paid = _state()
+    assert txs["0000000000000012"][:2] == ("auto", b) and paid[b] == Decimal("467.40") and paid[a] == Decimal("246.00")
+
+
+def test_title_with_paid_invoice_does_not_suggest_other_buyer(client):
+    _set_account()
+    paid_inv = _new_invoice(client, "vat", item_price=["369,00"], buyer_name="Adler Grzegorz", paid="369,00")
+    temis = _new_invoice(client, "vat", item_price=["369,00"], buyer_name="TEMIS Sp. z o.o.")
+    wodnik = _new_invoice(client, "vat", item_price=["123,00"], buyer_name="WODNIK Janusz Kuć", paid="123,00")
+    _import(client, [
+        # numer faktury juz zaplaconej (ADLER) i ta sama kwota co faktura TEMIS: bez propozycji
+        _op("270115", "369,00", "C", "150", "FV/1/01/2027", "FIRMA HANDLOWO-USLUGOWA ADLER GRZEG", opno="0000000000000021"),
+        # wplata od innego naszego klienta (Wodnik), bez numeru, kwota jak TEMIS: bez propozycji
+        _op("270116", "369,00", "C", "150", "Zaplata za internet pazdziernik listopad grudzien", "WODNIK KUC JANUSZ",
+            opno="0000000000000022"),
+        # nieznany nadawca, ta sama kwota: zostaje propozycja
+        _op("270116", "369,00", "C", "150", "przelew", "KTOS INNY", opno="0000000000000023"),
+    ])
+    txs, paid = _state()
+    assert txs["0000000000000021"][:2] == ("none", None)
+    assert txs["0000000000000022"][:2] == ("none", None)
+    assert txs["0000000000000023"][:2] == ("suggested", temis)
+    assert paid[temis] == 0 and wodnik and paid_inv
+
+
+def test_short_number_needs_amount_or_buyer(client):
+    _set_account()
+    a = _new_invoice(client, "vat", item_price=["141,45"], buyer_name="AUTO-ROJAN S.C.")  # FV/1/01/2027
+    c = _new_invoice(client, "vat", item_price=["890,91"], buyer_name="Jan Kowalski")  # FV/2/01/2027
+    _import(client, [
+        _op("270115", "141,45", "C", "150", "F-a:2027/01/1", "AUTO-ROJAN S.C. J.R.B.", opno="0000000000000031"),
+        # obcy numer "KFV/0002/01/2027" z inna kwota i innym nadawca: nie ksiegujemy na FV/2/01/2027
+        _op("270115", "500,00", "C", "150", "KFV/0002/01/2027", "OCHRONADOMU SP Z O.O.", opno="0000000000000032"),
+    ])
+    txs, paid = _state()
+    assert txs["0000000000000031"][:2] == ("auto", a) and paid[a] == Decimal("141.45")
+    assert txs["0000000000000032"][:2] == ("none", None) and paid[c] == 0
+
+
+def test_rematch_clears_wrong_suggestion(client):
+    _set_account()
+    paid_inv = _new_invoice(client, "vat", item_price=["430,50"], buyer_name="RAFMAR2 Sp. z o.o.", paid="430,50")
+    other = _new_invoice(client, "vat", item_price=["430,50"], buyer_name="Nck Grupa Sp. z o.o.")
+    _import(client, [_op("270115", "430,50", "C", "150", "Faktura nr FV/1/01/2027", "RAFMAR2 SPOLKA Z OGRANICZONA",
+                         opno="0000000000000041")])
+    from app.bank import service
+    from app.db import SessionLocal
+    from app.models import BankTransaction, Company
+
+    with SessionLocal() as db:  # stan jak na produkcji: stara, bledna propozycja
+        tx = db.scalar(select(BankTransaction))
+        tx.state, tx.invoice_id = "suggested", other
+        db.commit()
+        service.rematch(db, "test", db.get(Company, 1).id)
+        db.commit()
+    txs, _ = _state()
+    assert txs["0000000000000041"][:2] == ("none", None) and paid_inv
+
+
+def test_subscription_without_number_goes_to_invoice_of_payment_month(client):
+    """TARTAK: co miesiac 123 zl z tytulem "FAK VAT", kilka otwartych faktur tego nabywcy na te sama kwote.
+    Wplaty jak z PSD2 (nazwa nadawcy ucieta do "PRZEDSIĘBIORSTWO PRODUKCYJNO")."""
+    import datetime as dt
+
+    from app.bank import service
+    from app.db import SessionLocal
+    from app.models import Company
+
+    _set_account()
+    name = 'PRZEDSIĘBIORSTWO PRODUKCYJNO HANDLOWE "TARTAK" TERESA NOWAK'
+    jan, feb, mar = (_new_invoice(client, "vat", buyer_name=name, buyer_nip="8431203835", issue_date=d, sale_date=d)
+                     for d in ("2027-01-01", "2027-02-01", "2027-03-01"))
+    other = _new_invoice(client, "vat", buyer_name="Jan Kowalski", issue_date="2027-02-01", sale_date="2027-02-01")
+
+    def row(ref, day, title):
+        return {"fingerprint": ref, "bank_ref": ref, "booking_date": day, "amount": Decimal("123.00"),
+                "title": title, "counterparty": "PRZEDSIĘBIORSTWO PRODUKCYJNO"}
+
+    with SessionLocal() as db:
+        service.store(db, "test", db.get(Company, 1), [
+            row("tartak-02", dt.date(2027, 2, 3), "FAK VAT 01,2027"),
+            # kwiecien: brak faktury z tego miesiaca, tylko propozycja najstarszej otwartej z ostatnich 90 dni
+            row("tartak-04", dt.date(2027, 4, 5), "FAK VAT"),
+            # rok pozniej: otwarte faktury sprzed ponad 90 dni, bez propozycji
+            row("tartak-old", dt.date(2028, 4, 5), "FAK VAT"),
+        ], "test")
+        db.commit()
+    txs, paid = _state()
+    assert txs["tartak-02"][:2] == ("auto", feb) and paid[feb] == Decimal("123.00")
+    assert txs["tartak-04"][:2] == ("suggested", mar) and paid[jan] == 0
+    assert txs["tartak-old"][:2] == ("none", None)
+    assert paid[mar] == 0 and paid[other] == 0

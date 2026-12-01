@@ -5,14 +5,14 @@ Wysylka wymaga uprawnienia "issue" (jak wystawienie faktury) i potwierdzenia uzy
 """
 from __future__ import annotations
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import pdf
+from . import pdf, search
 from . import services as svc
 from .mail import service as mail
 from .mail.service import MailError
-from .models import Invoice, MailAccount, MailMessage
+from .models import Invoice, MailAccount, MailMessage, mail_visible
 
 MAX_BODY = 20000
 
@@ -42,16 +42,17 @@ def _msg_dict(m: MailMessage, full: bool = False) -> dict:
 
 
 def search_mails(db: Session, company, query: str = "", contractor_id: int | None = None, limit: int = 20) -> list[dict]:
-    ids = [a.id for a in _accounts(db, company)]
+    # Szukamy tez w nieaktywnych skrzynkach (np. archiwum historii z Firmao); wysylka nadal tylko z aktywnych.
+    c = svc.resolve_company(db, company)
+    ids = list(db.scalars(select(MailAccount.id).where(MailAccount.company_id == c.id)))
     if not ids:
         return []
-    q = select(MailMessage).where(MailMessage.account_id.in_(ids))
+    q = select(MailMessage).where(MailMessage.account_id.in_(ids), mail_visible())
     if contractor_id:
         q = q.where(MailMessage.contractor_id == int(contractor_id))
-    for word in (query or "").split():
-        like = f"%{word}%"
-        q = q.where(or_(MailMessage.subject.ilike(like), MailMessage.from_addr.ilike(like),
-                        MailMessage.from_name.ilike(like), MailMessage.to_addrs.ilike(like)))
+    if (query or "").strip():
+        q = q.where(search.match(query, MailMessage.subject, MailMessage.from_addr, MailMessage.from_name,
+                                 MailMessage.to_addrs))
     q = q.order_by(MailMessage.date.desc().nulls_last(), MailMessage.id.desc()).limit(max(1, min(int(limit or 20), 100)))
     return [_msg_dict(m) for m in db.scalars(q)]
 
@@ -82,6 +83,8 @@ def send_email(db: Session, actor: str, data: dict) -> dict:
             raise svc.ServiceError("Wysyłać można tylko wystawioną fakturę, nie szkic.")
         invoice_id = inv.id
         if data.get("attach_pdf", True):
+            from .online_pay import service as online_pay
+            online_pay.ensure_pdf_link(db, inv)
             files.append((f"{inv.number.replace('/', '_')}.pdf", "application/pdf", pdf.render_invoice(inv)))
     try:
         msg = mail.send(db, acc, data.get("to", ""), data.get("subject", ""), data.get("body", ""),

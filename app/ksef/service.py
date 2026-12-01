@@ -201,7 +201,7 @@ def set_token(db: Session, actor: str, company: Company, env: str, token: str | 
         company.ksef_cert_pem = kc.cert_pem
         company.ksef_key_enc = secretbox.seal(kc.key_pem)
         notes.append(f"nowy certyfikat ważny do {info['valid_to']}")
-        auth = auth or "cert"
+        auth = "cert"  # wgrany certyfikat = logowanie certyfikatem (domyslnie formularz ma "token")
     if auth in ("token", "cert"):
         company.ksef_auth = auth
     company.ksef_env = env
