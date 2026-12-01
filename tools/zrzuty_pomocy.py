@@ -55,7 +55,7 @@ SCREENS = [
     {"id": "ustawienia-dane-firmy", "title": "Ustawienia: dane firmy na fakturze", "page": "/ustawienia",
      "steps": [{"css": "input[name=nip]", "label": "NIP firmy"},
                {"css": "button", "text": "Pobierz z GUS", "label": "Pobierz z GUS: nazwa, adres i konto z rejestrów"},
-               {"css": "input[name=bank_account]", "label": "numer konta na fakturze"}]},
+               {"css": "a[href='#konta']", "label": "konto na fakturze: zmiana albo kolejne konto w sekcji Konta bankowe"}]},
     {"id": "ustawienia-logo", "title": "Ustawienia: logo i wygląd faktury", "page": "/ustawienia",
      "steps": [{"css": "input[name=logo]", "label": "Wybierz plik z logo (PNG lub JPG)"},
                {"css": "button", "text": "Zapisz wygląd", "label": "Zapisz wygląd"}]},

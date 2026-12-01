@@ -46,6 +46,9 @@
   {% set bl = brands() %}<div class="grid" style="margin-top:12px">{% if bl %}
     <div><label>Marka (logo na fakturze i w mailu)</label><select name="brand_id"><option value="">logo firmy</option>
       {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if r.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
+  {% set kb = bank_accounts() %}{% if kb|length > 1 %}<div><label>Konto do przelewu</label><select name="bank_account_id">
+    <option value="">konto domyślne firmy</option>
+    {% for a in kb %}<option value="{{ a.id }}" {{ 'selected' if r.bank_account_id == a.id }}>{{ a.title }}{{ ' (domyślne)' if a.is_default }}</option>{% endfor %}</select></div>{% endif %}
   {% if accounts %}<div><label>Wysyłaj z adresu (skrzynka)</label><select name="mail_account_id" id="tpl-acc"><option value="">pierwsza skrzynka firmy{{ ' (' ~ (accounts|sort(attribute='id')|first).email ~ ')' if accounts }}</option>
       {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == r.mail_account_id }}>{{ mail_label(a) }}{{ ' · ' ~ a.email if mail_label(a) != a.email }}</option>{% endfor %}</select>
       <div class="muted" style="font-size:calc(12px*var(--fs,1))">Z tej skrzynki program wyśle fakturę, gdy wybierzesz „wystawia i wysyła mailem”. Lista szablonów pokazuje szablony tej skrzynki i wspólne.</div></div>{% endif %}
@@ -73,7 +76,7 @@
   <div id="items">
   {% for it in rows %}
     <div class="item grid">
-      <div class="name" style="grid-column:1/-1"><label>Nazwa</label>
+      <div class="name" style="grid-column:1/-1"><label>Nazwa{% if it and it.product_id %}<a class="plink" href="/produkty/{{ it.product_id|int }}" target="_blank" rel="noopener" tabindex="-1" title="Karta produktu (nowa karta)" aria-label="Karta produktu">↗</a>{% endif %}</label>
         <input name="item_name" list="product-list" autocomplete="off" value="{{ it.name if it else '' }}" placeholder="np. Abonament serwisowy za {miesiac}">
         <input type="hidden" name="item_product" value="{{ (it.product_id or '') if it else '' }}"></div>
       <div><label>Ilość</label><input name="item_qty" inputmode="decimal" value="{{ it.quantity if it else '1' }}"></div>

@@ -27,7 +27,7 @@ def transfer_string(inv) -> str:
     c = inv.company
     if inv.kind not in PAYABLE_KINDS or inv.payment_method != "transfer" or inv.to_pay <= 0:
         return ""
-    account = re.sub(r"\D", "", re.sub(r"^\s*PL", "", c.bank_account or "", flags=re.I))
+    account = re.sub(r"\D", "", re.sub(r"^\s*PL", "", getattr(inv, "pay_account", c.bank_account) or "", flags=re.I))
     if len(account) != 26:
         return ""
     nip = re.sub(r"\D", "", c.nip or "")

@@ -1,0 +1,172 @@
+"""Wyszukiwarka calego programu (pole w gornym pasku, static/globalsearch.js).
+
+Jedna fraza, wyniki w grupach w stalej kolejnosci: kontrahenci, osoby kontaktowe, maile. Kazda grupa ma kilka
+pierwszych trafien i liczbe wszystkich; "Pokaz wszystkich" prowadzi do pelnej listy przefiltrowanej ta sama
+fraza. Warunki dopasowania sa TE SAME co na listach (app/search.py i funkcje *_cond ponizej, uzywane tez przez
+/kontrahenci, /kontakty i /poczta), wiec liczba w wyszukiwarce zgadza sie z liczba na liscie.
+
+Zakres: tylko biezaca firma (jak wszystkie listy). Grupa jest pokazywana tylko, gdy rola i plan pozwalaja otworzyc
+dana liste. Nowa grupa (np. faktury, oferty, produkty) = nowa funkcja w GROUPS, bez zmian w przegladarce.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+from urllib.parse import urlencode
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from . import search
+from .models import Contact, Contractor, MailAccount, MailMessage
+
+MIN_LEN = 2
+# Ile maili liczymy najwyzej (wiecej = "1000+"): liczenie 18 tys. maili przy kazdej literze nic nie daje.
+COUNT_CAP = 1000
+# Maile widoczne w wyszukiwaniu: odebrane, wyslane i archiwum (bez roboczych, zaplanowanych, spamu i kosza).
+MAIL_FOLDER = "szukaj"
+
+
+def contractor_cond(q: str):
+    """Warunek listy /kontrahenci: nazwa, miasto, e-mail, telefon, NIP albo osoba kontaktowa kontrahenta."""
+    return or_(
+        search.match(q, Contractor.name, Contractor.city, Contractor.email, Contractor.phone,
+                     nip_cols=(Contractor.nip,)),
+        Contractor.id.in_(select(Contact.contractor_id).where(search.match(
+            q, Contact.last_name, Contact.first_name, Contact.email, Contact.phone))))
+
+
+def contact_cond(q: str):
+    """Warunek listy /kontakty (zapytanie musi miec outerjoin z Contractor)."""
+    return search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contact.phone,
+                        Contact.position, Contractor.name)
+
+
+def mail_cond(q: str):
+    """Warunek wyszukiwarki w /poczta: temat, nadawca (adres i nazwa), adresaci."""
+    return search.match(q, MailMessage.subject, MailMessage.from_addr, MailMessage.from_name, MailMessage.to_addrs)
+
+
+def mail_search_folder():
+    from sqlalchemy import and_
+
+    return and_(MailMessage.direction.in_(("in", "out")), MailMessage.box.notin_(("spam", "kosz")))
+
+
+def _rank(key: str, name: str) -> tuple:
+    f = search.fold(name)
+    return (not f.startswith(key), not any(w.startswith(key) for w in f.split()), f)
+
+
+def _count(db: Session, stmt, cap: int | None = None) -> int:
+    if cap:
+        stmt = stmt.limit(cap + 1)
+    return db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+
+
+@dataclass
+class Group:
+    key: str
+    title: str
+    all_label: str
+    path: str  # lista, ktora musi byc dostepna dla roli i planu
+    run: Callable
+
+
+def _contractors(db: Session, company_id: int, q: str, limit: int) -> dict:
+    key = search.fold(q).strip()
+    base = select(Contractor).where(Contractor.company_id == company_id, contractor_cond(q))
+    rows = db.scalars(base.order_by(Contractor.name).limit(80)).all()
+    rows = sorted(rows, key=lambda c: _rank(key, c.name))[:limit]
+    total = len(rows) if len(rows) < limit else _count(db, select(Contractor.id).where(
+        Contractor.company_id == company_id, contractor_cond(q)))
+    items = [{"id": c.id, "label": c.name, "url": f"/kontrahenci/{c.id}",
+              "sub": " · ".join(x for x in (f"NIP {c.nip}" if c.nip else "", c.city or "") if x),
+              "meta": "prywatny" if not c.is_company else ""} for c in rows]
+    return {"items": items, "total": total, "all_url": "/kontrahenci?" + urlencode({"q": q})}
+
+
+def _contacts(db: Session, company_id: int, q: str, limit: int) -> dict:
+    key = search.fold(q).strip()
+    base = (select(Contact, Contractor.name).outerjoin(Contractor, Contact.contractor_id == Contractor.id)
+            .where(Contact.company_id == company_id, contact_cond(q)))
+    rows = db.execute(base.order_by(Contact.last_name, Contact.first_name).limit(80)).all()
+    rows = sorted(rows, key=lambda r: min(_rank(key, r[0].name), _rank(key, r[0].last_name or r[0].name)))[:limit]
+    total = len(rows) if len(rows) < limit else _count(db, select(Contact.id).outerjoin(
+        Contractor, Contact.contractor_id == Contractor.id).where(Contact.company_id == company_id, contact_cond(q)))
+    items = []
+    for p, firm in rows:
+        items.append({"id": p.id, "label": p.name, "url": f"/kontakty/{p.id}",
+                      "sub": " · ".join(x for x in (p.position or "", firm or "") if x),
+                      "meta": p.email or p.phone or "", "firm_url": f"/kontrahenci/{p.contractor_id}"
+                      if p.contractor_id else ""})
+    return {"items": items, "total": total, "all_url": "/kontakty?" + urlencode({"q": q})}
+
+
+def _mails(db: Session, company_id: int, q: str, limit: int) -> dict:
+    accounts = {a.id: a for a in db.scalars(select(MailAccount).where(MailAccount.company_id == company_id))}
+    if not accounts:
+        return {"items": [], "total": 0, "all_url": ""}
+    cond = (MailMessage.account_id.in_(list(accounts)), mail_search_folder(), mail_cond(q))
+    rows = db.execute(select(MailMessage.id, MailMessage.account_id, MailMessage.direction, MailMessage.subject,
+                             MailMessage.from_addr, MailMessage.from_name, MailMessage.to_addrs, MailMessage.date,
+                             MailMessage.seen)
+                      .where(*cond).order_by(MailMessage.date.desc().nulls_last(), MailMessage.id.desc())
+                      .limit(limit)).all()
+    total = len(rows) if len(rows) < limit else _count(db, select(MailMessage.id).where(*cond), COUNT_CAP)
+    multi = len(accounts) > 1
+    items = []
+    for m in rows:
+        if m.direction == "out":
+            to = (m.to_addrs or "").split(",")[0].strip()
+            who = "do: " + (to or "?")
+        else:
+            who = m.from_name or m.from_addr or ""
+        acc = accounts.get(m.account_id)
+        box = ((acc.brand.name if acc.brand else "") or acc.display_name or acc.email) if (acc and multi) else ""
+        items.append({"id": m.id, "label": m.subject or "(bez tematu)", "url": f"/poczta/{m.id}",
+                      "sub": " · ".join(x for x in (who, box) if x), "out": m.direction == "out",
+                      "unread": m.direction == "in" and not m.seen,
+                      "meta": m.date.strftime("%d.%m.%Y") if m.date else ""})
+    return {"items": items, "total": total, "capped": total > COUNT_CAP,
+            "all_url": "/poczta?" + urlencode({"f": MAIL_FOLDER, "konto": 0, "q": q})}
+
+
+GROUPS = (
+    Group("kontrahenci", "Kontrahenci", "Pokaż wszystkich kontrahentów", "/kontrahenci", _contractors),
+    Group("kontakty", "Osoby kontaktowe", "Pokaż wszystkie osoby kontaktowe", "/kontakty", _contacts),
+    Group("maile", "Maile", "Pokaż wszystkie maile", "/poczta", _mails),
+)
+# Ile pierwszych trafien w grupie: wszystkie trzy grupy mieszcza sie naraz na ekranie laptopa.
+LIMITS = {"kontrahenci": 4, "kontakty": 3, "maile": 4}
+
+
+def allowed_groups(can_open: Callable[[str], bool]) -> list[Group]:
+    return [g for g in GROUPS if can_open(g.path)]
+
+
+def run(db: Session, company_id: int, q: str, can_open: Callable[[str], bool]) -> list[dict]:
+    """Wyniki dla jednej firmy: lista grup (tylko te, ktore rola i plan pozwalaja otworzyc)."""
+    out = []
+    if len(search.fold(q).strip()) < MIN_LEN:
+        return out
+    for g in allowed_groups(can_open):
+        res = g.run(db, company_id, q, LIMITS[g.key])
+        out.append({"key": g.key, "title": g.title, "all_label": g.all_label, **res})
+    return out
+
+
+def count_only(db: Session, company_id: int, q: str, can_open: Callable[[str], bool]) -> int:
+    """Czy w tej firmie cos jest (do podpowiedzi "pasujace sa w innej firmie")."""
+    n = 0
+    for g in allowed_groups(can_open):
+        if g.key == "kontrahenci":
+            n += _count(db, select(Contractor.id).where(Contractor.company_id == company_id, contractor_cond(q)), 100)
+        elif g.key == "kontakty":
+            n += _count(db, select(Contact.id).outerjoin(Contractor, Contact.contractor_id == Contractor.id)
+                        .where(Contact.company_id == company_id, contact_cond(q)), 100)
+        elif g.key == "maile":
+            acc = select(MailAccount.id).where(MailAccount.company_id == company_id)
+            n += _count(db, select(MailMessage.id).where(MailMessage.account_id.in_(acc), mail_search_folder(),
+                                                         mail_cond(q)), 100)
+    return n

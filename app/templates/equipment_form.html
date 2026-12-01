@@ -23,7 +23,7 @@
 <div class="split">
 <form method="post" action="{{ '/sprzet/%d' % e.id if e.id else '/sprzet/nowy' }}">
 <div class="card"><div class="grid">
-  <div style="grid-column:1/-1"><label>Produkt z bazy (opcjonalnie)</label><input name="product" list="product-list" autocomplete="off" value="{{ e.product.label if e.product else '' }}" placeholder="wpisz kod lub nazwę produktu"></div>
+  <div style="grid-column:1/-1"><label>Produkt z bazy (opcjonalnie){% if e.product %} · {{ plink(e.product.id, "karta produktu", new_tab=True) }}{% endif %}</label><input name="product" list="product-list" autocomplete="off" value="{{ e.product.label if e.product else '' }}" placeholder="wpisz kod lub nazwę produktu"></div>
   <div style="grid-column:1/-1"><label>Nazwa urządzenia</label><input name="name" value="{{ e.name or '' }}" placeholder="np. Rejestrator Hikvision 16 kan."></div>
   <div><label>Rodzaj</label><input name="category" list="cat-list" value="{{ e.category or '' }}" placeholder="np. kamera, rejestrator, alarm"></div>
   <div><label>Numer seryjny</label><input name="serial_no" value="{{ e.serial_no or '' }}"></div>

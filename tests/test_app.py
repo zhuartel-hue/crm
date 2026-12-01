@@ -114,8 +114,8 @@ def test_pages_render(client):
 def test_settings_change_pattern(client):
     page = client.get("/ustawienia").text
     data = {f: re.search(rf'name="{f}" value="([^"]*)"', page).group(1) for f in
-            ["short_name", "name", "nip", "street", "postal_code", "city", "issue_place", "bank_name",
-             "bank_account", "email", "phone", "default_payment_days"]}
+            ["short_name", "name", "nip", "street", "postal_code", "city", "issue_place",
+             "email", "phone", "default_payment_days"]}
     data.update(pattern_vat="{nr}/{RRRR}", numbering_reset="year")
     assert client.post("/ustawienia", data=data, follow_redirects=False).status_code == 303
     inv_id = _new_invoice(client, "vat")

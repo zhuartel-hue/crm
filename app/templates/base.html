@@ -60,6 +60,7 @@
   '/kontrahenci': ('/kontrahenci/nowy', 'Nowy kontrahent'), '/kontakty': ('/kontakty/nowy', 'Nowa osoba kontaktowa'),
   '/auta': ('/auta/nowe', 'Nowe auto'), '/sprzet': ('/sprzet/nowy', 'Nowy sprzęt'), '/poczta': ('/poczta/nowa', 'Nowy mail'),
   '/zadania': ('/zadania/nowe', 'Nowe zadanie')} %}
+{% set gs_on = can_open is not defined or can_open('/kontrahenci') or can_open('/kontakty') or can_open('/poczta') %}
 <div class="app">
 <aside class="side" id="side">
 {% set unread = mail_unread() if mail_unread is defined else {} %}
@@ -87,8 +88,22 @@
   <button class="iconbtn only-sm" id="menu-btn" aria-label="Menu">{{ icon('menu') }}{% if unread %}{% set others = unread.items()|rejectattr(0, 'equalto', company.id)|map(attribute=1)|sum %}<i class="mdot" id="mdot" title="Nowe maile w innej firmie"{% if not others %} hidden{% endif %}></i>{% endif %}</button>
   <a class="co-head only-sm" href="/" title="Start">{% if company.logo %}<img class="co-logo sm" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% else %}<span class="co-name">{{ company.short_name }}</span>{% endif %}</a>{% if unread %}<a class="mlink only-sm" href="/poczta?f=odebrane" title="Nieprzeczytane maile" aria-label="Nieprzeczytane maile">{{ mbadge(company.id) }}</a>{% endif %}
   <span class="spacer"></span>
+  {% if gs_on %}<button class="iconbtn" id="gs-open" type="button" aria-label="Szukaj w całym programie" title="Szukaj">{{ icon('search') }}</button>{% endif %}
   <button class="iconbtn" id="reload-btn" aria-label="Odśwież" title="Odśwież">{{ icon('refresh') }}</button>
 </header>
+{% if gs_on %}{# Wyszukiwarka calego programu: kontrahenci, osoby kontaktowe, maile (static/globalsearch.js). #}
+<div class="gsbar no-print" id="gsbar">
+  <div class="gs" id="gs" data-firma="{{ company.short_name }}">
+    <div class="gs-box">{{ icon('search') }}
+      <input id="gs-q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+             placeholder="Szukaj kontrahenta, osoby kontaktowej, maila…" aria-label="Szukaj w całym programie"
+             role="combobox" aria-expanded="false" aria-controls="gs-panel" aria-autocomplete="list">
+      <i class="gs-spin" aria-hidden="true"></i><kbd class="gs-kbd hide-sm" title="Skrót klawiszowy">Ctrl K</kbd>
+    </div>
+    <button type="button" class="gs-cancel" id="gs-cancel">Anuluj</button>
+    <div class="gs-panel" id="gs-panel" role="listbox" aria-label="Wyniki wyszukiwania" hidden></div>
+  </div>
+</div>{% endif %}
 <main>
 {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
 {% if readonly_paths and request.url.path.startswith(readonly_paths) %}<div class="flash warn">Ten moduł jest w Twoim planie tylko do odczytu: dane są bezpieczne i możesz je przeglądać. Żeby dodawać i zmieniać, <a href="/ustawienia/plan">zmień plan</a>.</div>{% endif %}
@@ -105,7 +120,7 @@
   {% if can_open is not defined or can_open('/naleznosci') %}<a href="/naleznosci" class="{{ 'on' if p.startswith('/naleznosci') }}">{{ icon('cash') }}<span>Należności</span></a>{% endif %}
   <a href="#" id="tab-menu">{{ icon('menu') }}<span>Więcej</span></a>
 </nav>
-<script src="/static/itemrows.js?v=1"></script>
+<script src="/static/itemrows.js?v=2"></script>
 {% block scripts %}{% endblock %}
 <script src="/static/productpicker.js?v=1" defer></script>
 {% if feature is defined and feature('czytnik_kodow') %}<script src="/static/scanner.js?v=3" defer></script>{% endif %}
@@ -131,6 +146,7 @@
 <script src="/static/tables.js?v=9" defer></script>
 <script src="/static/datepick.js?v=1" defer></script>
 <script src="/static/livesearch.js?v=5" defer></script>
+{% if gs_on %}<script src="/static/globalsearch.js?v=1" defer></script>{% endif %}
 <script>
 (function () {
   const side = document.getElementById('side'), scrim = document.getElementById('scrim');

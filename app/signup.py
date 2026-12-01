@@ -359,6 +359,8 @@ def activate(db: Session, s: Signup) -> User:
                 role="wlasciciel", password_hash=s.password_hash)
     db.add(user)
     db.flush()
+    from . import bank_accounts
+    bank_accounts.ensure_rows(db, company)  # konto z rejestracji = pierwsze konto domyslne
     s.confirmed_at, s.organisation_id, s.password_hash = t, org.id, ""
     s.data_json = json.dumps({"name": data.get("name", ""), "nip": data.get("nip", ""), "plan": data.get("plan", "")},
                              ensure_ascii=False)

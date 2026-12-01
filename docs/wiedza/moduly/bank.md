@@ -1,5 +1,5 @@
 # Bank: wpłaty i rozliczanie faktur
-Aktualizacja: 2026-11-30
+Aktualizacja: 2026-12-01
 
 Gdzie: **Finanse → Bank** (`/bank`), połączenie: **Bank → Połączenie z bankiem**.
 
@@ -14,6 +14,7 @@ Gdzie: **Finanse → Bank** (`/bank`), połączenie: **Bank → Połączenie z b
    Program rozumie też zapisy skrócone, np. „2026/10/003,004”, „10,11/09/2026”, „F-a:2026/09/07”, „fakt.26/10/029”, oraz numer sklejony z numerem KSeF. Przy zapisie skróconym musi się zgadzać kwota albo nadawca musi być nabywcą faktury.
 2. **Jeden przelew na kilka faktur** („Faktura 2026/11/004,003”): gdy kwota równa się sumie faktur, przelew dzieli się na wszystkie. Faktura z tytułu oznaczona już wcześniej jako zapłacona wlicza się do sumy.
 3. **Bez numeru**: ta sama kwota i nazwa albo NIP nabywcy → księguje się sama.
+   Abonament (np. co miesiąc 123 zł z tytułem „FAK VAT”, kilka otwartych faktur tego klienta na tę samą kwotę): wpłata idzie na fakturę z miesiąca wpłaty. Gdy faktury z tego miesiąca nie ma, program tylko proponuje najstarszą otwartą z ostatnich 90 dni.
 4. **Propozycja** do zatwierdzenia jednym kliknięciem: tylko kwota albo tylko nabywca (faktura z ostatnich 90 dni). Nie ma propozycji, gdy tytuł wskazuje fakturę już zapłaconą albo gdy przelew wysłał wyraźnie inny klient.
 5. Reszta zostaje „bez dopasowania”: można przypisać ręcznie (pole „Numer faktury”) albo pominąć.
 
