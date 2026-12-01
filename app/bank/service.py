@@ -278,9 +278,11 @@ def _apply(db: Session, actor: str, tx: BankTransaction, invs: Invoice | list[In
     tx.state = state
 
 
-def store(db: Session, actor: str, target: Company, rows: list[dict], source: str) -> dict:
+def store(db: Session, actor: str, target: Company, rows: list[dict], source: str,
+          auto_from: dt.date | None = None) -> dict:
     """Zapisuje operacje (slowniki z polami BankTransaction, w tym fingerprint), pomija powtorzone i od razu
-    dopasowuje wplaty do faktur. Uzywane przez import MT940 i przez polaczenie z bankiem (PSD2)."""
+    dopasowuje wplaty do faktur. Uzywane przez import MT940 i przez polaczenie z bankiem (PSD2).
+    auto_from: wplaty zaksiegowane w banku wczesniej (stara historia) tylko jako propozycje do zatwierdzenia."""
     added = skipped = auto = suggested = 0
     invoices = open_invoices(db, target.id)
     known = known_invoices(db, target.id)
@@ -301,6 +303,8 @@ def store(db: Session, actor: str, target: Company, rows: list[dict], source: st
         db.add(tx)
         added += 1
         invs, state, _ = match(tx, invoices, known)
+        if state == "auto" and auto_from and tx.booking_date < auto_from:
+            state = "suggested"
         if invs and state == "auto":
             _apply(db, actor, tx, invs, "auto")
             auto += 1
@@ -317,6 +321,8 @@ def store(db: Session, actor: str, target: Company, rows: list[dict], source: st
 
 
 REMATCH_DAYS = 120
+# Starsze wplaty (np. z pelnej historii po nowej zgodzie banku) nigdy nie ksieguja sie same, tylko propozycje.
+AUTO_DAYS = 90
 
 
 def rematch(db: Session, actor: str, company_id: int) -> tuple[int, int]:
@@ -325,6 +331,7 @@ def rematch(db: Session, actor: str, company_id: int) -> tuple[int, int]:
     numer faktury; dopasowanie po kwocie lub nazwie zostaje propozycja do potwierdzenia. Propozycja, ktora wedlug
     obecnych zasad nie pasuje, wraca do "bez dopasowania"."""
     since = dt.date.today() - dt.timedelta(days=REMATCH_DAYS)
+    auto_since = dt.date.today() - dt.timedelta(days=AUTO_DAYS)
     txs = list(db.scalars(select(BankTransaction).where(
         BankTransaction.company_id == company_id, BankTransaction.state.in_(("none", "suggested")),
         BankTransaction.amount > 0, BankTransaction.booking_date >= since)
@@ -337,7 +344,7 @@ def rematch(db: Session, actor: str, company_id: int) -> tuple[int, int]:
     for tx in txs:
         was = (tx.state, tx.invoice_id)
         invs, state, by = match(tx, invoices, known)
-        if invs and state == "auto" and by == "number":
+        if invs and state == "auto" and by == "number" and tx.booking_date >= auto_since:
             _apply(db, actor, tx, invs, "auto")
             auto += 1
             invoices = [i for i in invoices if i.to_pay > 0]

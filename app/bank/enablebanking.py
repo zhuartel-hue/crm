@@ -149,10 +149,15 @@ class Client:
     def delete_session(self, session_id: str) -> None:
         self._call("DELETE", f"/sessions/{session_id}")
 
-    def transactions(self, account_uid: str, date_from: dt.date, date_to: dt.date | None = None) -> list[dict]:
+    def transactions(self, account_uid: str, date_from: dt.date, date_to: dt.date | None = None,
+                     strategy: str | None = None) -> list[dict]:
+        """strategy="longest": bank szuka najstarszej dostepnej operacji (date_from to tylko dolna granica,
+        date_to jest pomijane). Pelna historia zwykle tylko przez ok. godzine po wydaniu zgody."""
         out: list[dict] = []
         params: dict = {"date_from": date_from.isoformat()}
-        if date_to:
+        if strategy:
+            params["strategy"] = strategy
+        elif date_to:
             params["date_to"] = date_to.isoformat()
         for _ in range(100):  # zabezpieczenie przed nieskonczonym stronicowaniem
             data = self._call("GET", f"/accounts/{account_uid}/transactions", params=params)
