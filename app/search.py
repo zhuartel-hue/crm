@@ -44,6 +44,32 @@ def _esc(s: str) -> str:
     return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+# Dla kazdej litery po zamianie (np. "z"): wszystkie znaki, ktore folded() zamienia na nia ("zżźZŻŹ...").
+_VARIANTS: dict[str, str] = {}
+for _a, _b in zip(FROM, TO):
+    _VARIANTS[_b.lower()] = _VARIANTS.get(_b.lower(), "") + _a
+
+
+def _regex(word: str) -> str:
+    """Wzorzec, ktory pasuje WSZEDZIE tam, gdzie folded(col) LIKE %word% (czasem szerzej). Wielkosc liter jest
+    w klasach znakow ([zZżŻźŹ]), bez flagi "i": ten sam wynik w Postgresie i w SQLite (testy)."""
+    out = []
+    for ch in word:
+        if ch.isalnum():
+            v = "".join(dict.fromkeys(ch + ch.upper() + _VARIANTS.get(ch, "")))
+            out.append(f"[{v}]" if len(v) > 1 else v)
+        else:
+            out.append("\\" + ch)
+    return "".join(out)
+
+
+def _word_cond(col, w: str):
+    # Wstepny filtr wyrazeniem regularnym (Postgres: ~*, szybki), potem dokladny warunek translate()+lower(),
+    # ktory decyduje o wyniku. Sam translate() z dluga lista znakow liczy sie wolno: ~0,5 s na 19 tys. maili
+    # przy kazdej literze; z filtrem wstepnym kilkadziesiat ms, a wynik jest identyczny.
+    return and_(col.regexp_match(_regex(w)), folded(col).like(f"%{_esc(w)}%", escape="\\"))
+
+
 def words(q: str | None) -> list[str]:
     return [w for w in fold(q).split() if w]
 
@@ -59,4 +85,4 @@ def match(q: str | None, *cols, nip_cols=()):
         like = f"%{digits}%"
         return or_(*[_digits_only(c).like(like) for c in (*nip_cols, *cols)])
     all_cols = (*cols, *nip_cols)
-    return and_(*[or_(*[folded(c).like(f"%{_esc(w)}%", escape="\\") for c in all_cols]) for w in ws])
+    return and_(*[or_(*[_word_cond(c, w) for c in all_cols]) for w in ws])

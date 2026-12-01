@@ -62,3 +62,29 @@ def test_search_boxes_have_suggestions(client):
                  "/polaczenia", "/zadania", "/kontakty", "/sprzet", "/produkty"):
         page = client.get(path).text
         assert 'name="q" data-suggest=' in page, path
+
+
+def test_regex_prefilter_never_changes_result(client):
+    """Filtr wstepny (wyrazenie regularne) tylko przyspiesza: wynik zawsze taki jak sam translate()+lower()."""
+    import random
+
+    from sqlalchemy import func, select
+
+    from app import search
+    from app.db import SessionLocal
+    from app.models import Contractor
+
+    names = ["MUŻYK Spółka", "Łódź Żółć", "ząb ĄĘ", "100% [test] a.b", "Kowalski (PPUH)", "Ölmühle Ärger", "ŠKODA č",
+             "zzz", "a_b", "x\\y", "Ñandú", "Zażółć gęślą jaźń"]
+    with SessionLocal() as db:
+        for n in names:
+            db.add(Contractor(company_id=1, name=n))
+        db.commit()
+        rnd = random.Random(5)
+        queries = ["muz", "LODZ", "zol", "%", "[t", "a.b", "a_b", "x\\y", "(ppuh)", "olm", "skoda", "nan", "gesla jazn",
+                   "ząb", "Ę", "zz"] + ["".join(rnd.choice("azłóćę.%_") for _ in range(2)) for _ in range(40)]
+        for q in queries:
+            got = set(db.scalars(select(Contractor.name).where(search.match(q, Contractor.name))))
+            exact = {n for n in names if all(w in search.fold(n) for w in search.words(q))}
+            assert got == exact, q
+            assert db.scalar(select(func.count()).where(search.match(q, Contractor.name))) == len(exact)
