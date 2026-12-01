@@ -2,7 +2,7 @@
 <div class="card tbl"><table class="one-line">
 <tr>{{ sth('umowa', 'Umowa') }}<th>Status</th>{% if not in_card %}{{ sth('klient', 'Klient') }}{% endif %}{{ sth('obowiazuje', 'Obowiązuje', 'hide-sm') }}<th class="hide-sm">Faktury</th>{{ sth('nastepna', 'Następna') }}<th class="n">Brutto</th>{% if in_card %}<th>Pliki</th>{% endif %}</tr>
 {% for r in rows %}
-<tr><td class="cut" title="{{ r.name }}"><a href="/umowy/{{ r.id }}">{{ r.number or r.name }}</a>{% if r.number and r.name and r.name != 'Umowa ' ~ r.number %} <span class="muted" style="font-size:12px">{{ r.name }}</span>{% endif %}
+<tr><td class="cut" title="{{ r.name }}"><a href="/umowy/{{ r.id }}">{{ r.number or r.name }}</a>{% if r.number and r.name and r.name != 'Umowa ' ~ r.number %} <span class="muted" style="font-size:calc(12px*var(--fs,1))">{{ r.name }}</span>{% endif %}
 {% if r.status == 'future' %} <span class="badge" title="{{ r.status_hint }}">{{ r.status_label }}</span>{% endif %}
 {% if r.active and r.end_date %}{% set left = (r.end_date - today).days %}{% if left < 0 %} <span class="badge due">wygasła</span>{% elif left <= 30 %} <span class="badge due">kończy się za {{ left }} dni</span>{% endif %}{% endif %}
 {% if r.last_error %} <span class="badge warn" title="{{ r.last_error }}">błąd przy ostatniej próbie</span>{% endif %}</td>

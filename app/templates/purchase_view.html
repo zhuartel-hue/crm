@@ -14,7 +14,7 @@
   {% if next_pi %}<button class="btn" name="action" value="accepted">Zweryfikuj</button>{% endif %}
   <button class="btn danger" name="action" value="rejected">Odrzuć</button>
   {% if next_pi %}<a class="btn" href="/koszty/{{ next_pi.id }}" title="Pomiń, wróć do niej później">Pomiń</a>{% endif %}
-  <span class="muted" style="font-size:13px">czeka: {{ waiting }}</span>
+  <span class="muted" style="font-size:calc(13px*var(--fs,1))">czeka: {{ waiting }}</span>
   {% elif pi.status == 'accepted' %}
   <b>Zweryfikowana</b><span class="muted">{% if pi.verified_at %}{{ pi.verified_at.strftime('%d.%m.%Y %H:%M') }}{% if pi.verified_by %}, {{ pi.verified_by }}{% endif %}{% endif %}</span><span class="spacer"></span>
   <button class="btn small" name="action" value="new">Cofnij do weryfikacji</button>
@@ -50,10 +50,10 @@
   <form method="post" action="/koszty/{{ pi.id }}/pliki" enctype="multipart/form-data" class="row no-print" style="margin:0" data-upload>
     <input type="file" name="files" multiple accept="application/pdf,image/*" required aria-label="Załącznik" style="max-width:260px">
     <button class="btn small primary">Dodaj załącznik</button>
-    <span class="muted" style="font-size:12px">PDF albo zdjęcie, do 25 MB</span>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">PDF albo zdjęcie, do 25 MB</span>
   </form>
   {% if files %}
-  <div class="muted no-print" style="font-size:13px">{% for f in files %}{{ f.filename }} ({{ (f.size / 1024)|round|int }} KB, {{ f.created_at.strftime('%d.%m.%Y') if f.created_at }}{{ ', ' + f.added_by if f.added_by }})
+  <div class="muted no-print" style="font-size:calc(13px*var(--fs,1))">{% for f in files %}{{ f.filename }} ({{ (f.size / 1024)|round|int }} KB, {{ f.created_at.strftime('%d.%m.%Y') if f.created_at }}{{ ', ' + f.added_by if f.added_by }})
     <a href="/koszty/{{ pi.id }}/pliki/{{ f.id }}?pobierz=1">pobierz</a>
     <form method="post" action="/koszty/{{ pi.id }}/pliki/{{ f.id }}/usun" style="display:inline" onsubmit="return confirm('Usunąć załącznik {{ f.filename|e }}?')"><button class="btn small danger" style="padding:0 6px">usuń</button></form>{{ '' if loop.last else ' · ' }}{% endfor %}</div>
   {% endif %}

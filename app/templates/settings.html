@@ -10,7 +10,7 @@
   <div style="grid-column:1/-1"><label>Pełna nazwa</label><input id="f_name" name="name" value="{{ company.name }}" required></div>
   <div><label>NIP</label><div class="row" style="flex-wrap:nowrap"><input id="f_nip" name="nip" value="{{ company.nip }}" inputmode="numeric">
     <button type="button" class="btn small" data-nip-lookup='{"nip":"f_nip","name":"f_name","street":"f_street","postal":"f_postal","city":"f_city","account":"f_account","info":"f_nip_info"}'>Pobierz z GUS</button></div>
-    <div class="muted" id="f_nip_info" style="font-size:12px"></div></div>
+    <div class="muted" id="f_nip_info" style="font-size:calc(12px*var(--fs,1))"></div></div>
   <div style="grid-column:1/-1"><label>Ulica i numer</label><input id="f_street" name="street" value="{{ company.street }}"></div>
   <div><label>Kod pocztowy</label><input id="f_postal" name="postal_code" value="{{ company.postal_code }}"></div>
   <div><label>Miasto</label><input id="f_city" name="city" value="{{ company.city }}"></div>
@@ -51,7 +51,7 @@ na dokumencie wybierasz, które ma być. Wystawiona faktura zachowuje konto z dn
 <input name="bank_name" value="{{ a.bank_name }}" placeholder="bank" style="flex:0 1 150px;min-width:110px" aria-label="Bank">
 <input name="account" value="{{ a.account }}" required style="flex:1 1 300px;min-width:0" aria-label="Numer konta">
 <button class="btn small">Zapisz</button></form>
-{% if a.is_default %}<b style="font-size:13px">domyślne</b>{% else %}<form method="post" action="/ustawienia/konta/{{ a.id }}/domyslne" style="margin:0"><button class="btn small">Ustaw domyślne</button></form>{% endif %}
+{% if a.is_default %}<b style="font-size:calc(13px*var(--fs,1))">domyślne</b>{% else %}<form method="post" action="/ustawienia/konta/{{ a.id }}/domyslne" style="margin:0"><button class="btn small">Ustaw domyślne</button></form>{% endif %}
 <form method="post" action="/ustawienia/konta/{{ a.id }}/usun" onsubmit="return confirm('Usunąć konto? Wystawione dokumenty zachowają swój numer konta.')" style="margin:0"><button class="btn small danger">Usuń</button></form>
 </div>{% endfor %}
 <form method="post" action="/ustawienia/konta" class="grid" style="margin-top:8px">
@@ -71,7 +71,7 @@ na dokumencie wybierasz, które ma być. Wystawiona faktura zachowuje konto z dn
     {% if company.logo %}<label style="margin-top:6px"><input type="checkbox" name="logo_remove" value="1"> usuń logo</label>{% endif %}</div>
   <div><label>Wzór</label>
     {% for k, v in INVOICE_TEMPLATES.items() %}<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="radio" name="invoice_template" value="{{ k }}" {{ 'checked' if company.invoice_template == k }}> {{ v }}
-      <a href="/ustawienia/wzor/{{ k }}" target="_blank" class="muted" style="font-size:13px">podgląd PDF</a></label>{% endfor %}</div>
+      <a href="/ustawienia/wzor/{{ k }}" target="_blank" class="muted" style="font-size:calc(13px*var(--fs,1))">podgląd PDF</a></label>{% endfor %}</div>
 </div>
 <p><button class="btn primary">Zapisz wygląd</button></p>
 </form>

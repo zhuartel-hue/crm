@@ -49,7 +49,7 @@
   <div><label>Brutto</label><input name="price_gross" inputmode="decimal" value="{{ e.value_gross|money if e.value_gross is not none else '' }}" placeholder="0,00"></div>
   <div><label>Dostawca</label><input name="supplier" value="{{ e.supplier or '' }}"></div>
   <input type="hidden" name="price_from" value="net">
-  <p class="muted" style="grid-column:1/-1;font-size:12px;margin:0">Wpisz netto albo brutto, druga kwota policzy się sama. Suma wartości sprzętu i eksport do Excela są na liście Sprzęt.</p>
+  <p class="muted" style="grid-column:1/-1;font-size:calc(12px*var(--fs,1));margin:0">Wpisz netto albo brutto, druga kwota policzy się sama. Suma wartości sprzętu i eksport do Excela są na liście Sprzęt.</p>
 </div></div>
 <div class="card"><div class="grid">
   <div style="grid-column:1/-1"><label>Notatki</label><textarea name="notes" rows="3" placeholder="np. hasło do rejestratora jest u klienta, dostęp przez kierownika">{{ e.notes or '' }}</textarea></div>
@@ -69,7 +69,7 @@
     {% if deliveries %}<div style="grid-column:1/-1"><label>WZ (opcjonalnie)</label><select name="delivery_id"><option value="">—</option>
       {% for d in deliveries %}<option value="{{ d.id }}">{{ d.display_number }} · {{ d.issue_date|date }}</option>{% endfor %}</select></div>{% endif %}
   </div>
-  {% if e.service_interval_months %}<p class="muted" style="font-size:13px">Przegląd przesunie następny termin o {{ e.service_interval_months }} mies.</p>{% endif %}
+  {% if e.service_interval_months %}<p class="muted" style="font-size:calc(13px*var(--fs,1))">Przegląd przesunie następny termin o {{ e.service_interval_months }} mies.</p>{% endif %}
   <p class="row"><button class="btn primary">Dodaj wpis</button>
   {% if e.contractor_id %}<a class="btn" href="/wz/nowa?kontrahent={{ e.contractor_id }}">+ WZ dla klienta</a>{% endif %}</p></form></div>
   <div class="row"><h2>Zlecenia serwisowe</h2><span class="spacer"></span><a class="btn small" href="/zadania/nowe?sprzet={{ e.id }}">+ Zlecenie</a></div>
@@ -79,7 +79,7 @@
     <div class="row"><b>{{ s.date|date }}</b> <span class="badge">{{ s.kind_label }}</span><span class="spacer"></span>
       <form method="post" action="/sprzet/{{ e.id }}/serwis/{{ s.id }}/usun" onsubmit="return confirm('Usunąć wpis?')"><button class="btn small">Usuń</button></form></div>
     {% if s.description %}<div style="white-space:pre-line;margin-top:6px">{{ s.description }}</div>{% endif %}
-    <div class="muted" style="font-size:12px;margin-top:4px">{{ s.author }}{% if s.delivery %} · <a href="/wz/{{ s.delivery_id }}">{{ s.delivery.display_number }}</a>{% endif %}{% if s.invoice %} · <a href="/faktury/{{ s.invoice_id }}">{{ s.invoice.display_number }}</a>{% endif %}</div>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">{{ s.author }}{% if s.delivery %} · <a href="/wz/{{ s.delivery_id }}">{{ s.delivery.display_number }}</a>{% endif %}{% if s.invoice %} · <a href="/faktury/{{ s.invoice_id }}">{{ s.invoice.display_number }}</a>{% endif %}</div>
   </div>{% else %}<p class="muted">Brak wpisów. Dodaj pierwszy przegląd albo naprawę.</p>{% endfor %}
   <form method="post" action="/sprzet/{{ e.id }}/usun" onsubmit="return confirm('Usunąć urządzenie razem z historią serwisu? Zamiast tego możesz oznaczyć je jako wycofane.')" style="margin-top:16px"><button class="btn danger small">Usuń urządzenie</button></form>
 {% else %}

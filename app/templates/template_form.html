@@ -16,7 +16,7 @@
     <div style="grid-column:1/-1"><label>Treść (przełącz: Grafika albo HTML; stopkę z logo wpisz na dole)</label><textarea name="body" id="t_body" rows="14" data-html-editor data-logo="{logo}">{{ editor_html }}</textarea></div>
     <div style="grid-column:1/-1" class="muted" data-only-podpis>Podpis osoby, np. „Pozdrawiam, Monika Sadowska”, a pod nim <code>{stopka}</code> (logo i dane skrzynki, z której idzie mail). Wybierasz go w szablonie (pole „Podpis osoby”) albo przy pisaniu maila (pole „Podpis”).</div>
     <div style="grid-column:1/-1" data-not-podpis><label><input type="checkbox" name="is_default" value="1" {{ 'checked' if t.is_default }}> Domyślny {{ 'w swojej skrzynce' if mail_accounts|length > 1 else 'dla tego rodzaju' }} (nowa wiadomość i odpowiedź z tej skrzynki zaczynają się od tego szablonu)</label>
-      {% if mail_accounts|length > 1 %}<div class="muted" id="def_hint" style="font-size:12px;margin-top:2px">Przy „wszystkie skrzynki” ten szablon jest domyślny dla każdej skrzynki, która nie ma własnego domyślnego. Własny domyślny skrzynki ma pierwszeństwo.</div>{% endif %}</div>
+      {% if mail_accounts|length > 1 %}<div class="muted" id="def_hint" style="font-size:calc(12px*var(--fs,1));margin-top:2px">Przy „wszystkie skrzynki” ten szablon jest domyślny dla każdej skrzynki, która nie ma własnego domyślnego. Własny domyślny skrzynki ma pierwszeństwo.</div>{% endif %}</div>
   </div>
   <p class="muted" style="margin-bottom:6px">Wzór stopki (dane firmy i wybranej skrzynki, logo marki): dopisze się na końcu treści, potem możesz go poprawić.</p>
   <div class="row" style="margin-bottom:14px" id="presets"></div>
@@ -25,7 +25,7 @@
   <div class="row"><button class="btn primary">Zapisz</button><a class="btn" href="/szablony">Anuluj</a></div>
 </form>
 <div class="card tpl-preview">
-  <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd (przykładowe dane, tak jak zobaczy klient)</div>
+  <div class="muted" style="font-size:calc(12px*var(--fs,1));text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd (przykładowe dane, tak jak zobaczy klient)</div>
   {% if mail_accounts %}<div class="row" id="p_acc_row" style="margin-bottom:8px"><label style="margin:0">Podgląd dla skrzynki</label>
     <select id="p_acc" data-native style="width:auto">{% for a in mail_accounts %}<option value="{{ a.id }}">{{ a.display_name ~ ' <' ~ a.email ~ '>' if a.display_name else a.email }}</option>{% endfor %}</select></div>{% endif %}
   <div class="mail-subj" id="p_subject">{{ preview_subject }}</div>

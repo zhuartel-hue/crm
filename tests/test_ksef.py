@@ -140,6 +140,13 @@ def test_advance_and_final_xml(db):
     assert len(doc.findall(".//f:FaWiersz", NS)) == 2
 
 
+def test_not_sent_invoice_has_no_qr_button(client, db):
+    inv = _issue(db, items=[{"name": "Opony", "unit_price": "400.00"}])
+    page = client.get(f"/faktury/{inv.id}").text
+    assert 'class="card ksef-card"' in page and f'/faktury/{inv.id}/ksef/xml' in page
+    assert "Pokaż QR" not in page and 'id="ksef-qr"' not in page
+
+
 def test_proforma_not_sent(db):
     from app.services import ServiceError
 
@@ -222,6 +229,9 @@ def test_send_flow_with_fake_client(client, db, monkeypatch):
     assert inv.ksef_xml.encode() == FakeClient.sent[-1] and inv.ksef_upo == "<UPO/>"
     page = client.get(f"/faktury/{inv.id}").text
     assert inv.ksef_number in page and "qr-test.ksef.mf.gov.pl/invoice/5551859956/" in page
+    # panel KSeF jest niski: numer w jednym wierszu z przyciskami, QR schowany pod "Pokaz QR"
+    assert '<div class="row" id="ksef-qr" hidden' in page and ">Pokaż QR</button>" in page
+    assert page.index(inv.ksef_number) < page.index(f'/faktury/{inv.id}/ksef/xml')
     pdf = client.get(f"/faktury/{inv.id}/pdf")
     assert pdf.status_code == 200
     # drugi raz nie wysyla

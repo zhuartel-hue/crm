@@ -492,6 +492,8 @@ def test_read_state_list_counter_and_server(client, fake_mail, monkeypatch):
 
     view = client.get(f"/poczta/{ids['Pierwszy']}", headers={"referer": "http://testserver/poczta?f=odebrane&q=Pierw"}).text
     assert 'href="/poczta?f=odebrane&amp;q=Pierw">← Wróć do listy' in view
+    # "Wroc do listy" i "Odpowiedz" maja te sama szerokosc (wlasciciel 1.12.2026).
+    assert '<a class="btn eqw" href="/poczta?f=odebrane&amp;q=Pierw">' in view and 'class="btn primary eqw" href="/poczta/nowa?odpowiedz=' in view
     page = client.get("/poczta").text
     assert page.count('class="mrow unread"') == 2 and "Odebrane<b>2</b>" in page
     with SessionLocal() as db:

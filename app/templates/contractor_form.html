@@ -182,7 +182,7 @@
   <div class="row" style="flex-wrap:nowrap"><input name="phone" value="{{ phones[0] if phones else '' }}" list="k-phones" placeholder="Numer telefonu" required inputmode="tel" style="max-width:200px" aria-label="Numer">
   <datalist id="k-phones">{% for ph in phones %}<option value="{{ ph }}">{% endfor %}</datalist>
   <input name="body" maxlength="640" placeholder="Treść SMS-a" required aria-label="Treść SMS"><button class="btn small primary">Wyślij SMS</button></div>
-  {% if not sms_ready %}<div class="muted" style="font-size:13px;margin-top:4px">Bramka SMS nie jest jeszcze podłączona: SMS zapisze się w historii jako „czeka na bramkę” i wyśle się po podłączeniu.</div>{% endif %}
+  {% if not sms_ready %}<div class="muted" style="font-size:calc(13px*var(--fs,1));margin-top:4px">Bramka SMS nie jest jeszcze podłączona: SMS zapisze się w historii jako „czeka na bramkę” i wyśle się po podłączeniu.</div>{% endif %}
 </form>
 {% if sms_rows %}<div class="card tbl"><table><tr><th>Wysłano</th><th>Telefon</th><th>Treść</th><th>Status</th><th class="hide-sm">Kto</th></tr>{% for x in sms_rows %}<tr><td style="white-space:nowrap">{{ x.created_at.strftime('%d.%m.%Y %H:%M') if x.created_at }}</td><td style="white-space:nowrap">{{ x.phone }}</td><td>{{ x.body }}</td>
 <td><span class="badge {{ 'ok' if x.status == 'sent' else ('due' if x.status == 'error' else 'warn') }}">{{ x.status_label }}</span></td><td class="hide-sm muted">{{ x.created_by }}</td></tr>{% endfor %}</table></div>{% endif %}
@@ -212,14 +212,14 @@
     <label class="tylko-nowa" style="flex:0 1 140px">Obowiązuje od<input type="date" name="start_date"></label>
     <label class="tylko-nowa" style="flex:0 1 140px">Obowiązuje do<input type="date" name="end_date" title="puste = bezterminowo"></label>
   </div>
-  <div class="row" style="margin-top:6px"><span class="muted" style="font-size:12px">Umowa trafi też do Umowy (bez faktur cyklicznych; można je włączyć później w umowie).</span><span class="spacer"></span><button class="btn small primary">Dodaj umowę</button></div>
+  <div class="row" style="margin-top:6px"><span class="muted" style="font-size:calc(12px*var(--fs,1))">Umowa trafi też do Umowy (bez faktur cyklicznych; można je włączyć później w umowie).</span><span class="spacer"></span><button class="btn small primary">Dodaj umowę</button></div>
 </form></details>
 {% if contracts %}{% with rows=contracts, in_card=True, back_suffix='#umowy' %}{% include "_recurring_rows.html" %}{% endwith %}
 {% else %}<p class="muted">Brak umów.</p>{% endif %}
 <div class="row"><h2 id="zadania">Zadania</h2><span class="spacer"></span><a class="btn small" href="/zadania/nowe?kontrahent={{ c.id }}">+ Zadanie</a></div>
 {% set rows = task_rows %}{% set back = '/kontrahenci/%d' % c.id %}{% set empty = 'Brak zadań.' %}{% include "_task_rows.html" %}
 <div class="row"><h2 id="sprzet">Sprzęt</h2><span class="spacer"></span><a class="btn small" href="/sprzet/nowy?kontrahent={{ c.id }}">+ Sprzęt</a></div>
-{% if equipment %}<div class="card tbl"><table><tr><th>Sprzęt</th><th class="hide-sm">Miejsce</th><th>Stan</th></tr>{% for e in equipment %}<tr><td><a href="/sprzet/{{ e.id }}">{{ e.name }}</a>{% if e.serial_no %}<br><span class="muted" style="font-size:12px">SN {{ e.serial_no }}</span>{% endif %}</td>
+{% if equipment %}<div class="card tbl"><table><tr><th>Sprzęt</th><th class="hide-sm">Miejsce</th><th>Stan</th></tr>{% for e in equipment %}<tr><td><a href="/sprzet/{{ e.id }}">{{ e.name }}</a>{% if e.serial_no %}<br><span class="muted" style="font-size:calc(12px*var(--fs,1))">SN {{ e.serial_no }}</span>{% endif %}</td>
 <td class="hide-sm">{{ e.location }}</td><td>{% include "_equipment_badges.html" %}</td></tr>{% endfor %}</table></div>
 {% else %}<p class="muted">Brak sprzętu.</p>{% endif %}
 <div class="row"><h2 id="koszty">Koszty (faktury od tego kontrahenta)</h2></div>

@@ -38,7 +38,7 @@
   <span class="muted">Status:</span>
   <div style="min-width:220px"><select name="status" class="searchable status-pick {{ o.status_class }}" data-placeholder="szukaj statusu" aria-label="Status oferty" onchange="this.form.submit()">
   {% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if o.status == k }}>{{ v }}</option>{% endfor %}</select></div>
-  <a class="muted" style="font-size:13px" href="/ustawienia/statusy-ofert">Edytuj listę statusów</a>
+  <a class="muted" style="font-size:calc(13px*var(--fs,1))" href="/ustawienia/statusy-ofert">Edytuj listę statusów</a>
 </form>
 {{ inline_items("/oferty/%d/pozycje" % o.id, o.items, o.prices_gross, require_price=True) }}
 {% if o.notes %}<div class="card"><div class="muted">Uwagi dla klienta</div><span style="white-space:pre-line">{{ o.notes }}</span></div>{% endif %}
