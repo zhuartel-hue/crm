@@ -41,8 +41,8 @@ def test_groups_in_order_and_same_rules_as_lists(client, fake_mail):  # noqa: F8
     r = client.get("/szukaj/wszystko", params={"q": "MUŻ"})
     assert r.headers["cache-control"] == "no-store"
     j = r.json()
-    assert [g["key"] for g in j["groups"]] == ["kontrahenci", "kontakty", "maile"]
-    k, p, m = j["groups"]
+    assert [g["key"] for g in j["groups"]] == ["kontrahenci", "kontakty", "maile", "faktury", "oferty", "produkty"]
+    k, p, m = j["groups"][:3]
     # Kontrahenci: jak lista /kontrahenci (nazwa albo osoba kontaktowa); najpierw nazwa od poczatku.
     assert [i["label"] for i in k["items"]] == ["Muzeum Historyczne", "Janka Muzolf"] and k["total"] == 2
     assert k["items"][0]["url"] == f"/kontrahenci/{mid}" and "NIP 5551739548 · Chojnice" == k["items"][0]["sub"]
@@ -86,7 +86,12 @@ def test_more_than_limit_shows_total(client):
 def test_groups_follow_role_and_plan():
     from app import global_search
 
-    assert [g.key for g in global_search.allowed_groups(lambda p: p != "/poczta")] == ["kontrahenci", "kontakty"]
+    assert [g.key for g in global_search.allowed_groups(lambda p: p != "/poczta")] == [
+        "kontrahenci", "kontakty", "faktury", "oferty", "produkty"]
+    # Magazyn: tylko produkty (z jego stron).
+    from app import users
+
+    assert [g.key for g in global_search.allowed_groups(lambda p: users.can_open("magazyn", p))] == ["produkty"]
     assert global_search.allowed_groups(lambda p: False) == []
 
 
@@ -94,3 +99,35 @@ def test_search_box_in_top_bar_on_every_page(client):
     for path in ("/", "/faktury", "/kontrahenci", "/poczta", "/ustawienia"):
         page = client.get(path).text
         assert 'id="gs-q"' in page and "/static/globalsearch.js" in page and 'id="gs-open"' in page, path
+
+
+def test_invoices_offers_products_groups(client):
+    from test_app import _new_invoice
+    from test_offers import _offer
+
+    iid = _new_invoice(client, "vat", buyer_name="Muzeum Historyczne", buyer_nip="555-173-95-48")
+    _new_invoice(client, "vat", buyer_name="Jan Kowalski")
+    oid = _offer(client, recipient_name="MUŻYK Instalacje", title="Monitoring hali")
+    _offer(client, recipient_name="Inna Firma", title="Serwis")
+    client.post("/produkty/nowy", data={"code": "MUZ-1", "name": "Kamera muzealna 4K", "unit": "szt.", "vat_rate": "23",
+                                        "price_net": "1000,00", "price_mode": "net", "active": "1", "ean": "5901234123457"})
+    client.post("/produkty/nowy", data={"code": "OLD", "name": "Muzeum stara kamera", "unit": "szt.", "vat_rate": "23",
+                                        "price_net": "1,00", "price_mode": "net"})  # nieaktywny: lista go nie pokazuje
+    g = {x["key"]: x for x in client.get("/szukaj/wszystko", params={"q": "muz"}).json()["groups"]}
+    f, o, p = g["faktury"], g["oferty"], g["produkty"]
+    assert [i["url"] for i in f["items"]] == [f"/faktury/{iid}"] and f["total"] == 1
+    assert "Muzeum Historyczne" in f["items"][0]["sub"] and f["items"][0]["meta"].endswith("zł")
+    assert [i["url"] for i in o["items"]] == [f"/oferty/{oid}"] and "Monitoring hali" in o["items"][0]["label"]
+    assert "MUŻYK Instalacje" in o["items"][0]["sub"]
+    assert [i["label"] for i in p["items"]] == ["Kamera muzealna 4K"] and p["items"][0]["url"].startswith("/produkty/")
+    assert "MUZ-1" in p["items"][0]["sub"] and p["items"][0]["meta"] == "1\u00a0000,00 zł netto"
+    # NIP nabywcy znajduje fakture; numer faktury tez.
+    g = {x["key"]: x for x in client.get("/szukaj/wszystko", params={"q": "5551739548"}).json()["groups"]}
+    assert g["faktury"]["total"] == 1
+    # "Pokaz wszystkie ..." prowadzi do listy z tymi samymi wynikami.
+    page = client.get(f["all_url"]).text
+    assert "Muzeum Historyczne" in page and "Jan Kowalski" not in page
+    page = client.get(o["all_url"]).text
+    assert "MUŻYK Instalacje" in page and "Inna Firma" not in page
+    page = client.get(p["all_url"]).text
+    assert "Kamera muzealna 4K" in page and "Muzeum stara kamera" not in page

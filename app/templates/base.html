@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=67">
+<link rel="stylesheet" href="/static/app.css?v=68">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -60,7 +60,7 @@
   '/kontrahenci': ('/kontrahenci/nowy', 'Nowy kontrahent'), '/kontakty': ('/kontakty/nowy', 'Nowa osoba kontaktowa'),
   '/auta': ('/auta/nowe', 'Nowe auto'), '/sprzet': ('/sprzet/nowy', 'Nowy sprzęt'), '/poczta': ('/poczta/nowa', 'Nowy mail'),
   '/zadania': ('/zadania/nowe', 'Nowe zadanie')} %}
-{% set gs_on = can_open is not defined or can_open('/kontrahenci') or can_open('/kontakty') or can_open('/poczta') %}
+{% set gs_on = can_open is not defined or can_open('/kontrahenci') or can_open('/kontakty') or can_open('/poczta') or can_open('/faktury') or can_open('/oferty') or can_open('/produkty') %}
 <div class="app">
 <aside class="side" id="side">
 {% set unread = mail_unread() if mail_unread is defined else {} %}
@@ -91,12 +91,12 @@
   {% if gs_on %}<button class="iconbtn" id="gs-open" type="button" aria-label="Szukaj w całym programie" title="Szukaj">{{ icon('search') }}</button>{% endif %}
   <button class="iconbtn" id="reload-btn" aria-label="Odśwież" title="Odśwież">{{ icon('refresh') }}</button>
 </header>
-{% if gs_on %}{# Wyszukiwarka calego programu: kontrahenci, osoby kontaktowe, maile (static/globalsearch.js). #}
+{% if gs_on %}{# Wyszukiwarka calego programu: kontrahenci, osoby kontaktowe, maile, faktury, oferty, produkty (static/globalsearch.js). #}
 <div class="gsbar no-print" id="gsbar">
   <div class="gs" id="gs" data-firma="{{ company.short_name }}">
     <div class="gs-box">{{ icon('search') }}
       <input id="gs-q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
-             placeholder="Szukaj kontrahenta, osoby kontaktowej, maila…" aria-label="Szukaj w całym programie"
+             placeholder="Szukaj w całym programie: klient, osoba, mail, faktura, oferta, produkt…" aria-label="Szukaj w całym programie"
              role="combobox" aria-expanded="false" aria-controls="gs-panel" aria-autocomplete="list">
       <i class="gs-spin" aria-hidden="true"></i><kbd class="gs-kbd hide-sm" title="Skrót klawiszowy">Ctrl K</kbd>
     </div>
@@ -146,7 +146,7 @@
 <script src="/static/tables.js?v=9" defer></script>
 <script src="/static/datepick.js?v=1" defer></script>
 <script src="/static/livesearch.js?v=5" defer></script>
-{% if gs_on %}<script src="/static/globalsearch.js?v=1" defer></script>{% endif %}
+{% if gs_on %}<script src="/static/globalsearch.js?v=2" defer></script>{% endif %}
 <script>
 (function () {
   const side = document.getElementById('side'), scrim = document.getElementById('scrim');

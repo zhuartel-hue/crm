@@ -1,7 +1,7 @@
 // Wyszukiwarka calego programu (gorny pasek; na telefonie ikona lupy otwiera ja na calym ekranie).
 // Od 2 znakow pyta GET /szukaj/wszystko (te same zasady co kazda wyszukiwarka: fragment nazwy albo cyfry NIP,
 // bez wielkosci liter i polskich znakow) i pokazuje grupy w stalej kolejnosci: kontrahenci, osoby kontaktowe,
-// maile. Pod grupa "Pokaz wszystkich ..." otwiera pelna liste przefiltrowana ta sama fraza.
+// maile, faktury, oferty, produkty. Pod grupa "Pokaz wszystkich ..." otwiera pelna liste przefiltrowana ta sama fraza.
 // Klawiatura: Ctrl+K / Cmd+K albo "/" = szukaj, strzalki = wybor, Enter = otworz, Esc = zamknij.
 (function () {
   const root = document.getElementById('gs');
@@ -20,6 +20,9 @@
   const ICON = {
     in: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 6l10 7 10-7"/></svg>',
     out: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>',
+    faktury: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h7M9 17h7M9 9h2"/></svg>',
+    oferty: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6v20h12V6z"/><path d="M14 2v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
+    produkty: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
   };
 
   let timer = null, ctl = null, shown = '', active = -1, links = [];
@@ -87,6 +90,9 @@
       av = el('span', 'gs-av m' + (o.unread ? ' u' : ''));
       av.innerHTML = o.out ? ICON.out : ICON.in;
       av.title = o.out ? 'Wysłany' : 'Odebrany';
+    } else if (ICON[g.key]) {
+      av = el('span', 'gs-av m d-' + g.key);
+      av.innerHTML = ICON[g.key];
     } else {
       av = el('span', 'gs-av' + (g.key === 'kontakty' ? ' p' : ''), initials(o.label));
       av.style.background = color(o.label);
