@@ -95,7 +95,9 @@
       if (c.dataset.ci === flex) { c.dataset.w = flexW && String(flexW.ci) === flex ? flexW.w : ''; return; }
       var auto = Math.ceil(c.getBoundingClientRect().width) + 1;  // w gore: ulamek piksela tez ucina kwote
       c.dataset.min = auto;
-      c.dataset.w = Math.max(+widths[c.dataset.ci] || 0, auto);
+      // tylko kolumny z wlasna szerokoscia; reszta bierze szerokosc tresci (setFixed) i NIE trafia do zapisu,
+      // inaczej dwuklik (reset kolumny) zapisywal zmierzone szerokosci wszystkich kolumn i tabela wychodzila za karte
+      c.dataset.w = widths[c.dataset.ci] ? Math.max(+widths[c.dataset.ci], auto) : '';
     });
     setFixed(table);
   }
@@ -155,7 +157,9 @@
           }
           cells(h).forEach(function (c) {
             if (c.dataset.ci === flex) return;
-            c.dataset.w = Math.ceil(c.getBoundingClientRect().width);
+            // w dol: suma zaokraglen w gore wypychala tabele bez kolumny z nazwa (np. Sprzet) o kilka px poza karte;
+            // wezej niz tresc i tak nie bedzie (setFixed bierze max z data-min)
+            c.dataset.w = Math.floor(c.getBoundingClientRect().width);
           });
           table.dataset.soft = '';  // od teraz zapis uzytkownika (v2): szerokosci wygrywaja
           document.body.classList.add('col-resizing');

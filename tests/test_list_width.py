@@ -223,3 +223,27 @@ def test_orders_fit_1280_without_saved_widths(live_app, tmp_path):
         assert m["scroll"] <= 0 and m["overflow"] <= 0, m
         assert m["cut"] >= 120, m
         assert not m["truncated"], m
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_double_click_reset_does_not_freeze_columns(live_app, tmp_path):
+    """Blad z 1.12.2026 (Sprzet, panel testowy): po poszerzeniu dwoch kolumn i dwukliku na ich krawedziach zapis
+    dostawal zmierzone szerokosci WSZYSTKICH kolumn, a tabela bez kolumny z nazwa wychodzila 3 px za karte.
+    Dwuklik ma usuwac szerokosc z zapisu, a tabela ma sie miescic w karcie przy 1280 i 1440 px."""
+    base, c = live_app
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", DANE_SKALA="0.01")
+    seed = subprocess.run([sys.executable, str(ROOT / "tools" / "dane_wydajnosc.py")], cwd=ROOT, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert seed.returncode == 0, seed.stderr
+    for vw in ("1280", "1440"):
+        res = subprocess.run(["node", str(ROOT / "tests" / "js" / "col_reset.js"), base, "test-haslo", vw, "/sprzet"],
+                             cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+        assert res.returncode == 0, res.stderr
+        out = json.loads(res.stdout)
+        assert not out["errors"], out
+        assert out["dragged"]["table"] > out["start"]["table"], out        # poszerzenie zadzialalo
+        for k in ("reset", "reload"):
+            assert out[k]["table"] <= out[k]["card"] and out[k]["scroll"] <= out[k]["card"], (vw, k, out)
+        saved = c.get("/ustawienia/kolumny", params={"t": "/sprzet#0"}).json()
+        assert "1" not in saved.get("widths", {}) and "3" not in saved.get("widths", {}), saved  # Klient, Lokalizacja
+        c.post("/ustawienia/kolumny", json={"t": "/sprzet#0", "reset": True})
