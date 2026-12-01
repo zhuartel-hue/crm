@@ -110,7 +110,7 @@ def plan_text(db: Session, org: Organisation, old: str, new: str, users: int, am
     body = (f"Klient zmienił plan w Sygnavo.\n\n"
             f"Firma: {org.name}\nKto zmienił: {who}\n"
             f"Plan: {_plan(db, old)} → {_plan(db, new)} ({period})\nLiczba osób: {users}\n"
-            f"Faktura: {number or '-'}, {_zl(amount)} netto (klient ma ją w Ustawienia → Plan i płatność, z linkiem do zapłaty)"
+            f"Faktura: {number or '-'}, {_zl(amount)} netto (klient ma ją też w Ustawienia → Plan i płatność, z linkiem do zapłaty)"
             + _footer(org.id))
     return f"Sygnavo: {org.name} przechodzi na plan {_plan(db, new)}", body
 
@@ -118,7 +118,7 @@ def plan_text(db: Session, org: Organisation, old: str, new: str, users: int, am
 def pack_text(org: Organisation, label: str, amount, number: str, who: str) -> tuple[str, str]:
     body = (f"Klient dokupił miejsce na dane w Sygnavo.\n\n"
             f"Firma: {org.name}\nKto kupił: {who}\nPakiet: +{label}\n"
-            f"Faktura: {number or '-'}, {_zl(amount)} netto (klient ma ją w Ustawienia → Plan i płatność)" + _footer(org.id))
+            f"Faktura: {number or '-'}, {_zl(amount)} netto (klient ma ją też w Ustawienia → Plan i płatność)" + _footer(org.id))
     return f"Sygnavo: {org.name} dokupuje miejsce +{label}", body
 
 
@@ -135,23 +135,39 @@ def trial_end_text(db: Session, org: Organisation, email: str) -> tuple[str, str
 # --- kolejka ---------------------------------------------------------------------------------------
 
 
-def queue(db: Session, kind: str, subject: str, body: str, org_ref: int | None = None) -> SygnavoNotice:
+def client_note(m) -> str:
+    """Zdanie o mailu do klienta (app/sygnavo_mails.py): czeka na zatwierdzenie albo poszedl."""
+    if m is None:
+        return ""
+    if m.status == "czeka":
+        base = (config.PUBLIC_URL or "").rstrip("/")
+        return f"Mail do klienta „{m.subject}” czeka na Twoje zatwierdzenie: {base}/operator/maile"
+    return f"Klient dostaje mail „{m.subject}”."
+
+
+def queue(db: Session, kind: str, subject: str, body: str, org_ref: int | None = None,
+          client_mail=None) -> SygnavoNotice:
     """Dopisuje powiadomienie do kolejki. Wywolujacy robi commit; wysyla zadanie w tle."""
+    note = client_note(client_mail)
+    if note:
+        body = body.replace("\n\nPanel Sygnavo:", f"\n\n{note}\n\nPanel Sygnavo:", 1)
     n = SygnavoNotice(kind=kind, subject=subject[:300], body=body, org_ref=org_ref)
     db.add(n)
     return n
 
 
-def on_signup(db: Session, org: Organisation, company: Company, person: str, email: str) -> None:
-    queue(db, "rejestracja", *signup_text(db, org, company, person, email), org_ref=org.id)
+def on_signup(db: Session, org: Organisation, company: Company, person: str, email: str, client_mail=None) -> None:
+    queue(db, "rejestracja", *signup_text(db, org, company, person, email), org_ref=org.id, client_mail=client_mail)
 
 
-def on_plan_change(db: Session, org: Organisation, old: str, users: int, amount, number: str, who: str) -> None:
-    queue(db, "zmiana_planu", *plan_text(db, org, old, org.plan, users, amount, number, who), org_ref=org.id)
+def on_plan_change(db: Session, org: Organisation, old: str, users: int, amount, number: str, who: str,
+                   client_mail=None) -> None:
+    queue(db, "zmiana_planu", *plan_text(db, org, old, org.plan, users, amount, number, who), org_ref=org.id,
+          client_mail=client_mail)
 
 
-def on_pack(db: Session, org: Organisation, label: str, amount, number: str, who: str) -> None:
-    queue(db, "miejsce", *pack_text(org, label, amount, number, who), org_ref=org.id)
+def on_pack(db: Session, org: Organisation, label: str, amount, number: str, who: str, client_mail=None) -> None:
+    queue(db, "miejsce", *pack_text(org, label, amount, number, who), org_ref=org.id, client_mail=client_mail)
 
 
 def trial_ends(db: Session) -> int:
@@ -167,7 +183,11 @@ def trial_ends(db: Session) -> int:
         if "koniec" in done:
             continue
         owner = _owner(db, org.id)
-        queue(db, "koniec_probny", *trial_end_text(db, org, owner.email if owner else ""), org_ref=org.id)
+        from . import sygnavo_mails
+
+        m = sygnavo_mails.event(db, "koniec", org)
+        queue(db, "koniec_probny", *trial_end_text(db, org, owner.email if owner else ""), org_ref=org.id,
+              client_mail=m)
         org.trial_reminded = ",".join(sorted(done | {"koniec"}))
         n += 1
     if n:
@@ -236,11 +256,6 @@ def _sample(db: Session) -> tuple[Organisation, Company]:
 
 def samples(db: Session) -> list[dict]:
     """Wszystkie wzory maili (dla wlasciciela i dla klienta) na przykladowej firmie, do podgladu."""
-    import json
-
-    from . import signup
-    from .models import Signup
-
     org, company = _sample(db)
     person, email = "Jan Kowalski", "jan.kowalski@example.com"
     out = []
@@ -253,16 +268,9 @@ def samples(db: Session) -> list[dict]:
     ended = Organisation(name=org.name, chosen_plan=org.chosen_plan, trial_ends_at=now())
     s, b = trial_end_text(db, ended, email)
     out.append({"who": "Ty", "when": "Skończył się okres próbny, klient nie zapłacił", "subject": s, "body": b})
-    sg = Signup(id=0, email=email, nonce="podglad", expires_at=now() + dt.timedelta(hours=48),
-                data_json=json.dumps({"name": company.name, "person": person}, ensure_ascii=False))
-    s, b = signup.mail_text(sg)
-    out.append({"who": "Klient", "when": "Zaraz po rejestracji (link aktywacyjny)", "subject": s, "body": b})
-    for days in signup.REMIND_DAYS:
-        trial = Organisation(name=org.name, chosen_plan=org.chosen_plan,
-                             trial_ends_at=now() + dt.timedelta(days=days))
-        s, b = signup.trial_mail(db, trial, days)
-        out.append({"who": "Klient", "when": f"{days} {'dzień' if days == 1 else 'dni'} przed końcem okresu próbnego",
-                    "subject": s, "body": b})
+    from . import sygnavo_mails
+
+    out += sygnavo_mails.samples(db)
     return out
 
 

@@ -26,7 +26,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import features, owner_notify, quota, services, signup, storage_usage, tenancy
+from . import features, owner_notify, quota, services, signup, storage_usage, sygnavo_mails, tenancy
 from .db import get_db
 from .models import Company, CompanyBrand, Contractor, Invoice, Organisation, RecurringInvoice, User
 from .recurring import add_months
@@ -151,7 +151,9 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
                        company_id=seller.id, entity="invoice", entity_id=inv.id)
         db.commit()
         services.issue_invoice(db, f"Sygnavo ({owner.login})", inv.id)
-        owner_notify.on_plan_change(db, org, old, q["users"], q["amount"], inv.number or "", owner.email or owner.login)
+        m = sygnavo_mails.event(db, "faktura", org, invoice_id=inv.id, **sygnavo_mails.invoice_extra(db, inv))
+        owner_notify.on_plan_change(db, org, old, q["users"], q["amount"], inv.number or "", owner.email or owner.login,
+                                    client_mail=m)
         db.commit()
         return inv
 
@@ -230,7 +232,8 @@ def buy_pack(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
                        company_id=seller.id, entity="invoice", entity_id=inv.id)
         db.commit()
         services.issue_invoice(db, f"Sygnavo ({owner.login})", inv.id)
-        owner_notify.on_pack(db, org, label, q["amount"], inv.number or "", owner.email or owner.login)
+        m = sygnavo_mails.event(db, "faktura", org, invoice_id=inv.id, **sygnavo_mails.invoice_extra(db, inv))
+        owner_notify.on_pack(db, org, label, q["amount"], inv.number or "", owner.email or owner.login, client_mail=m)
         db.commit()
         return inv
 

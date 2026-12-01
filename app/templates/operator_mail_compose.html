@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Napisz do klientów · Panel Sygnavo{% endblock %}
+{% block content %}
+<style>
+.sg-firms{max-height:260px;overflow-y:auto;border:1px solid var(--line2);border-radius:4px;padding:4px 8px;margin-top:6px}
+.sg-firms label{display:flex;gap:8px;align-items:center;font-weight:400;margin:3px 0;overflow-wrap:anywhere}
+.sg-firms .muted{font-size:12px}
+</style>
+<p class="muted" style="margin:0"><a href="/operator/maile">← Maile do klientów</a></p>
+<h1>Napisz do klientów</h1>
+<p class="muted">Z info@sygnavo.com do właścicieli kont firm z rejestracji (Margot i ARI nigdy). Każda firma dostaje swoją wersję ze swoimi danymi w miejscu znaczników.</p>
+{% if error %}<p class="card" style="border-color:var(--danger);color:var(--danger)">{{ error }}</p>{% endif %}
+{% if own %}<div class="card" style="padding:8px 12px"><b>Zacznij od szablonu:</b>
+{% for t in own %}<a class="btn small" href="/operator/maile/nowy?szablon={{ t.id }}" style="margin-left:4px">{{ t.name }}</a>{% endfor %}</div>{% endif %}
+<form method="post" action="/operator/maile/nowy" class="card" id="sg-compose">
+  <div class="grid">
+    <div style="grid-column:1/-1"><label for="sg-group">Do kogo</label>
+      <select name="group" id="sg-group">{% for k, v in sg_groups.items() %}<option value="{{ k }}" {{ 'selected' if d.group == k }}>{{ v }}</option>{% endfor %}</select>
+      <div id="sg-pick">
+        <input type="search" id="sg-find" placeholder="Szukaj firmy (nazwa albo e-mail)" style="width:100%;margin-top:6px" autocomplete="off">
+        <div class="sg-firms">{% for r in clients %}<label data-q="{{ (r.org.name ~ ' ' ~ r.emails|join(' '))|lower }}"><input type="checkbox" name="org" value="{{ r.org.id }}" {{ 'checked' if r.org.id in d.ids }}>
+          <span>{{ r.org.name }} <span class="muted">{{ r.emails|join(', ') }}{% if r.trial %} · okres próbny{% endif %}</span></span></label>
+        {% else %}<p class="muted" style="margin:4px 0">Nie ma jeszcze firm z rejestracji.</p>{% endfor %}</div>
+      </div></div>
+    {% include "_sg_mail_editor.html" with context %}
+  </div>
+  {% if confirm %}
+  <div class="flash warn" style="margin-top:10px;font-weight:400">Wyślesz „{{ d.subject }}” do <b>{{ confirm|length }}</b> {{ 'firmy' if confirm|length == 1 else 'firm' }}:
+    {% for r in confirm %}{{ r.org.name }} ({{ r.emails|join(', ') }}){% if not loop.last %}, {% endif %}{% endfor %}.
+    <input type="hidden" name="count" value="{{ confirm|length }}"></div>
+  <div class="row" style="margin-top:10px"><button class="btn primary" name="action" value="send">Potwierdzam, wyślij do {{ confirm|length }}</button>
+    <button class="btn" name="action" value="test">Wyślij najpierw test do mnie</button><a class="btn" href="/operator/maile">Anuluj</a></div>
+  {% else %}
+  <div class="row" style="margin-top:10px"><button class="btn primary" name="action" value="check">Dalej: sprawdź adresatów</button>
+    <button class="btn" name="action" value="test">Wyślij test do mnie</button></div>
+  {% endif %}
+</form>
+{% include "_sg_mail_preview.html" %}
+{% endblock %}
+{% block scripts %}{% include "_sg_mail_script.html" %}
+<script>
+(function () {
+  const g = document.getElementById('sg-group'), pick = document.getElementById('sg-pick'), find = document.getElementById('sg-find');
+  const vis = () => { pick.style.display = g.value === 'wybrane' ? '' : 'none'; };
+  g.addEventListener('change', vis); vis();
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
+  find.addEventListener('input', () => { const q = norm(find.value.trim());
+    document.querySelectorAll('.sg-firms label').forEach((l) => { l.style.display = !q || norm(l.dataset.q).includes(q) ? '' : 'none'; }); });
+})();
+</script>
+{% endblock %}

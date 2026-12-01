@@ -49,6 +49,19 @@ Nowa firma dostaje pusty program: bez kontrahentów, faktur i ustawień innych k
   albo info@sygnavo.com. Na tej samej stronie są wzory wszystkich maili (Twoich i klienta), przycisk
   „Wyślij powiadomienia testowe” (temat z [TEST]) i lista ostatnich powiadomień z ich stanem.
   Klient tych powiadomień nie dostaje ani nie widzi.
+- **Maile do klientów** (Panel Sygnavo → Maile do klientów), wszystkie z info@sygnavo.com:
+  link aktywacyjny (zawsze od razu), powitanie po aktywacji, przypomnienia 3 dni i 1 dzień przed końcem
+  okresu próbnego, mail na koniec okresu próbnego i faktura z PDF po zmianie planu albo dokupieniu miejsca.
+  Każdy wzór edytujesz (edytor Grafika/HTML, znaczniki {firma}, {osoba}, {plan}, {data_konca}, {link_planu}…,
+  podgląd na przykładowej firmie) i ustawiasz „Wysyłaj dopiero po moim zatwierdzeniu”. Domyślnie po zatwierdzeniu
+  idą: powitanie, koniec okresu próbnego i faktura; przypomnienia idą same. Mail do zatwierdzenia czeka na
+  stronie (możesz poprawić temat i treść, potem Wyślij albo Nie wysyłaj), a w powiadomieniu dla Ciebie jest o nim
+  zdanie z linkiem. „Przywróć domyślną treść” cofa zmiany wzoru.
+- **Własne maile do firm**: „Napisz do klientów” (albo własny szablon → Wyślij). Adresaci: zaznaczone firmy
+  (wyszukiwanie po nazwie i e-mailu), wszyscy klienci, firmy w okresie próbnym, po okresie próbnym bez opłaty
+  albo na danym planie. Tylko firmy z rejestracji (Margot i ARI nigdy). Najpierw „Wyślij test do mnie”
+  (przykładowa firma, temat z [TEST], na adresy z Powiadomień), potem lista adresatów do potwierdzenia
+  i dopiero wtedy wysyłka. Każda firma dostaje swoją wersję. Historia wysłanych maili jest na dole strony.
 - Opłacenie planu (PayU) podłączamy w osobnym kroku; wtedy plan firmy zmienia się na wybrany.
 
 ## FAQ

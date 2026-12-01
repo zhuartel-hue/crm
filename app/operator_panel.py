@@ -97,7 +97,10 @@ def panel(request: Request, org: int | None = None, db: Session = Depends(get_db
     rows = _org_rows(db)
     from . import storage_usage
 
+    from . import sygnavo_mails
+
     return render(request, db, "operator.html", rows=rows, plans=features.plan_names(db), open_org=org, human_size=storage_usage.human,
+                  sygnavo_waiting=len(sygnavo_mails.pending(db)),
                   modules=features.MODULES, me_2fa=has_2fa(db.get(User, request.session.get("user_id") or 0)))
 
 
@@ -341,6 +344,8 @@ def delete_org(oid: int, request: Request, confirm: str = Form(""), code: str = 
             signup.delete_contract(db, oid)
             from . import owner_notify
             owner_notify.forget_org(db, oid)
+            from . import sygnavo_mails
+            sygnavo_mails.forget_org(db, oid)
         except ValueError as e:
             db.rollback()
             return back(str(e))
