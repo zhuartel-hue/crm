@@ -2,9 +2,9 @@
 {% block title %}Maile do klientów · Panel Sygnavo{% endblock %}
 {% block content %}
 <style>
-.sg-list{border-collapse:collapse;width:100%;font-size:13px}
+.sg-list{border-collapse:collapse;width:100%;font-size:calc(13px*var(--fs,1))}
 .sg-list td,.sg-list th{padding:5px 6px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
-.sg-tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:3px;background:var(--line2)}
+.sg-tag{display:inline-block;font-size:calc(11px*var(--fs,1));padding:1px 6px;border-radius:3px;background:var(--line2)}
 .sg-tag.w{background:var(--accent);color:#fff}
 .sg-err{color:var(--danger)}
 .sg-btn{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
@@ -16,7 +16,7 @@
 <h2>Czekają na zatwierdzenie{% if waiting %} ({{ waiting|length }}){% endif %}</h2>
 {% for m in waiting %}
 <form method="post" action="/operator/maile/{{ m.id }}/wyslij" class="card">
-  <div class="muted" style="font-size:13px">{{ m.created_at.strftime("%d.%m.%Y %H:%M") if m.created_at }} · do: <b>{{ m.to_email }}</b></div>
+  <div class="muted" style="font-size:calc(13px*var(--fs,1))">{{ m.created_at.strftime("%d.%m.%Y %H:%M") if m.created_at }} · do: <b>{{ m.to_email }}</b></div>
   <label style="margin-top:6px">Temat</label><input name="subject" value="{{ m.subject }}" style="width:100%">
   <label style="margin-top:6px">Treść (możesz poprawić przed wysłaniem)</label>
   <textarea name="body" rows="10" data-html-editor data-logo="{logo}">{{ editor[m.id] }}</textarea>
@@ -34,7 +34,7 @@
 
 <h2>Twoje szablony</h2>
 <div class="card">
-{% for t in own %}<div class="row" style="margin:2px 0"><a href="/operator/maile/szablon/{{ t.id }}">{{ t.name }}</a><span class="muted" style="font-size:13px">{{ t.subject }}</span><span class="spacer"></span><a class="btn small" href="/operator/maile/nowy?szablon={{ t.id }}">Wyślij</a></div>
+{% for t in own %}<div class="row" style="margin:2px 0"><a href="/operator/maile/szablon/{{ t.id }}">{{ t.name }}</a><span class="muted" style="font-size:calc(13px*var(--fs,1))">{{ t.subject }}</span><span class="spacer"></span><a class="btn small" href="/operator/maile/nowy?szablon={{ t.id }}">Wyślij</a></div>
 {% else %}<p class="muted" style="margin:0 0 6px">Jeszcze nie masz własnych szablonów.</p>{% endfor %}
 <a class="btn small" href="/operator/maile/szablon/nowy" style="margin-top:6px">Nowy szablon</a>
 </div>
