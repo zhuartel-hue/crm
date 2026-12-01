@@ -3378,17 +3378,40 @@ def mail_refresh(request: Request, db: Session = Depends(get_db)):
     return redirect("/poczta")
 
 
+def _fwd_attachments(db: Session, request: Request, ids) -> list[MailAttachment]:
+    """Zalaczniki maili biezacej firmy do "Wyslij zalaczniki" (sam plik, bez tresci i cytatu oryginalu)."""
+    want = [int(x) for x in ids if str(x).isdigit()][:30]
+    if not want:
+        return []
+    company = current_company(request, db)
+    rows = db.scalars(select(MailAttachment).join(MailMessage, MailAttachment.message_id == MailMessage.id)
+                      .join(MailAccount, MailMessage.account_id == MailAccount.id)
+                      .where(MailAttachment.id.in_(want), MailAccount.company_id == company.id,
+                             MailAttachment.inline.is_(False))).all()
+    order = {aid: i for i, aid in enumerate(want)}
+    return sorted([a for a in rows if a.stored], key=lambda a: order.get(a.id, 0))
+
+
 @app.get("/poczta/nowa", response_class=HTMLResponse)
 def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrahent: int = 0, do: str = "",
                  przypomnienie: int = 0, szablon: int = 0, oferta: int = 0, kontakt: int = 0, robocza: int = 0,
-                 zamowienie: int = 0, konto: int = 0, db: Session = Depends(get_db)):
+                 zamowienie: int = 0, konto: int = 0, zalaczniki: list[str] = Query([]),
+                 db: Session = Depends(get_db)):
     company = current_company(request, db)
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
+    fwd = _fwd_attachments(db, request, [x for v in zalaczniki for x in str(v).split(",")])
+    if fwd and not konto:
+        # "Wyslij zalaczniki": z tej skrzynki, na ktora przyszedl oryginal (jak odpowiedz), bez jego tresci.
+        racc = _reply_account(fwd[0].message, accounts) if fwd[0].message else None
+        konto = racc.id if racc else 0
     # "Nowa wiadomosc" z otwartej skrzynki wysyla z tej skrzynki.
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0,
              "account_id": konto if any(a.id == konto for a in accounts) else
              _mail_default_id(db, request, company.id, accounts),
              "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0, "reply_id": 0}
+    if fwd:
+        import os.path as _osp
+        draft["subject"] = ", ".join(dict.fromkeys(_osp.splitext(a.filename)[0] for a in fwd))[:200]
     kept = []
     if robocza:
         d = _get_message(db, request, robocza)
@@ -3493,7 +3516,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         if orig.invoice_id:
             draft["invoice_id"] = orig.invoice_id
     return _compose(request, db, accounts, draft, inv=inv, offer=offer, tpls=tpls, tpl=tpl,
-                    query=dict(request.query_params), order=order, kept=kept)
+                    query=dict(request.query_params), order=order, kept=kept, fwd=fwd)
 
 
 def _reply_account(orig: MailMessage, accounts: list[MailAccount]) -> MailAccount | None:
@@ -3528,6 +3551,7 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
         when = mail_schedule.default_when()
         draft["send_date"], draft["send_time"] = when.strftime("%Y-%m-%d"), when.strftime("%H:%M")
     kw.setdefault("kept", [])
+    kw.setdefault("fwd", [])
     orig = _reply_original(db, request, draft.get("reply_id"))
     draft["reply_id"] = orig.id if orig else 0
     draft.setdefault("quote_on", True)
@@ -3596,9 +3620,10 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
                                          "order_id": draft["order_id"], "reminder": draft["reminder"],
                                          "reply_id": draft["reply_id"],
                                          "quote": "" if draft["quote_on"] or not draft["reply_id"] else "0"}.items() if v})
+    fwd = _fwd_attachments(db, request, form.getlist("fwd_att"))
     if form.get("action") == "draft":
         if acc is None:
-            return _compose(request, db, list(accounts.values()), draft, error="Wybierz skrzynkę.", kept=kept)
+            return _compose(request, db, list(accounts.values()), draft, error="Wybierz skrzynkę.", kept=kept, fwd=fwd)
         d = old_draft or MailMessage(direction="drf", folder="", seen=True)
         d.direction, d.send_at, d.send_state, d.send_error = "drf", None, "", ""
         d.account_id, d.to_addrs, d.cc_addrs = acc.id, draft["to"][:2000], draft["cc"][:2000]
@@ -3608,6 +3633,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         d.invoice_id = draft["invoice_id"] or None
         d.send_meta = meta
         d.date = dt.datetime.now()
+        for a in fwd:  # "Wyslij zalaczniki": pliki zostaja w wersji roboczej
+            d.attachments.append(MailAttachment(filename=a.filename, content_type=a.content_type, size=a.size, data=a.data))
         db.add(d)
         db.commit()
         flash(request, "Zapisano wersję roboczą (bez nowych załączników z dysku).")
@@ -3630,7 +3657,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
             data = await f.read()
             if data:
                 files.append((f.filename, f.content_type or "application/octet-stream", data))
-    ctx = dict(inv=inv, offer=offer, order=order, kept=kept)
+    files += [(a.filename, a.content_type, a.data) for a in fwd]
+    ctx = dict(inv=inv, offer=offer, order=order, kept=kept, fwd=fwd)
     if sum(len(d) for _, _, d in files) + sum(len(a.data) for a in kept) > 20 * 1024 * 1024:
         return _compose(request, db, list(accounts.values()), draft,
                         error="Załączniki są za duże (razem ponad 20 MB).", **ctx)

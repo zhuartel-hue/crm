@@ -795,3 +795,4 @@ input[data-datepick]{padding-right:26px;background-image:url("data:image/svg+xml
 }
 @media print{.gsbar{display:none!important}}
 .msearch-note{font-size:calc(13px*var(--fs,1));margin:0 0 6px}
+.att-card .att-head{margin-bottom:4px}.att-card .att-row{display:flex;align-items:center;gap:8px;padding:2px 0;font-size:calc(14px*var(--fs,1))}.att-card .att-row input[type=checkbox]{width:auto;margin:0}.fwd-att label{display:flex;align-items:center;gap:6px}

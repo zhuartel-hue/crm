@@ -21,9 +21,14 @@
   {% if m.contractor %}<br>Kontrahent: {{ klink(m.contractor_id, m.contractor.name) }}{% endif %}
   {% if m.invoice %}<br>Faktura: <a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number }}</a>{% endif %}
 </div>
-{% if m.files %}<div class="card"><div class="muted">Załączniki</div>
-{% for a in m.files %}{% if a.data is not none %}<a href="/poczta/zalacznik/{{ a.id }}">{{ a.filename }}</a>{% else %}{{ a.filename }} <span class="muted">(za duży, otwórz w poczcie)</span>{% endif %}
- <span class="muted">{{ a.size|rozmiar }}</span><br>{% endfor %}</div>{% endif %}
+{% if m.files %}{% set sendable = m.files|selectattr('stored')|list %}<div class="card att-card">
+<form method="get" action="/poczta/nowa" class="att-send" onsubmit="var b=[...this.querySelectorAll('input[data-att]:checked')].map(function(x){return x.value});this.querySelector('[name=zalaczniki]').value=b.join(',');if(!b.length)return false">
+<input type="hidden" name="zalaczniki" value="">
+<div class="row att-head"><span class="muted">Załączniki</span><span class="spacer"></span>
+{% if sendable %}<button class="btn small" title="Nowa wiadomość z samymi plikami: bez treści i bez cytatu tego maila">📎 Wyślij załączniki do…</button>{% endif %}</div>
+{% for a in m.files %}<div class="att-row">{% if a.stored %}{% if sendable|length > 1 %}<input type="checkbox" data-att value="{{ a.id }}" checked aria-label="Wyślij {{ a.filename }}">{% else %}<input type="checkbox" data-att value="{{ a.id }}" checked hidden>{% endif %}<a href="/poczta/zalacznik/{{ a.id }}">{{ a.filename }}</a>{% else %}{{ a.filename }} <span class="muted">(za duży, otwórz w poczcie)</span>{% endif %}
+ <span class="muted">{{ a.size|rozmiar }}</span></div>{% endfor %}
+</form></div>{% endif %}
 {% if as_text %}
 <div class="card">{% if has_html %}<div class="row" style="margin:-4px 0 8px;font-size:calc(13px*var(--fs,1))"><span class="muted">Tekst maila</span><span class="spacer"></span><a href="/poczta/{{ m.id }}">Pokaż wygląd oryginalny</a></div>{% endif %}
 <div style="white-space:pre-wrap;word-break:break-word">{{ m.body_text }}</div>

@@ -216,3 +216,10 @@ hasło aplikacji), zły serwer albo port.
 
 - W „Nowej wiadomości” bez dokumentu są tylko szablony rodzaju „Ogólny” (wspólne i przypisane do wybranej skrzynki). Szablony faktury, oferty, WZ i przypomnienia mają znaczniki dokumentu ({numer}, {kwota}), więc pojawiają się, gdy wysyłasz dokument przyciskiem „Wyślij e-mailem”.
 - Nowa wiadomość bez odbiorcy: kursor od razu stoi w polu „Do”. Wpisz fragment nazwy kontrahenta, osoby kontaktowej, adresu albo NIP, a lista podpowie adresy. Przy odpowiedzi i mailu z dokumentu (adres już wpisany) kursor zostaje bez zmian.
+
+## Wyślij załączniki
+
+- W otwartym mailu przy „Załączniki” jest przycisk „Wyślij załączniki do…”. Gdy plików jest kilka, zaznaczasz, które wysłać.
+- Otwiera się nowa wiadomość z samymi plikami: bez treści i bez cytatu oryginalnego maila, więc odbiorca nie widzi, od kogo i po co przyszły pliki. Temat podpowiada się z nazwy pliku, kursor stoi w polu „Do”.
+- Mail wychodzi ze skrzynki, na którą przyszedł oryginał (można zmienić), z domyślnym szablonem tej skrzynki. Trafia do historii kontrahenta, do którego go wysłano. Można go też zaplanować albo zapisać jako roboczy (pliki zostają).
+
