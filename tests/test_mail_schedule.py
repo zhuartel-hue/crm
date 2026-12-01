@@ -2,7 +2,10 @@
 zadanie w tle, zmiana terminu, anulowanie, "Wyslij teraz", bledy wysylki, izolacja firm."""
 import datetime as dt
 
+import pytest
+
 from test_app import _new_invoice
+from test_list_width import ROOT, _node_playwright, live_app  # noqa: F401
 from test_mail import FakeSmtp, _account, fake_mail  # noqa: F401
 from test_offers import _offer
 
@@ -308,3 +311,60 @@ def test_double_submit_schedules_once(client, fake_mail):
     with SessionLocal() as db:
         assert len(_sch(db)) == 3
     assert not FakeSmtp.sent
+
+
+def test_parse_time_typed_by_hand():
+    from app.mail import schedule
+
+    for raw, want in (("830", (8, 30)), ("0830", (8, 30)), ("8", (8, 0)), ("8.30", (8, 30)), ("8:30", (8, 30)),
+                      ("8 30", (8, 30)), ("13:05", (13, 5)), ("1305", (13, 5))):
+        assert schedule.parse_time(raw) == dt.time(*want), raw
+    for raw in ("", "2400", "8:75", "abc", "8h"):
+        try:
+            schedule.parse_time(raw)
+            raise AssertionError(raw)
+        except ValueError:
+            pass
+    ref = dt.datetime(2026, 12, 3, 22, 40)
+    assert schedule.parse("04.12.2026", "830", ref) == dt.datetime(2026, 12, 4, 8, 30)
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_schedule_in_real_browser(live_app, tmp_path):
+    """Komputer i iPhone 390x844: przycisk nie jest pod dolnym paskiem, "830" + od razu Zaplanuj zapisuje 08:30,
+    Enter w polu godziny planuje (a nie zapisuje roboczej), seria klikniec daje jeden mail."""
+    import json
+    import subprocess
+
+    from sqlalchemy import create_engine, text
+
+    base, c = live_app
+    dburl = f"sqlite:///{tmp_path / 'w.db'}"
+    eng = create_engine(dburl)
+    with eng.begin() as conn:
+        cid = conn.execute(text("SELECT id FROM companies ORDER BY id LIMIT 1")).scalar()
+        conn.execute(text("INSERT INTO mail_accounts (company_id, email, display_name, imap_host, imap_port, smtp_host,"
+                          " smtp_port, smtp_security, username, password_enc, signature, active, sync_state, last_error)"
+                          " VALUES (:c, 'info@firma-testowa.pl', 'Firma', '', 993, '', 465, 'ssl', '', '', '', 1, '{}', '')"),
+                     {"c": cid})
+    inv = _new_invoice(c, "vat")
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "mail_schedule.js"), base, "test-haslo", str(inv)],
+                         cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=240)
+    assert res.returncode == 0, res.stderr
+    out = {r["view"]: r for r in json.loads(res.stdout)}
+    with eng.connect() as conn:
+        rows = [tuple(r) for r in conn.execute(text(
+            "SELECT subject, send_at, direction FROM mail_messages WHERE direction IN ('sch', 'drf') ORDER BY id"))]
+    eng.dispose()
+    sch = [(s, str(t)[:16]) for s, t, d in rows if d == "sch"]
+    assert not [r for r in rows if r[2] == "drf"], rows  # Enter nie zapisal wersji roboczej
+    for view, hh in (("komputer", "10"), ("iphone", "11")):
+        r = out[view]
+        assert not r["errors"], r
+        assert r["coversGo"] is False, view
+        assert r["typedUrl"].endswith(f"/faktury/{inv}"), r
+        assert "/poczta" in r["enterUrl"] and "robocze" not in r["enterUrl"], r
+        assert [x for x in sch if x[0] == f"Enter {view}"] == [(f"Enter {view}", f"2027-03-05 {hh}:15")]
+        assert [x for x in sch if x[0] == f"Seria {view}"] == [(f"Seria {view}", f"2027-03-05 {hh}:45")]
+    typed = sorted(t for s, t in sch if s.startswith("Faktura") or s.startswith("Przypom") or "FV/" in s)
+    assert typed == ["2027-03-05 08:30", "2027-03-05 09:30"], sch

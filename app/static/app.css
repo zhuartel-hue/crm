@@ -612,8 +612,9 @@ th.n .sort-link{flex-direction:row-reverse}
 .signup .consent label{color:var(--text);font-size:calc(13px*var(--fs,1))}
 @media (max-width:700px){.signup .row2{grid-template-columns:1fr}}
 /* Poczta: "Zaplanuj" (data i godzina wysylki), wspolny panel dla wszystkich formularzy wysylki */
-.sched{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center}
+.sched{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center}
 .sched[hidden]{display:none}
+.sched-on .tabs{display:none}
 .sched-scrim{position:absolute;inset:0;background:rgba(15,23,42,.35)}
 .sched-box{position:relative;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;width:min(380px,calc(100vw - 24px));box-shadow:0 12px 40px rgba(0,0,0,.25)}
 .sched-h{font-weight:650;font-size:calc(16px*var(--fs,1));margin-bottom:8px}

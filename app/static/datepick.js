@@ -97,6 +97,7 @@
     var h = +m[1], mi = m[2] === undefined ? 0 : +m[2];
     return h < 24 && mi < 60 ? pad(h) + ':' + pad(mi) : null;
   }
+  window.sygnavoTime = norm;  // wspolne: formularz normalizuje godzine tez przy wysylce (pole moze miec jeszcze fokus)
   function close() { if (pop) { pop.remove(); pop = null; cur = null; } }
   function pick(v) { var i = cur; close(); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }
   function open(input) {

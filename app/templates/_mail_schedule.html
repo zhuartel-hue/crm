@@ -37,7 +37,21 @@
     box.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c.dataset.d === d.value && c.dataset.t === t.value); });
     if (acc && from) { var o = acc.options[acc.selectedIndex]; from.textContent = o ? (o.textContent.match(/<([^>]+)>/) || [0, o.textContent])[1].trim() : ''; }
   }
-  function show(v) { box.hidden = !v; d.required = t.required = v; if (v) upd(); }
+  function show(v) {
+    box.hidden = !v; d.required = t.required = v;
+    document.documentElement.classList.toggle('sched-on', v);  // telefon: dolny pasek menu nie zaslania panelu
+    if (v) upd();
+  }
+  function fixTime() { var n = window.sygnavoTime && window.sygnavoTime(t.value); if (n && n !== t.value) { t.value = n; upd(); } }
+  go.addEventListener('click', fixTime);  // "830" wpisane i od razu Zaplanuj: zapisze 08:30
+  [d, t].forEach(function (x) {
+    x.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();  // Enter w dacie/godzinie nie wysyla formularza domyslnym przyciskiem (Zapisz robocza)
+      fixTime();
+      if (form.requestSubmit) form.requestSubmit(go); else go.click();
+    });
+  });
   open.addEventListener('click', function () { show(true); });
   box.querySelector('.sched-close').addEventListener('click', function () { show(false); });
   box.querySelector('.sched-scrim').addEventListener('click', function () { show(false); });
