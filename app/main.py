@@ -1723,19 +1723,42 @@ def _contractor_registry(db: Session, c: Contractor, force: bool = False) -> lis
     return errors
 
 
+def _apply_contractor_form(c: Contractor, form, only: set[str] | None = None) -> None:
+    """Przepisuje pola z formularza do kontrahenta (pelny formularz albo, z only, tylko wybrane pola z karty)."""
+    want = (lambda f: True) if only is None else (lambda f: f in only)
+    for f in CONTRACTOR_FIELDS:
+        if want(f):
+            setattr(c, f, (form.get(f) or "").strip())
+    if want("nip"):
+        c.nip = c.nip.replace("-", "").replace(" ", "")
+    if want("country"):
+        c.country = (c.country or "PL").upper()[:2]
+    if only is None:
+        c.is_company = form.get("is_company") == "1"
+        c.ksef_auto = form.get("ksef_auto") == "1"
+    if want("customer_type"):
+        c.customer_type = form.get("customer_type") if form.get("customer_type") in CUSTOMER_TYPES else ""
+    if want("next_contact"):
+        try:
+            c.next_contact = dt.date.fromisoformat(form.get("next_contact") or "")
+        except ValueError:
+            c.next_contact = None
+
+
+# Pola edytowane wprost w naglowku karty kontrahenta: nazwa pola na karcie -> pola w bazie i etykieta do historii.
+CARD_FIELDS = {
+    "name": (("name",), "nazwa"), "nip": (("nip",), "NIP"), "regon": (("regon",), "REGON"), "krs": (("krs",), "KRS"),
+    "adres": (("street", "postal_code", "city", "country"), "adres"), "phone": (("phone",), "telefon"),
+    "email": (("email",), "e-mail"), "invoice_email": (("invoice_email",), "e-mail do faktur"),
+    "website": (("website",), "strona www"), "bank_account": (("bank_account",), "numer konta"),
+    "corr_address": (("corr_address",), "adres do korespondencji"), "customer_type": (("customer_type",), "typ"),
+    "next_contact": (("next_contact",), "następny kontakt"),
+}
+
+
 async def _save_contractor(request: Request, db: Session, c: Contractor):
     form = await request.form()
-    for f in CONTRACTOR_FIELDS:
-        setattr(c, f, (form.get(f) or "").strip())
-    c.nip = c.nip.replace("-", "").replace(" ", "")
-    c.country = (c.country or "PL").upper()[:2]
-    c.is_company = form.get("is_company") == "1"
-    c.ksef_auto = form.get("ksef_auto") == "1"
-    c.customer_type = form.get("customer_type") if form.get("customer_type") in CUSTOMER_TYPES else ""
-    try:
-        c.next_contact = dt.date.fromisoformat(form.get("next_contact") or "")
-    except ValueError:
-        c.next_contact = None
+    _apply_contractor_form(c, form)
     if not c.name:
         if c.id:
             db.rollback()
@@ -1996,6 +2019,42 @@ async def contractor_note_edit(cid: int, nid: int, request: Request, db: Session
         db.commit()
         flash(request, "Zapisano notatkę.")
     return redirect(f"/kontrahenci/{cid}#notatka-{nid}")
+
+
+@app.post("/kontrahenci/{cid}/pole")
+async def contractor_field(cid: int, request: Request, db: Session = Depends(get_db)):
+    """Edycja jednego pola (albo adresu) wprost w naglowku karty; reszta danych zostaje bez zmian."""
+    c = _own(db, request, Contractor, cid)
+    if c is None:
+        raise HTTPException(404)
+    form = await request.form()
+    spec = CARD_FIELDS.get(form.get("pole") or "")
+    if spec is None:
+        raise HTTPException(400)
+    fields, label = spec
+    def show() -> str:
+        vals = [c.customer_type_label if f == "customer_type" else
+                c.next_contact.strftime("%d.%m.%Y") if f == "next_contact" and c.next_contact else str(getattr(c, f))
+                for f in fields if getattr(c, f)]
+        return ", ".join(vals) or "(puste)"
+
+    before, old_nip = show(), c.nip
+    _apply_contractor_form(c, form, set(fields))
+    if not c.name:
+        db.rollback()
+        flash(request, "Podaj nazwę albo imię i nazwisko.")
+        return redirect(f"/kontrahenci/{cid}")
+    after = show()
+    if after != before:
+        audit(db, web_actor(request), "contractor.field", f"{c.name}: {label}: {before} → {after}",
+              entity="contractor", entity_id=c.id)
+        db.commit()
+        if c.nip != old_nip:
+            _contractor_registry(db, c)
+        flash(request, f"Zapisano: {label}.")
+    else:
+        db.rollback()
+    return redirect(f"/kontrahenci/{cid}")
 
 
 @app.post("/kontrahenci/{cid}/notatka-stala")
