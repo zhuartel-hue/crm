@@ -6,9 +6,9 @@ Wszystkie faktury, na których Twoja firma jest nabywcą, w jednym miejscu. Każ
 przekazaniem do księgowej. Menu **Zakupy i magazyn → Koszty (KSeF)**.
 
 ## Foldery
-- **Do weryfikacji**: tu trafia każda nowa faktura kosztowa (z KSeF albo dodana ręcznie). Otwiera się domyślnie.
+- **Wszystkie**: wszystkie faktury kosztowe, także już zweryfikowane. Otwiera się domyślnie; przy każdej widać status.
+- **Do weryfikacji**: tu trafia każda nowa faktura kosztowa (z KSeF albo dodana ręcznie).
 - **Zweryfikowane**: faktury sprawdzone. Widać, kto i kiedy zweryfikował.
-- **Wszystkie**: pełna lista.
 - Z prawej: **Nieopłacone** i **Odrzucone** (np. duplikat, faktura nie dla nas).
 
 Przy każdym folderze jest liczba faktur. Pomarańczowa liczba przy „Do weryfikacji” znaczy, że coś czeka.

@@ -109,6 +109,9 @@ def validate(r: RecurringInvoice) -> None:
         raise ValueError("Umowa kończy się przed datą rozpoczęcia.")
     if not r.contractor_id and not r.buyer_name.strip():
         raise ValueError("Wybierz kontrahenta albo wpisz nabywcę.")
+    err = recipient.problem(r)  # odbiorca JST bez NIP: blad przy zapisie umowy, a nie przy wystawianiu faktury
+    if err:
+        raise ValueError(err)
     if r.interval_months not in RECURRING_INTERVALS:
         raise ValueError("Wybierz częstotliwość.")
     if r.mode not in RECURRING_MODES:

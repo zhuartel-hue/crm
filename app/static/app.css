@@ -878,3 +878,14 @@ tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
 .mv-head .mv-st{float:right;margin:0 0 6px 12px;text-align:right;max-width:46%}
 .mv-head .mv-st .mst-why{text-align:right}
 @media (max-width:700px){.mv-head .mv-st{float:none;margin:0 0 8px;text-align:left;max-width:none}.mv-head .mv-st .mst-why{text-align:left}}
+
+/* Osoba kontaktowa: Imie, Nazwisko, Firma (2 kolumny) w pierwszym wierszu; telefon: jedna kolumna (wlasciciel 2.12.2026) */
+.grid.k-osoba{grid-template-columns:repeat(4,minmax(0,1fr))}.grid.k-osoba>.k-firma{grid-column:span 2;min-width:0}
+@media (max-width:1100px){.grid.k-osoba{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.grid.k-osoba{grid-template-columns:1fr}.grid.k-osoba>.k-firma{grid-column:auto}}
+table.koszty-rows td.cut-title{min-width:calc(130px*var(--fs,1))}
+table.koszty-rows td.cut:not(.cut-title){min-width:calc(140px*var(--fs,1))}
+@media (max-width:1360px){table.koszty-rows .k-lg{display:none}}
+@media (max-width:1100px){table.koszty-rows .k-sm{display:none}}
+table.koszty-rows .k-late{color:var(--danger);font-weight:600}
+table.koszty-rows td.cut:not(.cut-title){width:40%}

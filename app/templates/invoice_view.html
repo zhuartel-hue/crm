@@ -129,7 +129,7 @@
     {% if ksef_enabled and ksef_can_send %}<form method="post" action="/faktury/{{ inv.id }}/ksef" onsubmit="return confirm('Wysłać fakturę {{ inv.number }} do KSeF? Tego nie da się cofnąć, zmiany robi się korektą.')"><button class="btn primary">Wyślij do KSeF</button></form>{% endif %}
     {% if inv.ksef_status == 'sent' or (inv.ksef_status == 'accepted' and not inv.ksef_upo) %}<form method="post" action="/faktury/{{ inv.id }}/ksef/status"><button class="btn">Sprawdź status</button></form>{% endif %}
     {% if ksef_qr %}<button type="button" class="btn small" id="ksef-qr-btn" aria-expanded="false" aria-controls="ksef-qr" onclick="const b=document.getElementById('ksef-qr'),o=b.hidden;b.hidden=!o;this.textContent=o?'Ukryj QR':'Pokaż QR';this.setAttribute('aria-expanded',o)">Pokaż QR</button>{% endif %}
-    <a class="btn small" href="/faktury/{{ inv.id }}/ksef/xml" target="_blank">XML</a>
+    {% if not inv.ksef_xml and inv.ksef_number %}<a class="btn small" href="/faktury/{{ inv.id }}/ksef/xml" target="_blank" title="Faktura trafiła do KSeF z innego programu (np. Firmao); Sygnavo nie ma wysłanego pliku, pokazuje plik zbudowany teraz z danych faktury">XML (podgląd, nie wysłany z Sygnavo)</a>{% else %}<a class="btn small" href="/faktury/{{ inv.id }}/ksef/xml" target="_blank">XML</a>{% endif %}
     {% if inv.ksef_upo %}<a class="btn small" href="/faktury/{{ inv.id }}/ksef/upo">UPO</a>{% endif %}
   </div>
   {% if inv.ksef_message %}<p class="muted" style="margin:8px 0 0;white-space:pre-line">{{ inv.ksef_message }}</p>{% endif %}

@@ -34,29 +34,33 @@
 <p class="muted" style="margin:0 0 8px;font-size:calc(13px*var(--fs,1))">KSeF jest wyłączony dla tej firmy (czekamy na certyfikat). Do tego czasu dodawaj koszty przyciskiem <b>Dodaj koszt</b> ze skanem. Po włączeniu KSeF w <a href="/ustawienia">Ustawieniach</a> faktury będą spływać same.</p>
 {% endif %}
 
-{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
-<tr>{{ sth('data', 'Faktura') }}{{ sth('sprzedawca', 'Sprzedawca') }}{{ sth('termin', 'Termin', 'hide-sm') }}{{ sth('netto', 'Netto', 'n') }}{{ sth('vat', 'VAT', 'n hide-sm') }}{{ sth('brutto', 'Brutto', 'n') }}<th>Status</th><th title="Faktura w KSeF">KSeF</th><th title="Załączniki (skan, PDF)">Zał.</th><th title="Zaznacz, gdy zapłacona (np. zapłaciłeś sam, poza kontem firmy)">Zapłacona</th></tr>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table class="one-line koszty-rows">
+<tr><th>Faktura</th>{{ sth('data', 'Data') }}{{ sth('sprzedawca', 'Sprzedawca') }}{{ sth('termin', 'Termin', 'hide-sm k-sm') }}{{ sth('netto', 'Netto', 'n k-lg') }}{{ sth('vat', 'VAT', 'n k-lg') }}{{ sth('brutto', 'Brutto', 'n') }}<th>Status</th><th title="Faktura w KSeF" class="k-sm">KSeF</th><th title="Załączniki (skan, PDF)" class="hide-md">Zał.</th><th title="Zapłacona. Zaznacz, gdy zapłaciłeś (np. sam, poza kontem firmy)">Zapł.</th></tr>
 {% for pi in rows %}
 <tr>
-<td><a href="/koszty/{{ pi.id }}">{{ pi.invoice_number or pi.ksef_number }}</a><br><span class="muted">{{ pi.issue_date|date if pi.issue_date }}{% if pi.invoice_type and pi.invoice_type != 'Vat' %} · {{ pi.invoice_type }}{% endif %}</span></td>
-<td>{{ klink(pi.contractor_id, pi.seller_name) }}<br><span class="muted">{% if pi.seller_nip %}NIP {{ pi.seller_nip }}{% endif %}</span></td>
-<td class="hide-sm">{% if pi.due_date %}{{ pi.due_date|date }}{% if not pi.paid_at and pi.due_date < today and pi.status != 'rejected' %} <span class="badge" style="color:var(--danger)">po terminie</span>{% endif %}{% else %}—{% endif %}</td>
-<td class="n">{{ pi.net|money }}</td><td class="n hide-sm">{{ pi.vat|money }}</td>
+<td class="cut cut-title" title="{{ pi.invoice_number or pi.ksef_number }}{% if pi.invoice_type and pi.invoice_type != 'Vat' %} · {{ pi.invoice_type }}{% endif %}"><a href="/koszty/{{ pi.id }}">{{ pi.invoice_number or pi.ksef_number }}</a>{% if pi.invoice_type and pi.invoice_type != 'Vat' %} <span class="muted">· {{ pi.invoice_type|lower }}</span>{% endif %}</td>
+<td>{{ pi.issue_date|date if pi.issue_date }}</td>
+<td class="cut" title="{{ pi.seller_name }}{% if pi.seller_nip %} · NIP {{ pi.seller_nip }}{% endif %}">{{ klink(pi.contractor_id, pi.seller_name) }}</td>
+<td class="hide-sm k-sm">{% if pi.due_date %}{% if not pi.paid_at and pi.due_date < today and pi.status != 'rejected' %}<span class="k-late" title="Po terminie, nie zapłacona">{{ pi.due_date|date }}</span>{% else %}{{ pi.due_date|date }}{% endif %}{% else %}—{% endif %}</td>
+<td class="n k-lg">{{ pi.net|money }}</td><td class="n k-lg">{{ pi.vat|money }}</td>
 <td class="n" style="white-space:nowrap">{% if pi.wl_status in ('brak', 'nievat') %}<span class="wl-warn" title="{{ 'Konta nie ma na białej liście VAT' if pi.wl_status == 'brak' else 'Sprzedawca nie jest czynnym podatnikiem VAT' }}">⚠</span> {% endif %}{{ pi.gross|money }} {{ 'zł' if pi.currency == 'PLN' else pi.currency }}</td>
 <td>{% if pi.status == 'new' %}{% set pf = (pi.files|first) %}<button type="button" class="badge warn pv-open" title="Podgląd całej faktury i weryfikacja"
   data-id="{{ pi.id }}" data-num="{{ pi.invoice_number or pi.ksef_number }}" data-seller="{{ pi.seller_name }}" data-gross="{{ pi.gross|money }} {{ 'zł' if pi.currency == 'PLN' else pi.currency }}"
   data-src="{{ '/koszty/%d/podglad'|format(pi.id) if pi.xml else ('/koszty/%d/pliki/%d'|format(pi.id, pf.id) if pf else '') }}">{{ pi.status_label }}</button>
 {% else %}<span class="badge {{ 'ok' if pi.status == 'accepted' else '' }}">{{ pi.status_label }}</span>{% endif %}</td>
-<td>{% if pi.in_ksef %}<span title="W KSeF: {{ pi.ksef_number }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a9b4b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span>{% else %}<span title="{{ 'Dodana ręcznie, spoza KSeF' if pi.is_manual else 'Brak numeru KSeF' }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d33" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>{% endif %}</td>
-<td>{% if pi.files %}<span title="{{ pi.files|map(attribute='filename')|join(', ') }}">{{ icon('clip') }}{{ pi.files|length if pi.files|length > 1 }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+<td class="k-sm">{% if pi.in_ksef %}<span title="W KSeF: {{ pi.ksef_number }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a9b4b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span>{% else %}<span title="{{ 'Dodana ręcznie, spoza KSeF' if pi.is_manual else 'Brak numeru KSeF' }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d33" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>{% endif %}</td>
+<td class="hide-md">{% if pi.files %}<span title="{{ pi.files|map(attribute='filename')|join(', ') }}">{{ icon('clip') }}{{ pi.files|length if pi.files|length > 1 }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
 <td style="white-space:nowrap"><form method="post" action="/koszty/{{ pi.id }}/zaplacona" style="display:inline;margin:0">
 <input type="hidden" name="back" value="{{ request.url.path }}{{ '?' + request.url.query if request.url.query }}">
 <input type="hidden" name="paid" value="{{ '0' if pi.paid_at else '1' }}">
 <input type="checkbox" {{ 'checked' if pi.paid_at }} onchange="this.form.submit()" title="{{ 'Zapłacona ' + pi.paid_at|date + '. Odznacz, aby cofnąć.' if pi.paid_at else 'Zaznacz: zapłacona dziś' }}" aria-label="zapłacona {{ pi.invoice_number }}"></form>
-{% if pi.paid_at %}<span class="muted">{{ pi.paid_at|date }}</span>{% endif %}</td>
+{% if pi.paid_at %}<span class="muted k-lg">{{ pi.paid_at|date }}</span>{% endif %}</td>
 </tr>
-{% else %}<tr><td colspan="10" class="muted">{% if folder == 'new' and not q %}Nic nie czeka na weryfikację.{% else %}Brak faktur kosztowych{{ ' w tym widoku' }}.{% endif %}</td></tr>{% endfor %}
+{% else %}<tr><td colspan="11" class="muted">{% if folder == 'new' and not q %}Nic nie czeka na weryfikację.{% else %}Brak faktur kosztowych{{ ' w tym widoku' }}.{% endif %}</td></tr>{% endfor %}
 </table></div>
+{% if total > rows|length %}{% set qp = dict(request.query_params) %}{% set _ = qp.update({'ile': limit + 300}) %}
+<p class="row muted" style="margin:6px 0;font-size:calc(13px*var(--fs,1))">Pokazano {{ rows|length }} z {{ total }}.
+  <a class="btn small" href="?{{ qp|urlencode }}">Pokaż kolejne {{ [300, total - rows|length]|min }}</a></p>{% endif %}
 <dialog id="pv" class="pv" aria-labelledby="pv-title">
   <form method="post" class="pv-bar" id="pv-form">
     <input type="hidden" name="back" value="{{ request.url.path }}{{ '?' + request.url.query if request.url.query }}">
