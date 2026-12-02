@@ -37,6 +37,9 @@ krzyżyk z podpowiedzią „Dodana ręcznie, spoza KSeF”.
 ## KSeF
 Gdy KSeF jest włączony (certyfikat albo token w Ustawieniach), faktury kosztowe pobierają się same co kilka godzin
 albo przyciskiem **Pobierz z KSeF**. Dopóki KSeF jest wyłączony, dodawaj koszty ręcznie ze skanem.
+KSeF przyjmuje najwyżej 8 zapytań na sekundę, więc program pobiera faktury w tym tempie, a po odmowie KSeF
+(„Too Many Requests”) chwilę czeka i próbuje ponownie. Jeśli pobieranie mimo to się przerwie, faktury już pobrane
+zostają, a następna próba zaczyna od miejsca przerwania.
 Na karcie faktury z KSeF są też **PDF z KSeF** (czytelna wersja do druku) i **XML** (oryginalny plik).
 
 ## Kolumny listy

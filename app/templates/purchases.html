@@ -24,7 +24,7 @@
 {% if ksef_on %}
 <div class="card no-print" style="padding:8px 10px">
 <form method="post" action="/koszty/pobierz" class="row" style="margin:0">
-  {% if not company.ksef_purchase_cursor %}<label>Od dnia <input type="date" name="since" style="max-width:170px"></label>{% endif %}
+  {% if not company.ksef_purchase_cursor %}<label>Od dnia <input type="text" name="since" data-datepick inputmode="decimal" autocomplete="off" maxlength="10" placeholder="dd.mm.rrrr" style="max-width:170px"></label>{% endif %}
   <button class="btn small">Pobierz z KSeF</button>
   <span class="muted" style="font-size:calc(13px*var(--fs,1))">Pobierają się same co kilka godzin. Środowisko: {{ company.ksef_env }}.</span>
 </form>

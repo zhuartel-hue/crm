@@ -23,6 +23,18 @@ from .crypto import SessionKey, encrypt_token, sha256_b64
 FORM_CODE_FA3 = {"systemCode": "FA (3)", "schemaVersion": "1-0E", "value": "FA"}
 
 
+MIN_INTERVAL = 0.15  # s miedzy zadaniami (ok. 6-7 na sekunde, limit KSeF to 8)
+RETRIES_429 = 5
+
+
+def _retry_after(r: httpx.Response) -> float:
+    """Ile czekac po HTTP 429: naglowek Retry-After (sekundy), inaczej 1 s; najwyzej 30 s."""
+    try:
+        return min(max(float(r.headers.get("Retry-After") or 1), 0.5), 30.0)
+    except ValueError:
+        return 1.0
+
+
 class KsefError(Exception):
     def __init__(self, message: str, code: int | None = None, details: list | None = None):
         super().__init__(message)
@@ -60,6 +72,10 @@ class KsefClient:
         self.poll_timeout = poll_timeout
         self.access_token: str | None = None
         self._certs: list[dict] | None = None
+        # KSeF przyjmuje najwyzej 8 zadan na sekunde: odstep miedzy zadaniami i ponowienie po HTTP 429
+        self.min_interval = MIN_INTERVAL
+        self.sleep = time.sleep
+        self._last_call = 0.0
 
     # --- HTTP ---------------------------------------------------------------
 
@@ -67,10 +83,19 @@ class KsefClient:
         headers = {"Accept": "application/xml" if accept_xml else "application/json"}
         if bearer:
             headers["Authorization"] = f"Bearer {bearer}"
-        try:
-            r = self.http.request(method, path, json=json, headers=headers)
-        except httpx.HTTPError as e:
-            raise KsefError(f"Brak połączenia z KSeF ({self.env}): {e}") from e
+        for attempt in range(RETRIES_429 + 1):
+            wait = self._last_call + self.min_interval - time.monotonic()
+            if wait > 0:
+                self.sleep(wait)
+            try:
+                r = self.http.request(method, path, json=json, headers=headers)
+            except httpx.HTTPError as e:
+                raise KsefError(f"Brak połączenia z KSeF ({self.env}): {e}") from e
+            finally:
+                self._last_call = time.monotonic()
+            if r.status_code != 429 or attempt == RETRIES_429:
+                break
+            self.sleep(_retry_after(r))
         if r.status_code >= 400:
             raise KsefError(*_error_from(r))
         if raw:

@@ -5757,12 +5757,7 @@ def purchases_list(request: Request, status: str | None = None, q: str = "", db:
 async def purchases_fetch(request: Request, db: Session = Depends(get_db)):
     company = current_company(request, db)
     form = await request.form()
-    since = None
-    if form.get("since"):
-        try:
-            since = dt.date.fromisoformat(form.get("since"))
-        except ValueError:
-            since = None
+    since = _parse_day(form.get("since") or "")  # dd.mm.rrrr z kalendarza Sygnavo albo rrrr-mm-dd
     try:
         n = purchases.fetch(db, web_actor(request), company, since=since)
         flash(request, f"Pobrano z KSeF {n} nowych faktur kosztowych." if n else "Brak nowych faktur kosztowych w KSeF.")

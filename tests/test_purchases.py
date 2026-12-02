@@ -100,3 +100,67 @@ def test_fetch_and_verify_purchase_invoices(client, monkeypatch):
     # tlo: pobiera tylko dla firm z wlaczonym KSeF
     with SessionLocal() as db:
         purchases.fetch_all(db)
+
+
+def test_fetch_keeps_progress_after_ksef_429(client, monkeypatch):
+    """Blad z 2.12.2026 (Margot): KSeF odrzucil pobieranie limitem 8 zadan/s (HTTP 429), program cofal wszystko
+    i nie zapisywal kursora, wiec kazda proba powtarzala to samo. Pobrane faktury maja zostac, kursor za nimi,
+    a "Od dnia" przyjmuje date z kalendarza Sygnavo (dd.mm.rrrr)."""
+    from app.db import SessionLocal
+    from app.ksef import purchases, service
+    from app.ksef.client import KsefError
+    from app.models import Company, Invoice, PurchaseInvoice
+
+    inv_id = _new_invoice(client, "vat", due_date="2026-12-31", item_name=["Kabel"], item_price=["123,00"])
+    with SessionLocal() as db:
+        xml = service.preview_xml(db.get(Invoice, inv_id))
+        c2 = db.get(Company, 2)
+        c2.ksef_env, c2.ksef_auth = "test", "token"
+        from app import secretbox
+        c2.ksef_token_enc = secretbox.seal("tok")
+        c2.ksef_purchase_cursor = ""
+        db.commit()
+
+    class Limited(FakeKsef):
+        def download(self, num):
+            if num.endswith("-02"):
+                raise KsefError("KSeF HTTP 429: Too Many Requests", 429)
+            return xml
+
+    Limited.pages = [{"hasMore": False, "isTruncated": False, "invoices": [
+        _meta("5551859956-20261126-CCC111-01", "2026-11-26T10:00:00Z"),
+        _meta("5551859956-20261127-DDD222-02", "2026-11-27T10:00:00Z")]}]
+    Limited.queries = []
+    monkeypatch.setattr(service, "client_factory", Limited)
+    client.post("/firma/2")
+    assert 'name="since" data-datepick' in client.get("/koszty").text   # kalendarz Sygnavo, nie systemowy
+    r = client.post("/koszty/pobierz", data={"since": "25.11.2026"})
+    assert "Zapisano 1 pobranych" in r.text
+    assert Limited.queries[0][0].startswith("2026-11-24T23:00:00")  # 25.11 o polnocy w Warszawie
+    with SessionLocal() as db:
+        c2 = db.get(Company, 2)
+        nums = set(db.scalars(PurchaseInvoice.__table__.select().with_only_columns(PurchaseInvoice.ksef_number)
+                              .where(PurchaseInvoice.company_id == 2)))
+        assert "5551859956-20261126-CCC111-01" in nums and "5551859956-20261127-DDD222-02" not in nums
+        assert c2.ksef_purchase_cursor == "2026-11-26T10:00:00Z" and "429" in c2.ksef_purchase_error
+
+
+def test_ksef_client_waits_and_retries_on_429():
+    import httpx
+
+    from app.ksef.client import KsefClient
+
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if len(calls) < 3:
+            return httpx.Response(429, headers={"Retry-After": "2"}, json={"status": {"code": 429}})
+        return httpx.Response(200, json={"ok": True})
+
+    kc = KsefClient("test", "5551859956", "tok", http=httpx.Client(base_url="https://x", transport=httpx.MockTransport(handler)))
+    slept = []
+    kc.sleep = slept.append
+    assert kc._call("GET", "/a") == {"ok": True}
+    assert len(calls) == 3 and slept.count(2.0) == 2       # dwa razy czekal tyle, ile kazal KSeF
+    assert all(s <= 0.15 for s in slept if s != 2.0)       # odstep miedzy zadaniami najwyzej 0,15 s
