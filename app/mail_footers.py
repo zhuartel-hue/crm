@@ -1,10 +1,15 @@
-"""Podpisy osob w mailach (szablony rodzaju "podpis", znacznik {podpis}).
+"""Stopka i podpis tylko w tresci szablonu (wlasciciel 2.12.2026: "wole aby stopki nie bylo w mailach... wszystko mozna
+zrobic w szablonie samym").
 
-Zaklada podpisy "Podpis – <imie i nazwisko>" (Pozdrawiam, osoba, pod spodem {stopka} skrzynki) i podpina wybrany
-podpis do szablonu: koncowka "Pozdrawiam / [osoba] / {stopka}" zamienia sie na {podpis}. Dane osob podaje sie
-w wywolaniu, nic na sztywno w kodzie.
+Dla szablonow ze starymi znacznikami {stopka} (stopka skrzynki) i {podpis} (podpis osoby) wpisuje ich tresc do szablonu
+jako zwykly tekst: logo zostaje znacznikiem {logo}, reszta (Pozdrawiam, osoba, nazwa, adres, kontakt) widac i mozna
+poprawic w edytorze. Klient dostaje ten sam mail co przed zmiana: narzedzie porownuje wyglad przed i po i przy roznicy
+nic nie zmienia. Potem usuwa podpisy osob (szablony rodzaju "podpis"), do ktorych nic juz nie prowadzi.
 
-    python -m app.mail_footers --firma <NIP> --dodaj "Imię Nazwisko" [--dodaj ...] [--szablon <id> --podpis "Imię Nazwisko"] [--dry-run]
+Szablon wspolny ("wszystkie skrzynki") dostaje dane jednej skrzynki: tej, z ktorej wysylaja go umowy cykliczne, jedynej
+skrzynki firmy albo podanej w --skrzynka; od teraz jest przypisany do tej skrzynki (inne skrzynki = inne marki).
+
+    python -m app.mail_footers --firma <NIP> [--skrzynka <id>] [--dry-run]
 """
 from __future__ import annotations
 
@@ -12,65 +17,118 @@ import argparse
 import re
 import sys
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
-from .models import Company, EmailTemplate
+from .models import Company, EmailTemplate, MailAccount, RecurringInvoice
 
-# Odstepy miedzy liniami: <br>, akapity i bloki z edytora (<div>, <p>), spacje. Na koncu moga zostac zamykajace tagi.
-SEP = r"(?:<br\s*/?>|</?(?:div|p|span)\b[^>]*>|\s|&nbsp;)*"
-LEAD = r"(?:<br\s*/?>|</(?:div|p|span)>|\s|&nbsp;)*"  # przed pozdrowieniem bez otwierajacych tagow (zostaja zbalansowane)
-TAIL = LEAD + r"Pozdrawiam[,.!]?" + SEP + r"(?:{name}" + SEP + r")?\{{stopka\}}((?:\s|</(?:div|p|span)>)*)$"
+OLD = ("{stopka}", "{podpis}")
 
 
-def footer_name(person: str) -> str:
-    return f"Podpis – {person}"
+def _has_old(t: EmailTemplate) -> bool:
+    return any(m in (t.body_html or "") or m in (t.body or "") for m in OLD)
 
 
-def ensure_footer(db, company: Company, person: str) -> tuple[EmailTemplate, bool]:
-    name = footer_name(person)
-    f = db.scalar(select(EmailTemplate).where(EmailTemplate.company_id == company.id, EmailTemplate.kind == "podpis",
-                                              EmailTemplate.name == name))
-    if f is not None:
-        return f, False
-    import html as _h
+def _account_for(db, t: EmailTemplate, accounts: list[MailAccount], skrzynka: int | None):
+    if t.account_id:
+        return next((a for a in accounts if a.id == t.account_id), None), "skrzynka szablonu"
+    used = {r.mail_account_id for r in db.scalars(select(RecurringInvoice).where(
+        RecurringInvoice.template_id == t.id, RecurringInvoice.company_id == t.company_id, RecurringInvoice.active))}
+    if used:
+        # Umowa bez skrzynki wysyla z pierwszej aktywnej skrzynki firmy (recurring._send).
+        ids = {u or (accounts[0].id if accounts else None) for u in used}
+        if len(ids) == 1:
+            return next((a for a in accounts if a.id in ids), None), "skrzynka umów cyklicznych"
+        return None, "umowy wysyłają ten szablon z kilku skrzynek"
+    if len(accounts) == 1:
+        return accounts[0], "jedyna skrzynka firmy"
+    if skrzynka:
+        return next((a for a in accounts if a.id == skrzynka), None), "--skrzynka"
+    return None, "szablon wspólny, firma ma kilka skrzynek: podaj --skrzynka"
+
+
+def _view(company, t_html: str, t_text: str, footer, acc) -> str:
+    """Tekst maila, jaki dostaje klient (przykladowe dane, przycisk Zaplac), do porownania przed i po."""
+    from . import mail_templates as mt
     from .mail.service import html_to_text
-    body = f"Pozdrawiam<br>{_h.escape(person, quote=False)}<br>{{stopka}}"
-    f = EmailTemplate(company_id=company.id, kind="podpis", name=name, subject="", body_html=body,
-                      body=html_to_text(body), is_default=False)
-    db.add(f)
+    from .online_pay import service as online_pay
+    ctx = mt.context(company)
+    mt.with_account(ctx, company, acc)
+    mt.with_footer(ctx, footer)
+    url = "https://example.test/zaplac/x"
+    if t_html:
+        out = html_to_text(online_pay.insert_into_html(mt.render_html(t_html, ctx), url))
+    else:
+        out = mt.render(t_text, ctx)
+    return re.sub(r"\s+", " ", out.replace(mt.LOGO_MARK, "[logo]")).strip()
+
+
+def inline(db, company: Company, skrzynka: int | None = None) -> tuple[list[str], bool]:
+    """Wpisuje tresc {stopka}/{podpis} do szablonow firmy. Zwraca (opis, czy wszystko przepisane)."""
+    from . import mail_templates as mt
+    from .mail.service import clean_html, html_to_text
+    out, ok = [], True
+    accounts = list(db.scalars(select(MailAccount).where(MailAccount.company_id == company.id, MailAccount.active)
+                               .order_by(MailAccount.id)))
+    rows = list(db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id, EmailTemplate.kind != "podpis")
+                           .order_by(EmailTemplate.id)))
+    for t in rows:
+        if not _has_old(t):
+            continue
+        acc, why = _account_for(db, t, accounts, skrzynka)
+        if acc is None:
+            out.append(f"#{t.id} „{t.name}”: POMIJAM ({why})")
+            ok = False
+            continue
+        footer = t.footer if t.footer is not None and t.footer.kind == "podpis" and t.footer.company_id == company.id else None
+        stopka_html = mt.footer_presets(company, acc)[0][1]  # {logo} zostaje znacznikiem: logo marki skrzynki przy wysylce
+        podpis_html = mt.body_html(footer).replace("{stopka}", stopka_html) if footer is not None else ""
+        before = _view(company, t.body_html, t.body, footer, acc)
+        if t.body_html:
+            new_html = clean_html(t.body_html.replace("{podpis}", podpis_html).replace("{stopka}", stopka_html))
+            new_text = html_to_text(new_html)
+        else:
+            stopka_txt = html_to_text(stopka_html)
+            podpis_txt = html_to_text(podpis_html) if footer is not None else ""
+            new_html, new_text = "", t.body.replace("{podpis}", podpis_txt).replace("{stopka}", stopka_txt)
+        after = _view(company, new_html, new_text, None, acc)
+        if before != after:
+            out.append(f"#{t.id} „{t.name}”: POMIJAM, mail wyglądałby inaczej:\n  przed: {before[-300:]}\n  po:    {after[-300:]}")
+            ok = False
+            continue
+        t.body_html, t.body, t.footer_id = new_html, new_text, None
+        note = ""
+        if t.account_id is None and len(accounts) > 1:
+            t.account_id = acc.id
+            same = (EmailTemplate.company_id == company.id, EmailTemplate.kind == t.kind, EmailTemplate.account_id == acc.id,
+                    EmailTemplate.id != t.id, EmailTemplate.is_default)
+            if t.is_default and db.scalar(select(func.count()).select_from(EmailTemplate).where(*same)):
+                t.is_default = False
+                note = "; skrzynka ma już swój domyślny, ten nie jest domyślny"
+            note = f"; przypisany do skrzynki {acc.email}" + note
+        out.append(f"#{t.id} „{t.name}”: wpisane ({why}: {acc.email}){note}")
     db.flush()
-    return f, True
-
-
-def attach(db, company: Company, template_id: int, footer: EmailTemplate, person: str) -> str:
-    """Podpina podpis do szablonu; koncowke z pozdrowieniem i {stopka} zamienia na {podpis}. Inaczej nic nie zmienia."""
-    import html as _h
-    from .mail_templates import body_html as mail_templates_body
-    from .mail.service import html_to_text
-    t = db.get(EmailTemplate, template_id)
-    if t is None or t.company_id != company.id or t.kind == "podpis":
-        raise SystemExit(f"Szablon {template_id} nie należy do firmy {company.nip} albo jest podpisem.")
-    if t.footer_id == footer.id and "{podpis}" in (t.body_html or ""):
-        return f"„{t.name}”: już ma {footer.name}"
-    html = mail_templates_body(t)
-    pat = re.compile(TAIL.format(name=re.escape(_h.escape(person, quote=False))))
-    m = pat.search(html)
-    if m is None:
-        raise SystemExit(f"„{t.name}”: treść nie kończy się na „Pozdrawiam … {{stopka}}”, nic nie zmieniam:\n{html[-300:]}")
-    base = html[:m.start()]
-    gap = "" if re.search(r"(?:<br\s*/?>|</(?:div|p)>)\s*$", base) else "<br><br>"  # odstep tylko gdy go brak
-    t.body_html = base + gap + "{podpis}" + m.group(1)
-    t.body = html_to_text(t.body_html)
-    t.footer_id = footer.id
-    return f"„{t.name}”: końcówka → {{podpis}} ({footer.name})"
+    for f in db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id, EmailTemplate.kind == "podpis")):
+        if db.scalar(select(func.count()).select_from(EmailTemplate).where(EmailTemplate.footer_id == f.id)):
+            out.append(f"#{f.id} „{f.name}”: zostaje, używa go jeszcze szablon")
+            ok = False
+            continue
+        db.execute(update(RecurringInvoice).where(RecurringInvoice.template_id == f.id).values(template_id=None))
+        db.delete(f)
+        out.append(f"#{f.id} „{f.name}”: usunięty (treść jest już w szablonach)")
+    for a in db.scalars(select(MailAccount).where(MailAccount.company_id == company.id)):
+        if (a.signature or "").strip():
+            out.append(f"skrzynka {a.email}: ma stary podpis skrzynki, NIE jest już doklejany; wpisz go do jej szablonów:\n"
+                       f"  {a.signature.strip()[:300]}")
+            ok = False
+    if not out:
+        out.append("nic do zmiany: żaden szablon nie ma {stopka} ani {podpis}")
+    return out, ok
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--firma", required=True, help="NIP firmy")
-    ap.add_argument("--dodaj", action="append", default=[], help="osoba: Imię Nazwisko (można kilka razy)")
-    ap.add_argument("--szablon", type=int, help="id szablonu, do którego podpiąć podpis")
-    ap.add_argument("--podpis", help="osoba, której podpis podpiąć do --szablon")
+    ap.add_argument("--skrzynka", type=int, help="id skrzynki dla szablonów wspólnych, gdy firma ma kilka skrzynek")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     from .db import SessionLocal
@@ -79,23 +137,14 @@ def main(argv=None) -> int:
         if c is None:
             print(f"Brak firmy {a.firma}", file=sys.stderr)
             return 1
-        people = list(dict.fromkeys(a.dodaj + ([a.podpis] if a.podpis else [])))
-        made = {}
-        for person in people:
-            f, new = ensure_footer(db, c, person)
-            made[person] = f
-            print(("dodaję " if new else "jest już ") + f.name)
-        if a.szablon:
-            if not a.podpis:
-                print("Podaj --podpis dla --szablon", file=sys.stderr)
-                return 1
-            print(attach(db, c, a.szablon, made[a.podpis], a.podpis))
+        lines, ok = inline(db, c, a.skrzynka)
+        print("\n".join(lines))
         if a.dry_run:
             db.rollback()
             print("(dry-run: nic nie zapisano)")
         else:
             db.commit()
-    return 0
+    return 0 if ok else 2
 
 
 if __name__ == "__main__":

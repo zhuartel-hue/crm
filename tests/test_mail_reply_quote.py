@@ -36,7 +36,8 @@ def test_reply_quote_collapsed_and_html(client, fake_mail):  # noqa: F811
     msg = FakeSmtp.sent[-1]
     plain = msg.get_body(("plain",)).get_content()
     assert plain.startswith("Oferta w załączniku.") and "> Dzień dobry," in plain and "napisał(a):" in plain
-    assert plain.index("Arkadiusz Erdmann") < plain.index("napisał(a):")  # podpis nad cytatem
+    # Podpis skrzynki nie jest juz doklejany (2.12.2026); tresc odpowiedzi nad cytatem.
+    assert "Arkadiusz Erdmann" not in plain and plain.index("Oferta w załączniku.") < plain.index("napisał(a):")
     h = msg.get_body(("html",)).get_content()
     assert "<blockquote" in h and "border-left:1px solid #ccc" in h and "<b>Dzień dobry</b>" in h
     for bad in ("<script", "onclick", "javascript:", "cid:logo1", "<style", "color:red"):

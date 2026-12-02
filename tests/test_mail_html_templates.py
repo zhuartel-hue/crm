@@ -181,7 +181,8 @@ def test_one_recurring_template_with_mailbox_footer(client, fake_mail):  # noqa:
     assert "{stopka}" not in h and "{stopka}" not in p and "Decor Marka" in p
     assert "biuro@margot.test" not in h  # stopka innej skrzynki nie trafia do tego maila
     page = client.get(f"/szablony/{rows[0].id}").text
-    assert "{stopka}" in page and "stopka skrzynki" in page
+    # Stary szablon z {stopka} dalej sie otwiera, ale znacznika nie ma juz na liscie do wstawienia (2.12.2026).
+    assert "{stopka}" in page and 'data-tag="{stopka}"' not in page
 
 
 def test_mail_invoice_link_rules(client, fake_mail):  # noqa: F811

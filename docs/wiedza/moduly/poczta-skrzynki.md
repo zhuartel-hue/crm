@@ -11,7 +11,7 @@ w **Poczta** i na kartach kontrahentów. Każda skrzynka należy do jednej firmy
 2. W sekcji **Nowa skrzynka** wpisz **Adres e-mail**, **Nazwa nadawcy**, **Login** (zwykle adres e-mail) i **Hasło**.
 3. Wpisz **Serwer IMAP** i **Port IMAP (SSL)**, **Serwer SMTP**, **Port SMTP** i **Szyfrowanie SMTP**
    (SSL/TLS zwykle port 465, STARTTLS zwykle 587). Te dane podaje dostawca poczty.
-4. Opcjonalnie **Podpis**. Kliknij **Zapisz skrzynkę**, potem **Test** przy skrzynce na liście.
+4. Kliknij **Zapisz skrzynkę**, potem **Test** przy skrzynce na liście.
    ![Nowa skrzynka](../zrzuty/poczta-skrzynka.png)
 
 ## Gmail
@@ -47,7 +47,7 @@ Jutro 13:00, Pon. 8:00, Za 1 godz.; po północy zamiast „Jutro” jest „Dzi
 zapisuje wysyłkę.
 - Działa wszędzie, gdzie wysyłasz maila: nowa wiadomość, odpowiedź, faktura (**Wyślij e-mailem**, **Przypomnij
   o płatności**), oferta (**Wyślij mailem**), zamówienie (**Wyślij do dostawcy**) i szybki mail na karcie kontrahenta.
-- Godziny są w czasie polskim. Mail wychodzi ze skrzynki wybranej w polu **Od**, z jej podpisem i logo marki.
+- Godziny są w czasie polskim. Mail wychodzi ze skrzynki wybranej w polu **Od**, z treścią i stopką z szablonu.
 - Załączniki (też PDF faktury, oferty, zamówienia) zapisują się w chwili planowania: wyjdzie dokładnie to, co widzisz.
 - Zaplanowane maile są w folderze **Zaplanowane** z terminem przy każdym. Po otwarciu: **Wyślij teraz**,
   **Zmień termin**, **Edytuj** (treść, adresy, załączniki) albo **Anuluj wysyłkę** (mail wraca do Roboczych).
@@ -62,7 +62,7 @@ Przy polu **Treść** w nowej wiadomości jest przycisk **✨ Popraw tekst**. Pi
 a po kilku sekundach w polu jest ten sam mail poprawiony: bez literówek, z polskimi znakami i przecinkami,
 ułożony w czytelne akapity i napisany uprzejmie.
 - AI nie dodaje nowych informacji i nie zmienia kwot, dat, numerów ani nazw. Linki, obrazki, logo, znaczniki
-  (np. {numer}) i kolory zostają na swoim miejscu. Podpis osoby i cytowana wiadomość zostają bez zmian.
+  (np. {numer}) i kolory zostają na swoim miejscu. Pozdrowienie na dole i cytowana wiadomość zostają bez zmian.
 - Nic nie wysyła się samo. Przeczytaj tekst i kliknij **Wyślij** jak zwykle. **Cofnij poprawkę** przywraca
   Twój tekst (przycisk znika, gdy zaczniesz dalej pisać).
 - Każdy użytkownik ma miesięczny limit poprawek (obok przycisku widać „zostało … w tym miesiącu”). Limit
@@ -213,22 +213,19 @@ hasło aplikacji), zły serwer albo port.
 - Program pobiera nowe maile ze wszystkich skrzynek co minutę. Otwarta lista wiadomości sama się odświeża, gdy przyjdzie nowy mail (sprawdza co 30 sekund; nie odświeża, gdy coś zaznaczasz albo wpisujesz).
 - Od razu: przycisk ↻ obok wyszukiwarki pobiera pocztę natychmiast.
 
-## Znacznik {stopka}: jeden szablon dla wszystkich skrzynek
+## Stopka i podpis są w treści szablonu
 
-- Wpisz w szablonie znacznik `{stopka}` (zwykle na końcu). Przy wysyłce program wstawi stopkę skrzynki, z której idzie mail: logo marki, nazwę, adres, e-mail i stronę. Dzięki temu jeden szablon „Faktura cykliczna” wystarcza dla wszystkich skrzynek, a każda marka wysyła swoją stopkę.
-- Podgląd w szablonie pokazuje stopkę skrzynki wybranej w polu „Skrzynka”.
-- Szablon z „wszystkie skrzynki” zaznaczony jako domyślny działa w każdej skrzynce, która nie ma własnego domyślnego szablonu tego rodzaju. Własny domyślny skrzynki ma pierwszeństwo.
-
+- Osobnej stopki ani podpisu nie ma (od 2.12.2026). Pozdrowienie, imię i nazwisko, logo i dane firmy piszesz na dole treści szablonu. Program nic nie dokleja przy wysyłce: klient dostaje dokładnie to, co widzisz w podglądzie szablonu.
+- Gotowy blok z logo i danymi wstawisz przyciskiem „Wstaw A”, „Wstaw B” albo „Wstaw C” nad znacznikami. Wpisze się on jako zwykły tekst z danymi wybranej skrzynki (nazwa nadawcy, marka, adres, e-mail, strona) i możesz go poprawić. Logo zostaje znacznikiem {logo}: przy wysyłce wstawia się logo marki.
+- Każda skrzynka ma swoje szablony, więc marki się nie mieszają. Gdy maile piszą różne osoby, zrób dwa szablony (np. „Faktura – Monika” i „Faktura – Arkadiusz”) i wybierz właściwy przy pisaniu.
 - Lista szablonów (Poczta → Szablony) to jedna tabela: nazwa, rodzaj, skrzynka, domyślny, temat. Nad tabelą filtry: rodzaj i skrzynka („wspólne” to szablony dla każdej skrzynki). „☆ ustaw” zmienia szablon domyślny.
-- Link „zapłać online” program wstawia nad „Pozdrawiam” (czyli nad stopką), gdy szablon nie ma znacznika {link_platnosci}.
-- Gdzie edytować stopkę {stopka}: nazwa nagłówka to „Nazwa nadawcy” skrzynki (Poczta → Skrzynki); logo i nazwa marki: Ustawienia → Marki, a potem pole „Marka” przy skrzynce; adres, NIP i telefon: Ustawienia → Dane na fakturze. Własny układ: w szablonie zamień {stopka} na wzór z przycisku „Wstaw A/B/C” i popraw go. Pole „Dodatkowy podpis tekstowy” przy skrzynce zwykle zostaje puste, bo dopisuje się pod każdym mailem.
+- Szablon z „wszystkie skrzynki” zaznaczony jako domyślny działa w każdej skrzynce, która nie ma własnego domyślnego szablonu tego rodzaju. Własny domyślny skrzynki ma pierwszeństwo.
+- Link „Zapłać online” program wstawia nad „Pozdrawiam”, gdy szablon nie ma znacznika {link_platnosci}.
+- Starsze szablony ze znacznikami {stopka} albo {podpis} działają jak dawniej, dopóki ich treść nie zostanie wpisana do szablonu (robi to obsługa Sygnavo jednym poleceniem; mail dla klienta wygląda tak samo).
 
-## Podpisy osób
-
-- Gdy maile piszą różne osoby (np. właściciel i pracownik), każda ma swój **podpis**: Poczta → Szablony → „+ Szablon”, rodzaj „Podpis osoby”. Domyślnie: „Pozdrawiam”, imię i nazwisko, a pod spodem `{stopka}` (logo i dane skrzynki).
-- W szablonie maila pole „Podpis osoby” wybiera, czyj podpis wstawia się w miejscu znacznika `{podpis}`. Szablon faktury cyklicznej może mieć np. podpis pracownika odpowiedzialnego za faktury.
-- Przy pisaniu maila pole „Podpis” wstawia podpis na końcu treści; zmiana podpisu podmienia poprzedni. Podpis bierze stopkę skrzynki, z której wysyłasz.
-- Link „Zapłać online” program wstawia nad podpisem.
+### FAQ
+- **Gdzie zmienić stopkę albo podpis?** W Poczta → Szablony, na dole treści szablonu skrzynki.
+- **Gdzie zniknęło pole „Podpis” przy skrzynce i w nowej wiadomości?** Usunęliśmy je, żeby wszystko było w jednym miejscu, w szablonie.
 
 ## Domyślna skrzynka nowej wiadomości
 

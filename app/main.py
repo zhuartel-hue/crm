@@ -113,6 +113,7 @@ from .models import (
     PurchaseInvoice,
     StockMovement,
     TEMPLATE_KINDS,
+    TEMPLATE_KINDS_UI,
     EmailTemplate,
     RECURRING_INTERVALS,
     RECURRING_MODES,
@@ -3631,8 +3632,6 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
     if racc is not None:
         draft["account_id"] = racc.id
     kw["logos_json"] = script_json(_logo_uris(db, current_company(request, db)))
-    kw["footers"], fj = mail_templates.footers_for_compose(db, current_company(request, db), list(accounts))
-    kw["footers_json"] = script_json(fj)
     kw["ai_left"] = ai_text.remaining(db, request) if ai_text.available(db, request) else None
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
                   sched_label=mail_schedule.label, **kw)
@@ -4102,7 +4101,7 @@ async def mail_assign(mid: int, request: Request, db: Session = Depends(get_db))
 
 # --- ustawienia poczty
 
-MAIL_FIELDS = ("email", "display_name", "imap_host", "smtp_host", "username", "signature")
+MAIL_FIELDS = ("email", "display_name", "imap_host", "smtp_host", "username")  # podpis skrzynki usuniety (2.12.2026): tylko w szablonie
 
 
 @app.get("/ustawienia/poczta", response_class=HTMLResponse)
@@ -6150,8 +6149,8 @@ def templates_list(request: Request, rodzaj: str = "", skrzynka: str = "", db: S
     mail_templates.ensure_defaults(db, company)
     db.commit()
     accounts = _company_accounts(db, company.id)
-    q = select(EmailTemplate).where(EmailTemplate.company_id == company.id)
-    if rodzaj in TEMPLATE_KINDS:
+    q = select(EmailTemplate).where(EmailTemplate.company_id == company.id, EmailTemplate.kind != "podpis")
+    if rodzaj in TEMPLATE_KINDS_UI:
         q = q.where(EmailTemplate.kind == rodzaj)
     else:
         rodzaj = ""
@@ -6164,7 +6163,7 @@ def templates_list(request: Request, rodzaj: str = "", skrzynka: str = "", db: S
     order = {k: i for i, k in enumerate(TEMPLATE_KINDS)}
     rows = sorted(db.scalars(q).all(), key=lambda t: (order.get(t.kind, 99), t.account_id is not None,
                                                       not t.is_default, t.name.lower()))
-    return render(request, db, "templates_list.html", rows=rows, KINDS=TEMPLATE_KINDS, accounts=accounts,
+    return render(request, db, "templates_list.html", rows=rows, KINDS=TEMPLATE_KINDS_UI, accounts=accounts,
                   rodzaj=rodzaj, skrzynka=skrzynka, mail_multi=len(accounts) > 1)
 
 
@@ -6190,7 +6189,8 @@ def _same_account(account_id):
 def _template_form(request: Request, db: Session, t: EmailTemplate, error: str | None = None):
     company = current_company(request, db)
     sample = mail_templates.sample_context(company)
-    return render(request, db, "template_form.html", t=t, KINDS=TEMPLATE_KINDS, PLACEHOLDERS=mail_templates.PLACEHOLDERS,
+    kinds = TEMPLATE_KINDS_UI if t.kind != "podpis" else {"podpis": TEMPLATE_KINDS["podpis"]}  # stary podpis do przepisania
+    return render(request, db, "template_form.html", t=t, KINDS=kinds, PLACEHOLDERS=mail_templates.PLACEHOLDERS,
                   mail_accounts=_company_accounts(db, company.id),
                   presets_json=script_json({str(a.id) if a else "": [list(x) for x in mail_templates.footer_presets(company, a)]
                                             for a in [None, *_company_accounts(db, company.id)]}),
@@ -6198,13 +6198,7 @@ def _template_form(request: Request, db: Session, t: EmailTemplate, error: str |
                   preview_subject=mail_templates.render_subject(t.subject, sample),
                   editor_html=mail_templates.body_html(t), pay_on=_pay_on(db, company),
                   pay_button_json=script_json(online_pay.pay_button_html(sample["link_platnosci"])),
-                  footers=(fl := [f for f in _footers(db, company.id) if f.id != t.id]),
-                  footers_json=script_json({str(f.id): mail_templates.body_html(f) for f in fl}))
-
-
-def _footers(db: Session, company_id: int) -> list[EmailTemplate]:
-    return list(db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company_id, EmailTemplate.kind == "podpis")
-                           .order_by(EmailTemplate.name)))
+                  footers_json=script_json({str(t.footer.id): mail_templates.body_html(t.footer)} if t.footer else {}))
 
 
 def _pay_on(db: Session, company) -> bool:
@@ -6215,7 +6209,7 @@ def _pay_on(db: Session, company) -> bool:
 @app.get("/szablony/nowy", response_class=HTMLResponse)
 def template_new(request: Request, rodzaj: str = "general", db: Session = Depends(get_db)):
     company = current_company(request, db)
-    return _template_form(request, db, EmailTemplate(company_id=company.id, kind=rodzaj if rodzaj in TEMPLATE_KINDS else "general",
+    return _template_form(request, db, EmailTemplate(company_id=company.id, kind=rodzaj if rodzaj in TEMPLATE_KINDS_UI else "general",
                                                      name="", subject="", body="", is_default=False))
 
 
@@ -6227,7 +6221,7 @@ def template_edit(tid: int, request: Request, db: Session = Depends(get_db)):
 async def _template_save(request: Request, db: Session, t: EmailTemplate):
     form = await request.form()
     t.name = (form.get("name") or "").strip()[:120]
-    t.kind = form.get("kind") if form.get("kind") in TEMPLATE_KINDS else "general"
+    t.kind = ("podpis" if t.kind == "podpis" else form.get("kind") if form.get("kind") in TEMPLATE_KINDS_UI else "general")
     t.subject = (form.get("subject") or "").strip()[:300]
     raw = (form.get("body") or "").replace("\r\n", "\n").strip()
     if form.get("body_fmt") == "html":
@@ -6243,23 +6237,8 @@ async def _template_save(request: Request, db: Session, t: EmailTemplate):
         aid = form.get("account_id") or ""
         acc = db.get(MailAccount, int(aid)) if aid.isdigit() else None
         t.account_id = acc.id if acc is not None and acc.company_id == t.company_id else None
-    if "footer_id" in form and t.kind != "podpis":
-        fid = form.get("footer_id") or ""
-        f = db.get(EmailTemplate, int(fid)) if fid.isdigit() else None
-        t.footer_id = f.id if f is not None and f.company_id == t.company_id and f.kind == "podpis" else None
-        if t.footer_id and "{podpis}" not in (t.body_html or t.body or ""):
-            # Wybrany podpis bez znacznika w tresci: podpis na koncu, zamiast "Pozdrawiam" i {stopka} (sa w podpisie).
-            from .mail_footers import LEAD, SEP
-            html_ = mail_templates.body_html(t).rstrip()
-            end = re.search(r"(?:\s|</(?:div|p|span)>)*$", html_)
-            base, close = html_[:end.start()], html_[end.start():]
-            base = re.sub(LEAD + r"Pozdrawiam[,.!]?" + SEP + r"(\{firma\}|\{stopka\})?" + SEP + "$", "", base)
-            base = re.sub(LEAD + r"\{stopka\}" + SEP + "$", "", base)
-            gap = "" if re.search(r"(?:<br\s*/?>|</(?:div|p)>)\s*$", base) else "<br><br>"
-            t.body_html = base + gap + "{podpis}" + close
-            t.body = mail.html_to_text(t.body_html)
-    elif t.kind == "podpis":
-        t.footer_id = None
+    if "{podpis}" not in (t.body_html or t.body or ""):
+        t.footer_id = None  # podpis osoby juz tylko w tresci szablonu (wlasciciel 2.12.2026); stary znacznik dziala do przepisania
     if not t.name:
         return _template_form(request, db, t, "Podaj nazwę szablonu.")
     unknown = mail_templates.unknown_tags(t.subject + " " + t.body + " " + mail.html_to_text(t.body_html))
