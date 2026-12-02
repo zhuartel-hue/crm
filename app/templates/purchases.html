@@ -24,7 +24,7 @@
 {% if ksef_on %}
 <div class="card no-print" style="padding:8px 10px">
 <form method="post" action="/koszty/pobierz" class="row" style="margin:0">
-  {% if not company.ksef_purchase_cursor %}<label>Od dnia <input type="date" name="since" style="max-width:170px"></label>{% endif %}
+  {% if not company.ksef_purchase_cursor %}<label>Od dnia <input type="text" name="since" data-datepick inputmode="decimal" autocomplete="off" maxlength="10" placeholder="dd.mm.rrrr" style="max-width:170px"></label>{% endif %}
   <button class="btn small">Pobierz z KSeF</button>
   <span class="muted" style="font-size:calc(13px*var(--fs,1))">Pobierają się same co kilka godzin. Środowisko: {{ company.ksef_env }}.</span>
 </form>
@@ -43,7 +43,10 @@
 <td class="hide-sm">{% if pi.due_date %}{{ pi.due_date|date }}{% if not pi.paid_at and pi.due_date < today and pi.status != 'rejected' %} <span class="badge" style="color:var(--danger)">po terminie</span>{% endif %}{% else %}—{% endif %}</td>
 <td class="n">{{ pi.net|money }}</td><td class="n hide-sm">{{ pi.vat|money }}</td>
 <td class="n" style="white-space:nowrap">{% if pi.wl_status in ('brak', 'nievat') %}<span class="wl-warn" title="{{ 'Konta nie ma na białej liście VAT' if pi.wl_status == 'brak' else 'Sprzedawca nie jest czynnym podatnikiem VAT' }}">⚠</span> {% endif %}{{ pi.gross|money }} {{ 'zł' if pi.currency == 'PLN' else pi.currency }}</td>
-<td><span class="badge {{ 'warn' if pi.status == 'new' else ('ok' if pi.status == 'accepted' else '') }}">{{ pi.status_label }}</span></td>
+<td>{% if pi.status == 'new' %}{% set pf = (pi.files|first) %}<button type="button" class="badge warn pv-open" title="Podgląd całej faktury i weryfikacja"
+  data-id="{{ pi.id }}" data-num="{{ pi.invoice_number or pi.ksef_number }}" data-seller="{{ pi.seller_name }}" data-gross="{{ pi.gross|money }} {{ 'zł' if pi.currency == 'PLN' else pi.currency }}"
+  data-src="{{ '/koszty/%d/podglad'|format(pi.id) if pi.xml else ('/koszty/%d/pliki/%d'|format(pi.id, pf.id) if pf else '') }}">{{ pi.status_label }}</button>
+{% else %}<span class="badge {{ 'ok' if pi.status == 'accepted' else '' }}">{{ pi.status_label }}</span>{% endif %}</td>
 <td>{% if pi.in_ksef %}<span title="W KSeF: {{ pi.ksef_number }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a9b4b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span>{% else %}<span title="{{ 'Dodana ręcznie, spoza KSeF' if pi.is_manual else 'Brak numeru KSeF' }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d33" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>{% endif %}</td>
 <td>{% if pi.files %}<span title="{{ pi.files|map(attribute='filename')|join(', ') }}">{{ icon('clip') }}{{ pi.files|length if pi.files|length > 1 }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
 <td style="white-space:nowrap"><form method="post" action="/koszty/{{ pi.id }}/zaplacona" style="display:inline;margin:0">
@@ -54,4 +57,109 @@
 </tr>
 {% else %}<tr><td colspan="10" class="muted">{% if folder == 'new' and not q %}Nic nie czeka na weryfikację.{% else %}Brak faktur kosztowych{{ ' w tym widoku' }}.{% endif %}</td></tr>{% endfor %}
 </table></div>
+<dialog id="pv" class="pv" aria-labelledby="pv-title">
+  <form method="post" class="pv-bar" id="pv-form">
+    <input type="hidden" name="back" value="{{ request.url.path }}{{ '?' + request.url.query if request.url.query }}">
+    <div class="pv-head"><b id="pv-title"></b><span class="muted" id="pv-sub"></span></div>
+    <span class="spacer"></span>
+    <button class="btn primary" name="action" value="accepted" id="pv-next" data-next="1" hidden title="Zweryfikuj i od razu otwórz następną fakturę do weryfikacji">Zweryfikuj i następna</button>
+    <button class="btn" name="action" value="accepted" id="pv-ok">Zweryfikuj</button>
+    <button class="btn danger" name="action" value="rejected">Odrzuć</button>
+    <a class="btn" id="pv-card" href="#">Karta faktury</a>
+    <button class="btn" type="button" id="pv-close" aria-label="Zamknij">Zamknij</button>
+  </form>
+  <iframe id="pv-frame" title="Podgląd faktury"></iframe>
+  <div class="empty" id="pv-none" hidden>Brak podglądu: faktura nie ma danych z KSeF ani załącznika. Otwórz kartę faktury i dodaj skan.</div>
+</dialog>
+<div class="pv-toast" id="pv-toast" role="status" aria-live="polite" hidden><span id="pv-toast-msg"></span><button type="button" class="btn small" id="pv-undo">Cofnij</button></div>
+<script>
+// Podglad calej faktury z listy (status "do weryfikacji"): weryfikacja bez wychodzenia z listy kosztow.
+// Wlasciciel 2.12.2026: po "Zweryfikuj" wiersz znikal, a na jego miejsce wskakiwala nastepna faktura, wiec wygladalo,
+// ze nic sie nie stalo. Teraz wiersz zostaje z zielonym "zweryfikowana", liczniki zmieniaja sie od razu, jest komunikat
+// z "Cofnij". Bez JavaScriptu formularz dziala jak dawniej (przeladowanie z komunikatem u gory).
+(function () {
+  const dlg = document.getElementById('pv'), frame = document.getElementById('pv-frame'), none = document.getElementById('pv-none');
+  const form = document.getElementById('pv-form'), toast = document.getElementById('pv-toast');
+  let cur = null, toastTimer = 0, last = null;
+  const waiting = () => [...document.querySelectorAll('button.pv-open')];
+  function open(b) {
+    cur = b;
+    form.action = '/koszty/' + b.dataset.id;
+    document.getElementById('pv-card').href = '/koszty/' + b.dataset.id;
+    document.getElementById('pv-title').textContent = b.dataset.num;
+    document.getElementById('pv-sub').textContent = b.dataset.seller + ' · ' + b.dataset.gross;
+    frame.hidden = !b.dataset.src; none.hidden = !!b.dataset.src;
+    frame.src = b.dataset.src || 'about:blank';
+    const more = waiting().some((x) => x !== b);
+    document.getElementById('pv-next').hidden = !more;
+    document.getElementById('pv-ok').classList.toggle('primary', !more);
+    if (!dlg.open) dlg.showModal();
+  }
+  function count(status, d) {
+    const a = document.querySelector('.folders a[href="/koszty?status=' + status + '"]');
+    const c = a && a.querySelector('.cnt');
+    if (!c) return;
+    const n = Math.max(0, (parseInt(c.textContent, 10) || 0) + d);
+    c.textContent = n;
+    if (status === 'new') a.classList.toggle('hot', n > 0);
+  }
+  function showToast(text, undo) {
+    (dlg.open ? dlg : document.body).appendChild(toast);  // nad oknem, gdy otwiera sie nastepna faktura
+    document.getElementById('pv-toast-msg').textContent = text;
+    document.getElementById('pv-undo').hidden = !undo;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 10000);
+  }
+  async function post(id, action) {
+    const fd = new FormData(); fd.append('action', action);
+    const r = await fetch('/koszty/' + id, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+  document.querySelectorAll('.pv-open').forEach((b) => b.addEventListener('click', () => open(b)));
+  form.addEventListener('submit', async (e) => {
+    const btn = e.submitter, action = btn && btn.value;
+    if (!cur || !window.fetch || (action !== 'accepted' && action !== 'rejected')) return;  // zwykly formularz
+    e.preventDefault();
+    const b = cur, goNext = btn.dataset.next === '1';
+    form.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    try {
+      const res = await post(b.dataset.id, action);
+      const badge = document.createElement('span');
+      badge.className = 'badge pv-state ' + (res.status === 'accepted' ? 'ok' : 'rej');
+      badge.textContent = res.status === 'accepted' ? '✓ ' + res.label : res.label;
+      b.replaceWith(badge);
+      const row = badge.closest('tr');
+      row.classList.remove('pv-flash'); void row.offsetWidth; row.classList.add('pv-flash', res.status === 'accepted' ? 'pv-ok' : 'pv-rej');
+      count('new', -1); count(res.status, +1);
+      last = { b, badge, row, status: res.status };
+      const nxt = goNext ? waiting()[0] : null;
+      if (nxt) open(nxt); else dlg.close();
+      showToast('Faktura ' + res.number + (res.status === 'accepted' ? ' zweryfikowana.' : ' odrzucona.'), true);
+    } catch (err) {
+      showToast('Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.', false);
+    } finally {
+      form.querySelectorAll('button').forEach((x) => { x.disabled = false; });
+    }
+  });
+  document.getElementById('pv-undo').addEventListener('click', async () => {
+    if (!last) return;
+    const l = last; last = null;
+    try {
+      await post(l.b.dataset.id, 'new');
+      l.badge.replaceWith(l.b);
+      l.row.classList.remove('pv-flash', 'pv-ok', 'pv-rej');
+      count(l.status, -1); count('new', +1);
+      showToast('Cofnięto: faktura znów czeka na weryfikację.', false);
+    } catch (err) {
+      last = l;
+      showToast('Nie udało się cofnąć. Spróbuj ponownie.', true);
+    }
+  });
+  document.getElementById('pv-close').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { frame.src = 'about:blank'; cur = null; });
+})();
+</script>
 {% endblock %}

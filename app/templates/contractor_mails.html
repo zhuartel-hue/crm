@@ -19,7 +19,7 @@
 <div class="card tbl"><table>
 <tr><th>Data</th><th></th><th>Od / do</th><th>Temat</th></tr>
 {% for m in rows %}
-<tr style="{{ '' if m.seen or m.direction == 'out' else 'font-weight:600' }}">
+<tr class="mrow-link" data-href="/poczta/{{ m.id }}" style="cursor:pointer;{{ '' if m.seen or m.direction == 'out' else 'font-weight:600' }}">
 <td style="white-space:nowrap">{{ m.date.strftime('%d.%m.%Y %H:%M') if m.date }}</td>
 <td>{% if m.direction == 'out' %}<span class="badge m">wysłany</span>{% else %}<span class="badge">odebrany</span>{% endif %}</td>
 <td>{% if m.direction == 'out' %}<span class="muted">do</span> {{ m.to_addrs[:60] }}{% else %}{{ m.from_name or m.from_addr }}{% if m.from_name %}<br><span class="muted">{{ m.from_addr }}</span>{% endif %}{% endif %}</td>
@@ -29,4 +29,13 @@
 </tr>
 {% else %}<tr><td colspan="4" class="muted">Brak wiadomości{{ ' z tą osobą' if contact else ' z adresów tej firmy' }}. Maile pojawiają się, gdy firma ma skrzynkę w Poczcie.</td></tr>{% endfor %}
 </table></div>
+<script>
+// Caly wiersz otwiera mail (nie tylko temat); zaznaczanie tekstu i linki w wierszu dzialaja jak dotad.
+document.querySelectorAll('tr.mrow-link[data-href]').forEach((tr) => {
+  tr.addEventListener('click', (e) => {
+    if (e.target.closest('a') || String(window.getSelection() || '')) return;
+    if (e.metaKey || e.ctrlKey) window.open(tr.dataset.href, '_blank'); else location.href = tr.dataset.href;
+  });
+});
+</script>
 {% endblock %}

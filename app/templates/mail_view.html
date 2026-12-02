@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ m.subject or 'Wiadomość' }}{% endblock %}
 {% block content %}
-<div class="row" style="margin-bottom:4px"><a class="btn eqw" href="{{ back }}">← Wróć do listy</a></div>
 <div class="row"><h1>{{ m.subject or '(bez tematu)' }}</h1></div>
 <div class="row" style="margin-bottom:12px">
+  <a class="btn primary eqw" href="{{ back }}">← Wróć do listy</a>
   <a class="btn primary eqw" href="/poczta/nowa?odpowiedz={{ m.id }}">Odpowiedz</a>
   {% if m.box == 'kosz' %}<form method="post" action="/poczta/{{ m.id }}/przywroc" style="margin:0"><button class="btn">Przywróć z kosza</button></form>
   <form method="post" action="/poczta/{{ m.id }}/usun-na-zawsze" style="margin:0" onsubmit="return confirm('Usunąć na zawsze? Wiadomość zniknie z Sygnavo i z kosza na serwerze poczty. Tego nie da się cofnąć.')"><button class="btn danger">Usuń na zawsze</button></form>

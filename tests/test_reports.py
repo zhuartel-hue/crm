@@ -113,7 +113,7 @@ def test_cost_verification_folders_and_files(client):
     client.post(f"/koszty/{a}/pliki", files={"files": ("foto.jpg", b"\xff\xd8\xffjpeg", "image/jpeg")})
     with SessionLocal() as db:
         jpg = db.query(PurchaseFile).filter_by(purchase_id=a, filename="foto.jpg").one()
-    assert client.get(f"/koszty/{a}/pliki/{jpg.id}").headers["content-security-policy"] == "sandbox"
+    assert client.get(f"/koszty/{a}/pliki/{jpg.id}").headers["content-security-policy"].startswith("sandbox;")
     client.post(f"/koszty/{a}/pliki/{jpg.id}/usun")
     with SessionLocal() as db:
         assert db.query(PurchaseFile).filter_by(purchase_id=a).count() == 1

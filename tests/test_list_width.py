@@ -250,3 +250,25 @@ def test_double_click_reset_does_not_freeze_columns(live_app, tmp_path):
         saved = c.get("/ustawienia/kolumny", params={"t": "/sprzet#0"}).json()
         assert not saved.get("widths"), saved
         c.post("/ustawienia/kolumny", json={"t": "/sprzet#0", "reset": True})
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_double_click_on_flex_column_restores_default(live_app, tmp_path):
+    """Blad z 2.12.2026 (/wz, panel testowy): przeciagniecie kolumny rozciaganej (Opis) zapisuje szerokosci
+    pozostalych kolumn, a dwuklik na Opisie usuwal tylko rozciaganie, wiec uklad nie wracal do domyslnego
+    (Opis 221 zamiast 230 px). Dwuklik na kolumnie rozciaganej ma przywracac uklad domyslny w calosci."""
+    base, c = live_app
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", DANE_SKALA="0.01")
+    seed = subprocess.run([sys.executable, str(ROOT / "tools" / "dane_wydajnosc.py")], cwd=ROOT, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert seed.returncode == 0, seed.stderr
+    c.post("/ustawienia/kolumny", json={"t": "/wz#0", "reset": True})
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "col_reset.js"), base, "test-haslo", "1280", "/wz",
+                          "Opis:80", "/wz#0"], cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert not out["errors"], out
+    assert out["savedDragged"].get("widths") or out["savedDragged"].get("flex"), out   # przeciagniecie zapisane
+    saved = c.get("/ustawienia/kolumny", params={"t": "/wz#0"}).json()
+    assert not (saved or {}).get("widths") and not (saved or {}).get("flex"), saved
+    assert out["reload"]["table"] == out["start"]["table"], out

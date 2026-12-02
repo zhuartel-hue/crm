@@ -88,7 +88,7 @@
   {% if pi.paid_at %}
   <div><button class="btn small" name="action" value="unpaid">Cofnij „zapłacona”</button></div>
   {% else %}
-  <div><label>Data zapłaty</label><input type="date" name="paid_at" value="{{ today_iso }}"></div>
+  <div><label>Data zapłaty</label><input type="text" name="paid_at" data-datepick inputmode="decimal" autocomplete="off" maxlength="10" placeholder="dd.mm.rrrr" value="{{ today_iso[8:10] ~ '.' ~ today_iso[5:7] ~ '.' ~ today_iso[:4] if today_iso }}"></div>
   <div><label>&nbsp;</label><button class="btn" name="action" value="paid">Oznacz jako zapłaconą</button></div>
   {% endif %}
   <div style="grid-column:1/-1"><label>Uwagi (np. na co poszedł koszt)</label><textarea name="notes" rows="2">{{ pi.notes }}</textarea></div>

@@ -104,11 +104,18 @@ def fetch(db: Session, actor: str, company: Company, since: dt.date | None = Non
                     offset += 1
             start = end
     except KsefError as e:
-        db.rollback()
-        company = db.get(Company, company.id)
+        # juz pobrane faktury zostaja, a kursor przesuwa sie za nie: nastepna proba zaczyna od miejsca bledu,
+        # zamiast powtarzac cale okno (wczesniej blad 429 cofal wszystko i Margot stala od 26.11.2026)
+        db.flush()
+        if cursor:
+            company.ksef_purchase_cursor = cursor
         company.ksef_purchase_error = str(e)[:2000]
+        if added:
+            audit(db, actor, "purchase.fetch", f"Pobrano z KSeF {added} faktur kosztowych (przerwane: {e})"[:500],
+                  company_id=company.id, entity="purchase")
+            notify.ksef_costs(db, company, added)
         db.commit()
-        raise ServiceError(f"KSeF: {e}") from None
+        raise ServiceError(f"KSeF: {e}" + (f" Zapisano {added} pobranych faktur, kolejna próba pobierze resztę." if added else "")) from None
     company.ksef_purchase_cursor = cursor or _iso(now - dt.timedelta(minutes=5))
     company.ksef_purchase_synced_at = dt.datetime.now(ZoneInfo("Europe/Warsaw")).replace(tzinfo=None)
     company.ksef_purchase_error = ""

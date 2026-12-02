@@ -591,12 +591,14 @@ def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_d
     layout = [it for it in layout if it["k"] not in gone]
     shown = {it["k"] for it in layout} | gone
     bank_warn = bank_connect.warnings(db, company.id)
+    from . import sync_watch
+    sync_warn = sync_watch.for_company(db, company.id)
     waiting = start_panel.queue(db, company.id, today, ksef_on=stats["ksef_todo"] is not None)
     return render(request, db, "dashboard.html", company=company, hero=start_panel.hero(db, company.id, okres, today),
                   waiting=waiting, top_alert=start_panel.alert(waiting, bank_warn), PERIODS=start_panel.PERIODS,
                   long_date=start_panel.long_date(today), recent=recent, stats=stats, cars=cars_on_lot,
                   equipment_due=equipment_due, tasks_today=tasks_today, now=dt.datetime.now(),
-                  bank_warnings=bank_warn, overdue=overdue, deliveries=deliveries,
+                  bank_warnings=bank_warn, sync_warnings=sync_warn, overdue=overdue, deliveries=deliveries,
                   mails=mails, offers_expiring=offers.expiring(db, company.id), today=today,
                   orders_due=orders.due_soon(db, company.id),
                   layout=layout, custom_layout=custom, WIDGETS=dash.WIDGETS, DASH_COLS=dash.COLS, DASH_MAX_H=dash.MAX_H,
@@ -5804,12 +5806,7 @@ def purchases_list(request: Request, status: str | None = None, q: str = "", db:
 async def purchases_fetch(request: Request, db: Session = Depends(get_db)):
     company = current_company(request, db)
     form = await request.form()
-    since = None
-    if form.get("since"):
-        try:
-            since = dt.date.fromisoformat(form.get("since"))
-        except ValueError:
-            since = None
+    since = _parse_day(form.get("since") or "")  # dd.mm.rrrr z kalendarza Sygnavo albo rrrr-mm-dd
     try:
         n = purchases.fetch(db, web_actor(request), company, since=since)
         flash(request, f"Pobrano z KSeF {n} nowych faktur kosztowych." if n else "Brak nowych faktur kosztowych w KSeF.")
@@ -5950,10 +5947,7 @@ async def purchase_update(pid: int, request: Request, db: Session = Depends(get_
         elif action == "new":
             p.verified_at, p.verified_by = None, ""
     if action == "paid":
-        try:
-            p.paid_at = dt.date.fromisoformat(form.get("paid_at") or "")
-        except ValueError:
-            p.paid_at = dt.date.today()
+        p.paid_at = _parse_day(form.get("paid_at") or "") or dt.date.today()
         if not nip_lookup.offline():  # sprawdzenie z dnia zaplaty (dowod: identyfikator zapytania MF)
             nip_lookup.check_purchase(db, p)
     elif action == "unpaid":
@@ -5964,12 +5958,21 @@ async def purchase_update(pid: int, request: Request, db: Session = Depends(get_
           f"Koszt {p.invoice_number} od {p.seller_name[:80]}: {p.status_label}{', zapłacona' if p.paid_at else ''}",
           company_id=p.company_id, entity="purchase", entity_id=p.id)
     db.commit()
+    if request.headers.get("x-requested-with") == "fetch":  # okno podgladu na liscie: zmiana na miejscu, bez przeladowania
+        return JSONResponse({"ok": True, "id": p.id, "status": p.status, "label": p.status_label,
+                             "number": p.invoice_number or p.ksef_number})
+    back = form.get("back") or ""
+    if back.startswith("/koszty") and not back.startswith("//") and action in ("accepted", "rejected") and not go_next:
+        flash(request, f"{p.invoice_number or p.ksef_number}: {'zweryfikowana' if action == 'accepted' else 'odrzucona'}.")
+        return redirect(back)  # podglad z listy kosztow: zostajemy na liscie
     if go_next:
         nxt = _next_to_verify(db, p)
         flash(request, "Zweryfikowano." + ("" if nxt else " To była ostatnia faktura do weryfikacji."))
         return redirect(f"/koszty/{nxt.id}" if nxt else "/koszty?status=accepted")
     warning = nip_lookup.purchase_warning(p) if action == "paid" else ""
-    flash(request, f"Zapisano. Uwaga: {warning}" if warning else "Zapisano.")
+    done = {"accepted": "zweryfikowana", "rejected": "odrzucona", "new": "wróciła do weryfikacji"}.get(action)
+    msg = f"Faktura {p.invoice_number or p.ksef_number} {done}." if done else "Zapisano."
+    flash(request, f"{msg} Uwaga: {warning}" if warning else msg)
     return redirect(f"/koszty/{p.id}")
 
 
@@ -6021,13 +6024,18 @@ def _purchase_preview_html(p: PurchaseInvoice, for_pdf: bool = False) -> str:
     return templates.get_template("purchase_preview.html").render(pi=p, data=data, for_pdf=for_pdf)
 
 
+# Podglady kosztow pokazujemy w ramce na stronach Sygnavo (karta kosztu, okno weryfikacji z listy). Domyslne
+# X-Frame-Options: DENY (middleware) blokowalo je i ramka byla pusta (2.12.2026); tylko te adresy: ta sama domena.
+FRAME_SELF = {"X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'"}
+
+
 @app.get("/koszty/{pid}/podglad", response_class=HTMLResponse)
 def purchase_preview(pid: int, request: Request, db: Session = Depends(get_db)):
     """Czytelny podglad faktury z KSeF (wizualizacja XML FA(2)/FA(3)), do weryfikacji i druku."""
     p = _get_purchase(db, request, pid)
     if not p.xml:
         raise HTTPException(404, "Ta faktura nie ma danych z KSeF.")
-    return HTMLResponse(_purchase_preview_html(p))
+    return HTMLResponse(_purchase_preview_html(p), headers=FRAME_SELF)
 
 
 @app.get("/koszty/{pid}/podglad.pdf")
@@ -6040,7 +6048,8 @@ def purchase_preview_pdf(pid: int, request: Request, db: Session = Depends(get_d
     data = HTML(string=_purchase_preview_html(p, for_pdf=True), base_url=str(Path(__file__).parent)).write_pdf()
     name = (p.invoice_number or p.ksef_number).replace("/", "-")
     safe = "".join(ch if ch.isascii() and ch.isprintable() and ch not in '"\\' else "_" for ch in name) or "koszt"
-    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{safe}.pdf"'})
+    return Response(data, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{safe}.pdf"', **FRAME_SELF})
 
 
 @app.post("/koszty/{pid}/pliki")
@@ -6076,9 +6085,9 @@ def purchase_file_get(pid: int, fid: int, request: Request, pobierz: int = 0, db
     ctype = f.content_type if f.content_type in _INLINE_TYPES else "application/octet-stream"
     safe = "".join(ch if ch.isascii() and ch.isprintable() and ch not in '"\\' else "_" for ch in f.filename) or "plik"
     disp = f"{'inline' if inline else 'attachment'}; filename=\"{safe}\"; filename*=UTF-8''{quote(f.filename)}"
-    headers = {"Content-Disposition": disp, "X-Content-Type-Options": "nosniff"}
+    headers = {"Content-Disposition": disp, "X-Content-Type-Options": "nosniff", **FRAME_SELF}
     if ctype != "application/pdf":  # przegladarka nie pokaze PDF w ramce z "sandbox"; obrazki i reszta - tak
-        headers["Content-Security-Policy"] = "sandbox"
+        headers["Content-Security-Policy"] = "sandbox; frame-ancestors 'self'"
     return Response(f.data, media_type=ctype, headers=headers)
 
 

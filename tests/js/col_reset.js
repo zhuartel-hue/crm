@@ -2,7 +2,8 @@
 // po odswiezeniu dalej miesci sie w karcie (bez przewijania w bok). Uzycie: node col_reset.js <adres> <haslo> <szer> <sciezka>
 const { chromium } = require('playwright');
 (async () => {
-  const [base, password, vw, path] = process.argv.slice(2);
+  const [base, password, vw, path, colsArg, keyArg] = process.argv.slice(2);
+  const cols = (colsArg || 'Klient:100,Lokalizacja:60').split(',').map(x => x.split(':')), key = keyArg || '/sprzet#0';
   const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const p = await (await b.newContext({ viewport: { width: +vw || 1280, height: 900 } })).newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
@@ -28,10 +29,10 @@ const { chromium } = require('playwright');
   const out = {};
   await p.goto(base + path); await p.waitForTimeout(800);
   out.start = await fit();
-  await drag('Klient', 100); await drag('Lokalizacja', 60);
+  for (const [n, dx] of cols) await drag(n, +dx);
   out.dragged = await fit();
-  out.savedDragged = await p.evaluate(async (t) => (await fetch('/ustawienia/kolumny?t=' + encodeURIComponent(t))).json(), '/sprzet#0');
-  await dbl('Klient'); await dbl('Lokalizacja');
+  out.savedDragged = await p.evaluate(async (t) => (await fetch('/ustawienia/kolumny?t=' + encodeURIComponent(t))).json(), key);
+  for (const [n] of cols) { await dbl(n); await p.waitForLoadState('load'); await p.waitForTimeout(600); }
   out.reset = await fit();
   await p.reload(); await p.waitForTimeout(1000);
   out.reload = await fit();

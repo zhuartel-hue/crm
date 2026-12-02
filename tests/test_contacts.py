@@ -224,3 +224,56 @@ def test_klink_inside_row_link_is_span():
     s = str(_klink(7, "Hurt & Co", inner=True))
     assert s.startswith('<span class="klink"') and 'data-href="/kontrahenci/7"' in s and "Hurt &amp; Co" in s
     assert str(_klink(None, "X", inner=True)) == "X"
+
+
+def test_contractor_mail_list_whole_row_opens_mail(client):
+    """Wlasciciel 2.12.2026: na liscie maili kontrahenta otwieral sie mail tylko po kliknieciu w temat;
+    caly wiersz ma prowadzic do maila, a podglad tresci bez gwiazdek z Firmao ("**Adres:**")."""
+    import datetime as dt
+
+    from app.db import SessionLocal
+    from app.models import MailAccount, MailMessage
+
+    cid = _contractor(client, name="Gmina Test", nip="5551908755")
+    with SessionLocal() as db:
+        acc = MailAccount(company_id=1, email="biuro2@margot.pl")
+        db.add(acc)
+        db.flush()
+        m = MailMessage(account_id=acc.id, direction="in", subject="dane do faktury", from_addr="d@gminatest.pl",
+                        body_text="**Nabywca:** Gmina **Adres:** ul. Prosta 1", date=dt.datetime(2026, 3, 26, 11, 59))
+        db.add(m)
+        from app.models import Contractor
+        db.get(Contractor, cid).email = "urzad@gminatest.pl"
+        db.commit()
+        mid = m.id
+    page = client.get(f"/kontrahenci/{cid}/maile").text
+    assert f'data-href="/poczta/{mid}"' in page and "mrow-link" in page
+    assert "Nabywca: Gmina Adres: ul. Prosta 1" in page and "**" not in page.split("dane do faktury", 1)[1][:400]
+    assert client.get(f"/poczta/{mid}").status_code == 200
+
+
+def test_contact_mail_list_in_columns(client):
+    """Wlasciciel 2.12.2026: lista "Maile z ta osoba" ma miec rowne kolumny (Data, rodzaj, Od / do, Temat)
+    jak "Cala historia"; wiersze nadal sie rozwijaja (podglad, Odpowiedz, Otworz)."""
+    import datetime as dt
+
+    from app.db import SessionLocal
+    from app.models import Contact, MailAccount, MailMessage
+
+    cid = _contractor(client, name="Polipol Test", nip="7811851577")
+    with SessionLocal() as db:
+        acc = MailAccount(company_id=1, email="biuro3@margot.pl")
+        db.add(acc)
+        p = Contact(company_id=1, contractor_id=cid, first_name="Honorata", email="h@polipoltest.pl")
+        db.add(p)
+        db.flush()
+        db.add(MailMessage(account_id=acc.id, direction="in", subject="Wymiana kamer", from_addr="h@polipoltest.pl",
+                           from_name="Karnecka, Honorata", date=dt.datetime(2026, 11, 3, 11, 51)))
+        db.commit()
+        pid = p.id
+    page = client.get(f"/kontakty/{pid}").text
+    head = page.split('class="ml-row ml-head"', 1)[1][:200]
+    assert head.index("Data") < head.index("Od / do") < head.index("Temat")
+    row = page.split('<summary class="ml-row"', 1)[1].split("</summary>", 1)[0]
+    assert row.index("03.11.2026") < row.index("odebrany") < row.index("Karnecka") < row.index("Wymiana kamer")
+    assert "Otwórz" in page and "Odpowiedz" in page

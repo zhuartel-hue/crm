@@ -966,7 +966,8 @@ class MailMessage(Base):
 
     @property
     def snippet(self) -> str:
-        return " ".join((self.body_text or "").split())[:160]
+        # podglad na liscie: bez znacznikow pogrubienia z Firmao ("**Adres:**"), sama tresc maila bez zmian
+        return " ".join((self.body_text or "").replace("**", "").split())[:160]
 
     @property
     def files(self) -> list[MailAttachment]:

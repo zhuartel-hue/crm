@@ -103,6 +103,12 @@ table.one-line td.cut-title{width:18%}
 @media (max-width:1200px){table.one-line .hide-md{display:none}}
 /* większe litery: kolumny pomocnicze (netto, VAT, data) chowają się wcześniej, jak na węższym ekranie, żeby tabela mieściła się w oknie */
 @media (max-width:1380px){:root[data-font=wieksza] table.one-line .hide-md{display:none}}
+/* Magazyn WZ/PZ (lista, nie karta): Opis i Odbiorca dostaja miejsce, Netto i VAT chowaja sie wczesniej (Brutto zostaje) */
+@media (max-width:1439px){table.one-line .hide-lg{display:none}}
+@media (max-width:1640px){:root[data-font=wieksza] table.one-line .hide-lg{display:none}}
+@media (max-width:1840px){:root[data-font=najwieksza] table.one-line .hide-lg{display:none}}
+@media (min-width:701px){table.wz-rows td.cut-title{width:30%;min-width:calc(150px*var(--fs,1))}table.wz-rows td.cut:not(.cut-title){min-width:calc(110px*var(--fs,1))}}
+@media (min-width:1201px){table.wz-rows td.cut-title{min-width:calc(200px*var(--fs,1))}}
 @media (max-width:1560px){:root[data-font=najwieksza] table.one-line .hide-md{display:none}}
 /* Male tabelki w kartach bocznych (Wystawione z tej umowy, WZ do faktury, wplaty, korespondencja): rowne kolumny */
 table.mini{font-size:calc(13px*var(--fs,1));margin-top:2px}
@@ -140,8 +146,25 @@ code{background:var(--line2);padding:1px 5px;border-radius:2px;font-size:.9em}
 @media (max-width:1100px){.split{grid-template-columns:1fr}.preview{position:static}}
 .choice{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:5px;padding:10px 12px;color:var(--text);font-size:calc(14px*var(--fs,1));margin:0;cursor:pointer}
 .choice:has(input:checked){border-color:var(--accent);background:var(--accent-weak)}
+/* lista maili w kolumnach (karta kontrahenta, osoba kontaktowa): rozwijane wiersze z rowna siatka */
+.ml-row{display:grid;grid-template-columns:calc(128px*var(--fs,1)) calc(84px*var(--fs,1)) minmax(0,240px) minmax(0,1fr);gap:10px;align-items:baseline}
+.ml-row::-webkit-details-marker{display:none}
+.ml-head{padding:6px 0 5px;border-bottom:1px solid var(--line2);font-size:calc(11.5px*var(--fs,1));color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ml-cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* podglad faktury kosztowej z listy (weryfikacja) */
+button.badge.pv-open{border:0;cursor:pointer;font-family:inherit;font-size:calc(12px*var(--fs,1));font-weight:550;line-height:inherit}
+button.badge.pv-open:hover{filter:brightness(.95);text-decoration:underline}
+dialog.pv{width:min(1000px,96vw);height:min(92vh,1200px);padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);display:none;flex-direction:column}
+dialog.pv[open]{display:flex}
+dialog.pv::backdrop{background:rgba(0,0,0,.45)}
+.pv-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line2);margin:0}
+.pv-head{display:flex;flex-direction:column;min-width:0}
+.pv-head .muted{font-size:calc(12.5px*var(--fs,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pv-frame{flex:1;width:100%;border:0;background:#fff}
+#pv-none{margin:20px}
 /* telefon */
 @media (max-width:900px){
+  .ml-row{grid-template-columns:calc(112px*var(--fs,1)) calc(76px*var(--fs,1)) minmax(0,1fr);gap:6px}.ml-row>.hide-sm{display:none!important}
   .only-sm{display:inline-flex!important}.only-sm-block{display:flex!important}main{padding-top:8px!important}.hide-sm{display:none!important}
   .side{position:fixed;left:0;top:0;bottom:0;z-index:30;transform:translateX(-100%);transition:transform .2s ease;box-shadow:0 10px 40px rgba(0,0,0,.25);padding-top:calc(14px + env(safe-area-inset-top))}
   .menu-open .side{transform:none}
@@ -819,3 +842,11 @@ input[data-datepick]{padding-right:26px;background-image:url("data:image/svg+xml
 .odb-hint{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--warn-weak);color:var(--text);border-radius:5px;padding:6px 8px;margin-bottom:8px;font-size:calc(13px*var(--fs,1))}
 .doc-recipient{margin-top:6px}
 .kf-help{font-size:calc(12px*var(--fs,1))}
+/* Koszty: wynik weryfikacji z okna podgladu widoczny na miejscu (2.12.2026) */
+.badge.rej{background:var(--line2);color:var(--muted);text-decoration:line-through}
+tr.pv-ok>td{background:var(--ok-weak)}tr.pv-rej>td{background:var(--line2)}
+tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
+@keyframes pvflash{0%{background:color-mix(in srgb,var(--ok) 30%,var(--card))}}
+.pv-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:1000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:9px 12px;border-radius:6px;background:var(--text);color:var(--card);font-size:calc(14px*var(--fs,1));font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.pv-toast[hidden]{display:none}
+.pv-toast .btn{background:transparent;color:inherit;border-color:currentColor}

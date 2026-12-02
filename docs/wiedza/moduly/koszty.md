@@ -23,6 +23,12 @@ Przy każdym folderze jest liczba faktur. Pomarańczowa liczba przy „Do weryfi
    **Pomiń** odkłada ją na później, **Odrzuć** przenosi do Odrzuconych.
 5. Pomyłka? Na zweryfikowanej fakturze jest **Cofnij do weryfikacji**.
 
+### Szybka weryfikacja z listy
+Na liście **Do weryfikacji** kliknij pomarańczowy znaczek „do weryfikacji” przy fakturze. Otworzy się okno z całą
+fakturą. Kliknij **Zweryfikuj** albo **Zweryfikuj i następna** (od razu pokazuje kolejną fakturę). Wiersz zostaje na
+liście z zielonym „zweryfikowana”, liczniki folderów zmieniają się od razu, a na dole ekranu pojawia się komunikat
+z przyciskiem **Cofnij**. Po odświeżeniu strony zweryfikowane faktury są już tylko w folderze Zweryfikowane.
+
 ## Załączniki
 Do każdej faktury kosztowej możesz dodać skan albo PDF (do 25 MB, kilka naraz): pole **Dodaj załącznik** pod
 podglądem. Pliki są w bazie, więc są też w kopii zapasowej. Ikona spinacza na liście pokazuje, że faktura ma załącznik.
@@ -37,6 +43,9 @@ krzyżyk z podpowiedzią „Dodana ręcznie, spoza KSeF”.
 ## KSeF
 Gdy KSeF jest włączony (certyfikat albo token w Ustawieniach), faktury kosztowe pobierają się same co kilka godzin
 albo przyciskiem **Pobierz z KSeF**. Dopóki KSeF jest wyłączony, dodawaj koszty ręcznie ze skanem.
+KSeF przyjmuje najwyżej 8 zapytań na sekundę, więc program pyta najwyżej 2 razy na sekundę, a po odmowie KSeF
+(„Too Many Requests”) chwilę czeka i próbuje ponownie. Jeśli pobieranie mimo to się przerwie, faktury już pobrane
+zostają, a następna próba zaczyna od miejsca przerwania.
 Na karcie faktury z KSeF są też **PDF z KSeF** (czytelna wersja do druku) i **XML** (oryginalny plik).
 
 ## Kolumny listy
