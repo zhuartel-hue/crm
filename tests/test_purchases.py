@@ -192,3 +192,29 @@ def test_verify_from_list_preview(client):
     # obcy adres powrotu jest ignorowany
     r = client.post(f"/koszty/{pid}", data={"action": "rejected", "back": "https://zly.pl"}, follow_redirects=False)
     assert r.headers["location"] == f"/koszty/{pid}"
+
+
+def test_cost_previews_can_be_framed_by_sygnavo(client):
+    """Blad z 2.12.2026: podglad faktury kosztowej (karta i okno weryfikacji) byl pusty, bo wszystkie odpowiedzi
+    mialy X-Frame-Options: DENY. Adresy pokazywane w ramce maja SAMEORIGIN; reszta stron zostaje DENY."""
+    import datetime as dt
+    from decimal import Decimal
+
+    from app.db import SessionLocal
+    from app.models import PurchaseInvoice
+
+    with SessionLocal() as db:
+        p = PurchaseInvoice(company_id=1, ksef_number="X-FR-1", invoice_number="FR/1", seller_name="Hurt",
+                            gross=Decimal("10.00"), issue_date=dt.date(2026, 11, 19), xml="<Faktura/>")
+        db.add(p)
+        db.commit()
+        pid = p.id
+    r = client.get(f"/koszty/{pid}/podglad")
+    assert r.status_code == 200 and r.headers["x-frame-options"] == "SAMEORIGIN"
+    assert "frame-ancestors 'self'" in r.headers["content-security-policy"]
+    r = client.post(f"/koszty/{pid}/pliki", files={"files": ("skan.png", b"\x89PNG\r\n\x1a\nxx", "image/png")})
+    with SessionLocal() as db:
+        fid = db.get(PurchaseInvoice, pid).files[0].id
+    r = client.get(f"/koszty/{pid}/pliki/{fid}")
+    assert r.headers["x-frame-options"] == "SAMEORIGIN" and "frame-ancestors 'self'" in r.headers["content-security-policy"]
+    assert client.get("/koszty").headers["x-frame-options"] == "DENY"   # zwykle strony dalej nie do osadzenia
