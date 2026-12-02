@@ -5776,7 +5776,8 @@ PURCHASE_SORT = {
 
 
 @app.get("/koszty", response_class=HTMLResponse)
-def purchases_list(request: Request, status: str | None = None, q: str = "", db: Session = Depends(get_db)):
+def purchases_list(request: Request, status: str | None = None, q: str = "", ile: int = 300,
+                   db: Session = Depends(get_db)):
     company = current_company(request, db)
     folder = "all" if status is None else (status if status in PURCHASE_FOLDERS else "all")
     base = select(PurchaseInvoice).where(PurchaseInvoice.company_id == company.id)
@@ -5787,10 +5788,12 @@ def purchases_list(request: Request, status: str | None = None, q: str = "", db:
     if q:
         stmt = stmt.where(search.match(q, PurchaseInvoice.invoice_number, PurchaseInvoice.seller_name,
                                        PurchaseInvoice.ksef_number, nip_cols=(PurchaseInvoice.seller_nip,)))
+    limit = min(max(ile, 300), 20000)  # "Pokaż więcej" dokłada po 300 (wlasciciel 2.12.2026: nic nie moze cicho znikac)
     sorter = sorting.resolve(request, db, "koszty:nowe" if folder == "new" else "koszty",
                              PURCHASE_SORT, "data" if folder == "new" else "-data", PurchaseInvoice.id)
     rows = db.scalars(sorter.apply(stmt.options(selectinload(PurchaseInvoice.files).defer(PurchaseFile.blob)))
-                      .limit(300)).all()
+                      .limit(limit)).all()
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     counts = {}
     for key in PURCHASE_FOLDERS:
         c = _purchase_folder_cond(key)
@@ -5798,6 +5801,7 @@ def purchases_list(request: Request, status: str | None = None, q: str = "", db:
         counts[key] = db.scalar(cstmt.where(c) if c is not None else cstmt)
     unpaid = db.scalars(base.where(_purchase_folder_cond("nieoplacone"))).all()
     return render(request, db, "purchases.html", sorter=sorter, rows=rows, folder=folder, q=q, FOLDERS=PURCHASE_FOLDERS,
+                  total=total, limit=limit,
                   counts=counts, unpaid_sum=sum((p.gross for p in unpaid if p.currency == "PLN"), Decimal("0")),
                   ksef_on=ksef.enabled(company), today=dt.date.today())
 

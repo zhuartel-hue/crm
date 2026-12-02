@@ -312,3 +312,26 @@ def test_cost_card_confirms_verification_and_uses_sygnavo_date_field(client):
     client.post(f"/koszty/{pid}", data={"action": "paid", "paid_at": "5.11.2026"})
     with SessionLocal() as db:
         assert db.get(PurchaseInvoice, pid).paid_at == dt.date(2026, 11, 5)
+
+
+def test_cost_list_shows_more_and_one_row_per_invoice(client):
+    """Wlasciciel 2.12.2026: lista kosztow pokazywala najwyzej 300 faktur bez informacji (Margot ma 360).
+    Teraz "Pokazano X z Y" i "Pokaż kolejne"; kazda faktura w jednym wierszu (dlugie nazwy skrocone, pelne w dymku)."""
+    import datetime as dt
+    from decimal import Decimal
+
+    from app.db import SessionLocal
+    from app.models import PurchaseInvoice
+
+    with SessionLocal() as db:
+        for i in range(305):
+            db.add(PurchaseInvoice(company_id=1, ksef_number=f"X-MANY-{i}", invoice_number=f"FM {i}/2026",
+                                   seller_name="Bardzo długa nazwa sprzedawcy spółka z ograniczoną odpowiedzialnością",
+                                   gross=Decimal("1.00"), issue_date=dt.date(2026, 1, 1) + dt.timedelta(days=i % 300),
+                                   status="accepted"))
+        db.commit()
+    page = client.get("/koszty").text
+    assert 'class="one-line koszty-rows"' in page and 'td class="cut' in page
+    assert "Pokazano 300 z " in page and "ile=600" in page
+    more = client.get("/koszty?ile=600").text
+    assert "Pokazano" not in more and more.count('class="cut cut-title"') >= 305
