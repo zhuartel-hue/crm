@@ -76,11 +76,22 @@ input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--accent);mar
 input[type=file]{padding:7px}
 details>summary{cursor:pointer;color:var(--accent);font-size:calc(14px*var(--fs,1));margin:4px 0}
 /* przyciski */
-.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:4px;font:inherit;font-size:calc(14px*var(--fs,1));font-weight:550;cursor:pointer;white-space:nowrap;line-height:1.2;transition:background .12s,border-color .12s}
-.btn:hover{background:var(--line2);color:var(--text)}
+/* Jeden system przyciskow (wlasciciel 2.12.2026: "ujednolicic wielkosci, i analogicznie wszedzie").
+   Kazdy przycisk i link-przycisk ma te sama wysokosc, litery, odstepy i zaokraglenie, niezaleznie od tego, czy to
+   <button>, <a> czy "small". Dwa rozmiary: standard (30 px, telefon 32 px) w naglowkach, paskach i formularzach;
+   kompakt (24 px, telefon 28 px) tylko w wierszach tabel (td) i w linii tekstu (.btn.xs). Kolory wariantow bez zmian. */
+:root{--btn-h:30px;--btn-h-xs:24px}
+@media (max-width:700px){:root{--btn-h:32px;--btn-h-xs:28px}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-height:calc(var(--btn-h)*var(--fs,1));border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 10px;border-radius:4px;font:inherit;font-size:calc(13px*var(--fs,1));font-weight:550;cursor:pointer;white-space:nowrap;line-height:1.2;text-decoration:none;vertical-align:middle;transition:background .12s,border-color .12s}
+.btn:hover{background:var(--line2);color:var(--text);text-decoration:none}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.btn.primary:hover{background:var(--accent-2)}
 .btn.danger{color:var(--danger)}.btn.danger:hover{background:var(--danger-weak)}
-.btn.small{padding:3px 8px;font-size:calc(13px*var(--fs,1))}.btn .ico{width:16px;height:16px}
+.btn.small{padding:0 10px;font-size:calc(13px*var(--fs,1))}
+.btn .ico{width:15px;height:15px}
+td .btn,td .btn.small,.btn.xs{min-height:calc(var(--btn-h-xs)*var(--fs,1));padding:0 8px;gap:4px}
+td .btn .ico,.btn.xs .ico{width:14px;height:14px}
+/* telefon: wezsze odstepy po bokach, zeby naglowek "tytul + 2 przyciski" miescil sie w jednym rzedzie jak dotad */
+@media (max-width:700px){.btn,.btn.small{padding-left:8px;padding-right:8px}}
 .btn:disabled{opacity:.55;cursor:default}
 /* Usun w Poczcie: czerwone tlo (wlasciciel 2.12.2026); ten sam czerwony w jasnym i ciemnym motywie, bialy tekst */
 .btn.del{background:#dc2626;border-color:#dc2626;color:#fff}.btn.del:hover{background:#b91c1c;border-color:#b91c1c;color:#fff}
@@ -406,7 +417,7 @@ input.hl{border-color:var(--ok);background:var(--ok-weak)}
    Pola daty i godziny w Safari nie wychodza poza karte. */
 @media (max-width:900px){
   form .row:has(>.btn.primary:not(.small)),form p:has(>.btn.primary:not(.small)){display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
-  form .row>.btn.primary:not(.small),form p>.btn.primary:not(.small){order:9;padding:9px 20px;font-size:calc(15px*var(--fs,1))}
+  form .row>.btn.primary:not(.small),form p>.btn.primary:not(.small){order:9;min-height:calc(38px*var(--fs,1));padding:0 20px;font-size:calc(15px*var(--fs,1))}
   main{padding-bottom:calc(140px + env(safe-area-inset-bottom))!important}
   input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:36px;text-align:left;display:block}
 }
@@ -422,6 +433,8 @@ input.hl{border-color:var(--ok);background:var(--ok-weak)}
 a.kstat:hover{background:var(--line2);color:var(--text)}
 .kstat .l{color:var(--muted)}.kstat b{font-variant-numeric:tabular-nums;font-weight:650}
 /* Karta kontrahenta: zakladki */
+/* zakladki karty kontrahenta: ta sama wysokosc co przyciski, wezsze odstepy po bokach, zeby 20 zakladek miescilo sie w jednym rzedzie */
+.ktabs .btn{padding:0 8px}
 .ktabs .btn.on{background:var(--text);border-color:var(--text);color:var(--card)}
 .kcard.tabbed .kpane>h2:first-child,.kcard.tabbed .kpane>.row:first-child h2{margin-top:4px}
 /* sortowanie kolumn: klik w naglowek */
@@ -656,9 +669,9 @@ th.n .sort-link{flex-direction:row-reverse}
 .sched-tz{font-size:calc(12.5px*var(--fs,1));margin:6px 0 10px;overflow-wrap:anywhere}
 .sched-bar{display:flex;align-items:center;gap:6px}
 .aifix-head{display:flex;align-items:center;gap:8px;margin-bottom:3px}.aifix-head label{margin:0}
-.aifix-head .btn{margin:0;padding:2px 9px}.aifix-left{font-size:calc(12px*var(--fs,1))}
+.aifix-head .btn{margin:0;min-height:calc(var(--btn-h-xs)*var(--fs,1));padding:0 9px}.aifix-left{font-size:calc(12px*var(--fs,1))}
 .aifix-note{background:var(--ok-weak);color:var(--ok);border-radius:5px;padding:5px 9px;margin-bottom:6px;font-size:calc(13px*var(--fs,1));display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.aifix-note[hidden]{display:none}.aifix-note.err{background:var(--danger-weak);color:var(--danger)}.aifix-note .btn{margin:0;padding:1px 8px}
+.aifix-note[hidden]{display:none}.aifix-note.err{background:var(--danger-weak);color:var(--danger)}.aifix-note .btn{margin:0;min-height:calc(var(--btn-h-xs)*var(--fs,1));padding:0 8px}
 .sched-note{background:var(--warn-weak);color:var(--warn);border-radius:5px;padding:7px 10px;margin-bottom:8px;font-size:calc(14px*var(--fs,1))}
 .sched-note.err{background:var(--danger-weak);color:var(--danger)}
 .badge.sch{background:var(--warn-weak);color:var(--warn)}
@@ -829,8 +842,8 @@ input[data-datepick]{padding-right:26px;background-image:url("data:image/svg+xml
 .att-card .att-head{margin-bottom:4px}.att-card .att-row{display:flex;align-items:center;gap:8px;padding:2px 0;font-size:calc(14px*var(--fs,1))}.att-card .att-row input[type=checkbox]{width:auto;margin:0}.fwd-att label{display:flex;align-items:center;gap:6px}
 /* Przycisk KSeF na karcie kontrahenta: zielony = automatycznie, czerwony = do zatwierdzenia (ikona + slowo, nie tylko kolor). */
 .ksef-tg-f{display:inline-flex;margin:0 0 0 4px}
-.ksef-tg{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px 0 7px;border-radius:5px;border:1px solid;font:inherit;font-size:calc(12px*var(--fs,1));font-weight:600;cursor:pointer;line-height:1;white-space:nowrap}
-.ksef-tg svg{width:13px;height:13px;flex:none}.ksef-tg .s{font-weight:500}
+.ksef-tg{display:inline-flex;align-items:center;gap:5px;box-sizing:border-box;height:calc(var(--btn-h)*var(--fs,1));padding:0 10px 0 8px;border-radius:4px;border:1px solid;font:inherit;font-size:calc(13px*var(--fs,1));font-weight:600;cursor:pointer;line-height:1;white-space:nowrap}
+.ksef-tg svg{width:15px;height:15px;flex:none}.ksef-tg .s{font-weight:500}
 .ksef-tg.on{background:var(--ok-weak);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
 .ksef-tg.off{background:var(--danger-weak);color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,transparent)}
 .ksef-tg.on .i-off,.ksef-tg.off .i-on{display:none}

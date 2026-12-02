@@ -267,4 +267,5 @@ def test_mail_action_colours(client, fake_mail):  # noqa: F811
         assert f'<a class="btn small reply" href="/poczta/nowa?odpowiedz={mid}' in page
     css = client.get("/static/app.css").text
     assert ".btn.del{background:#dc2626" in css and ".btn.arch{background:var(--danger-weak)" in css
-    assert ".btn.reply{background:#16a34a" in css and "app.css?v=84" in lst
+    import re
+    assert ".btn.reply{background:#16a34a" in css and int(re.search(r"app\.css\?v=(\d+)", lst).group(1)) >= 84

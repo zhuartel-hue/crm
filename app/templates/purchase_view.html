@@ -55,7 +55,7 @@
   {% if files %}
   <div class="muted no-print" style="font-size:calc(13px*var(--fs,1))">{% for f in files %}{{ f.filename }} ({{ (f.size / 1024)|round|int }} KB, {{ f.created_at.strftime('%d.%m.%Y') if f.created_at }}{{ ', ' + f.added_by if f.added_by }})
     <a href="/koszty/{{ pi.id }}/pliki/{{ f.id }}?pobierz=1">pobierz</a>
-    <form method="post" action="/koszty/{{ pi.id }}/pliki/{{ f.id }}/usun" style="display:inline" onsubmit="return confirm('Usunąć załącznik {{ f.filename|e }}?')"><button class="btn small danger" style="padding:0 6px">usuń</button></form>{{ '' if loop.last else ' · ' }}{% endfor %}</div>
+    <form method="post" action="/koszty/{{ pi.id }}/pliki/{{ f.id }}/usun" style="display:inline" onsubmit="return confirm('Usunąć załącznik {{ f.filename|e }}?')"><button class="btn xs danger">usuń</button></form>{{ '' if loop.last else ' · ' }}{% endfor %}</div>
   {% endif %}
 </div>
 
