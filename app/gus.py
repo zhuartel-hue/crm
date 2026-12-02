@@ -48,7 +48,9 @@ def settings() -> tuple[str, str] | None:
 
 # Do testow mozna podmienic: http_post(url, body, headers) -> httpx.Response
 def http_post(url: str, body: str, headers: dict) -> httpx.Response:
-    return httpx.post(url, content=body.encode("utf-8"), headers=headers, timeout=10.0)
+    from . import net
+    return net.send("POST", lambda: httpx.post(url, content=body.encode("utf-8"), headers=headers, timeout=10.0),
+                    retries=2)  # zapytanie z formularza: krotko
 
 
 def _envelope(url: str, action: str, body: str) -> str:

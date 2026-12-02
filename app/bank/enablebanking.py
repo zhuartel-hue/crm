@@ -33,7 +33,8 @@ class BankApiError(ValueError):
 
 # Do testow mozna podmienic: http(method, url, headers, params, json) -> httpx.Response
 def http(method: str, url: str, headers: dict, params: dict | None = None, body: dict | None = None) -> httpx.Response:
-    return httpx.request(method, url, headers=headers, params=params, json=body, timeout=30.0)
+    from .. import net
+    return net.send(method, lambda: httpx.request(method, url, headers=headers, params=params, json=body, timeout=30.0))
 
 
 def _b64(data: bytes) -> str:

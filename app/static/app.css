@@ -147,13 +147,24 @@ code{background:var(--line2);padding:1px 5px;border-radius:2px;font-size:.9em}
 .choice{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:5px;padding:10px 12px;color:var(--text);font-size:calc(14px*var(--fs,1));margin:0;cursor:pointer}
 .choice:has(input:checked){border-color:var(--accent);background:var(--accent-weak)}
 /* lista maili w kolumnach (karta kontrahenta, osoba kontaktowa): rozwijane wiersze z rowna siatka */
-.ml-row{display:grid;grid-template-columns:128px 84px minmax(0,240px) minmax(0,1fr);gap:10px;align-items:baseline}
+.ml-row{display:grid;grid-template-columns:calc(128px*var(--fs,1)) calc(84px*var(--fs,1)) minmax(0,240px) minmax(0,1fr);gap:10px;align-items:baseline}
 .ml-row::-webkit-details-marker{display:none}
 .ml-head{padding:6px 0 5px;border-bottom:1px solid var(--line2);font-size:calc(11.5px*var(--fs,1));color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .ml-cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* podglad faktury kosztowej z listy (weryfikacja) */
+button.badge.pv-open{border:0;cursor:pointer;font:inherit;font-size:inherit}
+button.badge.pv-open:hover{filter:brightness(.95);text-decoration:underline}
+dialog.pv{width:min(1000px,96vw);height:min(92vh,1200px);padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);display:none;flex-direction:column}
+dialog.pv[open]{display:flex}
+dialog.pv::backdrop{background:rgba(0,0,0,.45)}
+.pv-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line2);margin:0}
+.pv-head{display:flex;flex-direction:column;min-width:0}
+.pv-head .muted{font-size:calc(12.5px*var(--fs,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pv-frame{flex:1;width:100%;border:0;background:#fff}
+#pv-none{margin:20px}
 /* telefon */
 @media (max-width:900px){
-  .ml-row{grid-template-columns:auto auto minmax(0,1fr);gap:8px}.ml-row>.hide-sm{display:none!important}
+  .ml-row{grid-template-columns:calc(112px*var(--fs,1)) calc(76px*var(--fs,1)) minmax(0,1fr);gap:6px}.ml-row>.hide-sm{display:none!important}
   .only-sm{display:inline-flex!important}.only-sm-block{display:flex!important}main{padding-top:8px!important}.hide-sm{display:none!important}
   .side{position:fixed;left:0;top:0;bottom:0;z-index:30;transform:translateX(-100%);transition:transform .2s ease;box-shadow:0 10px 40px rgba(0,0,0,.25);padding-top:calc(14px + env(safe-area-inset-top))}
   .menu-open .side{transform:none}

@@ -45,7 +45,8 @@ def _now() -> dt.datetime:
 
 # Do testow mozna podmienic: http_get(url) -> httpx.Response
 def http_get(url: str) -> httpx.Response:
-    return httpx.get(url, timeout=8.0, headers={"Accept": "application/json"})
+    from . import net
+    return net.send("GET", lambda: httpx.get(url, timeout=8.0, headers={"Accept": "application/json"}), retries=2)
 
 
 class NipLookupError(ValueError):

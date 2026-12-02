@@ -588,12 +588,14 @@ def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_d
     layout = [it for it in layout if it["k"] not in gone]
     shown = {it["k"] for it in layout} | gone
     bank_warn = bank_connect.warnings(db, company.id)
+    from . import sync_watch
+    sync_warn = sync_watch.for_company(db, company.id)
     waiting = start_panel.queue(db, company.id, today, ksef_on=stats["ksef_todo"] is not None)
     return render(request, db, "dashboard.html", company=company, hero=start_panel.hero(db, company.id, okres, today),
                   waiting=waiting, top_alert=start_panel.alert(waiting, bank_warn), PERIODS=start_panel.PERIODS,
                   long_date=start_panel.long_date(today), recent=recent, stats=stats, cars=cars_on_lot,
                   equipment_due=equipment_due, tasks_today=tasks_today, now=dt.datetime.now(),
-                  bank_warnings=bank_warn, overdue=overdue, deliveries=deliveries,
+                  bank_warnings=bank_warn, sync_warnings=sync_warn, overdue=overdue, deliveries=deliveries,
                   mails=mails, offers_expiring=offers.expiring(db, company.id), today=today,
                   orders_due=orders.due_soon(db, company.id),
                   layout=layout, custom_layout=custom, WIDGETS=dash.WIDGETS, DASH_COLS=dash.COLS, DASH_MAX_H=dash.MAX_H,
@@ -5912,6 +5914,10 @@ async def purchase_update(pid: int, request: Request, db: Session = Depends(get_
           f"Koszt {p.invoice_number} od {p.seller_name[:80]}: {p.status_label}{', zapłacona' if p.paid_at else ''}",
           company_id=p.company_id, entity="purchase", entity_id=p.id)
     db.commit()
+    back = form.get("back") or ""
+    if back.startswith("/koszty") and not back.startswith("//") and action in ("accepted", "rejected") and not go_next:
+        flash(request, f"{p.invoice_number or p.ksef_number}: {'zweryfikowana' if action == 'accepted' else 'odrzucona'}.")
+        return redirect(back)  # podglad z listy kosztow: zostajemy na liscie
     if go_next:
         nxt = _next_to_verify(db, p)
         flash(request, "Zweryfikowano." + ("" if nxt else " To była ostatnia faktura do weryfikacji."))

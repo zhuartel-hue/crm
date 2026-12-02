@@ -43,7 +43,10 @@
 <td class="hide-sm">{% if pi.due_date %}{{ pi.due_date|date }}{% if not pi.paid_at and pi.due_date < today and pi.status != 'rejected' %} <span class="badge" style="color:var(--danger)">po terminie</span>{% endif %}{% else %}—{% endif %}</td>
 <td class="n">{{ pi.net|money }}</td><td class="n hide-sm">{{ pi.vat|money }}</td>
 <td class="n" style="white-space:nowrap">{% if pi.wl_status in ('brak', 'nievat') %}<span class="wl-warn" title="{{ 'Konta nie ma na białej liście VAT' if pi.wl_status == 'brak' else 'Sprzedawca nie jest czynnym podatnikiem VAT' }}">⚠</span> {% endif %}{{ pi.gross|money }} {{ 'zł' if pi.currency == 'PLN' else pi.currency }}</td>
-<td><span class="badge {{ 'warn' if pi.status == 'new' else ('ok' if pi.status == 'accepted' else '') }}">{{ pi.status_label }}</span></td>
+<td>{% if pi.status == 'new' %}{% set pf = (pi.files|first) %}<button type="button" class="badge warn pv-open" title="Podgląd całej faktury i weryfikacja"
+  data-id="{{ pi.id }}" data-num="{{ pi.invoice_number or pi.ksef_number }}" data-seller="{{ pi.seller_name }}" data-gross="{{ pi.gross|money }} {{ 'zł' if pi.currency == 'PLN' else pi.currency }}"
+  data-src="{{ '/koszty/%d/podglad'|format(pi.id) if pi.xml else ('/koszty/%d/pliki/%d'|format(pi.id, pf.id) if pf else '') }}">{{ pi.status_label }}</button>
+{% else %}<span class="badge {{ 'ok' if pi.status == 'accepted' else '' }}">{{ pi.status_label }}</span>{% endif %}</td>
 <td>{% if pi.in_ksef %}<span title="W KSeF: {{ pi.ksef_number }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a9b4b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span>{% else %}<span title="{{ 'Dodana ręcznie, spoza KSeF' if pi.is_manual else 'Brak numeru KSeF' }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d33" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>{% endif %}</td>
 <td>{% if pi.files %}<span title="{{ pi.files|map(attribute='filename')|join(', ') }}">{{ icon('clip') }}{{ pi.files|length if pi.files|length > 1 }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
 <td style="white-space:nowrap"><form method="post" action="/koszty/{{ pi.id }}/zaplacona" style="display:inline;margin:0">
@@ -54,4 +57,35 @@
 </tr>
 {% else %}<tr><td colspan="10" class="muted">{% if folder == 'new' and not q %}Nic nie czeka na weryfikację.{% else %}Brak faktur kosztowych{{ ' w tym widoku' }}.{% endif %}</td></tr>{% endfor %}
 </table></div>
+<dialog id="pv" class="pv" aria-labelledby="pv-title">
+  <form method="post" class="pv-bar" id="pv-form">
+    <input type="hidden" name="back" value="{{ request.url.path }}{{ '?' + request.url.query if request.url.query }}">
+    <div class="pv-head"><b id="pv-title"></b><span class="muted" id="pv-sub"></span></div>
+    <span class="spacer"></span>
+    <button class="btn primary" name="action" value="accepted">Zweryfikuj</button>
+    <button class="btn danger" name="action" value="rejected">Odrzuć</button>
+    <a class="btn" id="pv-card" href="#">Karta faktury</a>
+    <button class="btn" type="button" id="pv-close" aria-label="Zamknij">Zamknij</button>
+  </form>
+  <iframe id="pv-frame" title="Podgląd faktury"></iframe>
+  <div class="empty" id="pv-none" hidden>Brak podglądu: faktura nie ma danych z KSeF ani załącznika. Otwórz kartę faktury i dodaj skan.</div>
+</dialog>
+<script>
+// Podglad calej faktury z listy (status "do weryfikacji"): weryfikacja bez wychodzenia z listy kosztow.
+(function () {
+  const dlg = document.getElementById('pv'), frame = document.getElementById('pv-frame'), none = document.getElementById('pv-none');
+  document.querySelectorAll('.pv-open').forEach((b) => b.addEventListener('click', () => {
+    document.getElementById('pv-form').action = '/koszty/' + b.dataset.id;
+    document.getElementById('pv-card').href = '/koszty/' + b.dataset.id;
+    document.getElementById('pv-title').textContent = b.dataset.num;
+    document.getElementById('pv-sub').textContent = b.dataset.seller + ' · ' + b.dataset.gross;
+    frame.hidden = !b.dataset.src; none.hidden = !!b.dataset.src;
+    frame.src = b.dataset.src || 'about:blank';
+    dlg.showModal();
+  }));
+  document.getElementById('pv-close').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { frame.src = 'about:blank'; });
+})();
+</script>
 {% endblock %}

@@ -17,22 +17,15 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from .. import net
 from . import ENVIRONMENTS
 from .crypto import SessionKey, encrypt_token, sha256_b64
 
 FORM_CODE_FA3 = {"systemCode": "FA (3)", "schemaVersion": "1-0E", "value": "FA"}
 
 
-MIN_INTERVAL = 0.15  # s miedzy zadaniami (ok. 6-7 na sekunde, limit KSeF to 8)
+MIN_INTERVAL = 0.5  # s miedzy zadaniami: 2 na sekunde, z duzym zapasem do limitu KSeF (8 na sekunde)
 RETRIES_429 = 5
-
-
-def _retry_after(r: httpx.Response) -> float:
-    """Ile czekac po HTTP 429: naglowek Retry-After (sekundy), inaczej 1 s; najwyzej 30 s."""
-    try:
-        return min(max(float(r.headers.get("Retry-After") or 1), 0.5), 30.0)
-    except ValueError:
-        return 1.0
 
 
 class KsefError(Exception):
@@ -93,9 +86,9 @@ class KsefClient:
                 raise KsefError(f"Brak połączenia z KSeF ({self.env}): {e}") from e
             finally:
                 self._last_call = time.monotonic()
-            if r.status_code != 429 or attempt == RETRIES_429:
+            if attempt == RETRIES_429 or not net.should_retry(method, r.status_code):
                 break
-            self.sleep(_retry_after(r))
+            self.sleep(net.retry_after(r, attempt))
         if r.status_code >= 400:
             raise KsefError(*_error_from(r))
         if raw:

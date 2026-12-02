@@ -51,6 +51,7 @@
   <a class="btn small st-ink" href="/faktury/nowa">+ Faktura</a>
 </div>
 {% for w in bank_warnings %}<div class="flash warn"><a href="/bank/polaczenie">{{ w }}</a></div>{% endfor %}
+{% for text, href in sync_warnings %}<div class="flash warn"><a href="{{ href }}">{{ text }}</a></div>{% endfor %}
 <div id="dash-bar" class="card dash-bar" hidden>
   <b>Układ strony Start</b> <span class="muted">Przeciągnij kafelek za ⠿. Przyciskami ↔ i ↕ zmieniasz szerokość i wysokość, a ✕ chowa kafelek.</span>
   <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">

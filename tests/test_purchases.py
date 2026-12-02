@@ -163,4 +163,32 @@ def test_ksef_client_waits_and_retries_on_429():
     kc.sleep = slept.append
     assert kc._call("GET", "/a") == {"ok": True}
     assert len(calls) == 3 and slept.count(2.0) == 2       # dwa razy czekal tyle, ile kazal KSeF
-    assert all(s <= 0.15 for s in slept if s != 2.0)       # odstep miedzy zadaniami najwyzej 0,15 s
+    assert all(s <= 0.5 for s in slept if s != 2.0)        # odstep miedzy zadaniami najwyzej 0,5 s
+
+
+def test_verify_from_list_preview(client):
+    """Wlasciciel 2.12.2026: klik w "do weryfikacji" na liscie kosztow otwiera podglad calej faktury
+    z przyciskiem Zweryfikuj; po weryfikacji zostajemy na liscie."""
+    import datetime as dt
+    from decimal import Decimal
+
+    from app.db import SessionLocal
+    from app.models import PurchaseInvoice
+
+    with SessionLocal() as db:
+        p = PurchaseInvoice(company_id=1, ksef_number="X-PV-1", invoice_number="A037110029/26", seller_name="JAS-FBG",
+                            seller_nip="6330003565", gross=Decimal("319.80"), issue_date=dt.date(2026, 11, 19),
+                            xml="<Faktura/>")
+        db.add(p)
+        db.commit()
+        pid = p.id
+    page = client.get("/koszty?status=new").text
+    assert f'data-id="{pid}"' in page and "pv-open" in page and f'data-src="/koszty/{pid}/podglad"' in page
+    assert 'id="pv"' in page and 'value="accepted"' in page
+    r = client.post(f"/koszty/{pid}", data={"action": "accepted", "back": "/koszty?status=new"}, follow_redirects=False)
+    assert r.status_code in (302, 303) and r.headers["location"] == "/koszty?status=new"
+    with SessionLocal() as db:
+        assert db.get(PurchaseInvoice, pid).status == "accepted"
+    # obcy adres powrotu jest ignorowany
+    r = client.post(f"/koszty/{pid}", data={"action": "rejected", "back": "https://zly.pl"}, follow_redirects=False)
+    assert r.headers["location"] == f"/koszty/{pid}"
