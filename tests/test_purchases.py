@@ -289,3 +289,26 @@ def test_verify_from_preview_shows_result_on_screen(tmp_path):
     assert j["n"] == 1 and j["rej"] == 1 and any(r["status"] == "odrzucona" for r in j["rows"]), j
     r = out["reload"]  # zapisane w bazie: po odswiezeniu w "do weryfikacji" zostaje jedna
     assert r["n"] == 1 and r["acc"] == 1 and r["rej"] == 1 and len(r["rows"]) == 1, r
+
+
+def test_cost_card_confirms_verification_and_uses_sygnavo_date_field(client):
+    """Karta kosztu: po Zweryfikuj komunikat mowi, co sie stalo; data zaplaty w polu Sygnavo (dd.mm.rrrr), nie natywne."""
+    import datetime as dt
+    from decimal import Decimal
+
+    from app.db import SessionLocal
+    from app.models import PurchaseInvoice
+
+    with SessionLocal() as db:
+        p = PurchaseInvoice(company_id=1, ksef_number="X-CARD-1", invoice_number="FV 77/2026", seller_name="Karta",
+                            gross=Decimal("10.00"), issue_date=dt.date(2026, 11, 25), xml="")
+        db.add(p)
+        db.commit()
+        pid = p.id
+    page = client.get(f"/koszty/{pid}").text
+    assert 'type="date" name="paid_at"' not in page and 'name="paid_at" data-datepick' in page
+    r = client.post(f"/koszty/{pid}", data={"action": "accepted"})
+    assert "Faktura FV 77/2026 zweryfikowana." in r.text
+    client.post(f"/koszty/{pid}", data={"action": "paid", "paid_at": "5.11.2026"})
+    with SessionLocal() as db:
+        assert db.get(PurchaseInvoice, pid).paid_at == dt.date(2026, 11, 5)

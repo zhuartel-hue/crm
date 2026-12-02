@@ -5900,10 +5900,7 @@ async def purchase_update(pid: int, request: Request, db: Session = Depends(get_
         elif action == "new":
             p.verified_at, p.verified_by = None, ""
     if action == "paid":
-        try:
-            p.paid_at = dt.date.fromisoformat(form.get("paid_at") or "")
-        except ValueError:
-            p.paid_at = dt.date.today()
+        p.paid_at = _parse_day(form.get("paid_at") or "") or dt.date.today()
         if not nip_lookup.offline():  # sprawdzenie z dnia zaplaty (dowod: identyfikator zapytania MF)
             nip_lookup.check_purchase(db, p)
     elif action == "unpaid":
@@ -5926,7 +5923,9 @@ async def purchase_update(pid: int, request: Request, db: Session = Depends(get_
         flash(request, "Zweryfikowano." + ("" if nxt else " To była ostatnia faktura do weryfikacji."))
         return redirect(f"/koszty/{nxt.id}" if nxt else "/koszty?status=accepted")
     warning = nip_lookup.purchase_warning(p) if action == "paid" else ""
-    flash(request, f"Zapisano. Uwaga: {warning}" if warning else "Zapisano.")
+    done = {"accepted": "zweryfikowana", "rejected": "odrzucona", "new": "wróciła do weryfikacji"}.get(action)
+    msg = f"Faktura {p.invoice_number or p.ksef_number} {done}." if done else "Zapisano."
+    flash(request, f"{msg} Uwaga: {warning}" if warning else msg)
     return redirect(f"/koszty/{p.id}")
 
 
