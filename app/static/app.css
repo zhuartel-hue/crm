@@ -861,11 +861,19 @@ tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
 .mst.paid{background:var(--ok-weak);color:var(--ok)}
 .mst-why{margin-top:4px;color:var(--danger);font-size:calc(12.5px*var(--fs,1))}
 .mrow .mstat{display:none}
-.mlist.st .mrow{grid-template-columns:minmax(120px,210px) 1fr auto calc(190px*var(--fs,1)) 52px}
-.mlist.st.chips .mrow{grid-template-columns:110px minmax(120px,210px) 1fr auto calc(190px*var(--fs,1)) 52px}
-.mlist.st.sel .mrow{grid-template-columns:20px minmax(120px,210px) 1fr auto calc(190px*var(--fs,1)) 52px}
-.mlist.st.sel.chips .mrow{grid-template-columns:20px 110px minmax(120px,210px) 1fr auto calc(190px*var(--fs,1)) 52px}
+.mlist.st .mrow{grid-template-columns:minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(190px*var(--fs,1)) 52px}
+.mlist.st.chips .mrow{grid-template-columns:110px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(190px*var(--fs,1)) 52px}
+.mlist.st.sel .mrow{grid-template-columns:20px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(190px*var(--fs,1)) 52px}
+.mlist.st.sel.chips .mrow{grid-template-columns:20px 110px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(190px*var(--fs,1)) 52px}
 .mlist.st .mrow .mstat{display:flex;overflow:visible}
+.mlist.st .mrow .mtags{min-width:0;overflow:hidden}
+@media (max-width:1100px) and (min-width:701px){
+  .mlist.st .mrow{grid-template-columns:minmax(90px,210px) minmax(60px,1fr) minmax(0,max-content) calc(112px*var(--fs,1)) 48px;gap:8px}
+  .mlist.st.chips .mrow{grid-template-columns:86px minmax(90px,210px) minmax(60px,1fr) minmax(0,max-content) calc(112px*var(--fs,1)) 48px}
+  .mlist.st.sel .mrow{grid-template-columns:20px minmax(90px,210px) minmax(60px,1fr) minmax(0,max-content) calc(112px*var(--fs,1)) 48px}
+  .mlist.st.sel.chips .mrow{grid-template-columns:20px 86px minmax(90px,210px) minmax(60px,1fr) minmax(0,max-content) calc(112px*var(--fs,1)) 48px}
+  .mlist.st .mrow .mst-wrap{flex-direction:column;align-items:flex-start;gap:2px}
+}
 @media (max-width:700px){
   .mlist.st .mrow,.mlist.st.chips .mrow{grid-template-columns:1fr auto}
   .mlist.st.sel .mrow,.mlist.st.sel.chips .mrow{grid-template-columns:24px 1fr auto}
