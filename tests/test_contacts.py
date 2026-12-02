@@ -250,3 +250,30 @@ def test_contractor_mail_list_whole_row_opens_mail(client):
     assert f'data-href="/poczta/{mid}"' in page and "mrow-link" in page
     assert "Nabywca: Gmina Adres: ul. Prosta 1" in page and "**" not in page.split("dane do faktury", 1)[1][:400]
     assert client.get(f"/poczta/{mid}").status_code == 200
+
+
+def test_contact_mail_list_in_columns(client):
+    """Wlasciciel 2.12.2026: lista "Maile z ta osoba" ma miec rowne kolumny (Data, rodzaj, Od / do, Temat)
+    jak "Cala historia"; wiersze nadal sie rozwijaja (podglad, Odpowiedz, Otworz)."""
+    import datetime as dt
+
+    from app.db import SessionLocal
+    from app.models import Contact, MailAccount, MailMessage
+
+    cid = _contractor(client, name="Polipol Test", nip="7811851577")
+    with SessionLocal() as db:
+        acc = MailAccount(company_id=1, email="biuro3@margot.pl")
+        db.add(acc)
+        p = Contact(company_id=1, contractor_id=cid, first_name="Honorata", email="h@polipoltest.pl")
+        db.add(p)
+        db.flush()
+        db.add(MailMessage(account_id=acc.id, direction="in", subject="Wymiana kamer", from_addr="h@polipoltest.pl",
+                           from_name="Karnecka, Honorata", date=dt.datetime(2026, 11, 3, 11, 51)))
+        db.commit()
+        pid = p.id
+    page = client.get(f"/kontakty/{pid}").text
+    head = page.split('class="ml-row ml-head"', 1)[1][:200]
+    assert head.index("Data") < head.index("Od / do") < head.index("Temat")
+    row = page.split('<summary class="ml-row"', 1)[1].split("</summary>", 1)[0]
+    assert row.index("03.11.2026") < row.index("odebrany") < row.index("Karnecka") < row.index("Wymiana kamer")
+    assert "Otwórz" in page and "Odpowiedz" in page
