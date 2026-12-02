@@ -252,6 +252,7 @@ def test_double_click_reset_does_not_freeze_columns(live_app, tmp_path):
         c.post("/ustawienia/kolumny", json={"t": "/sprzet#0", "reset": True})
 
 
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
 def test_double_click_on_flex_column_restores_default(live_app, tmp_path):
     """Blad z 2.12.2026 (/wz, panel testowy): przeciagniecie kolumny rozciaganej (Opis) zapisuje szerokosci
     pozostalych kolumn, a dwuklik na Opisie usuwal tylko rozciaganie, wiec uklad nie wracal do domyslnego
