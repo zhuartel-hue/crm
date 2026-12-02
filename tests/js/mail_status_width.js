@@ -13,7 +13,7 @@ const { chromium, devices } = require('playwright');
     await p.goto(base + '/login');
     await p.fill('input[name=login]', 'admin'); await p.fill('input[name=password]', password);
     await Promise.all([p.waitForNavigation(), p.press('input[name=password]', 'Enter')]);
-    for (const [path, font] of [['/poczta?f=wyslane', ''], ['/poczta?f=wyslane&konto=0', ''], ['/poczta?f=wyslane', 'najwieksza']]) {
+    for (const [path, font] of [['/poczta?f=wyslane&konto=1', ''], ['/poczta?f=wyslane&konto=0', ''], ['/poczta?f=wyslane&konto=0', 'najwieksza']]) {
       await p.goto(base + path);
       if (font) { await p.evaluate((f) => document.documentElement.setAttribute('data-font', f), font); await p.waitForTimeout(100); }
       const m = await p.evaluate(() => {

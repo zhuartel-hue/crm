@@ -72,6 +72,10 @@ def test_mail_list_with_status_fits_window(live_app, tmp_path):
             assert row["rowR"] <= m["card"] + 1, (m["w"], row)
             assert row["date"] and row["date"]["r"] <= m["card"], (m["w"], row)    # godzina cala
             assert row["sub"] and row["sub"]["w"] >= 60, (m["w"], row)            # temat widoczny
+            # jedna skrzynka, mail z faktura i dlugim nabywca (jak info@ipkam.pl): temat czytelny
+            if not m["font"] and "konto=0" not in m["path"]:
+                need = {1024: 120, 1100: 120, 1280: 200, 1440: 200}.get(m["w"], 0)
+                assert row["sub"]["w"] >= need, (m["w"], row)
             if row["st"]:
                 assert row["st"]["r"] <= m["card"], (m["w"], row)
                 assert row["st"]["w"] <= row["st"]["cw"] + 1, (m["w"], row)       # status nie uciety

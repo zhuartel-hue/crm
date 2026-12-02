@@ -861,19 +861,24 @@ tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
 .mst.paid{background:var(--ok-weak);color:var(--ok)}
 .mst-why{margin-top:4px;color:var(--danger);font-size:calc(12.5px*var(--fs,1))}
 .mrow .mstat{display:none}
-.mlist.st .mrow{grid-template-columns:minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(200px*var(--fs,1)) 52px}
-.mlist.st.chips .mrow{grid-template-columns:110px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(200px*var(--fs,1)) 52px}
-.mlist.st.sel .mrow{grid-template-columns:20px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(200px*var(--fs,1)) 52px}
-.mlist.st.sel.chips .mrow{grid-template-columns:20px 110px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(200px*var(--fs,1)) 52px}
+.mlist.st .mrow{--who:minmax(100px,180px);--sub:minmax(120px,1fr);--tg:minmax(0,max-content);--st:calc(120px*var(--fs,1));--dt:52px;
+  grid-template-columns:var(--who) var(--sub) var(--tg) var(--st) var(--dt)}
+.mlist.st.chips .mrow{grid-template-columns:110px var(--who) var(--sub) var(--tg) var(--st) var(--dt)}
+.mlist.st.sel .mrow{grid-template-columns:20px var(--who) var(--sub) var(--tg) var(--st) var(--dt)}
+.mlist.st.sel.chips .mrow{grid-template-columns:20px 110px var(--who) var(--sub) var(--tg) var(--st) var(--dt)}
 .mlist.st .mrow .mstat{display:flex;overflow:visible}
-.mlist.st .mrow .mstat .mst-wrap{flex-wrap:wrap;row-gap:2px}
+.mlist.st .mrow .mstat .mst-wrap{flex-direction:column;align-items:flex-start;gap:2px}
 .mlist.st .mrow .mtags{min-width:0;overflow:hidden}
+.mlist.st .mrow .mtags .badge{max-width:calc(150px*var(--fs,1));overflow:hidden;text-overflow:ellipsis}
+/* Wezsze okno: w znacznikach tylko numer faktury, do 1100 px bez znacznikow (numer jest w temacie), temat ma miejsce */
+@media (max-width:1360px){.mlist.st .mrow .mtags .mk{display:none}}
 @media (max-width:1100px) and (min-width:701px){
-  .mlist.st .mrow{grid-template-columns:minmax(90px,210px) minmax(60px,1fr) minmax(0,max-content) calc(112px*var(--fs,1)) 48px;gap:8px}
-  .mlist.st.chips .mrow{grid-template-columns:86px minmax(90px,210px) minmax(60px,1fr) minmax(0,max-content) calc(112px*var(--fs,1)) 48px}
-  .mlist.st.sel .mrow{grid-template-columns:20px minmax(90px,210px) minmax(60px,1fr) minmax(0,max-content) calc(112px*var(--fs,1)) 48px}
-  .mlist.st.sel.chips .mrow{grid-template-columns:20px 86px minmax(90px,210px) minmax(60px,1fr) minmax(0,max-content) calc(112px*var(--fs,1)) 48px}
-  .mlist.st .mrow .mst-wrap{flex-direction:column;align-items:flex-start;gap:2px}
+  .mlist.st .mrow{--who:minmax(90px,140px);--sub:minmax(100px,1fr);--tg:0px;--dt:46px;gap:8px;column-gap:8px}
+  .mlist.st .mrow .mtags{visibility:hidden}
+  /* wszystkie skrzynki: zamiast etykiety skrzynki kolorowy pasek z lewej (jak na telefonie) */
+  .mlist.st.chips .mrow{grid-template-columns:var(--who) var(--sub) var(--tg) var(--st) var(--dt);box-shadow:inset 3px 0 0 var(--c)}
+  .mlist.st.sel.chips .mrow{grid-template-columns:20px var(--who) var(--sub) var(--tg) var(--st) var(--dt)}
+  .mlist.st.chips .mrow .mchip{display:none}
 }
 @media (max-width:700px){
   .mlist.st .mrow,.mlist.st.chips .mrow{grid-template-columns:1fr auto}
