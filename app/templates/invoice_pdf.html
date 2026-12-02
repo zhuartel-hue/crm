@@ -95,7 +95,9 @@ table.items td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; vertical-ali
     {% for l in c.address_lines %}{{ l }}<br>{% endfor %}NIP: {{ c.nip }}
     {% if c.phone %}<br>tel. {{ c.phone }}{% endif %}{% if c.email %}<br>{{ c.email }}{% endif %}</div>
   <div class="party"><div class="h">Nabywca</div><b>{{ inv.buyer_name }}</b><br>
-    <span style="white-space:pre-line">{{ inv.buyer_address }}</span>{% if inv.buyer_country and inv.buyer_country != 'PL' %}<br>{{ country_name(inv.buyer_country) }}{% endif %}{% if inv.buyer_nip %}<br>NIP: {{ inv.buyer_nip }}{% endif %}</div>
+    <span style="white-space:pre-line">{{ inv.buyer_address }}</span>{% if inv.buyer_country and inv.buyer_country != 'PL' %}<br>{{ country_name(inv.buyer_country) }}{% endif %}{% if inv.buyer_nip %}<br>NIP: {{ inv.buyer_nip }}{% endif %}
+    {% if (inv.recipient_name or '')|trim %}<div class="h" style="margin-top:6px">Odbiorca</div><b>{{ inv.recipient_name }}</b><br>
+    <span style="white-space:pre-line">{{ inv.recipient_address }}</span>{% if inv.recipient_country and inv.recipient_country != 'PL' %}<br>{{ country_name(inv.recipient_country) }}{% endif %}{% if inv.recipient_nip %}<br>NIP: {{ inv.recipient_nip }}{% endif %}{% endif %}</div>
 </div>
 
 {% macro items_table(items, title) %}

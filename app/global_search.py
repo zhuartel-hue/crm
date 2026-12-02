@@ -31,7 +31,7 @@ MAIL_FOLDER = "szukaj"
 def contractor_cond(q: str):
     """Warunek listy /kontrahenci: nazwa, miasto, e-mail, telefon, NIP albo osoba kontaktowa kontrahenta."""
     return or_(
-        search.match(q, Contractor.name, Contractor.city, Contractor.email, Contractor.phone,
+        search.match(q, Contractor.name, Contractor.short_name, Contractor.city, Contractor.email, Contractor.phone,
                      nip_cols=(Contractor.nip,)),
         Contractor.id.in_(select(Contact.contractor_id).where(search.match(
             q, Contact.last_name, Contact.first_name, Contact.email, Contact.phone))))
@@ -40,7 +40,7 @@ def contractor_cond(q: str):
 def contact_cond(q: str):
     """Warunek listy /kontakty (zapytanie musi miec outerjoin z Contractor)."""
     return search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contact.phone,
-                        Contact.position, Contractor.name)
+                        Contact.position, Contractor.name, Contractor.short_name)
 
 
 def mail_cond(q: str):
@@ -49,8 +49,10 @@ def mail_cond(q: str):
 
 
 def invoice_cond(q: str):
-    """Warunek wyszukiwarki w /faktury: numer, nabywca, NIP nabywcy."""
-    return search.match(q, Invoice.number, Invoice.buyer_name, nip_cols=(Invoice.buyer_nip,))
+    """Warunek wyszukiwarki w /faktury: numer, nabywca, NIP nabywcy albo nazwa skrocona kontrahenta z karty."""
+    return or_(search.match(q, Invoice.number, Invoice.buyer_name, nip_cols=(Invoice.buyer_nip,)),
+               Invoice.contractor_id.in_(select(Contractor.id).where(Contractor.short_name != "",
+                                                                     search.match(q, Contractor.short_name))))
 
 
 def offer_cond(q: str):
@@ -93,11 +95,13 @@ def _contractors(db: Session, company_id: int, q: str, limit: int) -> dict:
     key = search.fold(q).strip()
     base = select(Contractor).where(Contractor.company_id == company_id, contractor_cond(q))
     rows = db.scalars(base.order_by(Contractor.name).limit(80)).all()
-    rows = sorted(rows, key=lambda c: _rank(key, c.name))[:limit]
+    rows = sorted(rows, key=lambda c: min(_rank(key, c.name), _rank(key, c.short_name or c.name)))[:limit]
     total = len(rows) if len(rows) < limit else _count(db, select(Contractor.id).where(
         Contractor.company_id == company_id, contractor_cond(q)))
-    items = [{"id": c.id, "label": c.name, "url": f"/kontrahenci/{c.id}",
-              "sub": " · ".join(x for x in (f"NIP {c.nip}" if c.nip else "", c.city or "") if x),
+    # Nazwa skrocona (gdy jest) na gorze, pelna w podpisie.
+    items = [{"id": c.id, "label": c.short_name or c.name, "url": f"/kontrahenci/{c.id}",
+              "sub": " · ".join(x for x in (c.name if c.short_name else "", f"NIP {c.nip}" if c.nip else "",
+                                           c.city or "") if x),
               "meta": "prywatny" if not c.is_company else ""} for c in rows]
     return {"items": items, "total": total, "all_url": "/kontrahenci?" + urlencode({"q": q})}
 

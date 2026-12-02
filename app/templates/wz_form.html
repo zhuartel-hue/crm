@@ -12,7 +12,7 @@
   <div><label>{{ 'Data przyjęcia' if is_pz else 'Data wydania' }}</label><input type="date" name="issue_date" value="{{ d.issue_date.isoformat() if d.issue_date }}"></div>
   <div><label>Kontrahent z bazy</label><select name="contractor_id" id="contractor">
     <option value="">—</option>
-    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" {{ 'selected' if c.id == d.contractor_id }}>{{ c.name }}</option>{% endfor %}
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" {{ 'selected' if c.id == d.contractor_id }}>{{ c.name }}</option>{% endfor %}
   </select></div>
   <div style="grid-column:1/-1"><label>Opis (dla nas, odbiorca go nie widzi)</label><input name="title" value="{{ d.title or '' }}" maxlength="300" placeholder="np. 2026.10.26 Szafy RACK"></div>
   <div style="grid-column:1/-1"><label>{{ 'Dostawca' if is_pz else 'Odbiorca' }}</label><input name="recipient_name" id="recipient_name" data-client="contractor" value="{{ d.recipient_name }}" required></div>

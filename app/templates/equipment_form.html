@@ -30,7 +30,7 @@
   <div><label>Numer inwentarzowy</label><input name="inventory_no" value="{{ e.inventory_no or '' }}"></div>
   <div><label>Kod kreskowy</label><input name="barcode" value="{{ e.barcode or '' }}" inputmode="numeric"></div>
   <div style="grid-column:1/-1"><label>Klient</label><select name="contractor_id"><option value="">—</option>
-    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" {{ 'selected' if c.id == e.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == e.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
   {% if contacts %}<div><label>Osoba kontaktowa</label><select name="contact_id"><option value="">—</option>
     {% for p in contacts %}<option value="{{ p.id }}" {{ 'selected' if p.id == e.contact_id }}>{{ p.name }}</option>{% endfor %}</select></div>{% endif %}
   <div style="grid-column:1/-1"><label>Lokalizacja (gdzie stoi)</label><input name="location" value="{{ e.location or '' }}" placeholder="np. ul. Długa 10, Chojnice – magazyn, wejście od podwórza"></div>

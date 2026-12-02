@@ -798,3 +798,24 @@ input[data-datepick]{padding-right:26px;background-image:url("data:image/svg+xml
 @media print{.gsbar{display:none!important}}
 .msearch-note{font-size:calc(13px*var(--fs,1));margin:0 0 6px}
 .att-card .att-head{margin-bottom:4px}.att-card .att-row{display:flex;align-items:center;gap:8px;padding:2px 0;font-size:calc(14px*var(--fs,1))}.att-card .att-row input[type=checkbox]{width:auto;margin:0}.fwd-att label{display:flex;align-items:center;gap:6px}
+/* Przycisk KSeF na karcie kontrahenta: zielony = automatycznie, czerwony = do zatwierdzenia (ikona + slowo, nie tylko kolor). */
+.ksef-tg-f{display:inline-flex;margin:0 0 0 4px}
+.ksef-tg{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px 0 7px;border-radius:5px;border:1px solid;font:inherit;font-size:calc(12px*var(--fs,1));font-weight:600;cursor:pointer;line-height:1;white-space:nowrap}
+.ksef-tg svg{width:13px;height:13px;flex:none}.ksef-tg .s{font-weight:500}
+.ksef-tg.on{background:var(--ok-weak);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.ksef-tg.off{background:var(--danger-weak);color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,transparent)}
+.ksef-tg.on .i-off,.ksef-tg.off .i-on{display:none}
+.ksef-tg.idle{opacity:.6}
+.ksef-tg:hover{filter:brightness(.96)}.ksef-tg:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ksef-tg[aria-busy=true]{cursor:progress;opacity:.7}
+.ksef-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;background:var(--text);color:var(--card);padding:9px 10px 9px 14px;border-radius:6px;font-size:calc(13px*var(--fs,1));box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100vw - 32px)}
+.ksef-toast button{font:inherit;font-weight:650;background:none;color:#8fb2ff;border:1px solid currentColor;border-radius:4px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+@media (max-width:700px){.ksef-toast{bottom:76px;font-size:calc(12.5px*var(--fs,1))}}
+/* Odbiorca inny niz nabywca (templates/_recipient.html) */
+.odb{margin-top:8px;border-top:1px solid var(--line2);padding-top:8px}
+.odb-toggle{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:550;margin:0;cursor:pointer}
+.odb-toggle .muted{font-weight:400;font-size:calc(12px*var(--fs,1))}
+.odb-body{margin-top:8px}.odb-note{font-size:calc(12px*var(--fs,1));margin-top:4px}
+.odb-hint{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--warn-weak);color:var(--text);border-radius:5px;padding:6px 8px;margin-bottom:8px;font-size:calc(13px*var(--fs,1))}
+.doc-recipient{margin-top:6px}
+.kf-help{font-size:calc(12px*var(--fs,1))}

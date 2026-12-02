@@ -25,7 +25,7 @@
   <div><label>Kategoria</label><input name="category" list="cat-list" value="{{ t.category or '' }}" placeholder="np. serwis, montaż, telefon"></div>
   <div><label>Kto</label><input name="assignee" value="{{ t.assignee or '' }}"></div>
   <div style="grid-column:1/-1"><label>Klient</label><select name="contractor_id"><option value="">—</option>
-    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" {{ 'selected' if c.id == t.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == t.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
   {% if contacts %}<div><label>Osoba kontaktowa</label><select name="contact_id"><option value="">—</option>
     {% for p in contacts %}<option value="{{ p.id }}" {{ 'selected' if p.id == t.contact_id }}>{{ p.name }}{{ ' · ' ~ p.phone if p.phone }}</option>{% endfor %}</select></div>{% endif %}
   {% if equipment %}<div><label>Sprzęt</label><select name="equipment_id"><option value="">—</option>

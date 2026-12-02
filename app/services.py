@@ -7,7 +7,7 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from . import address, calc, countries, numbering, search
+from . import address, calc, countries, numbering, recipient, search
 from .models import (
     CAR_STATUSES,
     INVOICE_KINDS,
@@ -96,14 +96,14 @@ def resolve_company(db: Session, ref) -> Company:
 
 
 def contractor_dict(c: Contractor) -> dict:
-    return dict(id=c.id, name=c.name, nip=c.nip, is_company=c.is_company, street=c.street,
+    return dict(id=c.id, name=c.name, short_name=c.short_name or "", nip=c.nip, is_company=c.is_company, street=c.street,
                 postal_code=c.postal_code, city=c.city, email=c.email, invoice_email=c.invoice_email, phone=c.phone)
 
 
 def search_contractors(db: Session, company, query: str = "", limit: int = 20) -> list[dict]:
     stmt = select(Contractor).where(Contractor.company_id == resolve_company(db, company).id)
     if query:
-        stmt = stmt.where(search.match(query, Contractor.name, Contractor.city, Contractor.phone, Contractor.email,
+        stmt = stmt.where(search.match(query, Contractor.name, Contractor.short_name, Contractor.city, Contractor.phone, Contractor.email,
                                        nip_cols=(Contractor.nip,)))
     return [contractor_dict(c) for c in db.scalars(stmt.order_by(Contractor.name).limit(min(limit, 100)))]
 
@@ -458,6 +458,7 @@ def _derived_draft(src: Invoice, kind: str) -> Invoice:
     )
     # Korekta, faktura z proformy i koncowa: to samo konto do przelewu co dokument zrodlowy.
     inv.bank_account, inv.bank_name = src.bank_account or "", src.bank_name or ""
+    recipient.copy(src, inv)  # ten sam odbiorca (KSeF Podmiot3) co w dokumencie zrodlowym
     inv.company = src.company
     inv.car = src.car
     return inv

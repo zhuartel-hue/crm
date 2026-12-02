@@ -99,6 +99,8 @@ class Contractor(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_contractors_company"), index=True)
     name: Mapped[str] = mapped_column(String(300))
+    # Nazwa skrocona (jak w Firmao): na karcie, listach i w wyszukiwaniu. Na fakturze, PDF i w KSeF zawsze pelna nazwa.
+    short_name: Mapped[str] = mapped_column(String(120), default="", server_default="")
     is_company: Mapped[bool] = mapped_column(default=True)  # False = osoba prywatna
     nip: Mapped[str] = mapped_column(String(20), default="")
     pesel: Mapped[str] = mapped_column(String(11), default="")
@@ -120,11 +122,17 @@ class Contractor(Base):
     next_contact: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
     # Faktury dla tego kontrahenta ida do KSeF od razu po wystawieniu (takze cykliczne).
     ksef_auto: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    # Jednostka (np. szkola), dla ktorej nabywca na fakturze jest kto inny (np. powiat): nowa faktura dla niej
+    # wpisuje tego nabywce, a ja jako odbiorce z rola invoice_role (app/recipient.py ROLES, KSeF Podmiot3).
+    invoice_buyer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("contractors.id", ondelete="SET NULL", name="fk_contractors_invoice_buyer"), nullable=True)
+    invoice_role: Mapped[str] = mapped_column(String(3), default="", server_default="")
     # Skad pochodzi (np. "firmao:123"), do ponownego importu bez dubli.
     source_ref: Mapped[str] = mapped_column(String(120), default="", index=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
     contacts: Mapped[list["Contact"]] = relationship(back_populates="contractor", order_by="Contact.last_name")
+    invoice_buyer: Mapped["Contractor | None"] = relationship(remote_side=[id], foreign_keys=[invoice_buyer_id])
     note_rows: Mapped[list["ContractorNote"]] = relationship(back_populates="contractor", cascade="all, delete-orphan",
                                                             order_by="ContractorNote.at.desc()")
 
@@ -140,6 +148,11 @@ class Contractor(Base):
             if first:
                 return first
         return ""
+
+    @property
+    def label(self) -> str:
+        """Nazwa do wyswietlania w programie: skrocona, a gdy jej nie ma, pelna (dokumenty zawsze pelna)."""
+        return self.short_name or self.name
 
     @property
     def customer_type_label(self) -> str:
@@ -312,6 +325,13 @@ class Invoice(Base):
     buyer_nip: Mapped[str] = mapped_column(String(20), default="")
     buyer_address: Mapped[str] = mapped_column(Text, default="")
     buyer_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
+    # Odbiorca inny niz nabywca (app/recipient.py): KSeF Podmiot3 z rola recipient_role, na PDF pod nabywca.
+    recipient_contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL", name="fk_invoices_recipient_contractor"), nullable=True)
+    recipient_name: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    recipient_nip: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    recipient_address: Mapped[str] = mapped_column(Text, default="", server_default="")
+    recipient_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")
+    recipient_role: Mapped[str] = mapped_column(String(3), default="", server_default="")
 
     car_id: Mapped[int | None] = mapped_column(ForeignKey("cars.id"), nullable=True)
     # Informacje widoczne na dokumencie (PDF i KSeF: Stopka/Informacje/StopkaFaktury).
@@ -370,7 +390,7 @@ class Invoice(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
     company: Mapped[Company] = relationship()
-    contractor: Mapped[Contractor | None] = relationship()
+    contractor: Mapped[Contractor | None] = relationship(foreign_keys=[contractor_id])
     car: Mapped[Car | None] = relationship()
     items: Mapped[list[InvoiceItem]] = relationship(
         back_populates="invoice", cascade="all, delete-orphan", order_by="InvoiceItem.position"
@@ -1352,6 +1372,13 @@ class RecurringInvoice(Base):
     buyer_nip: Mapped[str] = mapped_column(String(20), default="")
     buyer_address: Mapped[str] = mapped_column(Text, default="")
     buyer_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
+    # Odbiorca inny niz nabywca (app/recipient.py): KSeF Podmiot3 z rola recipient_role, na PDF pod nabywca.
+    recipient_contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL", name="fk_recurring_recipient_contractor"), nullable=True)
+    recipient_name: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    recipient_nip: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    recipient_address: Mapped[str] = mapped_column(Text, default="", server_default="")
+    recipient_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")
+    recipient_role: Mapped[str] = mapped_column(String(3), default="", server_default="")
     items_json: Mapped[str] = mapped_column(Text, default="[]")
     prices_gross: Mapped[bool] = mapped_column(default=False)
     payment_method: Mapped[str] = mapped_column(String(15), default="transfer")
@@ -1386,7 +1413,7 @@ class RecurringInvoice(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
     company: Mapped[Company] = relationship()
-    contractor: Mapped[Contractor | None] = relationship()
+    contractor: Mapped[Contractor | None] = relationship(foreign_keys=[contractor_id])
     mail_account: Mapped["MailAccount | None"] = relationship()
 
     @property

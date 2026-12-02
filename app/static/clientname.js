@@ -62,7 +62,7 @@
         value: o.value, label: o.textContent.trim(), name: o.dataset.name || o.textContent.trim(), nip,
         nipRaw: o.dataset.nip !== undefined ? o.dataset.nip : (o.dataset.search || '').split(' ')[0],
         city: o.dataset.city || (o.dataset.search || '').split(' ').slice(1).join(' '),
-        key: norm(o.textContent + ' ' + (o.dataset.search || '')),
+        key: norm(o.textContent + ' ' + (o.dataset.search || '') + ' ' + (o.dataset.short || '')),
         digits: (o.textContent + ' ' + (o.dataset.search || '')).replace(/\D/g, ''),
       };
     });

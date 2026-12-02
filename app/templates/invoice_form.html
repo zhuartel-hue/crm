@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_address.html" import address_fields %}
 {% from "_doc_items.html" import items_table with context %}
+{% from "_recipient.html" import recipient_fields with context %}
 {% block title %}{{ 'Edycja' if inv.id else 'Nowa faktura' }}{% endblock %}
 {% block content %}
 <style>#invoice-form:not(.is-margin) .margin-only{display:none}#invoice-form.is-margin .no-margin{display:none}</style>
@@ -59,7 +60,7 @@
   <div class="grid">
     <div><label>Kontrahent z bazy (szukaj)</label><select name="contractor_id" id="contractor">
       <option value="">— nowy / wpisz ręcznie —</option>
-      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-nip="{{ c.nip }}" data-city="{{ c.city }}" data-name="{{ c.name }}" {{ 'selected' if inv.contractor_id == c.id }}>{{ c.name }}{% if c.nip %} ({{ c.nip }}){% endif %}</option>{% endfor %}
+      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" data-payer="{{ c.invoice_buyer_id or '' }}" data-nip="{{ c.nip }}" data-city="{{ c.city }}" data-name="{{ c.name }}" {{ 'selected' if inv.contractor_id == c.id }}>{{ c.name }}{% if c.nip %} ({{ c.nip }}){% endif %}</option>{% endfor %}
     </select></div>
     <div><label>NIP (pusty dla osoby prywatnej)</label><div class="row" style="flex-wrap:nowrap"><input name="buyer_nip" id="buyer_nip" data-client-nip="contractor" value="{{ inv.buyer_nip }}" inputmode="numeric">
       <button type="button" class="btn small" data-nip-lookup='{"nip":"buyer_nip","name":"buyer_name","street":"buyer_address_street","postal":"buyer_address_postal","city":"buyer_address_city","info":"buyer_nip_info","auto":true}'>Pobierz po NIP</button></div></div>
@@ -74,6 +75,7 @@
   </div>
   <div class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0 6px">E-maile i telefon zapisują się na karcie kontrahenta. Faktury wysyłamy na e-mail do faktur, a gdy jest pusty, na kontaktowy.</div>
   <label id="save-wrap"><input type="checkbox" name="save_contractor" value="1" checked> zapisz jako nowego kontrahenta</label>
+  {{ recipient_fields(inv, contractors) }}
 </div>
 
 <div class="card">
@@ -116,5 +118,6 @@ const PRODUCTS = {{ products_json|safe }};
 </script>
 <script src="/static/docitems.js?v=4"></script>
 <script src="/static/invoice.js?v=6"></script>
+<script src="/static/recipient.js?v=2"></script>
 <script src="/static/nip.js?v=4"></script>
 {% endblock %}

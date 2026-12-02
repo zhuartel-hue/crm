@@ -39,6 +39,7 @@ from . import address as addr
 from . import bank_accounts as bank_acc
 from . import brands as brands_mod
 from . import countries
+from . import recipient as recipient_mod
 from . import products as prod
 from . import tasks as tasks_mod
 from .bank import service as bank
@@ -148,6 +149,8 @@ templates.env.globals["ksef_can_send"] = ksef.can_send
 templates.env.globals["wz_payment"] = wz.payment_state
 templates.env.globals["wz_summary_name"] = wz.SUMMARY_NAME
 templates.env.globals["CUSTOMER_TYPES"] = CUSTOMER_TYPES
+templates.env.globals["RECIPIENT_ROLES"] = recipient_mod.ROLES
+templates.env.globals["RECIPIENT_ROLE_SHORT"] = recipient_mod.ROLE_SHORT
 templates.env.globals["TEST_PANEL"] = config.TEST_PANEL
 
 
@@ -950,6 +953,11 @@ def invoice_new(request: Request, rodzaj: str = "vat", auto: int | None = None, 
     )
     inv.items = []
     buyer = _own(db, request, Contractor, kontrahent) if kontrahent else None
+    payer = db.get(Contractor, buyer.invoice_buyer_id) if buyer is not None and buyer.invoice_buyer_id else None
+    if payer is not None and payer.company_id == buyer.company_id:
+        # Jednostka z karty ma nabywce (np. szkola -> powiat): nabywca to on, a jednostka jest odbiorca.
+        recipient_mod.from_contractor(inv, buyer)
+        buyer = payer
     if buyer is not None:
         inv.contractor_id, inv.buyer_name, inv.buyer_nip = buyer.id, buyer.name, buyer.nip
         inv.buyer_address, inv.buyer_country = "\n".join(buyer.address_lines), countries.norm(buyer.country)
@@ -1012,6 +1020,7 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
         inv.advance_gross = calc.parse_decimal(form.get("advance_gross"), None)
     inv.exemption_basis = (form.get("exemption_basis") or "").strip()[:256]
     inv.split_payment = form.get("split_payment") == "1"
+    recipient_mod.apply_form(db, inv, form, inv.company_id)
 
     cid = form.get("contractor_id") or ""
     own = db.get(Contractor, int(cid)) if cid.isdigit() else None
@@ -1342,6 +1351,7 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
         buyer_name=src.buyer_name, buyer_nip=src.buyer_nip, buyer_address=src.buyer_address, buyer_country=src.buyer_country, notes=src.notes,
         internal_notes=src.internal_notes or "", paid=Decimal("0"), margin_procedure=src.margin_procedure or "",
     )
+    recipient_mod.copy(src, inv)
     inv.items = [
         InvoiceItem(name=i.name, quantity=i.quantity, unit=i.unit, unit_price=i.unit_price, vat_rate=i.vat_rate,
                     product_id=i.product_id, purchase_price=i.purchase_price)
@@ -1426,7 +1436,8 @@ def invoice_ksef_upo(invoice_id: int, request: Request, db: Session = Depends(ge
 
 
 CONTRACTOR_SORT = {
-    "nazwa": scol("Nazwa", stext(Contractor.name)),
+    # Lista pokazuje nazwe skrocona (gdy jest), wiec po niej tez sortujemy.
+    "nazwa": scol("Nazwa", stext(func.coalesce(func.nullif(Contractor.short_name, ""), Contractor.name))),
     "nip": scol("NIP", Contractor.nip),
     "miasto": scol("Miasto", stext(Contractor.city)),
     "telefon": scol("Telefon", Contractor.phone),
@@ -1447,7 +1458,7 @@ def contractor_list(request: Request, q: str = "", widok: str = "", db: Session 
                   widok=widok, CUSTOMER_TYPES=CUSTOMER_TYPES, today=dt.date.today(), sorter=sorter)
 
 
-CONTRACTOR_FIELDS = ["name", "nip", "pesel", "street", "postal_code", "city", "country", "email", "invoice_email", "phone", "website",
+CONTRACTOR_FIELDS = ["name", "short_name", "nip", "pesel", "street", "postal_code", "city", "country", "email", "invoice_email", "phone", "website",
                      "notes", "regon", "krs", "bank_account", "corr_address"]
 
 
@@ -1502,14 +1513,14 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", d
 
     if typ == "email":
         # Pole "Do" w poczcie: kontrahenci i ich osoby kontaktowe, ktore maja adres e-mail.
-        cond = [search.match(q, Contractor.name, Contractor.email, Contractor.invoice_email, nip_cols=(Contractor.nip,)),
+        cond = [search.match(q, Contractor.name, Contractor.short_name, Contractor.email, Contractor.invoice_email, nip_cols=(Contractor.nip,)),
                 or_(Contractor.email != "", Contractor.invoice_email != "")]
         found = [(c.name, c.email or c.invoice_email, c.name, f"/kontrahenci/{c.id}") for c in db.scalars(
             select(Contractor).where(Contractor.company_id == company.id, *cond).order_by(Contractor.name).limit(40))]
         found += [(f"{p.first_name} {p.last_name}".strip(), p.email, (p.contractor.name if p.contractor else ""), "")
                   for p in db.scalars(select(Contact).outerjoin(Contractor, Contact.contractor_id == Contractor.id).where(
                       Contact.company_id == company.id, Contact.email != "",
-                      search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contractor.name,
+                      search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contractor.name, Contractor.short_name,
                                    nip_cols=(Contractor.nip,)))
                       .order_by(Contact.last_name).limit(40))]
         seen, items = set(), []
@@ -1530,12 +1541,12 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", d
                   "url": f"/produkty/{p.id}"} for p in rows]
         model, owner = Product, Product.company_id
     else:
-        cond = [search.match(q, Contractor.name, Contractor.city, nip_cols=(Contractor.nip,))]
+        cond = [search.match(q, Contractor.name, Contractor.short_name, Contractor.city, nip_cols=(Contractor.nip,))]
         rows = db.scalars(select(Contractor).where(Contractor.company_id == company.id, *cond)
                           .order_by(Contractor.name).limit(60)).all()
-        rows = sorted(rows, key=lambda c: rank(c.name))[:10]
+        rows = sorted(rows, key=lambda c: min(rank(c.name), rank(c.short_name or c.name)))[:10]
         items = [{"id": c.id, "label": c.name, "url": f"/kontrahenci/{c.id}",
-                  "sub": " · ".join(x for x in (f"NIP {c.nip}" if c.nip else "", c.city or "") if x),
+                  "sub": " · ".join(x for x in (c.short_name or "", f"NIP {c.nip}" if c.nip else "", c.city or "") if x),
                   "name": c.name, "nip": c.nip or "", "email": c.invoice_email or c.email or "",
                   "account": c.bank_account or "", "street": c.street or "", "postal_code": c.postal_code or "",
                   "city": c.city or ""} for c in rows]
@@ -1664,7 +1675,8 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
                   orders=order_rows, calls=call_rows, CALL_DIRECTIONS=CALL_DIRECTIONS,
                   deliveries=deliveries, equipment=equipment, contracts=contracts, today=dt.date.today(),
                   task_rows=task_rows, purchases=purchase_rows, owed=owed, sales_total=sales_total,
-                  history=history, now=dt.datetime.now())
+                  history=history, now=dt.datetime.now(), ksef_on=ksef.enabled(db.get(Company, company_id)),
+                  all_contractors=_contractors(db, company_id))
 
 
 def _contractor_timeline(c, invoices, deliveries, offers_, orders_, mails, calls, sms_rows, tasks, purchases_, history):
@@ -1777,6 +1789,14 @@ def _apply_contractor_form(c: Contractor, form, only: set[str] | None = None) ->
     for f in CONTRACTOR_FIELDS:
         if want(f):
             setattr(c, f, (form.get(f) or "").strip())
+    if want("short_name"):
+        c.short_name = (c.short_name or "")[:120]
+    if want("invoice_buyer_id") and "invoice_buyer_id" in form:
+        # Wlasciwosc (ta sama firma, nie on sam) sprawdza _check_invoice_buyer.
+        v = str(form.get("invoice_buyer_id") or "")
+        c.invoice_buyer_id = int(v) if v.isdigit() else None
+        role = form.get("invoice_role") or ""
+        c.invoice_role = (role if role in recipient_mod.ROLES else recipient_mod.DEFAULT_ROLE) if c.invoice_buyer_id else ""
     if want("nip"):
         c.nip = c.nip.replace("-", "").replace(" ", "")
     if want("country"):
@@ -1801,7 +1821,17 @@ CARD_FIELDS = {
     "website": (("website",), "strona www"), "bank_account": (("bank_account",), "numer konta"),
     "corr_address": (("corr_address",), "adres do korespondencji"), "customer_type": (("customer_type",), "typ"),
     "next_contact": (("next_contact",), "następny kontakt"),
+    "short_name": (("short_name",), "nazwa skrócona"),
+    "invoice_buyer": (("invoice_buyer_id", "invoice_role"), "nabywca na fakturach"),
 }
+
+
+def _check_invoice_buyer(db: Session, c: Contractor) -> None:
+    """Nabywca na fakturach musi byc innym kontrahentem tej samej firmy."""
+    if c.invoice_buyer_id:
+        b = db.get(Contractor, c.invoice_buyer_id)
+        if b is None or b.company_id != c.company_id or b.id == c.id:
+            c.invoice_buyer_id, c.invoice_role = None, ""
 
 
 async def _save_contractor(request: Request, db: Session, c: Contractor):
@@ -2026,11 +2056,17 @@ async def contractor_ksef_toggle(cid: int, request: Request, db: Session = Depen
     if c is None:
         raise HTTPException(404)
     form = await request.form()
-    c.ksef_auto = not c.ksef_auto
-    audit(db, web_actor(request), "contractor.ksef_auto",
-          f"{c.name}: automatyczna wysyłka do KSeF {'włączona' if c.ksef_auto else 'wyłączona'}", entity="contractor",
-          entity_id=c.id)
-    db.commit()
+    # "set" = stan docelowy (przycisk na karcie i "Cofnij" wysylaja go jawnie, wiec podwojne klikniecie nie przelacza
+    # dwa razy); bez "set" przelacza, jak kolumna KSeF na liscie kontrahentow.
+    want = {"1": True, "0": False}.get(str(form.get("set") or ""), not c.ksef_auto)
+    if want != c.ksef_auto:
+        c.ksef_auto = want
+        audit(db, web_actor(request), "contractor.ksef_auto",
+              f"{c.name}: automatyczna wysyłka do KSeF {'włączona' if c.ksef_auto else 'wyłączona'}", entity="contractor",
+              entity_id=c.id)
+        db.commit()
+    if "application/json" in (request.headers.get("accept") or ""):
+        return JSONResponse({"ksef_auto": c.ksef_auto})
     back = form.get("back") or "/kontrahenci"
     return redirect(back if back.startswith("/kontrahenci") else "/kontrahenci")
 
@@ -2080,14 +2116,25 @@ async def contractor_field(cid: int, request: Request, db: Session = Depends(get
     if spec is None:
         raise HTTPException(400)
     fields, label = spec
+    def one(f) -> str:
+        if f == "customer_type":
+            return c.customer_type_label
+        if f == "next_contact" and c.next_contact:
+            return c.next_contact.strftime("%d.%m.%Y")
+        if f == "invoice_buyer_id":
+            b = db.get(Contractor, c.invoice_buyer_id)
+            return b.name if b is not None else str(c.invoice_buyer_id)
+        if f == "invoice_role":
+            return recipient_mod.ROLE_SHORT.get(c.invoice_role, c.invoice_role)
+        return str(getattr(c, f))
+
     def show() -> str:
-        vals = [c.customer_type_label if f == "customer_type" else
-                c.next_contact.strftime("%d.%m.%Y") if f == "next_contact" and c.next_contact else str(getattr(c, f))
-                for f in fields if getattr(c, f)]
+        vals = [one(f) for f in fields if getattr(c, f)]
         return ", ".join(vals) or "(puste)"
 
     before, old_nip = show(), c.nip
     _apply_contractor_form(c, form, set(fields))
+    _check_invoice_buyer(db, c)
     if not c.name:
         db.rollback()
         flash(request, "Podaj nazwę albo imię i nazwisko.")
@@ -4498,7 +4545,7 @@ def _equipment_filter(company_id: int, q: str, widok: str, kategoria: str, kontr
     cond = [Equipment.company_id == company_id]
     if q:
         cond.append(search.match(q, Equipment.name, Equipment.serial_no, Equipment.inventory_no, Equipment.barcode,
-                                 Equipment.location, Contractor.name, Equipment.supplier, nip_cols=(Contractor.nip,)))
+                                 Equipment.location, Contractor.name, Contractor.short_name, Equipment.supplier, nip_cols=(Contractor.nip,)))
     if kategoria:
         cond.append(Equipment.category == kategoria)
     if kontrahent:
@@ -4764,7 +4811,7 @@ def task_list(request: Request, widok: str = "dzis", q: str = "", db: Session = 
         elif widok != "wszystkie":
             cond.append(Task.status.in_(("todo", "doing")))
         if q:
-            cond.append(search.match(q, Task.title, Task.description, Task.address, Contractor.name))
+            cond.append(search.match(q, Task.title, Task.description, Task.address, Contractor.name, Contractor.short_name))
         order = (Task.done_at.desc(),) if widok == "zrobione" else (Task.due_at.is_(None), Task.due_at, Task.start_at, Task.id)
         rows = db.scalars(select(Task).outerjoin(Contractor, Task.contractor_id == Contractor.id).where(*cond)
                           .order_by(*order).limit(300)).all()
@@ -5502,7 +5549,7 @@ def call_list(request: Request, q: str = "", kierunek: str = "", wynik: str = ""
     if q:
         key = calls.digits(q)
         stmt = stmt.where(or_(
-            search.match(q, Contractor.name, PhoneCall.note, PhoneCall.user_label),
+            search.match(q, Contractor.name, Contractor.short_name, PhoneCall.note, PhoneCall.user_label),
             *( [PhoneCall.phone.like(f"%{key[-6:]}%")] if len(key) >= 6 else [])))
     sorter = sorting.resolve(request, db, "polaczenia", CALL_SORT, "-kiedy", PhoneCall.id)
     rows = db.scalars(sorter.apply(stmt).limit(300)).all()
@@ -6342,6 +6389,10 @@ def recurring_new(request: Request, faktura: int = 0, kontrahent: int = 0, db: S
                              mode="draft", email_to="", notes="", active=True, last_error="", start_date=dt.date.today())
     r.invoicing, r.number, r.contract_notes = True, "", ""
     c = _own(db, request, Contractor, kontrahent) if kontrahent and not faktura else None
+    payer = db.get(Contractor, c.invoice_buyer_id) if c is not None and c.invoice_buyer_id else None
+    if payer is not None and payer.company_id == c.company_id:
+        recipient_mod.from_contractor(r, c)  # jednostka z nabywca (szkola -> powiat), jak przy nowej fakturze
+        c = payer
     if c is not None:
         r.contractor_id, r.buyer_name, r.buyer_nip = c.id, c.name, c.nip
         r.buyer_address, r.email_to = "\n".join(c.address_lines), c.invoice_to
@@ -6378,6 +6429,7 @@ async def _recurring_save(request: Request, db: Session, r: RecurringInvoice):
         ba = bank_acc.own(db, r.company_id or current_company(request, db).id, form.get("bank_account_id"))
         r.bank_account_id = ba.id if ba else None
     r.notes = (form.get("notes") or "").strip()
+    recipient_mod.apply_form(db, r, form, r.company_id or current_company(request, db).id)
     r.number = (form.get("number") or "").strip()[:60]
     r.contract_notes = (form.get("contract_notes") or "").strip()
     r.invoicing = form.get("invoicing") == "1"

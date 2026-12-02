@@ -1,5 +1,5 @@
 # Kontrahenci i karta kontrahenta
-Aktualizacja: 2026-11-30 (ikona KSeF na liście: zielony ptaszek albo pusty kwadracik)
+Aktualizacja: 2026-12-02 (przycisk KSeF na karcie, nazwa skrócona, nabywca na fakturach)
 
 ## Link do kontrahenta na każdej liście
 Na listach faktur, należności, WZ, ofert, zamówień, umów, kosztów, zadań, połączeń, poczty, sprzętu i w kalendarzu
@@ -40,6 +40,31 @@ Na liście kontrahentów pierwsza kolumna **KSeF** pokazuje, czy faktury dla kon
 - **zielony ptaszek**: faktura idzie do KSeF automatycznie zaraz po wystawieniu (także cykliczna),
 - **pusty kwadracik**: faktura czeka, wysyłasz ją ręcznie (zaznacz na liście faktur i kliknij „Wyślij zaznaczone do KSeF”).
 Kliknięcie ikony przełącza ustawienie. To samo pole jest w edycji danych kontrahenta.
+
+Na **karcie kontrahenta** obok nazwy jest przycisk **KSeF**:
+- zielony **✓ KSeF auto**: faktury tego kontrahenta idą do KSeF automatycznie po wystawieniu,
+- czerwony **KSeF ręcznie**: każda faktura czeka na liście faktur, aż zaznaczysz ją w kolumnie KSeF i klikniesz
+  „Wyślij zaznaczone do KSeF”.
+Jedno kliknięcie przełącza. Na dole pojawia się krótki komunikat z przyciskiem **Cofnij** (kilka sekund), gdyby
+kliknięcie było przypadkowe. Gdy firma nie ma jeszcze podłączonego KSeF, przycisk jest wyszarzony, ale ustawienie
+i tak się zapisuje i zadziała po podłączeniu.
+
+## Nazwa skrócona
+Kontrahent może mieć **nazwę skróconą** (np. „Gryf Ochrona” zamiast pełnej nazwy spółki), jak w Firmao.
+- Na karcie i na liście kontrahentów widać nazwę skróconą; pełna nazwa jest na karcie pod spodem i po najechaniu
+  myszką na liście. Lista sortuje się po nazwie skróconej.
+- Każda wyszukiwarka i każde pole wyboru kontrahenta (faktura, oferta, zamówienie, WZ, umowa, zadanie, sprzęt,
+  wyszukiwarka całego programu) znajduje kontrahenta także po nazwie skróconej.
+- Na fakturze, PDF i w KSeF zawsze jest **pełna nazwa**.
+- Dodajesz ją przez **+ dodaj → nazwa skrócona** albo ołówkiem przy nazwie; jest też w zakładce **Dane**.
+- Przy przenoszeniu danych z Firmao nazwa skrócona przechodzi razem z kontrahentem.
+
+## Nabywca na fakturach (np. szkoła, za którą płaci powiat)
+Gdy jednostka (szkoła, MOPS, ośrodek) dostaje faktury, ale nabywcą jest gmina lub powiat, wpisz na karcie jednostki
+**+ dodaj → nabywca na fakturach**: wybierz nabywcę (np. POWIAT CHOJNICKI) i rolę odbiorcy (zwykle „JST – odbiorca”).
+Potem **+ Faktura** z karty szkoły sama wpisuje powiat jako nabywcę, a szkołę jako odbiorcę. Gdy na nowej
+fakturze wybierzesz szkołę jako nabywcę, program podpowie jednym przyciskiem, żeby nabywcą był powiat.
+Więcej: [Odbiorca na fakturze](faktury-wystawianie.md#odbiorca-inny-niż-nabywca-gmina-powiat-szkoła).
 Nowy kontrahent (dodany ręcznie, z faktury albo przez asystenta) ma ptaszek zaznaczony od razu, gdy firma ma włączony
 KSeF (Ustawienia → KSeF). Możesz go odznaczyć.
 

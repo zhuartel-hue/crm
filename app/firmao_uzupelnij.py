@@ -1,0 +1,172 @@
+"""Uzupelnienie danych z Firmao, ktorych pierwszy import nie przeniosl (wlasciciel 2026-12-02):
+
+1. Nazwa skrocona kontrahenta: w Firmao "label" (np. "Gryf Agencja Ochrony"), a "name" to pelna nazwa.
+2. Odbiorca na fakturze: faktury z Firmao z innym odbiorca niz nabywca (np. nabywca POWIAT CHOJNICKI,
+   odbiorca szkola). Rola: JST – odbiorca, gdy nabywca to gmina, powiat, miasto albo wojewodztwo; inaczej
+   "odbiorca" (oddzial nabywcy). Faktury sa juz w KSeF (wyslalo je Firmao), tu uzupelniamy tylko dane w Sygnavo.
+3. Jednostki, ktore w Sygnavo nie maja zadnej faktury jako nabywca, a w Firmao zawsze mialy tego samego nabywce,
+   dostaja na karcie "nabywca na fakturach" (nowa faktura sama wpisze powiat jako nabywce, szkole jako odbiorce).
+
+Wejscie: plik JSON (albo .json.gz) w ksztalcie paczki z tools/firmao_bundle.py: {"customers": [...],
+"transactions": [...]}; wystarcza pola id/name/label/nipNumber i id/mode/customer/customerName/recipient/
+recipientName/recipientNipNumber/recipientAddress. Rusza tylko rekordy z source_ref "firmao:<id>" wskazanej firmy,
+nie nadpisuje nazwy skroconej ani odbiorcy wpisanych juz recznie. Ponowne uruchomienie niczego nie dubluje.
+
+Mozna podac kilka plikow (np. paczke z eksportu i osobny plik z fakturami z odbiorca); rekordy sa laczone po id.
+
+    python -m app.firmao_uzupelnij /tmp/b.json.gz /tmp/odbiorcy.json --firma 5551859956            # tylko liczby
+    python -m app.firmao_uzupelnij /tmp/b.json.gz /tmp/odbiorcy.json --firma 5551859956 --zapisz   # zapisuje
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from . import recipient
+from .firmao_import import _country
+from .models import Company, Contractor, Invoice
+
+JST_WORDS = ("GMINA", "POWIAT", "MIASTO", "WOJEWÓDZTWO", "WOJEWODZTWO", "STAROSTWO")
+
+
+def _id(v) -> int | None:
+    if isinstance(v, dict):
+        v = v.get("id")
+    try:
+        return int(v) if v not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _addr(a: dict | None) -> tuple[str, str]:
+    """(tekst "ulica\\nkod miasto", kod kraju) z adresu Firmao."""
+    a = a or {}
+    street = str(a.get("street") or "").strip()
+    city = " ".join(x for x in (str(a.get("postCode") or "").strip(), str(a.get("city") or "").strip()) if x)
+    country = _country(a.get("country"))  # Firmao podaje nazwe kraju ("Polska")
+    return "\n".join(x for x in (street, city) if x), country
+
+
+def _norm(s: str | None) -> str:
+    return re.sub(r"\s+", " ", (s or "").strip()).upper()
+
+
+def run(db: Session, company: Company, data: dict) -> dict:
+    out = {"skrocone": 0, "odbiorcy": 0, "odbiorcy_bez_faktury_w_sygnavo": 0, "nabywca_na_karcie": 0,
+           "pominiete_reczne": 0, "jednostki": []}
+    mine = {c.source_ref: c for c in db.scalars(select(Contractor).where(
+        Contractor.company_id == company.id, Contractor.source_ref.like("firmao:%")))}
+
+    # 1. Nazwy skrocone
+    for r in data.get("customers") or []:
+        c = mine.get(f"firmao:{_id(r)}")
+        label, name = (r.get("label") or "").strip(), (r.get("name") or "").strip()
+        if c is None or not label or _norm(label) == _norm(name) or _norm(label) == _norm(c.name):
+            continue
+        if c.short_name:
+            if c.short_name != label[:120]:
+                out["pominiete_reczne"] += 1
+            continue
+        c.short_name = label[:120]
+        out["skrocone"] += 1
+
+    # 2. Odbiorcy na fakturach sprzedazy
+    invs = {i.source_ref: i for i in db.scalars(select(Invoice).where(
+        Invoice.company_id == company.id, Invoice.source_ref.like("firmao:%")))}
+    units: dict[int, set[int]] = {}
+    for t in data.get("transactions") or []:
+        if str(t.get("mode") or "SALE").upper() != "SALE":
+            continue
+        rname = (t.get("recipientName") or (t.get("recipient") or {}).get("label") or "").strip()
+        buyer_name = (t.get("customerName") or (t.get("customer") or {}).get("label") or "").strip()
+        rid, bid = _id(t.get("recipient")), _id(t.get("customer"))
+        if not rname or (rid and rid == bid) or _norm(rname) == _norm(buyer_name):
+            continue
+        inv = invs.get(f"firmao:{_id(t)}")
+        if inv is None:
+            out["odbiorcy_bez_faktury_w_sygnavo"] += 1
+            continue
+        unit = mine.get(f"firmao:{rid}") if rid else None
+        if recipient.has(inv):
+            if _norm(inv.recipient_name) != _norm(rname):
+                out["pominiete_reczne"] += 1
+            continue
+        address, country = _addr(t.get("recipientAddress"))
+        jst = any(w in _norm(inv.buyer_name or buyer_name) for w in JST_WORDS)
+        inv.recipient_contractor_id = unit.id if unit is not None else None
+        inv.recipient_name = rname[:300]
+        nip = re.sub(r"[^0-9A-Za-z]", "", str(t.get("recipientNipNumber") or "")) or (unit.nip if unit else "")
+        inv.recipient_nip = nip[:20]
+        inv.recipient_address = address or ("\n".join(unit.address_lines) if unit else "")
+        inv.recipient_country = country
+        inv.recipient_role = "8" if jst else "2"
+        out["odbiorcy"] += 1
+        if unit is not None and inv.contractor_id:
+            units.setdefault(unit.id, set()).add(inv.contractor_id)
+
+    # 3. "Nabywca na fakturach" dla jednostek bez wlasnych faktur jako nabywca, z jednym nabywca w historii
+    for unit_id, buyers in units.items():
+        unit = db.get(Contractor, unit_id)
+        if unit is None or unit.invoice_buyer_id or len(buyers) != 1:
+            continue
+        own = db.scalar(select(func.count(Invoice.id)).where(Invoice.contractor_id == unit_id)) or 0
+        if own:
+            continue
+        payer = db.get(Contractor, next(iter(buyers)))
+        if payer is None or payer.company_id != unit.company_id or payer.id == unit.id:
+            continue
+        unit.invoice_buyer_id = payer.id
+        unit.invoice_role = "8" if any(w in _norm(payer.name) for w in JST_WORDS) else "2"
+        out["nabywca_na_karcie"] += 1
+        out["jednostki"].append(f"{unit.name} → {payer.name}")
+    return out
+
+
+def merge(parts: list[dict]) -> dict:
+    """Laczy paczki: ten sam rekord (po id) z kilku plikow skleja pola, pozniejszy plik wygrywa."""
+    out: dict[str, dict] = {"customers": {}, "transactions": {}}
+    for part in parts:
+        for key in out:
+            for r in part.get(key) or []:
+                k = _id(r)
+                if k is not None:
+                    out[key][k] = {**out[key].get(k, {}), **{a: b for a, b in r.items() if b not in (None, "")}}
+    return {key: list(v.values()) for key, v in out.items()}
+
+
+def main(argv=None) -> int:
+    from .db import SessionLocal
+    from .firmao_cli import read_bundle
+
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("plik", nargs="+")
+    ap.add_argument("--firma", required=True, help="NIP albo krótka nazwa firmy w Sygnavo")
+    ap.add_argument("--zapisz", action="store_true", help="bez tego tylko liczby, nic nie zostaje w bazie")
+    a = ap.parse_args(argv)
+    data = merge([read_bundle(p) for p in a.plik])
+    with SessionLocal() as db:
+        company = db.scalar(select(Company).where((Company.nip == a.firma) | (Company.short_name == a.firma)))
+        if company is None:
+            print(f"Nie ma firmy {a.firma}", file=sys.stderr)
+            return 2
+        out = run(db, company, data)
+        for k, v in out.items():
+            if k != "jednostki":
+                print(f"{k}: {v}")
+        for line in out["jednostki"]:
+            print(f"  nabywca na karcie: {line}")
+        if a.zapisz:
+            db.commit()
+            print("ZAPISANO")
+        else:
+            db.rollback()
+            print("Próba: nic nie zapisano (dodaj --zapisz).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

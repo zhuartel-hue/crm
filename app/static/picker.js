@@ -13,11 +13,11 @@
   (root || document).querySelectorAll(SEL).forEach(sel => {
     if (sel.dataset.picker || sel.closest('.picker')) return;
     sel.dataset.picker = '1';
-    const contractor = sel.name === 'contractor_id' && !sel.classList.contains('searchable');
+    const contractor = (sel.name === 'contractor_id' || 'kontrahent' in sel.dataset) && !sel.classList.contains('searchable');
     const all = !contractor;
     const small = sel.classList.contains('searchable');
     const opts = () => [...sel.options].filter(o => o.value || (all && o.textContent.trim())).map(o => ({
-      value: o.value, label: o.textContent.trim(), key: norm(o.textContent + ' ' + (o.dataset.search || '')),
+      value: o.value, label: o.textContent.trim(), key: norm(o.textContent + ' ' + (o.dataset.search || '') + ' ' + (o.dataset.short || '')),
       digits: (o.textContent + ' ' + (o.dataset.search || '')).replace(/\D/g, ''), disabled: o.disabled
     })).filter(o => !o.disabled);
     const empty = sel.querySelector('option[value=""]');

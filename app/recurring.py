@@ -14,7 +14,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import calc, mail_templates, pdf
+from . import calc, mail_templates, pdf, recipient
 from .models import (PAYMENT_METHODS, RECURRING_INTERVALS, RECURRING_MODES, VAT_RATES, Contractor, EmailTemplate,
                      Invoice, MailAccount, Product, RecurringInvoice)
 from .services import ServiceError, audit, create_invoice_draft, issue_invoice
@@ -158,6 +158,7 @@ def generate(db: Session, actor: str, r: RecurringInvoice, advance: bool = True)
         **({"bank_account_id": acc.id} if acc is not None else {})))
     inv.recurring_id = r.id
     inv.brand_id = r.brand_id
+    recipient.copy(r, inv)  # odbiorca (np. szkola przy fakturze dla powiatu) z umowy
     db.commit()
     if r.mode in ("issue", "send"):
         inv = issue_invoice(db, actor, inv.id, auto_ksef=False)  # KSeF nizej, z zapisem bledu
@@ -275,7 +276,7 @@ def from_invoice(inv: Invoice) -> RecurringInvoice:
     due = (inv.due_date - inv.issue_date).days if inv.due_date else 14
     start = add_months(inv.issue_date, 1, inv.issue_date.day)
     contractor: Contractor | None = inv.contractor
-    return RecurringInvoice(
+    r = RecurringInvoice(
         company_id=inv.company_id, name=f"{inv.buyer_name} – co miesiąc", contractor_id=inv.contractor_id,
         buyer_name=inv.buyer_name, buyer_nip=inv.buyer_nip, buyer_address=inv.buyer_address,
         buyer_country=inv.buyer_country or "PL",
@@ -283,3 +284,5 @@ def from_invoice(inv: Invoice) -> RecurringInvoice:
         due_days=max(0, due), interval_months=1, day_of_month=min(inv.issue_date.day, 28), next_date=start,
         mode="draft", email_to=(contractor.invoice_to if contractor else ""),
         notes="", active=True, last_error="", invoicing=True, number="", contract_notes="", start_date=start)
+    recipient.copy(inv, r)
+    return r
