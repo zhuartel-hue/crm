@@ -1,12 +1,16 @@
 # Magazyn: WZ i PZ
-Aktualizacja: 2026-11-30
+Aktualizacja: 2026-12-02
 
 WZ to wydanie towaru albo usługi klientowi, PZ to przyjęcie od dostawcy (menu **Zakupy i magazyn → Magazyn WZ / PZ**).
 Wystawienie WZ zmniejsza stan produktów, PZ go zwiększa. Usługi (np. dojazd, roboczogodziny) stanu nie zmieniają.
 
 ## Lista dokumentów
 - Filtr obok tytułu: **WZ i PZ**, **tylko WZ**, **tylko PZ** albo **WZ bez faktury** (wystawione WZ, do których nie
-  ma jeszcze faktury). Szukanie po numerze albo odbiorcy działa w trakcie pisania.
+  ma jeszcze faktury). Szukanie po numerze, odbiorcy albo opisie działa w trakcie pisania.
+- Kolumna **Opis** to krótki opis dokumentu dla Ciebie, np. „2026.10.26 Szafy RACK” (tak jak tytuł oferty). Wpisujesz
+  go od razu w wierszu listy (zapis po wyjściu z pola), także przy wystawionej WZ, albo w polu **Opis** w formularzu
+  nowej WZ / PZ. Opis nie drukuje się na PDF i odbiorca go nie widzi. Ta sama kolumna jest w sekcji **WZ i PZ** na
+  karcie kontrahenta. Dokumenty przeniesione z Firmao mają tu nazwę WZ z Firmao.
 - Kolumna **Zapłata** pokazuje stan faktury do tej WZ:
   - **zapłacono**: faktura jest w całości opłacona,
   - **częściowo**: część wpłacona (kwota do zapłaty w podpowiedzi),

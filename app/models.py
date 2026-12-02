@@ -1000,6 +1000,8 @@ class Delivery(Base):
     recipient_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
     notes: Mapped[str] = mapped_column(Text, default="")
+    # Opis dla nas (jak tytul oferty; w Firmao "nazwa" WZ): kolumna na listach, nie drukuje sie na PDF
+    title: Mapped[str] = mapped_column(String(300), default="", server_default="")
     signed_by: Mapped[str] = mapped_column(String(200), default="")
     signature_png: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     signed_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)

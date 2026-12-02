@@ -4150,6 +4150,7 @@ def _wz_form(request: Request, db: Session, d: Delivery, error: str | None = Non
 
 WZ_SORT = {
     "numer": scol("Numer", Delivery.issue_date, Delivery.seq, desc=True),
+    "opis": scol("Opis", stext(Delivery.title)),
     "data": scol("Data", Delivery.issue_date, desc=True),
     "odbiorca": scol("Odbiorca", stext(Delivery.recipient_name)),
     "netto": scol("Netto", Delivery.total_net, desc=True),
@@ -4167,7 +4168,7 @@ def wz_list(request: Request, q: str = "", rodzaj: str = "", db: Session = Depen
     elif rodzaj == "bez-faktury":
         stmt = stmt.where(Delivery.kind == "wz", Delivery.status == "issued", Delivery.invoice_id.is_(None))
     if q:
-        stmt = stmt.where(search.match(q, Delivery.number, Delivery.recipient_name))
+        stmt = stmt.where(search.match(q, Delivery.number, Delivery.recipient_name, Delivery.title))
     sorter = sorting.resolve(request, db, "wz", WZ_SORT, "-data", Delivery.id)
     rows = db.scalars(sorter.apply(stmt).limit(200)).all()
     return render(request, db, "wz_list.html", rows=rows, q=q, rodzaj=rodzaj, sorter=sorter)
@@ -4222,6 +4223,8 @@ async def _wz_save(request: Request, db: Session, d: Delivery):
     if "recipient_country" in form:
         d.recipient_country = countries.norm(form.get("recipient_country"))
     d.notes = (form.get("notes") or "").strip()
+    if "title" in form:
+        d.title = (form.get("title") or "").strip()[:300]
     if d.id is None and form.get("kind") in DELIVERY_KINDS:
         d.kind = form.get("kind")
     d.prices_gross = form.get("prices_gross") == "1"
@@ -4277,6 +4280,21 @@ async def wz_items_save(wid: int, request: Request, db: Session = Depends(get_db
         raise HTTPException(409, "Dokument jest już wystawiony.")
     return await _inline_items_save(request, db, d, wz.set_items, _wz_require_items, f"/wz/{d.id}", "wz.items",
                                     "wz", f"{d.kind_short} (szkic)")
+
+
+@app.post("/wz/{wid}/opis")
+async def wz_title(wid: int, request: Request, db: Session = Depends(get_db)):
+    """Opis WZ/PZ edytowany prosto z listy (informacja dla nas, nie drukuje sie). Takze po wystawieniu."""
+    d = _get_wz(db, request, wid)
+    form = await request.form()
+    title = (form.get("title") or "").strip()[:300]
+    if title != (d.title or ""):
+        d.title = title
+        audit(db, web_actor(request), "wz.title", f"{d.display_number}: opis „{title}”",
+              company_id=d.company_id, entity="wz", entity_id=d.id)
+        db.commit()
+    back = form.get("back") or "/wz"
+    return redirect(back if _row_back_ok(back, "/wz") else "/wz")
 
 
 @app.get("/wz/{wid}/edytuj", response_class=HTMLResponse)

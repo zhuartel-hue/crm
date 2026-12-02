@@ -337,6 +337,7 @@ def import_deliveries(ctx: Ctx, docs: list[dict], entries: dict, invoices: dict[
         d.recipient_name = (s.get("customerName") or (s.get("customer") or {}).get("label") or "")[:300]
         d.recipient_address = _addr(s.get("customerAddress"))
         d.notes = "\n".join(str(x) for x in (s.get("name"), s.get("description")) if x)
+        d.title = next((ln.strip() for ln in d.notes.splitlines() if ln.strip()), "")[:300]
         d.prices_gross = bool(s.get("calculateFromGross"))
         d.total_net, d.total_vat, d.total_gross = _d(s.get("storageDocNettoPrice")), _d(s.get("storageDocVatPrice")), \
             _d(s.get("storageDocBruttoPrice"))

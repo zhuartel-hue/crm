@@ -52,7 +52,8 @@ ENTRIES = [
 STORAGEDOCS = [
     {"id": 100, "type": "OUTSIDE_RELEASE", "storageDocNumber": "2026/10/003/WZ", "storagedocDate": "2026-10-19",
      "customer": {"id": 10}, "customerName": "Klient Sp. z o.o.", "storageDocNettoPrice": 200,
-     "storageDocVatPrice": 46, "storageDocBruttoPrice": 246, "receivingPerson": "Anna Nowak"},
+     "storageDocVatPrice": 46, "storageDocBruttoPrice": 246, "receivingPerson": "Anna Nowak",
+     "name": "2026.10.19 Szafy RACK", "description": "montaz w serwerowni"},
     {"id": 101, "type": "OUTSIDE_INCOME", "storageDocNumber": "2026/09/001/PZ", "storagedocDate": "2026-09-01"},
 ]
 OFFERS = [
@@ -126,6 +127,8 @@ def test_archive_import(client):
         wz = db.query(Delivery).filter_by(kind="wz").one()
         assert wz.number == "2026/10/003/WZ" and wz.invoice_id == inv.id and wz.signed_by == "Anna Nowak"
         assert len(wz.items) == 1 and wz.items[0].unit == "szt."
+        # nazwa WZ z Firmao = Opis na listach; uwagi (i PDF) bez zmian (wlasciciel 2026-12-02)
+        assert wz.title == "2026.10.19 Szafy RACK" and wz.notes == "2026.10.19 Szafy RACK\nmontaz w serwerowni"
 
         of = db.query(Offer).one()
         assert of.status == "done" and of.probability == 80 and of.invoice_id == inv.id and of.delivery_id == wz.id
