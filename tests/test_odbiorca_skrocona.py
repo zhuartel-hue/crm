@@ -487,6 +487,14 @@ def test_firmao_uzupelnij_tie_is_reported_and_rerun_changes_nothing(client):
     with _db() as db:
         nips = {i.source_ref: i.recipient_nip for i in db.scalars(select(Invoice))}
     assert nips["firmao:704"] == ""  # nic nie wybrano przez glosowanie
+    # decyzja wlasciciela (--nip "nazwa=NIP") rozstrzyga konflikt i uzupelnia brakujace NIP-y tej jednostki
+    with _db() as db:
+        out = firmao_uzupelnij.run(db, db.scalars(select(Company)).first(), data, {school: "555-212-60-03"})
+        db.commit()
+    assert out["konflikt_nip"] == [] and out["bez_nip"] == [] and out["nip_odbiorcy_uzupelniony"] == 1
+    with _db() as db:
+        nips = {i.source_ref: i.recipient_nip for i in db.scalars(select(Invoice))}
+    assert nips["firmao:704"] == "5552126003" and nips["firmao:702"] == "5552000259"  # NIP-y z faktur bez zmian
 
 
 def test_firmao_import_skips_truncated_label(client):
