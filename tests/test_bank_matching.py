@@ -285,6 +285,7 @@ def test_to_client_click_keeps_row_with_undo_in_browser(tmp_path):
     assert a["review"] == 2 and a["other"] == 0 and a["flash"], a
     u = out["afterUndo"]  # Cofnij: z powrotem wyplata z platformy
     assert u["review"] == 1 and u["other"] == 1 and u["rows"][0]["state"] == "payout", u
+    assert u["rows"][0]["text"].count("wypłata z platformy") == 1, u  # stan pokazany raz, nie dwa razy
     rv = out["review"]  # w "Do sprawdzenia" sa przyciski oznaczenia
     assert rv["review"] == 2 and any(r["state"] == "check" and r["markOwn"] for r in rv["rows"]), rv
     m = out["afterMark"]  # oznaczenie z "Do sprawdzenia": wiersz zostaje z nowym stanem, licznik spada

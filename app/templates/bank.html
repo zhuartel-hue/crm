@@ -65,7 +65,7 @@ pasującymi do jednej faktury księguje się sama. Firma jest rozpoznawana po nu
     <form method="post" action="/bank/{{ t.id }}/cofnij" style="display:inline"><button class="btn small">Cofnij</button></form>
   {% elif t.state == 'settled' and t.invoice %}
     <a href="/faktury/{{ t.invoice_id }}">{{ t.invoice.number }}</a> <span class="badge">{{ states[t.state] }}</span>
-  {% elif t.state in ('own', 'payout') %}<span class="muted">{{ states[t.state] }}</span>
+  {% elif t.state in ('own', 'payout') %}{% if t.id != zostaw %}<span class="muted">{{ states[t.state] }}</span>{% endif %}
     <form method="post" action="/bank/{{ t.id }}/klient" style="display:inline"><input type="hidden" name="back" value="{{ pokaz }}"><button class="btn small to-client">To wpłata klienta</button></form>
   {% elif t.state == 'out' %}<span class="muted">wypływ</span>
   {% elif t.state == 'ignored' %}<span class="muted">pominięto</span>
