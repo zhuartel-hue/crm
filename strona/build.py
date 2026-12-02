@@ -175,7 +175,7 @@ APP_LD = {"@context": "https://schema.org", "@type": "SoftwareApplication", "nam
 
 
 def page(path, title, desc, body, index=True, ld=""):
-    ver = "8"
+    ver = "9"
     robots = "" if index else '<meta name="robots" content="noindex">\n'
     if index:
         ZROBIONE.append(path)

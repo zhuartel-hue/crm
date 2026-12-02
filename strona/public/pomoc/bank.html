@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=8">
+<link rel="stylesheet" href="/styl.css?v=9">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Bank: wpłaty i rozliczanie faktur", "item": "https://sygnavo.com/pomoc/bank"}]}</script>
 
 </head>
@@ -48,7 +48,7 @@
 <article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>Bank: wpłaty i rozliczanie faktur</h1>
- <p class="sub">Aktualizacja: 2026-11-30</p>
+ <p class="sub">Aktualizacja: 2026-12-01</p>
  <p>Gdzie: <strong>Finanse → Bank</strong> (<code>/bank</code>),
 połączenie: <strong>Bank → Połączenie z bankiem</strong>.</p>
 <h2 id="skąd-program-bierze-wpłaty">Skąd program bierze wpłaty</h2>
@@ -60,6 +60,12 @@ swój rachunek osobno.</li>
 po każdym uruchomieniu programu). Bierze tylko operacje już zaksięgowane
 przez bank, więc wpłata pojawia się najpóźniej ok. 6 godzin po
 zaksięgowaniu.</li>
+<li><strong>Historia wstecz:</strong> zaraz po podłączeniu (albo
+ponownym podłączeniu) banku program pobiera całą historię, jaką bank
+udostępni, do 2 lat wstecz. Banki dają pełną historię zwykle tylko przez
+ok. godzinę po wydaniu zgody, później tylko ostatnie 90 dni. Wpłaty
+starsze niż 90 dni nie księgują się same, pojawiają się jako propozycje
+do zatwierdzenia.</li>
 <li>Zamiast połączenia można wczytać plik <strong>MT940</strong> z banku
 (np. iPKO → Raporty → MT940).</li>
 <li>14 dni przed końcem zgody program ostrzega na Start i w Banku.</li>
@@ -76,7 +82,10 @@ zgadzać kwota albo nadawca musi być nabywcą faktury.</li>
 na wszystkie. Faktura z tytułu oznaczona już wcześniej jako zapłacona
 wlicza się do sumy.</li>
 <li><strong>Bez numeru</strong>: ta sama kwota i nazwa albo NIP nabywcy
-→ księguje się sama.</li>
+→ księguje się sama. Abonament (np. co miesiąc 123 zł z tytułem „FAK
+VAT”, kilka otwartych faktur tego klienta na tę samą kwotę): wpłata
+idzie na fakturę z miesiąca wpłaty. Gdy faktury z tego miesiąca nie ma,
+program tylko proponuje najstarszą otwartą z ostatnich 90 dni.</li>
 <li><strong>Propozycja</strong> do zatwierdzenia jednym kliknięciem:
 tylko kwota albo tylko nabywca (faktura z ostatnich 90 dni). Nie ma
 propozycji, gdy tytuł wskazuje fakturę już zapłaconą albo gdy przelew
