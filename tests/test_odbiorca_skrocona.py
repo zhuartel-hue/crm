@@ -442,11 +442,51 @@ def test_nip_book_does_not_guess_on_conflict(client):
     from app import firmao_uzupelnij
     from app.models import Company
 
-    data = {"transactions": [{"recipientName": "Szkoła X", "recipientNipNumber": "5552126003"},
-                             {"recipientName": "SZKOŁA  X", "recipientNipNumber": "5551234563"}]}
+    data = {"transactions": [{"id": 1, "recipientName": "Szkoła X", "recipientNipNumber": "5552126003"},
+                             {"id": 2, "recipientName": "SZKOŁA  X", "recipientNipNumber": "5551234563"},
+                             {"id": 3, "recipientName": "Szkoła X", "recipientNipNumber": "5552126003"}]}
     with _db() as db:
-        book = firmao_uzupelnij._nip_book(db, db.scalars(select(Company)).first(), data)
-    assert firmao_uzupelnij._key("Szkoła X") not in book
+        book, conflicts = firmao_uzupelnij._nip_book(db, db.scalars(select(Company)).first(), data)
+    k = firmao_uzupelnij._key("Szkoła X")
+    assert k not in book  # 2:1 to tez konflikt: nie glosujemy
+    assert conflicts[k] == {"5551234563": 1, "5552126003": 2}
+
+
+def test_firmao_uzupelnij_tie_is_reported_and_rerun_changes_nothing(client):
+    """Panel testowy 2.12.2026: remis 2:2 NIP-ow tej samej szkoly. Pierwsze uruchomienie wpisalo NIP z faktury do bazy,
+    drugie liczylo go jako kolejne zrodlo (3:2) i uzupelnialo NIP-y. Teraz: konflikt do decyzji, drugie uruchomienie = zero."""
+    from app import firmao_uzupelnij
+    from app.models import Company, Contractor, Invoice
+
+    with _db() as db:
+        company = db.scalars(select(Company)).first()
+        powiat = Contractor(company_id=company.id, name="POWIAT CHOJNICKI", nip="5551896650", source_ref="firmao:1")
+        db.add(powiat)
+        db.flush()
+        for n in range(700, 705):
+            _firmao_invoice(db, company, powiat, f"firmao:{n}", f"2026/01/{n}")
+        db.commit()
+    school = "Medyczna Szkoła Policealna im. ks. Jana Kaczkowskiego w Chojnicach"
+    tx = lambda i, name, nip="": {"id": i, "mode": "SALE", "customer": {"id": 1}, "customerName": "POWIAT CHOJNICKI",  # noqa: E731
+                                  "recipientName": name, "recipientNipNumber": nip}
+    data = {"customers": [{"id": 1, "name": "POWIAT CHOJNICKI", "label": "POWIAT CHOJNICKI"}],
+            "transactions": [tx(700, school.replace("im. ks.", "Im. Ks."), "5552126003"), tx(701, school, "5552126003"),
+                             tx(702, school, "5552000259"), tx(703, school, "555-20-00-259"), tx(704, school)]}
+    outs = []
+    for _ in range(3):
+        with _db() as db:
+            outs.append(firmao_uzupelnij.run(db, db.scalars(select(Company)).first(), data))
+            db.commit()
+    first, second, third = outs
+    assert first["odbiorcy"] == 5 and first["nip_odbiorcy_uzupelniony"] == 0
+    assert first["konflikt_nip"] == [f"{school}: 5552000259 (2 dok.), 5552126003 (2 dok.)"]
+    assert first["bez_nip"] == [f"2026/01/704: {school}"]
+    for o in (second, third):
+        assert o["odbiorcy"] == o["nip_odbiorcy_uzupelniony"] == o["skrocone"] == o["nabywca_na_karcie"] == 0
+        assert o["konflikt_nip"] == first["konflikt_nip"] and o["bez_nip"] == first["bez_nip"]
+    with _db() as db:
+        nips = {i.source_ref: i.recipient_nip for i in db.scalars(select(Invoice))}
+    assert nips["firmao:704"] == ""  # nic nie wybrano przez glosowanie
 
 
 def test_firmao_import_skips_truncated_label(client):
