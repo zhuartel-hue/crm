@@ -65,7 +65,7 @@ Przykład: nabywcą (płaci, jego NIP) jest POWIAT CHOJNICKI, a towar lub usług
 
 Na fakturze i PDF odbiorca jest pod nabywcą. W KSeF nabywca dostaje znacznik JST (albo GV), a odbiorca idzie
 w części „Podmiot3” z wybraną rolą, więc szkoła też widzi fakturę w swoim KSeF. Jednostka samorządu i członek grupy
-VAT muszą mieć NIP, inaczej program nie wyśle faktury i powie dlaczego. Podstawa: broszura Ministerstwa Finansów
+VAT muszą mieć NIP, inaczej program nie wystawi faktury (ani nie zapisze umowy cyklicznej) i powie dlaczego; szkic zapiszesz bez NIP. Podstawa: broszura Ministerstwa Finansów
 o strukturze FA(3), lipiec 2025, s. 17-18 i 27-28.
 
 Odbiorca przechodzi na korektę, fakturę końcową, kopię („Kopiuj jako nową”) i do umowy cyklicznej (ta sama sekcja

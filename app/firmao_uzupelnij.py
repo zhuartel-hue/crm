@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections import Counter
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -55,9 +56,54 @@ def _norm(s: str | None) -> str:
     return re.sub(r"\s+", " ", (s or "").strip()).upper()
 
 
+def _key(s: str | None) -> str:
+    """Nazwa do porownan: same litery i cyfry, wielkie (spacje, cudzyslowy, kropki bez znaczenia)."""
+    return re.sub(r"[\W_]+", "", (s or "").upper())
+
+
+def _nip(v) -> str:
+    return re.sub(r"[^0-9A-Za-z]", "", str(v or ""))
+
+
+def _truncated(label: str, name: str) -> bool:
+    """Etykieta z Firmao, ktora jest tylko ucietym poczatkiem pelnej nazwy (np. "AJA-ALKON  SPÓŁKA")."""
+    return _key(name).startswith(_key(label))
+
+
+def _nip_book(db: Session, company: Company, data: dict) -> dict[str, str]:
+    """Nazwa (klucz _key) -> NIP z 10 cyfr, zebrany z faktur i klientow Firmao oraz kontrahentow i odbiorcow w Sygnavo.
+    Gdy ta sama nazwa ma rozne NIP-y, wygrywa najczestszy; remis = brak (nie zgadujemy)."""
+    seen: dict[str, Counter] = {}
+
+    def add(name, nip):
+        k, n = _key(name), _nip(nip)
+        if k and re.fullmatch(r"\d{10}", n):
+            seen.setdefault(k, Counter())[n] += 1
+
+    for r in data.get("customers") or []:
+        add(r.get("name"), r.get("nipNumber"))
+        add(r.get("label"), r.get("nipNumber"))
+    for t in data.get("transactions") or []:
+        add(t.get("recipientName"), t.get("recipientNipNumber"))
+        add((t.get("recipient") or {}).get("label"), t.get("recipientNipNumber"))
+    for c in db.scalars(select(Contractor).where(Contractor.company_id == company.id)):
+        add(c.name, c.nip)
+        add(c.short_name, c.nip)
+    for name, nip in db.execute(select(Invoice.recipient_name, Invoice.recipient_nip).where(
+            Invoice.company_id == company.id, Invoice.recipient_nip != "")):
+        add(name, nip)
+    out = {}
+    for k, cnt in seen.items():
+        top = cnt.most_common(2)
+        if len(top) == 1 or top[0][1] > top[1][1]:
+            out[k] = top[0][0]
+    return out
+
+
 def run(db: Session, company: Company, data: dict) -> dict:
-    out = {"skrocone": 0, "odbiorcy": 0, "odbiorcy_bez_faktury_w_sygnavo": 0, "nabywca_na_karcie": 0,
-           "pominiete_reczne": 0, "jednostki": []}
+    out = {"skrocone": 0, "skrocone_uciete_usuniete": 0, "odbiorcy": 0, "nip_odbiorcy_uzupelniony": 0,
+           "odbiorcy_bez_faktury_w_sygnavo": 0, "nabywca_na_karcie": 0, "pominiete_reczne": 0, "jednostki": [],
+           "bez_nip": []}
     mine = {c.source_ref: c for c in db.scalars(select(Contractor).where(
         Contractor.company_id == company.id, Contractor.source_ref.like("firmao:%")))}
 
@@ -65,7 +111,15 @@ def run(db: Session, company: Company, data: dict) -> dict:
     for r in data.get("customers") or []:
         c = mine.get(f"firmao:{_id(r)}")
         label, name = (r.get("label") or "").strip(), (r.get("name") or "").strip()
-        if c is None or not label or _norm(label) == _norm(name) or _norm(label) == _norm(c.name):
+        if c is None or not label:
+            continue
+        if _truncated(label, name) or _truncated(label, c.name):
+            # Ucieta pelna nazwa to nie nazwa skrocona; jesli wpisalo ja wczesniejsze uruchomienie, usuwamy.
+            if c.short_name and c.short_name == label[:120]:
+                c.short_name = ""
+                out["skrocone_uciete_usuniete"] += 1
+            continue
+        if _norm(label) == _norm(name) or _norm(label) == _norm(c.name):
             continue
         if c.short_name:
             if c.short_name != label[:120]:
@@ -78,6 +132,7 @@ def run(db: Session, company: Company, data: dict) -> dict:
     invs = {i.source_ref: i for i in db.scalars(select(Invoice).where(
         Invoice.company_id == company.id, Invoice.source_ref.like("firmao:%")))}
     units: dict[int, set[int]] = {}
+    book = _nip_book(db, company, data)
     for t in data.get("transactions") or []:
         if str(t.get("mode") or "SALE").upper() != "SALE":
             continue
@@ -94,12 +149,18 @@ def run(db: Session, company: Company, data: dict) -> dict:
         if recipient.has(inv):
             if _norm(inv.recipient_name) != _norm(rname):
                 out["pominiete_reczne"] += 1
+            elif not inv.recipient_nip and book.get(_key(rname)):
+                inv.recipient_nip = book[_key(rname)]  # odbiorca z wczesniejszego uruchomienia bez NIP
+                out["nip_odbiorcy_uzupelniony"] += 1
             continue
         address, country = _addr(t.get("recipientAddress"))
         jst = any(w in _norm(inv.buyer_name or buyer_name) for w in JST_WORDS)
         inv.recipient_contractor_id = unit.id if unit is not None else None
         inv.recipient_name = rname[:300]
-        nip = re.sub(r"[^0-9A-Za-z]", "", str(t.get("recipientNipNumber") or "")) or (unit.nip if unit else "")
+        nip = _nip(t.get("recipientNipNumber")) or _nip(unit.nip if unit else "")
+        if not nip and book.get(_key(rname)):
+            nip = book[_key(rname)]  # ta sama jednostka ma NIP na innej fakturze albo karcie
+            out["nip_odbiorcy_uzupelniony"] += 1
         inv.recipient_nip = nip[:20]
         inv.recipient_address = address or ("\n".join(unit.address_lines) if unit else "")
         inv.recipient_country = country
@@ -107,6 +168,11 @@ def run(db: Session, company: Company, data: dict) -> dict:
         out["odbiorcy"] += 1
         if unit is not None and inv.contractor_id:
             units.setdefault(unit.id, set()).add(inv.contractor_id)
+
+    for i in invs.values():
+        err = recipient.problem(i)
+        if err:
+            out["bez_nip"].append(f"{i.number}: {i.recipient_name}")
 
     # 3. "Nabywca na fakturach" dla jednostek bez wlasnych faktur jako nabywca, z jednym nabywca w historii
     for unit_id, buyers in units.items():
@@ -155,10 +221,13 @@ def main(argv=None) -> int:
             return 2
         out = run(db, company, data)
         for k, v in out.items():
-            if k != "jednostki":
+            if k not in ("jednostki", "bez_nip"):
                 print(f"{k}: {v}")
         for line in out["jednostki"]:
             print(f"  nabywca na karcie: {line}")
+        print(f"bez_nip (JST/GV bez NIP, do uzupelnienia recznie): {len(out['bez_nip'])}")
+        for line in out["bez_nip"]:
+            print(f"  {line}")
         if a.zapisz:
             db.commit()
             print("ZAPISANO")
