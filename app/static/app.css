@@ -861,11 +861,12 @@ tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
 .mst.paid{background:var(--ok-weak);color:var(--ok)}
 .mst-why{margin-top:4px;color:var(--danger);font-size:calc(12.5px*var(--fs,1))}
 .mrow .mstat{display:none}
-.mlist.st .mrow{grid-template-columns:minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(190px*var(--fs,1)) 52px}
-.mlist.st.chips .mrow{grid-template-columns:110px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(190px*var(--fs,1)) 52px}
-.mlist.st.sel .mrow{grid-template-columns:20px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(190px*var(--fs,1)) 52px}
-.mlist.st.sel.chips .mrow{grid-template-columns:20px 110px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(190px*var(--fs,1)) 52px}
+.mlist.st .mrow{grid-template-columns:minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(200px*var(--fs,1)) 52px}
+.mlist.st.chips .mrow{grid-template-columns:110px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(200px*var(--fs,1)) 52px}
+.mlist.st.sel .mrow{grid-template-columns:20px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(200px*var(--fs,1)) 52px}
+.mlist.st.sel.chips .mrow{grid-template-columns:20px 110px minmax(120px,210px) minmax(60px,1fr) minmax(0,max-content) calc(200px*var(--fs,1)) 52px}
 .mlist.st .mrow .mstat{display:flex;overflow:visible}
+.mlist.st .mrow .mstat .mst-wrap{flex-wrap:wrap;row-gap:2px}
 .mlist.st .mrow .mtags{min-width:0;overflow:hidden}
 @media (max-width:1100px) and (min-width:701px){
   .mlist.st .mrow{grid-template-columns:minmax(90px,210px) minmax(60px,1fr) minmax(0,max-content) calc(112px*var(--fs,1)) 48px;gap:8px}
