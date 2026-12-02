@@ -850,3 +850,8 @@ tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
 .pv-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:1000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:9px 12px;border-radius:6px;background:var(--text);color:var(--card);font-size:calc(14px*var(--fs,1));font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .pv-toast[hidden]{display:none}
 .pv-toast .btn{background:transparent;color:inherit;border-color:currentColor}
+
+/* Osoba kontaktowa: Imie, Nazwisko, Firma (2 kolumny) w pierwszym wierszu; telefon: jedna kolumna (wlasciciel 2.12.2026) */
+.grid.k-osoba{grid-template-columns:repeat(4,minmax(0,1fr))}.grid.k-osoba>.k-firma{grid-column:span 2;min-width:0}
+@media (max-width:1100px){.grid.k-osoba{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.grid.k-osoba{grid-template-columns:1fr}.grid.k-osoba>.k-firma{grid-column:auto}}
