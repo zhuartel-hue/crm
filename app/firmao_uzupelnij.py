@@ -70,40 +70,50 @@ def _truncated(label: str, name: str) -> bool:
     return _key(name).startswith(_key(label))
 
 
-def _nip_book(db: Session, company: Company, data: dict) -> dict[str, str]:
-    """Nazwa (klucz _key) -> NIP z 10 cyfr, zebrany z faktur i klientow Firmao oraz kontrahentow i odbiorcow w Sygnavo.
-    Gdy ta sama nazwa ma rozne NIP-y, wygrywa najczestszy; remis = brak (nie zgadujemy)."""
-    seen: dict[str, Counter] = {}
+def _nip_book(db: Session, company: Company, data: dict) -> tuple[dict[str, str], dict[str, dict[str, int]]]:
+    """Nazwa jednostki (klucz _key) -> NIP z 10 cyfr, z faktur i klientow Firmao oraz kontrahentow i odbiorcow w Sygnavo.
 
-    def add(name, nip):
+    Kazdy dokument liczy sie raz: kontrahent "firmao:X" to ten sam klient X z Firmao, a faktura "firmao:Y" to ta sama
+    transakcja Y (takze gdy NIP wpisalo tam wczesniejsze uruchomienie), wiec ponowne uruchomienie nic nie zmienia.
+    NIP podajemy tylko, gdy wszystkie zrodla zgadzaja sie co do jednego. Rozne NIP-y = konflikt do decyzji czlowieka
+    (nazwa -> {NIP: liczba dokumentow}); nigdy nie wybieramy przez glosowanie."""
+    seen: dict[str, dict[str, set]] = {}
+
+    def add(doc, name, nip):
         k, n = _key(name), _nip(nip)
         if k and re.fullmatch(r"\d{10}", n):
-            seen.setdefault(k, Counter())[n] += 1
+            seen.setdefault(k, {}).setdefault(n, set()).add(doc)
+
+    def ref(source_ref, kind, own_id):
+        m = re.fullmatch(r"firmao:(\d+)", source_ref or "")
+        return (kind, int(m.group(1))) if m else (kind + "-sygnavo", own_id)
 
     for r in data.get("customers") or []:
-        add(r.get("name"), r.get("nipNumber"))
-        add(r.get("label"), r.get("nipNumber"))
+        add(("klient", _id(r)), r.get("name"), r.get("nipNumber"))
+        add(("klient", _id(r)), r.get("label"), r.get("nipNumber"))
     for t in data.get("transactions") or []:
-        add(t.get("recipientName"), t.get("recipientNipNumber"))
-        add((t.get("recipient") or {}).get("label"), t.get("recipientNipNumber"))
+        add(("faktura", _id(t)), t.get("recipientName"), t.get("recipientNipNumber"))
+        add(("faktura", _id(t)), (t.get("recipient") or {}).get("label"), t.get("recipientNipNumber"))
     for c in db.scalars(select(Contractor).where(Contractor.company_id == company.id)):
-        add(c.name, c.nip)
-        add(c.short_name, c.nip)
-    for name, nip in db.execute(select(Invoice.recipient_name, Invoice.recipient_nip).where(
-            Invoice.company_id == company.id, Invoice.recipient_nip != "")):
-        add(name, nip)
-    out = {}
-    for k, cnt in seen.items():
-        top = cnt.most_common(2)
-        if len(top) == 1 or top[0][1] > top[1][1]:
-            out[k] = top[0][0]
-    return out
+        add(ref(c.source_ref, "klient", c.id), c.name, c.nip)
+        add(ref(c.source_ref, "klient", c.id), c.short_name, c.nip)
+    for iid, sref, name, nip in db.execute(select(Invoice.id, Invoice.source_ref, Invoice.recipient_name,
+                                                  Invoice.recipient_nip).where(Invoice.company_id == company.id,
+                                                                               Invoice.recipient_nip != "")):
+        add(ref(sref, "faktura", iid), name, nip)
+    book, conflicts = {}, {}
+    for k, by_nip in seen.items():
+        if len(by_nip) == 1:
+            book[k] = next(iter(by_nip))
+        else:
+            conflicts[k] = {n: len(docs) for n, docs in sorted(by_nip.items())}
+    return book, conflicts
 
 
 def run(db: Session, company: Company, data: dict) -> dict:
     out = {"skrocone": 0, "skrocone_uciete_usuniete": 0, "odbiorcy": 0, "nip_odbiorcy_uzupelniony": 0,
            "odbiorcy_bez_faktury_w_sygnavo": 0, "nabywca_na_karcie": 0, "pominiete_reczne": 0, "jednostki": [],
-           "bez_nip": []}
+           "konflikt_nip": [], "bez_nip": []}
     mine = {c.source_ref: c for c in db.scalars(select(Contractor).where(
         Contractor.company_id == company.id, Contractor.source_ref.like("firmao:%")))}
 
@@ -132,7 +142,14 @@ def run(db: Session, company: Company, data: dict) -> dict:
     invs = {i.source_ref: i for i in db.scalars(select(Invoice).where(
         Invoice.company_id == company.id, Invoice.source_ref.like("firmao:%")))}
     units: dict[int, set[int]] = {}
-    book = _nip_book(db, company, data)
+    book, conflicts = _nip_book(db, company, data)
+    clash: dict[str, str] = {}  # nazwa -> opis konfliktu (tylko dla odbiorcow, ktorym brakuje NIP)
+
+    def lookup(name: str) -> str:
+        k = _key(name)
+        if k in conflicts:
+            clash.setdefault(k, f"{name}: " + ", ".join(f"{n} ({c} dok.)" for n, c in conflicts[k].items()))
+        return book.get(k, "")
     for t in data.get("transactions") or []:
         if str(t.get("mode") or "SALE").upper() != "SALE":
             continue
@@ -149,8 +166,8 @@ def run(db: Session, company: Company, data: dict) -> dict:
         if recipient.has(inv):
             if _norm(inv.recipient_name) != _norm(rname):
                 out["pominiete_reczne"] += 1
-            elif not inv.recipient_nip and book.get(_key(rname)):
-                inv.recipient_nip = book[_key(rname)]  # odbiorca z wczesniejszego uruchomienia bez NIP
+            elif not inv.recipient_nip and lookup(rname):
+                inv.recipient_nip = lookup(rname)  # odbiorca z wczesniejszego uruchomienia bez NIP
                 out["nip_odbiorcy_uzupelniony"] += 1
             continue
         address, country = _addr(t.get("recipientAddress"))
@@ -158,8 +175,8 @@ def run(db: Session, company: Company, data: dict) -> dict:
         inv.recipient_contractor_id = unit.id if unit is not None else None
         inv.recipient_name = rname[:300]
         nip = _nip(t.get("recipientNipNumber")) or _nip(unit.nip if unit else "")
-        if not nip and book.get(_key(rname)):
-            nip = book[_key(rname)]  # ta sama jednostka ma NIP na innej fakturze albo karcie
+        if not nip and lookup(rname):
+            nip = lookup(rname)  # ta sama jednostka ma jeden NIP na innych fakturach albo karcie
             out["nip_odbiorcy_uzupelniony"] += 1
         inv.recipient_nip = nip[:20]
         inv.recipient_address = address or ("\n".join(unit.address_lines) if unit else "")
@@ -170,9 +187,10 @@ def run(db: Session, company: Company, data: dict) -> dict:
             units.setdefault(unit.id, set()).add(inv.contractor_id)
 
     for i in invs.values():
-        err = recipient.problem(i)
-        if err:
+        if recipient.problem(i):
+            lookup(i.recipient_name)
             out["bez_nip"].append(f"{i.number}: {i.recipient_name}")
+    out["konflikt_nip"] = sorted(clash.values())
 
     # 3. "Nabywca na fakturach" dla jednostek bez wlasnych faktur jako nabywca, z jednym nabywca w historii
     for unit_id, buyers in units.items():
@@ -221,10 +239,13 @@ def main(argv=None) -> int:
             return 2
         out = run(db, company, data)
         for k, v in out.items():
-            if k not in ("jednostki", "bez_nip"):
+            if k not in ("jednostki", "bez_nip", "konflikt_nip"):
                 print(f"{k}: {v}")
         for line in out["jednostki"]:
             print(f"  nabywca na karcie: {line}")
+        print(f"konflikt_nip (rozne NIP-y tej samej jednostki, decyduje czlowiek): {len(out['konflikt_nip'])}")
+        for line in out["konflikt_nip"]:
+            print(f"  {line}")
         print(f"bez_nip (JST/GV bez NIP, do uzupelnienia recznie): {len(out['bez_nip'])}")
         for line in out["bez_nip"]:
             print(f"  {line}")
