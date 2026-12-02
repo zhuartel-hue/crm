@@ -155,14 +155,14 @@ def expire_ended(db: Session, today: dt.date | None = None) -> int:
     from . import offer_statuses as ost
     from .models import AuditLog
     today = today or dt.datetime.now(ZoneInfo("Europe/Warsaw")).date()
-    changed = 0
+    touched: set[int] = set()
     # Termin kolejnej faktury po dacie konca, a umowa juz minela: kolejnej faktury nie bedzie (jak w generate),
     # wiec lista, karta i zapis umowy maja widziec umowe jako zakonczona.
     for r in db.scalars(select(RecurringInvoice).where(RecurringInvoice.active, RecurringInvoice.end_date.is_not(None),
                                                        RecurringInvoice.end_date < today,
                                                        RecurringInvoice.next_date > RecurringInvoice.end_date)).all():
-        r.active = False
-        changed += 1
+        _end_invoicing(db, r)
+        touched.add(r.id)
     rows = db.scalars(select(RecurringInvoice).where(RecurringInvoice.end_date.is_not(None),
                                                      RecurringInvoice.end_date < today,
                                                      RecurringInvoice.contract_status != "expired")
@@ -179,10 +179,18 @@ def expire_ended(db: Session, today: dt.date | None = None) -> int:
         r.contract_status = "expired"
         audit(db, "system (umowy)", AUTO_EXPIRE_ACTION, f"Umowa „{r.name}”: status wygasła, minęła {mark}",
               company_id=r.company_id, entity="recurring", entity_id=r.id)
-        changed += 1
-    if changed:
+        touched.add(r.id)
+    if touched:
         db.commit()
-    return changed
+    return len(touched)  # liczba zmienionych umow
+
+
+def _end_invoicing(db: Session, r: RecurringInvoice) -> None:
+    """Kolejny termin wypada po dacie konca: umowa konczy fakturowanie, z wpisem w historii."""
+    r.active = False
+    audit(db, "system (umowy)", "recurring.auto_end",
+          f"Umowa „{r.name}”: koniec faktur, termin {r.next_date:%d.%m.%Y} jest po dacie końca {r.end_date:%d.%m.%Y}",
+          company_id=r.company_id, entity="recurring", entity_id=r.id)
 
 
 def generate(db: Session, actor: str, r: RecurringInvoice, advance: bool = True) -> Invoice:
@@ -306,7 +314,7 @@ def run_due(db: Session, today: dt.date | None = None, actor: str = "system (fak
                 break
             if r.end_date and r.next_date > r.end_date:
                 # termin po dacie konca (np. umowa z importu): bez faktury, umowa konczy fakturowanie
-                r.active = False
+                _end_invoicing(db, r)
                 db.commit()
                 break
             try:

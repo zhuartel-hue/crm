@@ -297,7 +297,9 @@ def _expired_contract_setup(db_url):
         u = db.query(RecurringInvoice).one()
         u.end_date, u.next_date, u.active, u.invoicing = dt.date(2026, 12, 1), dt.date(2027, 1, 1), True, True
         db.commit()
-        assert recurring.expire_ended(db, today=dt.date(2026, 12, 2)) == 2  # koniec fakturowania + status
+        assert recurring.expire_ended(db, today=dt.date(2026, 12, 2)) == 1  # jedna umowa: koniec faktur + status
+        from app.models import AuditLog
+        assert db.query(AuditLog).filter_by(action="recurring.auto_end", entity_id=u.id).count() == 1
         db.refresh(u)
         assert (u.active, u.contract_status, u.next_date) == (False, "expired", dt.date(2027, 1, 1))
         return u.id
@@ -317,6 +319,8 @@ def test_run_due_never_invoices_after_end_date(client):
         assert recurring.run_due(db, today=dt.date(2027, 1, 2)) == 0
         assert db.query(Invoice).filter_by(recurring_id=rid).count() == 0
         assert db.get(RecurringInvoice, rid).active is False
+        from app.models import AuditLog
+        assert db.query(AuditLog).filter_by(action="recurring.auto_end", entity_id=rid).count() == 1
 
 
 def test_expired_contract_list_card_and_save_in_browser(tmp_path):
