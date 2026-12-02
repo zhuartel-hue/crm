@@ -5975,13 +5975,18 @@ def _purchase_preview_html(p: PurchaseInvoice, for_pdf: bool = False) -> str:
     return templates.get_template("purchase_preview.html").render(pi=p, data=data, for_pdf=for_pdf)
 
 
+# Podglady kosztow pokazujemy w ramce na stronach Sygnavo (karta kosztu, okno weryfikacji z listy). Domyslne
+# X-Frame-Options: DENY (middleware) blokowalo je i ramka byla pusta (2.12.2026); tylko te adresy: ta sama domena.
+FRAME_SELF = {"X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'"}
+
+
 @app.get("/koszty/{pid}/podglad", response_class=HTMLResponse)
 def purchase_preview(pid: int, request: Request, db: Session = Depends(get_db)):
     """Czytelny podglad faktury z KSeF (wizualizacja XML FA(2)/FA(3)), do weryfikacji i druku."""
     p = _get_purchase(db, request, pid)
     if not p.xml:
         raise HTTPException(404, "Ta faktura nie ma danych z KSeF.")
-    return HTMLResponse(_purchase_preview_html(p))
+    return HTMLResponse(_purchase_preview_html(p), headers=FRAME_SELF)
 
 
 @app.get("/koszty/{pid}/podglad.pdf")
@@ -5994,7 +5999,8 @@ def purchase_preview_pdf(pid: int, request: Request, db: Session = Depends(get_d
     data = HTML(string=_purchase_preview_html(p, for_pdf=True), base_url=str(Path(__file__).parent)).write_pdf()
     name = (p.invoice_number or p.ksef_number).replace("/", "-")
     safe = "".join(ch if ch.isascii() and ch.isprintable() and ch not in '"\\' else "_" for ch in name) or "koszt"
-    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{safe}.pdf"'})
+    return Response(data, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{safe}.pdf"', **FRAME_SELF})
 
 
 @app.post("/koszty/{pid}/pliki")
@@ -6030,9 +6036,9 @@ def purchase_file_get(pid: int, fid: int, request: Request, pobierz: int = 0, db
     ctype = f.content_type if f.content_type in _INLINE_TYPES else "application/octet-stream"
     safe = "".join(ch if ch.isascii() and ch.isprintable() and ch not in '"\\' else "_" for ch in f.filename) or "plik"
     disp = f"{'inline' if inline else 'attachment'}; filename=\"{safe}\"; filename*=UTF-8''{quote(f.filename)}"
-    headers = {"Content-Disposition": disp, "X-Content-Type-Options": "nosniff"}
+    headers = {"Content-Disposition": disp, "X-Content-Type-Options": "nosniff", **FRAME_SELF}
     if ctype != "application/pdf":  # przegladarka nie pokaze PDF w ramce z "sandbox"; obrazki i reszta - tak
-        headers["Content-Security-Policy"] = "sandbox"
+        headers["Content-Security-Policy"] = "sandbox; frame-ancestors 'self'"
     return Response(f.data, media_type=ctype, headers=headers)
 
 
