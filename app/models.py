@@ -1331,6 +1331,9 @@ class PurchaseFile(StoredFile, Base):
 TEMPLATE_KINDS = {"invoice": "Wysyłka faktury", "reminder": "Przypomnienie o płatności", "wz": "Wysyłka WZ",
                   "offer": "Wysyłka oferty", "order": "Zamówienie do dostawcy", "recurring": "Faktura cykliczna",
                   "general": "Ogólny", "podpis": "Podpis osoby"}
+# Do wyboru w programie: bez "podpis" (wlasciciel 2.12.2026: stopka i podpis tylko w tresci szablonu). "podpis" zostaje
+# w TEMPLATE_KINDS dla starych wierszy, dopoki app.mail_footers ich nie przepisze.
+TEMPLATE_KINDS_UI = {k: v for k, v in TEMPLATE_KINDS.items() if k != "podpis"}
 
 
 class EmailTemplate(Base):

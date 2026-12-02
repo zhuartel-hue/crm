@@ -93,9 +93,10 @@ def test_client_logo_in_menu_and_signature_logo(client, fake_mail):
     page = client.get("/").text
     assert "co-logo" in page and "Sygnavo" in page
     assert client.get("/firma/logo").status_code == 200
-    acc_id = _account(client, signature="Pozdrawiam\n{logo}")
+    acc_id = _account(client)
+    # Logo w tresci (z szablonu), nie z podpisu skrzynki: tego juz nie ma (2.12.2026).
     client.post("/poczta/nowa", data={"account_id": str(acc_id), "to": "k@test.pl", "cc": "", "subject": "x",
-                                      "body": "Treść", "in_reply_to": "", "invoice_id": ""})
+                                      "body": "Treść\nPozdrawiam\n[logo firmy]", "in_reply_to": "", "invoice_id": ""})
     msg = FakeSmtp.sent[-1]
     assert "cid:" in msg.get_body(("html",)).get_content()
     assert "{logo}" not in msg.get_body(("plain",)).get_content()

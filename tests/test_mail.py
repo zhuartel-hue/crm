@@ -159,7 +159,8 @@ def test_sync_links_contractor_and_invoice(client, fake_mail):
                                           "invoice_id": ""}, follow_redirects=False)
     assert r.status_code == 303
     sent = FakeSmtp.sent[-1]
-    assert sent["In-Reply-To"] == "<m5@test.pl>" and "Arkadiusz Erdmann" in sent.get_content()
+    # Podpis skrzynki nie jest juz doklejany (wlasciciel 2.12.2026: podpis i stopka tylko w tresci szablonu).
+    assert sent["In-Reply-To"] == "<m5@test.pl>" and "Arkadiusz Erdmann" not in sent.get_content()
     assert FakeImap.appended and FakeImap.appended[-1][0] == '"INBOX.Sent"'
 
 

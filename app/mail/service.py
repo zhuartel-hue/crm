@@ -1187,9 +1187,7 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         msg["In-Reply-To"] = in_reply_to
         msg["References"] = in_reply_to
     text = body or ""
-    sig = (acc.signature or "").replace("{logo}", LOGO_MARK).strip()
-    if sig and sig not in text:
-        text = text.rstrip() + "\n\n-- \n" + sig
+    # Nic nie doklejamy przy wysylce: podpis i stopka sa w tresci szablonu (wlasciciel 2.12.2026).
     # Logo tylko tam, gdzie uzytkownik wstawil {logo} w szablonie (albo [logo firmy] w tresci), np. w stopce.
     company = db.get(Company, acc.company_id) if acc.company_id else None
     # Marka: wybrana przy wysylce (np. marka faktury) albo domyslna marka skrzynki; inaczej logo firmy.
@@ -1198,8 +1196,6 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
     body_html = clean_html(body_html) if (body_html or "").strip() else ""
     if body_html and not (body or "").strip():
         text = html_to_text(body_html)
-        if sig and sig not in text:
-            text = text.rstrip() + "\n\n-- \n" + sig
     has_mark = LOGO_MARK in text or LOGO_MARK in body_html
     logo_data, logo_type = brands.logo(company, brand) if has_mark else (None, None)
     plain = re.sub(r"[ \t]*" + re.escape(LOGO_MARK) + r"[ \t]*\n?", "", text) if has_mark else text
@@ -1208,10 +1204,7 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         plain = plain.rstrip() + "\n\n" + quote["header"] + "\n" + quote["text"] + "\n"
     msg.set_content(plain)
     if body_html or (has_mark and logo_data) or quote:
-        if body_html:
-            if sig and sig not in html_to_text(body_html):
-                body_html += "<br>\n-- <br>\n" + html.escape(sig).replace("\n", "<br>\n")
-        else:
+        if not body_html:
             body_html = html.escape(text).replace("\n", "<br>\n")
         cid = None
         if has_mark and logo_data:

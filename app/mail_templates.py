@@ -12,8 +12,6 @@ from .models import Company, Delivery, EmailTemplate, Invoice, Offer, Order
 
 PLACEHOLDERS = {
     "firma": "nazwa Twojej firmy",
-    "podpis": "podpis osoby wybrany w szablonie (np. Pozdrawiam, Monika Sadowska), pod nim zwykle {stopka}",
-    "stopka": "stopka skrzynki, z której wysyłasz: logo, nazwa, adres, kontakt (każda skrzynka i marka swoja)",
     "konto": "numer konta firmy",
     "nabywca": "nazwa klienta",
     "numer": "numer dokumentu",
@@ -224,8 +222,13 @@ def render_subject(text: str, ctx: dict) -> str:
     return out[:1].upper() + out[1:]
 
 
+# Stare znaczniki osobnej stopki i podpisu osoby: nie ma ich juz na liscie (wlasciciel 2.12.2026: wszystko w tresci
+# szablonu), ale stare szablony dzialaja, dopoki app.mail_footers nie wpisze ich tresci do szablonu.
+LEGACY_TAGS = ("stopka", "podpis")
+
+
 def unknown_tags(text: str) -> list[str]:
-    return sorted({t for t in _TAG.findall(text or "") if t not in PLACEHOLDERS})
+    return sorted({t for t in _TAG.findall(text or "") if t not in PLACEHOLDERS and t not in LEGACY_TAGS})
 
 
 def footer_presets(company: Company, acc=None) -> list[tuple[str, str]]:
