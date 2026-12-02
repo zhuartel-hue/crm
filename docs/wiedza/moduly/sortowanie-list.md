@@ -3,7 +3,7 @@ Aktualizacja: 2026-11-29 · wersja: (ten commit)
 
 ## Do czego służy
 Każdą listę (Faktury, Należności, Koszty, WZ, Oferty, Zamówienia, Umowy, Kontrahenci, Kontakty, Produkty, Auta,
-Połączenia) możesz ułożyć według wybranej kolumny, np. od najnowszej do najstarszej daty albo od
+Sprzęt, Połączenia) możesz ułożyć według wybranej kolumny, np. od najnowszej do najstarszej daty albo od
 najwyższej kwoty.
 
 ![Lista faktur ułożona po terminie](../zrzuty/lista-sortowanie.png)
@@ -19,9 +19,11 @@ Sortowanie działa razem z wyszukiwarką i filtrami (miesiąc, rodzaj, status).
 
 ## Szerokość i kolejność kolumn
 - **Szerokość**: najedź na pionową kreskę między nagłówkami kolumn (kursor zmieni się na ↔) i przeciągnij.
-  Zmienia się tylko ta kolumna, pozostałe zostają na miejscu, jak w arkuszu. Lista nadal wypełnia całe okno:
-  miejsce oddaje albo dostaje kolumna z nazwą (np. Nabywca, Klient). Dopiero gdy okno jest za wąskie na wszystkie
-  kolumny, tabelę przesuwasz w bok.
+  Zmienia się tylko ta kolumna, pozostałe zostają na miejscu, jak w arkuszu, a program zapamiętuje Twoją szerokość.
+  Lista zawsze wypełnia całe okno: wolne miejsce dostaje kolumna z nazwą (np. Nabywca, Klient). Ją też możesz
+  poszerzyć. Gdy kolumny razem są szersze niż okno, tabelę przesuwasz w bok. Kwoty i daty nigdy nie są ucinane.
+  Szerokości zapisane przed grudniem 2026 (zanim była ta funkcja) są tylko wskazówką: lista zawsze mieści się
+  w oknie. Wystarczy raz przeciągnąć dowolną kolumnę, a od tej chwili program trzyma się dokładnie Twoich szerokości.
 - **Dwuklik** na tej kresce przywraca kolumnie domyślną szerokość.
 - **Kolejność**: przeciągnij nagłówek kolumny w inne miejsce.
 Program zapamiętuje układ dla Ciebie, osobno dla każdej listy.

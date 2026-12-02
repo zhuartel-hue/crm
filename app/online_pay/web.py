@@ -14,6 +14,7 @@ from ..integrations.common import secrets_of, store_secrets
 from ..models import Integration, OnlinePayment, PayLink
 from ..services import audit
 from . import payu, service
+from ..mail import linkstat
 
 router = APIRouter()
 BASE = "/ustawienia/platnosci"
@@ -125,9 +126,19 @@ def pay_page(token: str, request: Request, db: Session = Depends(get_db)):
     return _page(request, db, _link(db, token))
 
 
+@router.post("/zaplac/{token}/w")
+def pay_visit(token: str, request: Request, db: Session = Depends(get_db)):
+    """Sygnal z przegladarki klienta, ze strone platnosci ogladal czlowiek (status "otworzyl link" przy mailu)."""
+    link = _link(db, token)
+    linkstat.record_visit(db, link, request.headers.get("user-agent", ""), request.session.get("user_id"))
+    db.commit()
+    return PlainTextResponse("", status_code=204)
+
+
 @router.post("/zaplac/{token}")
 async def pay_start(token: str, request: Request, db: Session = Depends(get_db)):
     link = _link(db, token)
+    linkstat.record_visit(db, link, request.headers.get("user-agent", ""), request.session.get("user_id"))
     form = await request.form()
     try:
         url = service.start(db, link, method=form.get("method") or "", base_url=_base_url(request),

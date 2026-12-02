@@ -43,6 +43,15 @@ EXTRA_CSS = (":root{color-scheme:light only!important}"
              "table{max-width:100%!important}"
              "pre{white-space:pre-wrap}")
 
+# Wstawiane NA POCZATKU dokumentu, przed trescia maila: domyslny krój pisma i kolor, gdy nadawca ich nie
+# ustawil (zwykly mail z Gmaila nie podaje kroju, a przegladarka bierze wtedy szeryfowy Times New Roman,
+# Gmail i Firmao pokazuja go bezszeryfowym). Bez !important i z waga 0 (:where): kazdy styl nadawcy (jego
+# <style>, style="", <font face>) wygrywa. Celowo bez rozmiaru i interlinii: te dziedzicza tez tabele
+# newsletterow, ktore ich nie podaja, a zaprojektowane maile maja wygladac dokladnie jak dotad.
+# Kolor ciemny, bo kartka maila jest zawsze biala (tez w ciemnym motywie).
+BASE_CSS = (":where(body){font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,"
+            "\"Helvetica Neue\",Arial,sans-serif;color:#1f2328}")
+
 CSP = ("default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src data:; "
        "form-action 'none'; frame-ancestors 'self'; base-uri 'none'; "
        "sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox")
@@ -227,7 +236,8 @@ def render(html: str, cid_url, show_remote: bool) -> tuple[str, int]:
         p.close()
     except Exception:  # noqa: BLE001 - zepsuty HTML: pokazujemy to, co udalo sie przepisac
         pass
-    head = '<!DOCTYPE html><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
+    head = ('<!DOCTYPE html><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
+            f"<style>{BASE_CSS}</style>")
     # Nasze style na koncu dokumentu, zeby wygrywaly z ustawieniami nadawcy.
     return head + "".join(p.out) + f"<style>{EXTRA_CSS}</style>", rw.remote
 

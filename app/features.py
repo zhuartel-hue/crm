@@ -55,6 +55,11 @@ PLANS: dict[str, tuple[str, str]] = {
 }
 _PLAN_ORDER = list(PLANS)
 
+# Miejsce na dane (GB na uzytkownika, sumowane w pule organizacji) i limit faktur w miesiacu (0 = bez limitu).
+# Decyzja wlasciciela 30.11.2026: wariant B; Start po okresie probnym 5 faktur/mies. z KSeF, reszta tylko odczyt.
+PLAN_GB: dict[str, int] = {"start": 1, "faktury": 5, "firma": 10, "handel": 20, "biznes": 50}
+PLAN_INVOICES: dict[str, int] = {"start": 5}
+
 # Moduly sprzedawane w planach (zgodnie z cennikiem na sygnavo.com, strona/src/_plany.html). Plan "" = dodatek
 # wlaczany recznie (Bank 5 zl/konto, API 49 zl w Firma/Handel, Auta).
 # Moduly sprzedawane w planach. Faktury, kontrahenci, produkty, Start, ustawienia i konto sa zawsze.
@@ -104,8 +109,16 @@ def default_plans() -> list[dict]:
             continue
         idx = _PLAN_ORDER.index(key)
         mods = [k for k, f in MODULES.items() if f.plan and _PLAN_ORDER.index(f.plan) <= idx]
-        out.append({"key": key, "name": name, "price": price, "modules": mods})
+        out.append({"key": key, "name": name, "price": price, "modules": mods,
+                    "gb": PLAN_GB.get(key, 0), "invoices": PLAN_INVOICES.get(key, 0)})
     return out
+
+
+def _int(v, default: int) -> int:
+    try:
+        return max(0, int(v))
+    except (TypeError, ValueError):
+        return default
 
 
 def load_plans(db: Session | None) -> list[dict]:
@@ -125,7 +138,9 @@ def load_plans(db: Session | None) -> list[dict]:
         try:
             data = json.loads(row.value)
             plans = [{"key": str(p["key"]), "name": str(p["name"]), "price": str(p.get("price", "")),
-                      "modules": [m for m in p.get("modules", []) if m in MODULES]}
+                      "modules": [m for m in p.get("modules", []) if m in MODULES],
+                      "gb": _int(p.get("gb"), PLAN_GB.get(str(p["key"]), 0)),
+                      "invoices": _int(p.get("invoices"), PLAN_INVOICES.get(str(p["key"]), 0))}
                      for p in data if p.get("key") and p["key"] != INTERNAL]
         except (ValueError, TypeError, KeyError):
             pass
@@ -151,6 +166,14 @@ def plan_names(db: Session | None) -> dict[str, tuple[str, str]]:
     out = {p["key"]: (p["name"], p["price"]) for p in load_plans(db)}
     out[INTERNAL] = PLANS[INTERNAL]
     return out
+
+
+def plan_info(db: Session | None, plan: str | None) -> dict | None:
+    """Caly wpis planu (moduly, GB na osobe, limit faktur); None dla wewnetrznego albo nieznanego."""
+    for p in load_plans(db):
+        if p["key"] == plan:
+            return p
+    return None
 
 
 def plan_modules(db: Session | None, plan: str | None) -> set[str] | None:
@@ -238,9 +261,28 @@ def set_enabled(db: Session, org: Organisation, key: str, on: bool | None) -> No
     org.features = ",".join(sorted(keys))
 
 
+def trial_ended(org: Organisation | None) -> bool:
+    return org is not None and org.trial_ends_at is not None and not in_trial(org)
+
+
+def readonly_keys(org: Organisation | None) -> set[str]:
+    """Moduly spoza planu po okresie probnym (decyzja wlasciciela 30.11.2026): dane zostaja i mozna je
+    ogladac, ale nie mozna nic dodac ani zmienic. Moduly wylaczone recznie w Panelu Sygnavo sa zamkniete."""
+    if not trial_ended(org) or org.plan == INTERNAL:
+        return set()
+    return {k for k, f in MODULES.items() if f.paths and f.stage != "off" and not enabled(org, k)
+            and source(org, k) == "plan"}
+
+
+def readonly_paths(org: Organisation | None) -> tuple[str, ...]:
+    """Prefiksy stron modulow tylko do odczytu."""
+    return tuple(p for k in sorted(readonly_keys(org)) for p in MODULES[k].paths)
+
+
 def blocked_paths(org: Organisation | None) -> tuple[str, ...]:
-    """Prefiksy stron wylaczonych modulow tej organizacji."""
-    return tuple(p for k, f in MODULES.items() if not enabled(org, k) for p in f.paths)
+    """Prefiksy stron wylaczonych modulow tej organizacji (bez modulow tylko do odczytu)."""
+    ro = readonly_keys(org)
+    return tuple(p for k, f in MODULES.items() if k not in ro and not enabled(org, k) for p in f.paths)
 
 
 def _cli(argv: list[str]) -> int:

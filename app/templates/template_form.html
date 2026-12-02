@@ -8,24 +8,21 @@
     <div><label>Rodzaj</label><select name="kind">{% for k, v in KINDS.items() %}<option value="{{ k }}" {{ 'selected' if t.kind == k }}>{{ v }}</option>{% endfor %}</select></div>
     {% set bl = brands() %}{% if bl %}<div><label>Marka (logo w miejscu {logo})</label><select name="brand_id"><option value="">jak w dokumencie albo skrzynce</option>
       {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if t.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
-    {% if footers %}<div data-not-podpis><label>Podpis osoby (w miejscu {podpis}; <a href="/szablony?rodzaj=podpis">podpisy</a>)</label><select name="footer_id"><option value="">bez podpisu osoby</option>
-      {% for f in footers %}<option value="{{ f.id }}" {{ 'selected' if t.footer_id == f.id }}>{{ f.name }}</option>{% endfor %}</select></div>{% endif %}
-    {% if mail_accounts|length > 1 %}<div data-not-podpis><label>Skrzynka (z której używasz tego szablonu)</label><select name="account_id"><option value="">wszystkie skrzynki</option>
+    {% if mail_accounts|length > 1 %}<div><label>Skrzynka (z której używasz tego szablonu)</label><select name="account_id"><option value="">wszystkie skrzynki</option>
       {% for a in mail_accounts %}<option value="{{ a.id }}" {{ 'selected' if t.account_id == a.id }}>{{ a.display_name ~ ' <' ~ a.email ~ '>' if a.display_name else a.email }}</option>{% endfor %}</select></div>{% endif %}
-    <div style="grid-column:1/-1" data-not-podpis><label>Temat</label><input name="subject" id="t_subject" value="{{ t.subject }}"></div>
-    <div style="grid-column:1/-1"><label>Treść (przełącz: Grafika albo HTML; stopkę z logo wpisz na dole)</label><textarea name="body" id="t_body" rows="14" data-html-editor data-logo="{logo}">{{ editor_html }}</textarea></div>
-    <div style="grid-column:1/-1" class="muted" data-only-podpis>Podpis osoby, np. „Pozdrawiam, Monika Sadowska”, a pod nim <code>{stopka}</code> (logo i dane skrzynki, z której idzie mail). Wybierasz go w szablonie (pole „Podpis osoby”) albo przy pisaniu maila (pole „Podpis”).</div>
-    <div style="grid-column:1/-1" data-not-podpis><label><input type="checkbox" name="is_default" value="1" {{ 'checked' if t.is_default }}> Domyślny {{ 'w swojej skrzynce' if mail_accounts|length > 1 else 'dla tego rodzaju' }} (nowa wiadomość i odpowiedź z tej skrzynki zaczynają się od tego szablonu)</label>
-      {% if mail_accounts|length > 1 %}<div class="muted" id="def_hint" style="font-size:12px;margin-top:2px">Przy „wszystkie skrzynki” ten szablon jest domyślny dla każdej skrzynki, która nie ma własnego domyślnego. Własny domyślny skrzynki ma pierwszeństwo.</div>{% endif %}</div>
+    <div style="grid-column:1/-1"><label>Temat</label><input name="subject" id="t_subject" value="{{ t.subject }}"></div>
+    <div style="grid-column:1/-1"><label>Treść (przełącz: Grafika albo HTML). Pozdrowienie, podpis, logo i dane piszesz tutaj, na dole treści</label><textarea name="body" id="t_body" rows="14" data-html-editor data-logo="{logo}">{{ editor_html }}</textarea></div>
+    <div style="grid-column:1/-1"><label><input type="checkbox" name="is_default" value="1" {{ 'checked' if t.is_default }}> Domyślny {{ 'w swojej skrzynce' if mail_accounts|length > 1 else 'dla tego rodzaju' }} (nowa wiadomość i odpowiedź z tej skrzynki zaczynają się od tego szablonu)</label>
+      {% if mail_accounts|length > 1 %}<div class="muted" id="def_hint" style="font-size:calc(12px*var(--fs,1));margin-top:2px">Przy „wszystkie skrzynki” ten szablon jest domyślny dla każdej skrzynki, która nie ma własnego domyślnego. Własny domyślny skrzynki ma pierwszeństwo.</div>{% endif %}</div>
   </div>
-  <p class="muted" style="margin-bottom:6px">Wzór stopki (dane firmy i wybranej skrzynki, logo marki): dopisze się na końcu treści, potem możesz go poprawić.</p>
+  <p class="muted" style="margin-bottom:6px">Gotowy blok z logo i danymi (firma i wybrana skrzynka): wpisze się na końcu treści jako zwykły tekst, potem możesz go poprawić.</p>
   <div class="row" style="margin-bottom:14px" id="presets"></div>
   <p class="muted" style="margin-bottom:6px">Kliknij znacznik, żeby wstawić go w miejsce kursora:</p>
   <div class="row" style="margin-bottom:14px">{% for k, v in PLACEHOLDERS.items() %}<button type="button" class="btn small tag" data-tag="{{ '{' ~ k ~ '}' }}" title="{{ v }}">{{ '{' ~ k ~ '}' }}</button>{% endfor %}</div>
   <div class="row"><button class="btn primary">Zapisz</button><a class="btn" href="/szablony">Anuluj</a></div>
 </form>
 <div class="card tpl-preview">
-  <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd (przykładowe dane, tak jak zobaczy klient)</div>
+  <div class="muted" style="font-size:calc(12px*var(--fs,1));text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd (przykładowe dane, tak jak zobaczy klient)</div>
   {% if mail_accounts %}<div class="row" id="p_acc_row" style="margin-bottom:8px"><label style="margin:0">Podgląd dla skrzynki</label>
     <select id="p_acc" data-native style="width:auto">{% for a in mail_accounts %}<option value="{{ a.id }}">{{ a.display_name ~ ' <' ~ a.email ~ '>' if a.display_name else a.email }}</option>{% endfor %}</select></div>{% endif %}
   <div class="mail-subj" id="p_subject">{{ preview_subject }}</div>
@@ -57,7 +54,7 @@
   const stopka = () => { const P = {{ presets_json|safe }}, sel = document.querySelector('select[name="account_id"]');
     const l = P[curAcc()] || P[''] || []; return l.length ? l[0][1] : ''; };
   const FOOT = {{ footers_json|safe }};
-  const podpis = () => { const f = document.querySelector('select[name="footer_id"]'); return f && f.value && FOOT[f.value] ? FOOT[f.value] : ''; };
+  const podpis = () => Object.values(FOOT)[0] || '';  // stary szablon z {podpis}, do czasu przepisania
   const fillHtml = (t, deep) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k === 'logo' ? logoTag() : k === 'stopka' ? stopka().replace(/\{logo\}/g, logoTag())
     : k === 'podpis' ? (deep || !podpis() ? '' : '<div data-podpis="1">' + fillHtml(podpis(), true) + '</div>') : k in SAMPLE ? esc(SAMPLE[k]) : m));
   // Link do platnosci online program dopisuje sam do maili z faktura, gdy firma ma wlaczone platnosci, a szablon go nie ma.
@@ -76,13 +73,9 @@
       + window.sygnavoHtmlEditor.clean(h) + '</div>';
     const w = document.getElementById('p_warn'), noFoot = k !== 'podpis' && !/\{stopka\}|\{logo\}/.test(v) && !(/\{podpis\}/.test(v) && /\{stopka\}|\{logo\}/.test(podpis()));
     w.style.display = noFoot ? '' : 'none';
-    w.textContent = noFoot ? 'Ten szablon nie ma stopki ani logo: maile z niego pójdą bez stopki. Wstaw znacznik {stopka} albo kliknij „Wstaw A” nad znacznikami.' : '';
+    w.textContent = noFoot ? 'Ten szablon nie ma logo ani danych firmy na dole. Jeśli mają być w mailu, kliknij „Wstaw A” nad znacznikami.' : '';
   }
-  const kindVis = () => { const p = kindSel && kindSel.value === 'podpis';
-    document.querySelectorAll('[data-not-podpis]').forEach((el) => { el.style.display = p ? 'none' : ''; });
-    document.querySelectorAll('[data-only-podpis]').forEach((el) => { el.style.display = p ? '' : 'none'; }); };
-  if (kindSel) kindSel.addEventListener('change', () => { kindVis(); upd(); }); kindVis();
-  const fSel = document.querySelector('select[name="footer_id"]'); if (fSel) fSel.addEventListener('change', upd);
+  if (kindSel) kindSel.addEventListener('change', upd);
   subj.addEventListener('input', upd); body.addEventListener('input', upd);
   if (body._hed) body._hed.area.addEventListener('focus', () => { last = body; });
   document.querySelectorAll('.tag').forEach((b) => { b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', () => {

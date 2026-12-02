@@ -57,6 +57,8 @@ EVENTS: dict[str, Event] = {
     "wplata": Event("Wpłata od klienta", "Wpłata z banku dopasowana do faktury.", "/faktury"),
     "po_terminie": Event("Faktura po terminie", "Raz dziennie rano: faktury, którym wczoraj minął termin.", "/naleznosci"),
     "umowa_konczy": Event("Umowa się kończy", "30 dni i 7 dni przed końcem umowy z kontrahentem.", "/umowy"),
+    "blad_pobierania": Event("Pobieranie danych nie działa",
+                             "KSeF, bank, poczta albo sklep: dane nie pobierają się dłużej niż zwykle.", "/"),
 }
 CONTRACT_WARN_DAYS = (30, 7)
 

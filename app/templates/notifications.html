@@ -30,7 +30,7 @@
     <thead><tr><th>Powiadomienie</th>{% for c in companies %}<th style="text-align:center">{{ c.short_name }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% for key, e in events.items() %}
-    <tr><td><b>{{ e.label }}</b><br><span class="muted" style="font-size:13px">{{ e.hint }}</span></td>
+    <tr><td><b>{{ e.label }}</b><br><span class="muted" style="font-size:calc(13px*var(--fs,1))">{{ e.hint }}</span></td>
       {% for c in companies %}<td style="text-align:center"><input type="checkbox" name="p_{{ c.id }}_{{ key }}" aria-label="{{ e.label }} – {{ c.short_name }}" {{ 'checked' if chosen.get((c.id, key)) }}></td>{% endfor %}
     </tr>
     {% endfor %}
@@ -57,7 +57,7 @@
   <table>
     {% for n in history %}
     <tr><td class="muted" style="white-space:nowrap">{{ n.created_at.strftime('%d.%m %H:%M') if n.created_at }}</td>
-      <td><a href="{{ n.url }}">{{ n.title }}</a>{% if n.body %}<br><span class="muted" style="font-size:13px">{{ n.body }}</span>{% endif %}</td></tr>
+      <td><a href="{{ n.url }}">{{ n.title }}</a>{% if n.body %}<br><span class="muted" style="font-size:calc(13px*var(--fs,1))">{{ n.body }}</span>{% endif %}</td></tr>
     {% endfor %}
   </table>
 </div>

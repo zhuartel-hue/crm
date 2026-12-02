@@ -56,6 +56,9 @@ def _org_rows(db: Session) -> list[dict]:
 
         signed_up = set(db.scalars(select(Signup.organisation_id).where(Signup.organisation_id.is_not(None))))
         plans = features.load_plans(db)
+        from . import storage_usage
+
+        per_company = storage_usage.by_company(db, [c.id for cs in companies.values() for c in cs])
         where = {k: [p["name"] for p in plans if k in p["modules"]] for k in features.MODULES}
         for o in orgs:
             mods = [{"key": k, "label": f.label, "on": features.enabled(o, k), "source": features.source(o, k),
@@ -65,8 +68,20 @@ def _org_rows(db: Session) -> list[dict]:
             rows.append({"org": o, "firms": [(c.short_name or c.name, c.nip) for c in companies.get(o.id, [])],
                          "users": users.get(o.id, 0), "people": people.get(o.id, []), "last_login": last.get(o.id), "modules": mods, "betas": betas,
                          "on_count": sum(m["on"] for m in mods), "in_trial": features.in_trial(o),
-                         "self_signup": o.id in signed_up and o.plan != features.INTERNAL})
+                         "self_signup": o.id in signed_up and o.plan != features.INTERNAL,
+                         **_space(db, o, sum(sum(per_company[c.id].values()) for c in companies.get(o.id, [])))})
     return rows
+
+
+def _space(db: Session, org: Organisation, used: int) -> dict:
+    """Zajetosc i limit miejsca organizacji dla Panelu Sygnavo (limit None = bez limitu, np. plan wewnetrzny)."""
+    from . import quota
+
+    limit = quota.limit_bytes(db, org)
+    pct = int(used * 100 / limit) if limit else 0
+    return {"space": used, "space_limit": limit, "space_pct": pct, "space_extra": quota.extra_gb(org),
+            "space_extra_until": org.storage_extra_until if quota.extra_gb(org) else None,
+            "space_level": "over" if limit and used >= limit else ("warn" if limit and pct >= quota.WARN_PCT else "")}
 
 
 def _log(db: Session, request: Request, action: str, summary: str) -> None:
@@ -91,7 +106,12 @@ def panel(request: Request, org: int | None = None, db: Session = Depends(get_db
     from .users import has_2fa
 
     rows = _org_rows(db)
-    return render(request, db, "operator.html", rows=rows, plans=features.plan_names(db), open_org=org,
+    from . import storage_usage
+
+    from . import sygnavo_mails
+
+    return render(request, db, "operator.html", rows=rows, plans=features.plan_names(db), open_org=org, human_size=storage_usage.human,
+                  sygnavo_waiting=len(sygnavo_mails.pending(db)),
                   modules=features.MODULES, me_2fa=has_2fa(db.get(User, request.session.get("user_id") or 0)))
 
 
@@ -167,13 +187,17 @@ async def plans_save(request: Request, db: Session = Depends(get_db)):
         name = str(form.get(f"name_{p['key']}", p["name"])).strip()[:40] or p["name"]
         price = str(form.get(f"price_{p['key']}", p["price"])).strip()[:30]
         mods = [m for m in features.MODULES if m in form.getlist(f"mod_{p['key']}")]
-        new.append({"key": p["key"], "name": name, "price": price, "modules": mods})
+        gb = features._int(form.get(f"gb_{p['key']}", p.get("gb", 0)), p.get("gb", 0))
+        inv = features._int(form.get(f"inv_{p['key']}", p.get("invoices", 0)), p.get("invoices", 0))
+        new.append({"key": p["key"], "name": name, "price": price, "modules": mods, "gb": gb, "invoices": inv})
     changes = []
     for old, cur in zip(plans, new):
         added = [features.MODULES[m].label for m in cur["modules"] if m not in old["modules"]]
         removed = [features.MODULES[m].label for m in old["modules"] if m not in cur["modules"]]
         bits = ([f"nazwa {old['name']} → {cur['name']}"] if old["name"] != cur["name"] else []) + \
                ([f"cena {old['price']} → {cur['price']}"] if old["price"] != cur["price"] else []) + \
+               ([f"miejsce {old.get('gb')} → {cur['gb']} GB/os."] if old.get("gb") != cur["gb"] else []) + \
+               ([f"faktur/mies. {old.get('invoices')} → {cur['invoices']}"] if old.get("invoices") != cur["invoices"] else []) + \
                ([f"dodano: {', '.join(added)}"] if added else []) + ([f"usunięto: {', '.join(removed)}"] if removed else [])
         if bits:
             changes.append(f"{cur['name']}: " + "; ".join(bits))
@@ -203,7 +227,8 @@ def plan_add(request: Request, name: str = Form(...), price: str = Form(""), kop
     if not key or key == features.INTERNAL or any(p["key"] == key or p["name"].lower() == name.lower() for p in plans):
         return _plans_page(request, db, error=f"Plan „{name}” już jest albo nazwa jest pusta.")
     src = next((p for p in plans if p["key"] == kopiuj), None)
-    plans = plans + [{"key": key, "name": name, "price": price.strip()[:30], "modules": list(src["modules"]) if src else []}]
+    plans = plans + [{"key": key, "name": name, "price": price.strip()[:30], "modules": list(src["modules"]) if src else [],
+                      "gb": src.get("gb", 0) if src else 0, "invoices": src.get("invoices", 0) if src else 0}]
     features.save_plans(db, plans)
     _log(db, request, "operator.plany", f"Nowy plan {name} ({price})" + (f", moduły jak w {src['name']}" if src else ""))
     db.commit()
@@ -328,6 +353,10 @@ def delete_org(oid: int, request: Request, confirm: str = Form(""), code: str = 
 
             counts = org_delete.delete_org(db, oid)
             signup.delete_contract(db, oid)
+            from . import owner_notify
+            owner_notify.forget_org(db, oid)
+            from . import sygnavo_mails
+            sygnavo_mails.forget_org(db, oid)
         except ValueError as e:
             db.rollback()
             return back(str(e))
@@ -336,3 +365,61 @@ def delete_org(oid: int, request: Request, confirm: str = Form(""), code: str = 
              + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
         db.commit()
     return back(f"Usunięto „{name}” razem ze wszystkimi danymi ({total} wierszy).", None)
+
+
+# --- powiadomienia dla wlasciciela Sygnavo (app/owner_notify.py) ------------------------------------
+
+
+@router.get("/operator/powiadomienia", response_class=HTMLResponse)
+def notices_page(request: Request, db: Session = Depends(get_db)):
+    from . import owner_notify
+    from .main import render
+
+    _require(db, request)
+    return render(request, db, "operator_notify.html", emails=", ".join(owner_notify.recipients(db)),
+                  samples=owner_notify.samples(db), recent=owner_notify.recent(db),
+                  sender=config.SYSTEM_MAIL_FROM, test_panel=config.TEST_PANEL)
+
+
+def _notices_back(request: Request, msg: str) -> RedirectResponse:
+    request.session["flash"] = msg
+    return RedirectResponse("/operator/powiadomienia", status_code=303)
+
+
+@router.post("/operator/powiadomienia/adresy")
+def notices_emails(request: Request, emails: str = Form(""), db: Session = Depends(get_db)):
+    from . import owner_notify
+
+    _require(db, request)
+    try:
+        lst = owner_notify.parse(emails)
+    except ValueError as e:
+        return _notices_back(request, f"{e}. Nic nie zmieniono.")
+    owner_notify.save_recipients(db, lst)
+    _log(db, request, "operator.notify_emails", "Powiadomienia Sygnavo na: " + (", ".join(lst) or "(nikt)"))
+    db.commit()
+    return _notices_back(request, "Zapisano. Powiadomienia przychodzą na: " + (", ".join(lst) or "nikogo (wyłączone)."))
+
+
+@router.post("/operator/powiadomienia/test")
+def notices_test(request: Request, db: Session = Depends(get_db)):
+    from . import owner_notify
+
+    _require(db, request)
+    to = owner_notify.recipients(db)
+    if not to:
+        return _notices_back(request, "Najpierw wpisz adres, na który mają przychodzić powiadomienia.")
+    n = owner_notify.queue_tests(db)
+    _log(db, request, "operator.notify_test", f"Powiadomienia testowe ({n}) na: {', '.join(to)}")
+    db.commit()
+    return _notices_back(request, f"Wysyłamy {n} powiadomienia testowe na {', '.join(to)}. Dojdą w ciągu minuty.")
+
+
+@router.post("/operator/powiadomienia/{nid}/ponow")
+def notices_retry(nid: int, request: Request, db: Session = Depends(get_db)):
+    from . import owner_notify
+
+    _require(db, request)
+    owner_notify.retry(db, nid)
+    db.commit()
+    return _notices_back(request, "Spróbujemy wysłać jeszcze raz w ciągu minuty.")

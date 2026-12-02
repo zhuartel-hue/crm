@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ t.name or 'Nowy szablon' }} · Maile do klientów{% endblock %}
+{% block content %}
+<p class="muted" style="margin:0"><a href="/operator/maile">← Maile do klientów</a></p>
+<h1>{% if system_key %}{{ t.name }}{% elif t.id %}{{ t.name }}{% else %}Nowy szablon maila do klientów{% endif %}</h1>
+{% if system_key %}<p class="muted">Kiedy wychodzi: {{ t.when }}. Wysyłamy z info@sygnavo.com do właściciela konta firmy klienta.</p>{% endif %}
+{% if error %}<p class="card" style="border-color:var(--danger);color:var(--danger)">{{ error }}</p>{% endif %}
+<form method="post" action="{{ action }}" class="card">
+  <div class="grid">
+    {% if not system_key %}<div style="grid-column:1/-1"><label>Nazwa szablonu (widzisz ją tylko Ty)</label><input name="name" value="{{ t.name }}" required placeholder="np. Nowa funkcja: magazyn"></div>{% endif %}
+    {% include "_sg_mail_editor.html" %}
+    {% if system_key and t.can_approve %}<div style="grid-column:1/-1"><label><input type="checkbox" name="approve" value="1" {{ 'checked' if t.approve }}> Wysyłaj dopiero po moim zatwierdzeniu (mail czeka w Panel Sygnavo → Maile, dostajesz o nim powiadomienie)</label></div>
+    {% elif system_key %}<div style="grid-column:1/-1" class="muted">Ten mail wychodzi zawsze od razu: bez niego klient nie aktywuje konta. Musi zawierać {link_aktywacji}.</div>{% endif %}
+  </div>
+  <div class="row" style="margin-top:10px"><button class="btn primary">Zapisz</button><a class="btn" href="/operator/maile">Anuluj</a></div>
+</form>
+{% include "_sg_mail_preview.html" %}
+{% if system_key and t.changed %}<form method="post" action="/operator/maile/wzor/{{ system_key }}/domyslny"><button class="btn small">Przywróć domyślną treść</button></form>{% endif %}
+{% if not system_key and t.id %}<form method="post" action="/operator/maile/szablon/{{ t.id }}/usun"><button class="btn danger small">Usuń szablon</button></form>{% endif %}
+{% endblock %}
+{% block scripts %}{% include "_sg_mail_script.html" %}{% endblock %}

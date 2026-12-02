@@ -84,7 +84,7 @@ def test_cost_verification_folders_and_files(client):
     # brak danych -> blad w formularzu
     r = client.post("/koszty/nowa", data={"invoice_number": "", "seller_name": "", "issue_date": "2026-11-20"})
     assert "Podaj numer faktury" in r.text
-    # domyslny folder: Do weryfikacji
+    # domyslny widok: Wszystkie (wlasciciel 2.12.2026: po weryfikacji faktury maja byc dalej widoczne)
     page = client.get("/koszty").text
     assert "FV 12/2026" in page and "FV 13/2026" in page and 'class="on' in page
     view = client.get(f"/koszty/{a}").text
@@ -101,7 +101,8 @@ def test_cost_verification_folders_and_files(client):
     with SessionLocal() as db:
         p = db.get(PurchaseInvoice, a)
         assert p.status == "accepted" and p.verified_at and p.verified_by
-    assert "FV 12/2026" not in client.get("/koszty").text
+    assert "FV 12/2026" not in client.get("/koszty?status=new").text
+    assert "FV 12/2026" in client.get("/koszty").text  # domyslnie widac tez zweryfikowane
     acc = client.get("/koszty?status=accepted").text
     assert "FV 12/2026" in acc and "FV 13/2026" in acc
     assert "FV 12/2026" in client.get("/koszty?status=all").text
@@ -113,7 +114,7 @@ def test_cost_verification_folders_and_files(client):
     client.post(f"/koszty/{a}/pliki", files={"files": ("foto.jpg", b"\xff\xd8\xffjpeg", "image/jpeg")})
     with SessionLocal() as db:
         jpg = db.query(PurchaseFile).filter_by(purchase_id=a, filename="foto.jpg").one()
-    assert client.get(f"/koszty/{a}/pliki/{jpg.id}").headers["content-security-policy"] == "sandbox"
+    assert client.get(f"/koszty/{a}/pliki/{jpg.id}").headers["content-security-policy"].startswith("sandbox;")
     client.post(f"/koszty/{a}/pliki/{jpg.id}/usun")
     with SessionLocal() as db:
         assert db.query(PurchaseFile).filter_by(purchase_id=a).count() == 1

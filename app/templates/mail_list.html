@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_mail_status.html" import mstat %}
 {% block title %}Poczta{% endblock %}
 {% block content %}
 {% include "_mail_tabs.html" %}
@@ -36,6 +37,7 @@
   {% else %}{{ folders(konto, multi) }}{% endif %}
 </nav>
 <div>
+{% if folder == 'szukaj' %}<div class="msearch-note muted">{% if q %}Wyniki dla „{{ q }}” we wszystkich folderach{% else %}Wszystkie foldery{% endif %} (odebrane, wysłane i archiwum{{ ', wszystkie skrzynki' if multi and not konto }}).{% if rows|length >= 200 %} Pokazujemy 200 najnowszych.{% endif %}</div>{% endif %}
 {% set bulk = folder != 'zaplanowane' and rows %}
 {% if bulk %}
 <form id="mbulk" method="post" action="/poczta/zaznaczone" class="mbulk">
@@ -46,25 +48,27 @@
   <button class="btn small" name="akcja" value="przywroc" disabled>Przywróć</button>
   <button class="btn small danger" name="akcja" value="usun_na_zawsze" disabled data-confirm="Usunąć zaznaczone na zawsze? Znikną z Sygnavo i z kosza na serwerze poczty. Tego nie da się cofnąć.">Usuń na zawsze</button>
   {% else %}
-  <button class="btn small" name="akcja" value="usun" disabled>🗑 Usuń</button>
-  {% if folder not in ('robocze', 'spam') %}<button class="btn small" name="akcja" value="archiwum" disabled>{{ 'Przywróć z archiwum' if folder == 'archiwum' else 'Archiwizuj' }}</button>{% endif %}
+  <button class="btn small del" name="akcja" value="usun" disabled>🗑 Usuń</button>
+  {% if folder not in ('robocze', 'spam') %}<button class="btn small{{ '' if folder == 'archiwum' else ' arch' }}" name="akcja" value="archiwum" disabled>{{ 'Przywróć z archiwum' if folder == 'archiwum' else 'Archiwizuj' }}</button>{% endif %}
   {% if folder not in ('robocze', 'wyslane') %}<button class="btn small" name="akcja" value="przeczytane" disabled>Przeczytane</button>
   <button class="btn small" name="akcja" value="nieprzeczytane" disabled>Nieprzeczytane</button>{% endif %}
   {% endif %}
 </form>
 {% endif %}
-<div class="card mlist{{ ' sch' if folder == 'zaplanowane' }}{{ ' sel' if bulk }}{{ ' chips' if multi and not konto }}">
+{% set mst = mail_statuses(rows) %}
+<div class="card mlist{{ ' st' if mst }}{{ ' sch' if folder == 'zaplanowane' }}{{ ' sel' if bulk }}{{ ' chips' if multi and not konto }}">
 {% for m in rows %}
 {% set who = (m.to_addrs.split(',')[0] if m.direction != 'in' else (m.from_name or m.from_addr)) %}
-<a class="mrow {{ 'unread' if not m.seen and m.direction == 'in' }}" href="/poczta/{{ m.id }}"{% if multi and not konto %} style="--c:{{ meta[m.account_id].color }}"{% endif %}>
+<a class="mrow {{ 'unread' if not m.seen and m.direction == 'in' }}{{ ' has-st' if mst.get(m.id) }}" href="/poczta/{{ m.id }}"{% if multi and not konto %} style="--c:{{ meta[m.account_id].color }}"{% endif %}>
   {% if bulk %}<span class="mck"><input type="checkbox" name="ids" value="{{ m.id }}" form="mbulk" aria-label="Zaznacz"></span>{% endif %}
   {% if multi and not konto %}<span class="mchip" title="{{ m.account.email }}">{{ meta[m.account_id].label }}</span>{% endif %}
   <span class="mwho">{% if m.direction == 'out' %}<span class="muted">do:</span> {% elif m.direction == 'drf' %}<span class="badge warn">robocza</span> {% elif m.direction == 'sch' %}<span class="muted">do:</span> {% endif %}{{ who or '(brak)' }}</span>
   <span class="msub"><span class="mt">{{ m.subject or '(bez tematu)' }}</span><span class="ms"> – {{ m.snippet }}</span></span>
-  <span class="mtags">{% if m.files %}📎{% endif %}{% if m.invoice %}<span class="badge">{{ m.invoice.number }}</span>{% endif %}{% if m.contractor %}<span class="badge" title="{{ m.contractor.name }}">{{ klink(m.contractor_id, m.contractor.name[:18], inner=True) }}</span>{% endif %}</span>
+  <span class="mtags">{% if m.files %}📎{% endif %}{% if m.invoice %}<span class="badge">{{ m.invoice.number }}</span>{% endif %}{% if m.contractor %}<span class="badge mk" title="{{ m.contractor.name }}">{{ klink(m.contractor_id, m.contractor.name[:18], inner=True) }}</span>{% endif %}</span>
+  {% if mst %}<span class="mstat">{{ mstat(mst.get(m.id)) }}</span>{% endif %}
   <span class="mdate">{% if m.direction == 'sch' %}<span class="badge {{ 'due' if m.send_state == 'error' else 'sch' }}" title="{{ m.send_error if m.send_state == 'error' else 'Wyjdzie ' ~ when_label(m.send_at, True) }}">{{ '⚠ nie wysłano' if m.send_state == 'error' else '🕓 ' ~ when_label(m.send_at) }}</span>{% elif m.date %}{{ m.date.strftime('%H:%M') if m.date.date() == today else m.date.strftime('%d.%m') }}{% endif %}</span>
 </a>
-{% else %}<div class="muted" style="padding:14px">{% if folder == 'odebrane' %}Brak wiadomości. Kliknij ↻, żeby pobrać pocztę.{% elif folder == 'zaplanowane' %}Brak zaplanowanych wiadomości. Napisz maila i kliknij „🕓 Zaplanuj” obok „Wyślij”.{% elif folder == 'kosz' %}Kosz jest pusty.{% else %}Pusto.{% endif %}</div>{% endfor %}
+{% else %}<div class="muted" style="padding:14px">{% if folder == 'odebrane' %}Brak wiadomości. Kliknij ↻, żeby pobrać pocztę.{% elif folder == 'zaplanowane' %}Brak zaplanowanych wiadomości. Napisz maila i kliknij „🕓 Zaplanuj” obok „Wyślij”.{% elif folder == 'kosz' %}Kosz jest pusty.{% elif folder == 'szukaj' %}Brak maili pasujących do „{{ q }}”.{% else %}Pusto.{% endif %}</div>{% endfor %}
 </div>
 </div>
 </div>

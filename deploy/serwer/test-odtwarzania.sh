@@ -44,6 +44,10 @@ for para in "$t_f:$p_f" "$t_k:$p_k" "$t_p:$p_p"; do
   [ "$t" -gt 0 ] && [ "$t" -le "$p" ] && [ "$t" -ge $(( p * 98 / 100 )) ] || { echo "Niezgodnosc liczby rekordow."; false; }
 done
 [ "$t_v" = "$p_v" ] || echo "Uwaga: inna wersja bazy (bylo wdrozenie po kopii) - to nie jest blad."
+if grep -q '^PLIKI_S3_BUCKET=.' "$APP_DIR/.env"; then
+  log "Sprawdzam magazyn plikow (kazdy plik z bazy da sie pobrac i odszyfrowac)"
+  dc exec -T app python -m app.pliki sprawdz
+fi
 printf '{"stan":"ok","czas":"%s","zrzut":"%s","faktury":%s,"kontrahenci":%s}\n' "$(date -Is)" "$(basename "$ZRZUT")" "$t_f" "$t_k" \
   > /var/lib/sygnavo/stan/test-odtwarzania.json
 hc_ping "${HC_TEST_URL:-}"

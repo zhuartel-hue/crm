@@ -116,7 +116,7 @@ def test_document_lists_one_line(client):
     page = client.get("/oferty").text
     assert '<table class="one-line">' in page and f'<td class="cut" title="{name}">' in page
     for url in ("/zamowienia", "/wz", "/faktury", "/umowy"):
-        assert '<table class="one-line">' in client.get(url).text, url
+        assert '<table class="one-line' in client.get(url).text, url  # /wz: "one-line wz-rows"
 
 
 def test_recurring_history_is_table(client):

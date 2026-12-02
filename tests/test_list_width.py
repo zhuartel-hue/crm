@@ -35,6 +35,66 @@ def _node_playwright() -> bool:
                           capture_output=True).returncode == 0
 
 
+@pytest.fixture()
+def live_app(tmp_path):
+    """Prawdziwy serwer (uvicorn) na wolnym porcie z osobna baza, zalogowany klient httpx."""
+    import httpx
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", ADMIN_PASSWORD="test-haslo")
+    srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)], cwd=ROOT, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(100):
+            try:
+                httpx.get(base + "/login", timeout=1)
+                break
+            except httpx.HTTPError:
+                time.sleep(0.2)
+        c = httpx.Client(base_url=base)
+        c.post("/login", data={"login": "admin", "password": "test-haslo"})
+        yield base, c
+    finally:
+        srv.terminate()
+        srv.wait(10)
+
+
+def _invoice(c, day: str, buyer: str):
+    r = c.post("/faktury/nowa", data={
+        "kind": "vat", "issue_date": day, "sale_date": day, "issue_place": "X", "payment_method": "transfer",
+        "due_date": "2026-11-20", "paid": "", "buyer_name": buyer, "buyer_nip": "", "buyer_address": "ul. Prosta 1",
+        "save_contractor": "", "contractor_id": "", "car_id": "", "notes": "", "item_name": ["Usługa"], "item_qty": ["1"],
+        "item_unit": ["szt."], "item_price": ["123,00"], "item_rate": ["23"], "item_purchase": [""], "prices_gross": "1",
+        "action": "issue"})
+    assert r.status_code in (200, 303)
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_invoice_date_filter_calendar_and_typing(live_app):
+    """Pola od/do: klik otwiera kalendarz, wybor dnia i wpisanie reka (kropki, przecinki, Enter) filtruja liste."""
+    base, c = live_app
+    for day, buyer in (("2026-11-01", "Pierwszy listopada"), ("2026-11-03", "Trzeci listopada"),
+                       ("2026-11-06", "Szosty listopada")):
+        _invoice(c, day, buyer)
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "date_filter.js"), base, "test-haslo"],
+                         cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert out["calendar"], out
+    assert not out["errors"], out
+    picked = out["picked"]  # od = 02.11.2026 z kalendarza
+    assert picked["od"] == "02.11.2026" and "Trzeci" in picked["rows"] and "Szosty" in picked["rows"]
+    assert "Pierwszy" not in picked["rows"], picked
+    typed = out["typed"]  # do = 4,11,2026 wpisane reka
+    assert typed["od"] == "02.11.2026" and typed["do"] == "04.11.2026", typed
+    assert "Trzeci" in typed["rows"] and "Szosty" not in typed["rows"] and "Pierwszy" not in typed["rows"], typed
+    cleared = out["cleared"]  # Wyczysc w polu od
+    assert cleared["od"] == "" and "Pierwszy" in cleared["rows"] and "Szosty" not in cleared["rows"], cleared
+
+
 @pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
 def test_invoice_list_fills_window_with_saved_column_widths(tmp_path):
     import httpx
@@ -81,3 +141,134 @@ def test_invoice_list_fills_window_with_saved_column_widths(tmp_path):
     finally:
         srv.terminate()
         srv.wait(10)
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_column_resize_persists_and_name_column_can_be_widened(live_app):
+    """Przeciagniecie krawedzi naglowka zmienia szerokosc (takze kolumny Nabywca) i zostaje po odswiezeniu."""
+    base, c = live_app
+    for day, buyer in (("2026-11-01", "Firma Pierwsza Sp. z o.o."), ("2026-11-03", "Jan Kowalski")):
+        _invoice(c, day, buyer)
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "col_resize.js"), base, "test-haslo", "1600"],
+                         cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert not out["errors"], out
+    start, nab, dat, rel = out["start"], out["nabywcaDrag"], out["dataDrag"], out["reload"]
+    assert abs(nab["w"] - (start["nabywca"]["w"] + 100)) <= 6, out      # Nabywca +100 px w trakcie
+    assert abs(dat["w"] - (start["data"]["w"] + 60)) <= 6, out          # Data +60 px
+    assert abs(rel["nabywca"]["w"] - nab["w"]) <= 6, out                # po odswiezeniu zostaje
+    assert abs(rel["data"]["w"] - dat["w"]) <= 6, out
+    assert rel["nabywca"]["table"] >= rel["nabywca"]["card"] - 16, out  # tabela dalej co najmniej na cala karte
+    saved = c.get("/ustawienia/kolumny", params={"t": "/faktury#0"}).json()
+    assert saved["flex"]["ci"] == 2 and abs(saved["flex"]["w"] - nab["w"]) <= 6, saved
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_phone_all_payment_tabs_visible(live_app):
+    base, c = live_app
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "phone_tabs.js"), base, "test-haslo"],
+                         cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert out["page"] <= out["vw"], out
+    assert [t["t"].split()[0] for t in out["tabs"]] == ["Wszystkie", "Niezapłacone", "Po", "Zapłacone"], out
+    for t in out["tabs"]:
+        assert 0 <= t["left"] and t["right"] <= out["vw"], out   # zadna zakladka poza ekranem
+
+
+# Kazda lista z tables.js (kolumny do przeciagania). Nowa lista = dopisz ja tutaj.
+LISTY = ["/faktury", "/umowy", "/oferty", "/zamowienia", "/wz", "/kontrahenci", "/koszty", "/produkty", "/naleznosci",
+         "/zadania", "/kontakty", "/sprzet", "/polaczenia", "/bank"]
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_legacy_column_widths_never_push_any_list_past_its_card(live_app, tmp_path):
+    """Stary zapis szerokosci (bez "v": 2, sprzed tables.js v7) to tylko wskazowka: na zadnej liscie tabela nie moze
+    wyjsc poza karte. Szerokosci jak u wlasciciela na /umowy (340/166/521/... px, suma duzo szersza niz okno)."""
+    base, c = live_app
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", DANE_SKALA="0.01")
+    seed = subprocess.run([sys.executable, str(ROOT / "tools" / "dane_wydajnosc.py")], cwd=ROOT, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert seed.returncode == 0, seed.stderr
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "list_width.js"), base, "test-haslo", ",".join(LISTY),
+                          "1280,1440", "[340, 166, 521, 209, 264, 94, 67]"], cwd=ROOT / "tests" / "js",
+                         capture_output=True, text=True, timeout=300)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert len(out) == 2 * len(LISTY)
+    for m in out:
+        assert not m.get("missing"), ("lista bez tabeli, brak danych testowych", m)
+        assert m["table"] <= m["card"], m          # tabela miesci sie w karcie
+        assert m["overflow"] <= 0, m               # ostatnia kolumna nie wystaje
+        assert not m["truncated"], m               # kwoty, daty, statusy nie sa uciete
+    # zapis po przeciagnieciu (v2) dalej wygrywa: stary zapis nie zmienia sie sam na v2
+    st = c.get("/ustawienia/kolumny", params={"t": "/umowy#0"}).json()
+    assert "v" not in st and st["widths"]["2"] == 521
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_orders_fit_1280_without_saved_widths(live_app, tmp_path):
+    """Zamowienia z Allegro (numer + plakietki kanalu i platnosci) bez zapisanych szerokosci przy 1280 px: karta sie
+    nie przewija, a Tytul i Klient nie sa sciesnione do minimum (dawniej Numer 224 px, Tytul i Klient po 72 px)."""
+    base, _ = live_app
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", DANE_SKALA="0.02")
+    seed = subprocess.run([sys.executable, str(ROOT / "tools" / "dane_wydajnosc.py")], cwd=ROOT, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert seed.returncode == 0, seed.stderr
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "list_width.js"), base, "test-haslo", "/zamowienia",
+                          "1280,1440"], cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    for m in json.loads(res.stdout):
+        assert m["scroll"] <= 0 and m["overflow"] <= 0, m
+        assert m["cut"] >= 120, m
+        assert not m["truncated"], m
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_double_click_reset_does_not_freeze_columns(live_app, tmp_path):
+    """Blad z 1.12.2026 (Sprzet, panel testowy): po poszerzeniu dwoch kolumn i dwukliku na ich krawedziach zapis
+    dostawal zmierzone szerokosci WSZYSTKICH kolumn, a tabela bez kolumny z nazwa wychodzila 3 px za karte.
+    Dwuklik ma usuwac szerokosc z zapisu, a tabela ma sie miescic w karcie przy 1280 i 1440 px."""
+    base, c = live_app
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", DANE_SKALA="0.01")
+    seed = subprocess.run([sys.executable, str(ROOT / "tools" / "dane_wydajnosc.py")], cwd=ROOT, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert seed.returncode == 0, seed.stderr
+    for vw in ("1280", "1440"):
+        res = subprocess.run(["node", str(ROOT / "tests" / "js" / "col_reset.js"), base, "test-haslo", vw, "/sprzet"],
+                             cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+        assert res.returncode == 0, res.stderr
+        out = json.loads(res.stdout)
+        assert not out["errors"], out
+        assert out["dragged"]["table"] > out["start"]["table"], out        # poszerzenie zadzialalo
+        for k in ("reset", "reload"):
+            assert out[k]["table"] <= out[k]["card"] and out[k]["scroll"] <= out[k]["card"], (vw, k, out)
+        # zapis po przeciagnieciu: tylko ruszone kolumny (Klient=1, Lokalizacja=3), bez zamrozonych pozostalych
+        assert set(out["savedDragged"].get("widths", {})) == {"1", "3"}, out
+        # po dwukliku na obu nic nie zostaje (pozostale kolumny nie maja zmierzonych szerokosci w zapisie)
+        saved = c.get("/ustawienia/kolumny", params={"t": "/sprzet#0"}).json()
+        assert not saved.get("widths"), saved
+        c.post("/ustawienia/kolumny", json={"t": "/sprzet#0", "reset": True})
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_double_click_on_flex_column_restores_default(live_app, tmp_path):
+    """Blad z 2.12.2026 (/wz, panel testowy): przeciagniecie kolumny rozciaganej (Opis) zapisuje szerokosci
+    pozostalych kolumn, a dwuklik na Opisie usuwal tylko rozciaganie, wiec uklad nie wracal do domyslnego
+    (Opis 221 zamiast 230 px). Dwuklik na kolumnie rozciaganej ma przywracac uklad domyslny w calosci."""
+    base, c = live_app
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", DANE_SKALA="0.01")
+    seed = subprocess.run([sys.executable, str(ROOT / "tools" / "dane_wydajnosc.py")], cwd=ROOT, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert seed.returncode == 0, seed.stderr
+    c.post("/ustawienia/kolumny", json={"t": "/wz#0", "reset": True})
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "col_reset.js"), base, "test-haslo", "1280", "/wz",
+                          "Opis:80", "/wz#0"], cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert not out["errors"], out
+    assert out["savedDragged"].get("widths") or out["savedDragged"].get("flex"), out   # przeciagniecie zapisane
+    saved = c.get("/ustawienia/kolumny", params={"t": "/wz#0"}).json()
+    assert not (saved or {}).get("widths") and not (saved or {}).get("flex"), saved
+    assert out["reload"]["table"] == out["start"]["table"], out

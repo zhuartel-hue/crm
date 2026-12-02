@@ -11,6 +11,9 @@ Zasady (decyzja wlasciciela 2026-11-30):
 - Cena za osobe: liczba aktywnych kont w organizacji (co najmniej 1).
 - Umowa "Sygnavo" w firmie sprzedajacej dostaje nowy plan, status "aktywna" i date nastepnej platnosci;
   fakturowanie cykliczne zostaje wylaczone (odnowienia wlacza wlasciciel).
+- Dodatkowe miejsce (decyzja 30.11.2026, app/quota.py): pakiety +10 GB 9 zl, +100 GB 49 zl, +1 TB 299 zl miesiecznie
+  netto, rocznie 10 miesiecy. Pierwszy pakiet: faktura za okres (miesiac albo rok), miejsce do konca okresu. Kolejny
+  pakiet, gdy jakis dziala: doplata za dni do konca tego samego okresu. Pakiet trafia do pozycji umowy "Sygnavo".
 """
 from __future__ import annotations
 
@@ -23,7 +26,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import features, services, signup, tenancy
+from . import features, owner_notify, quota, services, signup, storage_usage, sygnavo_mails, tenancy
 from .db import get_db
 from .models import Company, CompanyBrand, Contractor, Invoice, Organisation, RecurringInvoice, User
 from .recurring import add_months
@@ -148,6 +151,90 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
                        company_id=seller.id, entity="invoice", entity_id=inv.id)
         db.commit()
         services.issue_invoice(db, f"Sygnavo ({owner.login})", inv.id)
+        m = sygnavo_mails.event(db, "faktura", org, invoice_id=inv.id, **sygnavo_mails.invoice_extra(db, inv))
+        owner_notify.on_plan_change(db, org, old, q["users"], q["amount"], inv.number or "", owner.email or owner.login,
+                                    client_mail=m)
+        db.commit()
+        return inv
+
+
+def pack_quote(db: Session, org: Organisation, key: str) -> dict:
+    """Kwota za pakiet miejsca teraz: {gb, month, amount, until, prorated, days}."""
+    if key not in quota.PACKS:
+        raise services.ServiceError("Nie ma takiego pakietu miejsca.")
+    gb, month = quota.PACKS[key]
+    yearly = org.billing_period == "rok"
+    period_price = Decimal(month * (10 if yearly else 1))
+    if quota.extra_gb(org) and org.storage_extra_until and org.storage_extra_until >= today():
+        period = 365 if yearly else 30
+        left = min((org.storage_extra_until - today()).days + 1, period)
+        amount = (period_price * left / period).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        return {"key": key, "gb": gb, "month": month, "amount": amount, "until": org.storage_extra_until,
+                "prorated": True, "days": left, "yearly": yearly}
+    until = add_months(today(), 12 if yearly else 1, today().day) - dt.timedelta(days=1)
+    return {"key": key, "gb": gb, "month": month, "amount": period_price, "until": until, "prorated": False,
+            "days": 0, "yearly": yearly}
+
+
+def pack_options(db: Session, org: Organisation) -> list[dict]:
+    if quota.unlimited(org):
+        return []
+    return [pack_quote(db, org, k) for k in quota.PACKS]
+
+
+def _pack_label(gb: int) -> str:
+    return "1 TB" if gb == 1000 else f"{gb} GB"
+
+
+def buy_pack(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
+    """Dokupuje miejsce i wystawia fakture w firmie sprzedajacej."""
+    if quota.unlimited(org):
+        raise services.ServiceError("Twój plan nie ma limitu miejsca.")
+    q = pack_quote(db, org, key)
+    seller = signup.seller_company(db)
+    if seller is None:
+        raise services.ServiceError("Zakup miejsca jest chwilowo niedostępny. Napisz do nas: info@sygnavo.com.")
+    with tenancy.scope(None):
+        company = db.scalar(select(Company).where(Company.organisation_id == org.id).order_by(Company.id))
+        k = _contractor(db, seller, org, company, owner)
+        label = _pack_label(q["gb"])
+        if q["prorated"]:
+            what = f"Sygnavo – dodatkowe miejsce na dane +{label}, dopłata za {q['days']} dni do {q['until']:%d.%m.%Y}"
+        else:
+            what = (f"Sygnavo – dodatkowe miejsce na dane +{label}, {'rok' if q['yearly'] else 'miesiąc'} "
+                    f"{today():%d.%m.%Y}–{q['until']:%d.%m.%Y}")
+        inv = services.create_invoice_draft(db, f"Sygnavo ({owner.login})", {
+            "company": seller.id, "kind": "vat", "payment_method": "transfer", "due_days": DUE_DAYS,
+            "prices_gross": False, "buyer": {"contractor_id": k.id},
+            "items": [{"name": what, "quantity": 1, "unit": "szt.", "unit_price": str(q["amount"]), "vat_rate": "23"}],
+        })
+        brand = db.scalar(select(CompanyBrand).where(CompanyBrand.company_id == seller.id,
+                                                     func.lower(CompanyBrand.name).like("%sygnavo%")))
+        inv.brand_id = brand.id if brand else None
+        inv.source_ref = signup.source_ref(org.id)
+        db.flush()
+        org.storage_extra_gb = quota.extra_gb(org) + q["gb"]
+        org.storage_extra_until = q["until"]
+        r = db.scalar(select(RecurringInvoice).where(RecurringInvoice.source_ref == signup.source_ref(org.id)))
+        if r is not None:
+            items = json.loads(r.items_json or "[]")
+            unit = q["month"] * (10 if q["yearly"] else 1)
+            items.append({"name": f"Dodatkowe miejsce na dane +{label} ({'rok' if q['yearly'] else 'miesiąc'})",
+                          "quantity": "1", "unit": "szt.", "unit_price": f"{unit}.00", "vat_rate": "23",
+                          "product_id": None})
+            r.items_json = json.dumps(items, ensure_ascii=False)
+        org.storage_alert = 0  # nowe progi ostrzezen liczone od nowej puli
+        services.audit(db, f"www ({owner.login})", "org.storage_pack",
+                       f"Dokupione miejsce +{label}, faktura za {q['amount']} zł netto",
+                       company_id=company.id if company else None)
+        services.audit(db, f"Sygnavo ({owner.login})", "org.storage_pack",
+                       f"{org.name}: dodatkowe miejsce +{label}, {q['amount']} zł netto",
+                       company_id=seller.id, entity="invoice", entity_id=inv.id)
+        db.commit()
+        services.issue_invoice(db, f"Sygnavo ({owner.login})", inv.id)
+        m = sygnavo_mails.event(db, "faktura", org, invoice_id=inv.id, **sygnavo_mails.invoice_extra(db, inv))
+        owner_notify.on_pack(db, org, label, q["amount"], inv.number or "", owner.email or owner.login, client_mail=m)
+        db.commit()
         return inv
 
 
@@ -165,7 +252,7 @@ def invoices(db: Session, org: Organisation) -> list[dict]:
             if pay.invoice_payable(inv) and pay.active(db, company) is not None:
                 link = pay.ensure_link(db, invoice=inv)
             out.append({"inv": inv, "pay": f"/zaplac/{link.token}" if link else "",
-                        "bank": company.bank_account, "seller": company.name})
+                        "bank": inv.pay_account, "seller": company.name})
         db.commit()
     return out
 
@@ -191,7 +278,24 @@ def plan_page(request: Request, db: Session = Depends(get_db)):
                   base_name=names.get(org.plan, ("", ""))[0], chosen_name=names.get(org.chosen_plan or "", ("", ""))[0],
                   in_trial=features.in_trial(org), paid=paid_active(org), options=options(db, org),
                   invoices=invoices(db, org), internal=org.plan == features.INTERNAL,
-                  seller_ok=signup.seller_company(db) is not None)
+                  seller_ok=signup.seller_company(db) is not None,
+                  usage=storage_usage.for_organisation(db, org.id), human_size=storage_usage.human,
+                  quota=quota.state(db, org, fresh=True), packs=pack_options(db, org),
+                  invoice_limit=quota.invoice_limit(db, org), extra_gb=quota.extra_gb(org))
+
+
+@router.post("/ustawienia/plan/miejsce")
+def plan_pack(request: Request, pakiet: str = Form(""), db: Session = Depends(get_db)):
+    org, user = _ctx(request, db)
+    try:
+        inv = buy_pack(db, org, pakiet, user)
+    except services.ServiceError as e:
+        db.rollback()
+        request.session["flash"] = str(e)
+        return RedirectResponse("/ustawienia/plan#miejsce", status_code=303)
+    request.session["flash"] = (f"Gotowe: dodatkowe miejsce działa od razu. Faktura {inv.number} jest poniżej, "
+                                f"zapłać ją w ciągu {DUE_DAYS} dni.")
+    return RedirectResponse("/ustawienia/plan#miejsce", status_code=303)
 
 
 @router.post("/ustawienia/plan")

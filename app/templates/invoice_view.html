@@ -23,16 +23,20 @@
   {% if inv.kind == 'proforma' %}<form method="post" action="/faktury/{{ inv.id }}/z-proformy"><button class="btn primary">Wystaw fakturę VAT</button></form>{% endif %}
   {% if inv.kind == 'advance' and not inv.settled_by_id %}<form method="post" action="/faktury/{{ inv.id }}/koncowa"><button class="btn primary">Wystaw fakturę końcową</button></form>{% endif %}
   {% endif %}
+  {% if pay and pay.url and pay.payable and pay.integ and pay.integ.state == 'active' %}<button class="btn" type="button" data-url="{{ pay.url }}" title="Link do strony, na której klient płaci BLIKIEM, szybkim przelewem albo kartą{{ ' (tryb testowy)' if pay.sandbox }}. Do maila i na PDF dopisujemy go sami." onclick="copyPayLink(this)">Kopiuj link do płatności{{ ' (test)' if pay.sandbox }}</button>
+  <script>function copyPayLink(b){const u=b.dataset.url,t=b.textContent,done=()=>{b.textContent='Skopiowano';setTimeout(()=>b.textContent=t,2000)};
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(u).then(done)}else{const a=document.createElement('textarea');a.value=u;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}}</script>{% endif %}
   {% if inv.kind == 'vat' and not inv.margin_procedure %}<a class="btn" href="/umowy/nowa?faktura={{ inv.id }}">Powtarzaj cyklicznie</a>{% endif %}
   {% if inv.kind in NEW_KINDS %}<form method="post" action="/faktury/{{ inv.id }}/kopiuj"><button class="btn">Kopiuj jako nową</button></form>{% endif %}
   {% include "_invoice_delete_btn.html" %}
 </div>
-{% set pq = pay_qr_svg(inv) %}{% if pq %}<details class="payqr-view" style="margin:-6px 0 12px"><summary class="muted" style="font-size:13px;cursor:pointer">Kod QR do przelewu (dla klienta)</summary>
-<div class="row" style="margin-top:6px;gap:12px"><div class="qr-box" style="width:140px">{{ pq|safe }}</div><span class="muted" style="font-size:13px">Klient skanuje go w aplikacji banku: konto, kwota {{ inv.to_pay|money }} zł i tytuł {{ inv.number }} wypełnią się same. Ten sam kod jest na PDF.</span></div></details>{% endif %}
+{% set pq = pay_qr_svg(inv) %}{% if pq %}<details class="payqr-view" style="margin:-6px 0 12px"><summary class="muted" style="font-size:calc(13px*var(--fs,1));cursor:pointer">Kod QR do przelewu (dla klienta)</summary>
+<div class="row" style="margin-top:6px;gap:12px"><div class="qr-box" style="width:140px">{{ pq|safe }}</div><span class="muted" style="font-size:calc(13px*var(--fs,1))">Klient skanuje go w aplikacji banku: konto, kwota {{ inv.to_pay|money }} zł i tytuł {{ inv.number }} wypełnią się same. Ten sam kod jest na PDF.</span></div></details>{% endif %}
 {% with sk="invoice", sid=inv.id %}{% include "_scheduled_note.html" %}{% endwith %}
 <div class="grid">
-  <div class="card"><div class="muted">Nabywca</div><b>{{ klink(inv.contractor_id, inv.buyer_name) }}</b>{% if inv.buyer_nip %}<br>NIP {{ inv.buyer_nip }}{% endif %}<br><span style="white-space:pre-line">{{ inv.buyer_address }}</span>{% if inv.buyer_country and inv.buyer_country != 'PL' %}<br>{{ country_name(inv.buyer_country) }}{% endif %}</div>
-  <div class="card">Wystawiona {{ inv.issue_date|date }}, sprzedaż {{ inv.sale_date|date }}<br>{{ inv.payment_label }}{% if inv.due_date %}, termin {{ inv.due_date|date }}{% endif %}
+  <div class="card"><div class="muted">Nabywca</div><b>{{ klink(inv.contractor_id, inv.buyer_name) }}</b>{% if inv.buyer_nip %}<br>NIP {{ inv.buyer_nip }}{% endif %}<br><span style="white-space:pre-line">{{ inv.buyer_address }}</span>{% if inv.buyer_country and inv.buyer_country != 'PL' %}<br>{{ country_name(inv.buyer_country) }}{% endif %}
+    {% if (inv.recipient_name or '')|trim %}<div class="doc-recipient"><div class="muted">Odbiorca <span class="badge" title="Rola w KSeF">{{ RECIPIENT_ROLE_SHORT.get(inv.recipient_role, '') }}</span></div><b>{{ klink(inv.recipient_contractor_id, inv.recipient_name) }}</b>{% if inv.recipient_nip %}<br>NIP {{ inv.recipient_nip }}{% endif %}<br><span style="white-space:pre-line">{{ inv.recipient_address }}</span></div>{% endif %}</div>
+  <div class="card">Wystawiona {{ inv.issue_date|date }}, sprzedaż {{ inv.sale_date|date }}<br>{{ inv.payment_label }}{% if inv.due_date %}, termin {{ inv.due_date|date }}{% endif %}{% if inv.payment_method == 'transfer' and inv.pay_account and bank_accounts()|length > 1 %}<br><span class="muted">Konto:</span> {{ inv.pay_account }}{% if inv.pay_bank_name %} <span class="muted">· {{ inv.pay_bank_name }}</span>{% endif %}{% endif %}
   {% if inv.car %}<br>Auto: <a href="/auta/{{ inv.car.id }}">{{ inv.car.label }}</a>{% endif %}
   {% if inv.related %}<br>{{ 'Korygowana faktura' if inv.kind == 'correction' else 'Na podstawie' }}: <a href="/faktury/{{ inv.related.id }}">{{ inv.related.kind_label }} {{ inv.related.display_number }}</a>{% endif %}
   {% if inv.kind == 'advance' %}<br>Zamówienie: {{ inv.order_total|money }} zł, zaliczka: {{ inv.advance_gross|money }} zł
@@ -47,7 +51,7 @@
 <div class="card tbl"><table>
 <tr><th>{{ title }}</th><th class="n">Ilość</th><th class="n">Cena brutto</th><th class="n">Nabycie</th><th class="n">Marża</th><th class="n">VAT od marży</th><th class="n">Brutto</th></tr>
 {% for it in items %}
-<tr><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td>
+<tr><td>{{ plink(it.product_id, it.name) }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td>
 <td class="n">{{ it.purchase_price|money if it.purchase_price is not none }}</td><td class="n">{{ it.margin|money if it.margin is not none }}</td>
 <td class="n">{{ it.vat|money }} <span class="muted">({{ it.vat_rate }}%)</span></td><td class="n">{{ it.gross|money }}</td></tr>
 {% endfor %}
@@ -56,7 +60,7 @@
 <div class="card tbl"><table>
 <tr><th>{{ title }}</th><th class="n">Ilość</th><th class="n">Cena</th><th class="n">VAT</th><th class="n">Netto</th><th class="n">VAT zł</th><th class="n">Brutto</th></tr>
 {% for it in items %}
-<tr><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td>
+<tr><td>{{ plink(it.product_id, it.name) }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td>
 <td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.net|money }}</td><td class="n">{{ it.vat|money }}</td>
 <td class="n">{{ it.gross|money }}</td></tr>
 {% endfor %}
@@ -80,7 +84,6 @@
 </table></div>
 {% if inv.margin_procedure %}<p class="muted">{{ inv.margin_note|capitalize }}. Marża {{ inv.margin_total|money }} zł, VAT od marży {{ inv.total_vat|money }} zł, podstawa opodatkowania (netto) {{ inv.total_net|money }} zł: tylko do Twojej ewidencji. Na fakturze dla nabywcy jest kwota do zapłaty i adnotacja „{{ inv.margin_note }}”, bez kwoty VAT.</p>{% endif %}
 {% if inv.status == 'issued' and inv.kind != 'proforma' %}
-{% include "_online_pay.html" %}
 <div class="card"><div class="muted">Wpłaty{% if inv.days_overdue %} · <span style="color:var(--danger)">{{ inv.days_overdue }} dni po terminie</span>{% endif %}
 {% if inv.reminder_count %} · przypomnienia: {{ inv.reminder_count }} (ostatnie {{ inv.last_reminder_at.strftime('%d.%m.%Y') }}){% endif %}</div>
 {% for pm in inv.payments %}<div class="row">{{ pm.date|date }} · <b>{{ pm.amount|money }} zł</b> · {{ pm.method_label }}{% if pm.note %} · {{ pm.note }}{% endif %}
@@ -121,16 +124,17 @@
   <div class="row"><b>KSeF</b>
     <span class="badge {{ 'ok' if inv.ksef_status == 'accepted' else ('warn' if inv.ksef_status in ('rejected', 'error') else '') }}">{{ ksef_label }}</span>
     {% if inv.ksef_env and inv.ksef_env != 'prod' %}<span class="badge">środowisko {{ inv.ksef_env }}</span>{% endif %}
+    {% if inv.ksef_number %}<span class="ksef-nr">Numer KSeF: <b>{{ inv.ksef_number }}</b></span>{% endif %}
     <span class="spacer"></span>
     {% if ksef_enabled and ksef_can_send %}<form method="post" action="/faktury/{{ inv.id }}/ksef" onsubmit="return confirm('Wysłać fakturę {{ inv.number }} do KSeF? Tego nie da się cofnąć, zmiany robi się korektą.')"><button class="btn primary">Wyślij do KSeF</button></form>{% endif %}
     {% if inv.ksef_status == 'sent' or (inv.ksef_status == 'accepted' and not inv.ksef_upo) %}<form method="post" action="/faktury/{{ inv.id }}/ksef/status"><button class="btn">Sprawdź status</button></form>{% endif %}
-    <a class="btn small" href="/faktury/{{ inv.id }}/ksef/xml" target="_blank">XML</a>
+    {% if ksef_qr %}<button type="button" class="btn small" id="ksef-qr-btn" aria-expanded="false" aria-controls="ksef-qr" onclick="const b=document.getElementById('ksef-qr'),o=b.hidden;b.hidden=!o;this.textContent=o?'Ukryj QR':'Pokaż QR';this.setAttribute('aria-expanded',o)">Pokaż QR</button>{% endif %}
+    {% if not inv.ksef_xml and inv.ksef_number %}<a class="btn small" href="/faktury/{{ inv.id }}/ksef/xml" target="_blank" title="Faktura trafiła do KSeF z innego programu (np. Firmao); Sygnavo nie ma wysłanego pliku, pokazuje plik zbudowany teraz z danych faktury">XML (podgląd, nie wysłany z Sygnavo)</a>{% else %}<a class="btn small" href="/faktury/{{ inv.id }}/ksef/xml" target="_blank">XML</a>{% endif %}
     {% if inv.ksef_upo %}<a class="btn small" href="/faktury/{{ inv.id }}/ksef/upo">UPO</a>{% endif %}
   </div>
-  {% if inv.ksef_number %}<p style="margin:8px 0 0">Numer KSeF: <b>{{ inv.ksef_number }}</b></p>{% endif %}
   {% if inv.ksef_message %}<p class="muted" style="margin:8px 0 0;white-space:pre-line">{{ inv.ksef_message }}</p>{% endif %}
   {% if not ksef_enabled and not inv.ksef_status %}<p class="muted" style="margin:8px 0 0">KSeF dla tej firmy jest wyłączony. Włączysz go w <a href="/ustawienia">Ustawieniach</a>.</p>{% endif %}
-  {% if ksef_qr %}<div class="row" style="margin-top:8px"><div class="qr-box">{{ ksef_qr|safe }}</div><a href="{{ ksef_url }}" target="_blank" style="word-break:break-all;font-size:13px">{{ ksef_url }}</a></div>{% endif %}
+  {% if ksef_qr %}<div class="row" id="ksef-qr" hidden style="margin-top:8px"><div class="qr-box">{{ ksef_qr|safe }}</div><a href="{{ ksef_url }}" target="_blank" style="word-break:break-all;font-size:calc(13px*var(--fs,1))">{{ ksef_url }}</a></div>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

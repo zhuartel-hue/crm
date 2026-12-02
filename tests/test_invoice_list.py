@@ -39,7 +39,7 @@ def test_tabs_dates_and_statement(client):
     ranged_pl = client.get(f"/faktury?od={pl(od)}&do={pl(do).replace('.', ',')}").text
     assert "Spóźniony SA" in ranged_pl and "Świeży Jan" not in ranged_pl
     assert f'name="od" value="{pl(od)}"' in ranged_pl and 'type="date"' not in ranged_pl
-    month = dt.date.today().strftime("%Y-%m")
+    month = (dt.date.today() - dt.timedelta(days=1)).strftime("%Y-%m")  # miesiac "Swiezego" (wystawiona wczoraj)
     assert "Świeży Jan" in client.get(f"/faktury?miesiac={month}").text
     # linki zakladek zachowuja filtry, zestawienie dostaje komplet
     assert f"od={od}&amp;do={do}&amp;zaplata=nieoplacone" in client.get(f"/faktury?od={od}&do={do}").text
@@ -67,3 +67,31 @@ def test_statement_only_current_company(client):
     for url in ("/faktury", "/faktury?zaplata=nieoplacone", "/faktury/zestawienie/druk", "/faktury/zestawienie/csv"):
         assert "Klient Margot Unikat" not in client.get(url).content.decode("utf-8-sig"), url
     client.post("/firma/1")
+
+
+def test_statement_pdf_size_guard(client, monkeypatch):
+    """Zestawienie PDF ponad limit nie uruchamia WeasyPrint (5 tys. faktur = ponad 1 GB pamieci i padniety serwer)."""
+    import app.main as m
+
+    monkeypatch.setattr(m, "STATEMENT_PDF_MAX", 2)
+    for n in range(3):
+        _inv(client, n + 1, f"Klient {n}")
+
+    import weasyprint
+
+    def boom(*a, **k):
+        raise AssertionError("WeasyPrint uruchomiony mimo limitu")
+
+    monkeypatch.setattr(weasyprint, "HTML", boom)
+    r = client.get("/faktury/zestawienie/pdf")
+    assert r.status_code == 200 and "Za dużo faktur do pliku PDF (3)" in r.text
+    assert "/faktury/zestawienie/druk?" in r.text and "/faktury/zestawienie/csv?" in r.text
+    assert "/static/brand/favicon.ico" in r.text  # bez ikonki przegladarka zglasza 404 w konsoli
+    # druk i Excel dzialaja dla wszystkich
+    assert "Klient 2" in client.get("/faktury/zestawienie/druk").text
+    assert "Klient 2" in client.get("/faktury/zestawienie/csv").content.decode("utf-8-sig")
+    # w limicie PDF powstaje normalnie
+    monkeypatch.undo()
+    monkeypatch.setattr(m, "STATEMENT_PDF_MAX", 500)
+    assert client.get("/faktury/zestawienie/pdf").content[:4] == b"%PDF"
+    assert m.STATEMENT_PDF_MAX <= 500  # ok. 0,3 MB na wiersz: 500 wierszy miesci sie w 512 MB serwera testowego

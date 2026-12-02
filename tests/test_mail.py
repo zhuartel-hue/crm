@@ -159,7 +159,8 @@ def test_sync_links_contractor_and_invoice(client, fake_mail):
                                           "invoice_id": ""}, follow_redirects=False)
     assert r.status_code == 303
     sent = FakeSmtp.sent[-1]
-    assert sent["In-Reply-To"] == "<m5@test.pl>" and "Arkadiusz Erdmann" in sent.get_content()
+    # Podpis skrzynki nie jest juz doklejany (wlasciciel 2.12.2026: podpis i stopka tylko w tresci szablonu).
+    assert sent["In-Reply-To"] == "<m5@test.pl>" and "Arkadiusz Erdmann" not in sent.get_content()
     assert FakeImap.appended and FakeImap.appended[-1][0] == '"INBOX.Sent"'
 
 
@@ -492,6 +493,13 @@ def test_read_state_list_counter_and_server(client, fake_mail, monkeypatch):
 
     view = client.get(f"/poczta/{ids['Pierwszy']}", headers={"referer": "http://testserver/poczta?f=odebrane&q=Pierw"}).text
     assert 'href="/poczta?f=odebrane&amp;q=Pierw">← Wróć do listy' in view
+    # "Wroc do listy" i "Odpowiedz" maja te sama szerokosc (wlasciciel 1.12.2026).
+    assert 'class="btn reply eqw" href="/poczta/nowa?odpowiedz=' in view  # zielony (2.12.2026)
+    # "Wroc do listy" niebieski, w tym samym wierszu, przed "Odpowiedz" (wlasciciel 2.12.2026).
+    back = '<a class="btn primary eqw" href="/poczta?f=odebrane&amp;q=Pierw">← Wróć do listy</a>'
+    assert view.count("← Wróć do listy") == 1 and back in view
+    row = view[view.index(back):view.index("/poczta/nowa?odpowiedz=")]
+    assert "</div>" not in row and view.index("<h1>") < view.index(back)
     page = client.get("/poczta").text
     assert page.count('class="mrow unread"') == 2 and "Odebrane<b>2</b>" in page
     with SessionLocal() as db:

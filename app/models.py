@@ -6,11 +6,12 @@ from decimal import Decimal
 
 from sqlalchemy import false as sa_false
 from sqlalchemy import true as sa_true
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from . import calc
 from .db import Base
+from .storage import StoredFile
 
 Money = Numeric(14, 2)
 
@@ -98,6 +99,8 @@ class Contractor(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_contractors_company"), index=True)
     name: Mapped[str] = mapped_column(String(300))
+    # Nazwa skrocona (jak w Firmao): na karcie, listach i w wyszukiwaniu. Na fakturze, PDF i w KSeF zawsze pelna nazwa.
+    short_name: Mapped[str] = mapped_column(String(120), default="", server_default="")
     is_company: Mapped[bool] = mapped_column(default=True)  # False = osoba prywatna
     nip: Mapped[str] = mapped_column(String(20), default="")
     pesel: Mapped[str] = mapped_column(String(11), default="")
@@ -119,11 +122,17 @@ class Contractor(Base):
     next_contact: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
     # Faktury dla tego kontrahenta ida do KSeF od razu po wystawieniu (takze cykliczne).
     ksef_auto: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    # Jednostka (np. szkola), dla ktorej nabywca na fakturze jest kto inny (np. powiat): nowa faktura dla niej
+    # wpisuje tego nabywce, a ja jako odbiorce z rola invoice_role (app/recipient.py ROLES, KSeF Podmiot3).
+    invoice_buyer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("contractors.id", ondelete="SET NULL", name="fk_contractors_invoice_buyer"), nullable=True)
+    invoice_role: Mapped[str] = mapped_column(String(3), default="", server_default="")
     # Skad pochodzi (np. "firmao:123"), do ponownego importu bez dubli.
     source_ref: Mapped[str] = mapped_column(String(120), default="", index=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
     contacts: Mapped[list["Contact"]] = relationship(back_populates="contractor", order_by="Contact.last_name")
+    invoice_buyer: Mapped["Contractor | None"] = relationship(remote_side=[id], foreign_keys=[invoice_buyer_id])
     note_rows: Mapped[list["ContractorNote"]] = relationship(back_populates="contractor", cascade="all, delete-orphan",
                                                             order_by="ContractorNote.at.desc()")
 
@@ -139,6 +148,11 @@ class Contractor(Base):
             if first:
                 return first
         return ""
+
+    @property
+    def label(self) -> str:
+        """Nazwa do wyswietlania w programie: skrocona, a gdy jej nie ma, pelna (dokumenty zawsze pelna)."""
+        return self.short_name or self.name
 
     @property
     def customer_type_label(self) -> str:
@@ -311,6 +325,13 @@ class Invoice(Base):
     buyer_nip: Mapped[str] = mapped_column(String(20), default="")
     buyer_address: Mapped[str] = mapped_column(Text, default="")
     buyer_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
+    # Odbiorca inny niz nabywca (app/recipient.py): KSeF Podmiot3 z rola recipient_role, na PDF pod nabywca.
+    recipient_contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL", name="fk_invoices_recipient_contractor"), nullable=True)
+    recipient_name: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    recipient_nip: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    recipient_address: Mapped[str] = mapped_column(Text, default="", server_default="")
+    recipient_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")
+    recipient_role: Mapped[str] = mapped_column(String(3), default="", server_default="")
 
     car_id: Mapped[int | None] = mapped_column(ForeignKey("cars.id"), nullable=True)
     # Informacje widoczne na dokumencie (PDF i KSeF: Stopka/Informacje/StopkaFaktury).
@@ -354,6 +375,9 @@ class Invoice(Base):
     # Marka (logo) na PDF i w mailach; NULL = logo firmy (app/brands.py).
     brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
     brand: Mapped["CompanyBrand | None"] = relationship()
+    # Konto do przelewu wybrane na dokumencie (kopia z chwili wyboru/wystawienia); "" = konto domyslne firmy.
+    bank_account: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    bank_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
     # Przypomnienia o platnosci wyslane mailem.
     reminder_count: Mapped[int] = mapped_column(Integer, default=0)
     last_reminder_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
@@ -366,7 +390,7 @@ class Invoice(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
     company: Mapped[Company] = relationship()
-    contractor: Mapped[Contractor | None] = relationship()
+    contractor: Mapped[Contractor | None] = relationship(foreign_keys=[contractor_id])
     car: Mapped[Car | None] = relationship()
     items: Mapped[list[InvoiceItem]] = relationship(
         back_populates="invoice", cascade="all, delete-orphan", order_by="InvoiceItem.position"
@@ -438,6 +462,19 @@ class Invoice(Base):
     @property
     def display_number(self) -> str:
         return self.number or f"Szkic #{self.id}"
+
+    @property
+    def pay_account(self) -> str:
+        """Numer konta na dokumencie: wybrany (kopia) albo domyslny firmy."""
+        if self.bank_account:
+            return self.bank_account
+        return (self.company.bank_account or "") if self.company is not None else ""
+
+    @property
+    def pay_bank_name(self) -> str:
+        if self.bank_account:
+            return self.bank_name or ""
+        return (self.company.bank_name or "") if self.company is not None else ""
 
 
 class InvoiceItem(Base):
@@ -593,10 +630,11 @@ class Product(Base):
         return f"{self.code} · {self.name}" if self.code else self.name
 
 
-class ProductPhoto(Base):
-    """Zdjecie produktu w bazie (jest w nocnej kopii razem z danymi). JPEG max 1600 px + miniatura."""
+class ProductPhoto(StoredFile, Base):
+    """Zdjecie produktu (plik w bazie albo w magazynie plikow, app/storage.py; miniatura zawsze w bazie). JPEG max 1600 px + miniatura."""
 
     __tablename__ = "product_photos"
+    STORAGE_KIND = "zdjecia"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
@@ -604,7 +642,10 @@ class ProductPhoto(Base):
     filename: Mapped[str] = mapped_column(String(200), default="")
     width: Mapped[int] = mapped_column(Integer, default=0)
     height: Mapped[int] = mapped_column(Integer, default=0)
-    data: Mapped[bytes] = mapped_column(LargeBinary)
+    # Plik w bazie (kolumna "data") albo w magazynie plikow (storage_key); czytaj i zapisuj przez .data (app/storage.py).
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    size: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # rozmiar zdjecia (bez miniatury)
     thumb: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -615,10 +656,11 @@ CONTRACT_FILE_KINDS = {"contract": "umowa", "annex": "aneks", "termination": "wy
                        "other": "inny dokument"}
 
 
-class ContractFile(Base):
-    """Skan umowy, aneksu itd. dodany recznie do umowy. Plik w bazie, wiec jest w nocnej kopii razem z danymi."""
+class ContractFile(StoredFile, Base):
+    """Skan umowy, aneksu itd. dodany recznie do umowy. Plik w bazie albo w magazynie plikow (app/storage.py)."""
 
     __tablename__ = "contract_files"
+    STORAGE_KIND = "umowy"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -629,7 +671,9 @@ class ContractFile(Base):
     filename: Mapped[str] = mapped_column(String(200), default="")
     content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
     size: Mapped[int] = mapped_column(Integer, default=0)
-    data: Mapped[bytes] = mapped_column(LargeBinary)
+    # Plik w bazie (kolumna "data") albo w magazynie plikow (storage_key); czytaj i zapisuj przez .data (app/storage.py).
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
     added_by: Mapped[str] = mapped_column(String(60), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -638,10 +682,11 @@ class ContractFile(Base):
         return CONTRACT_FILE_KINDS.get(self.kind, self.kind)
 
 
-class ContractorFile(Base):
-    """Plik dodany recznie na karcie kontrahenta (skan, zdjecie, dokument). Plik w bazie, wiec jest w kopii."""
+class ContractorFile(StoredFile, Base):
+    """Plik dodany recznie na karcie kontrahenta (skan, zdjecie, dokument). Plik w bazie albo w magazynie plikow (app/storage.py)."""
 
     __tablename__ = "contractor_files"
+    STORAGE_KIND = "kontrahenci"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -650,7 +695,9 @@ class ContractorFile(Base):
     filename: Mapped[str] = mapped_column(String(200), default="")
     content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
     size: Mapped[int] = mapped_column(Integer, default=0)
-    data: Mapped[bytes] = mapped_column(LargeBinary)
+    # Plik w bazie (kolumna "data") albo w magazynie plikow (storage_key); czytaj i zapisuj przez .data (app/storage.py).
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
     added_by: Mapped[str] = mapped_column(String(60), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -779,6 +826,28 @@ class CompanyBrand(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class CompanyBankAccount(Base):
+    """Konto bankowe firmy. Jedno jest domyslne (lustro w companies.bank_account/bank_name); na dokumencie
+    mozna wybrac inne. Dokument trzyma kopie numeru z chwili wystawienia (app/bank_accounts.py)."""
+
+    __tablename__ = "company_bank_accounts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    label: Mapped[str] = mapped_column(String(100), default="", server_default="")  # np. "PLN", "EUR", "Allegro"
+    bank_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    account: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    is_default: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    @property
+    def title(self) -> str:
+        """Napis na liscie wyboru: opis, bank i numer."""
+        head = " · ".join(x for x in (self.label, self.bank_name) if x)
+        return f"{head}: {self.account}" if head else self.account
+
+
 class MailBlock(Base):
     """Zablokowany nadawca firmy: adres (jan@x.pl) albo domena (@x.pl). Takich maili Sygnavo nie pobiera."""
 
@@ -887,6 +956,16 @@ class MailMessage(Base):
     contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL"), nullable=True)
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    # Status doreczenia wyslanego maila (app/mail/dsn.py). dsn_track: mail wyslany, odkad Sygnavo sledzi zwroty
+    # (starszych nie oceniamy). dsn_state: "" (brak zwrotu) / "bounced" / "delayed"; dsn_mail_id: mail ze zwrotem.
+    # Na samym zwrocie dsn_for_id wskazuje wyslany mail, ktorego dotyczy.
+    dsn_track: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    dsn_state: Mapped[str] = mapped_column(String(10), default="", server_default="")
+    dsn_reason: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    dsn_detail: Mapped[str] = mapped_column(Text, default="", server_default="")
+    dsn_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    dsn_mail_id: Mapped[int | None] = mapped_column(ForeignKey("mail_messages.id", ondelete="SET NULL"), nullable=True)
+    dsn_for_id: Mapped[int | None] = mapped_column(ForeignKey("mail_messages.id", ondelete="SET NULL"), nullable=True)
 
     account: Mapped[MailAccount] = relationship()
     contractor: Mapped[Contractor | None] = relationship()
@@ -897,7 +976,8 @@ class MailMessage(Base):
 
     @property
     def snippet(self) -> str:
-        return " ".join((self.body_text or "").split())[:160]
+        # podglad na liscie: bez znacznikow pogrubienia z Firmao ("**Adres:**"), sama tresc maila bez zmian
+        return " ".join((self.body_text or "").replace("**", "").split())[:160]
 
     @property
     def files(self) -> list[MailAttachment]:
@@ -905,15 +985,18 @@ class MailMessage(Base):
         return [a for a in self.attachments if not a.inline]
 
 
-class MailAttachment(Base):
+class MailAttachment(StoredFile, Base):
     __tablename__ = "mail_attachments"
+    STORAGE_KIND = "poczta"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     message_id: Mapped[int] = mapped_column(ForeignKey("mail_messages.id", ondelete="CASCADE"), index=True)
     filename: Mapped[str] = mapped_column(String(300), default="")
     content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
     size: Mapped[int] = mapped_column(Integer, default=0)
-    data: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)  # None = za duzy, nie pobrany
+    # Plik w bazie (kolumna "data") (None = za duzy, nie pobrany) albo w magazynie plikow (storage_key); czytaj i zapisuj przez .data (app/storage.py).
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
     # Obrazek osadzony w tresci HTML (<img src="cid:...">, np. kod QR): Content-ID bez nawiasow <>.
     content_id: Mapped[str] = mapped_column(String(300), default="", server_default="")
     # True = wyswietlany w tresci maila, nie na liscie zalacznikow.
@@ -948,6 +1031,8 @@ class Delivery(Base):
     recipient_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
     notes: Mapped[str] = mapped_column(Text, default="")
+    # Opis dla nas (jak tytul oferty; w Firmao "nazwa" WZ): kolumna na listach, nie drukuje sie na PDF
+    title: Mapped[str] = mapped_column(String(300), default="", server_default="")
     signed_by: Mapped[str] = mapped_column(String(200), default="")
     signature_png: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     signed_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
@@ -1033,6 +1118,9 @@ class Offer(Base):
     # Marka (logo) na PDF i w mailach; NULL = logo firmy (app/brands.py).
     brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
     brand: Mapped["CompanyBrand | None"] = relationship()
+    # Konto do przelewu na PDF oferty (kopia); "" = konto domyslne firmy.
+    bank_account: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    bank_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
     delivery_id: Mapped[int | None] = mapped_column(ForeignKey("deliveries.id", ondelete="SET NULL"), nullable=True)
     sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
@@ -1051,6 +1139,18 @@ class Offer(Base):
     @property
     def display_number(self) -> str:
         return self.number or f"Oferta #{self.id}"
+
+    @property
+    def pay_account(self) -> str:
+        if self.bank_account:
+            return self.bank_account
+        return (self.company.bank_account or "") if self.company is not None else ""
+
+    @property
+    def pay_bank_name(self) -> str:
+        if self.bank_account:
+            return self.bank_name or ""
+        return (self.company.bank_name or "") if self.company is not None else ""
 
     @property
     def status_label(self) -> str:
@@ -1207,10 +1307,11 @@ class PurchaseInvoice(Base):
         return self.ksef_number.startswith("RECZNA-")
 
 
-class PurchaseFile(Base):
-    """Zalacznik faktury kosztowej (skan, PDF od dostawcy) do weryfikacji. Plik w bazie, wiec jest w kopii."""
+class PurchaseFile(StoredFile, Base):
+    """Zalacznik faktury kosztowej (skan, PDF od dostawcy) do weryfikacji. Plik w bazie albo w magazynie plikow (app/storage.py)."""
 
     __tablename__ = "purchase_files"
+    STORAGE_KIND = "koszty"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -1218,7 +1319,9 @@ class PurchaseFile(Base):
     filename: Mapped[str] = mapped_column(String(200), default="")
     content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
     size: Mapped[int] = mapped_column(Integer, default=0)
-    data: Mapped[bytes] = mapped_column(LargeBinary)
+    # Plik w bazie (kolumna "data") albo w magazynie plikow (storage_key); czytaj i zapisuj przez .data (app/storage.py).
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
     added_by: Mapped[str] = mapped_column(String(60), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -1228,6 +1331,9 @@ class PurchaseFile(Base):
 TEMPLATE_KINDS = {"invoice": "Wysyłka faktury", "reminder": "Przypomnienie o płatności", "wz": "Wysyłka WZ",
                   "offer": "Wysyłka oferty", "order": "Zamówienie do dostawcy", "recurring": "Faktura cykliczna",
                   "general": "Ogólny", "podpis": "Podpis osoby"}
+# Do wyboru w programie: bez "podpis" (wlasciciel 2.12.2026: stopka i podpis tylko w tresci szablonu). "podpis" zostaje
+# w TEMPLATE_KINDS dla starych wierszy, dopoki app.mail_footers ich nie przepisze.
+TEMPLATE_KINDS_UI = {k: v for k, v in TEMPLATE_KINDS.items() if k != "podpis"}
 
 
 class EmailTemplate(Base):
@@ -1280,6 +1386,13 @@ class RecurringInvoice(Base):
     buyer_nip: Mapped[str] = mapped_column(String(20), default="")
     buyer_address: Mapped[str] = mapped_column(Text, default="")
     buyer_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")  # kod kraju (KSeF KodKraju)
+    # Odbiorca inny niz nabywca (app/recipient.py): KSeF Podmiot3 z rola recipient_role, na PDF pod nabywca.
+    recipient_contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL", name="fk_recurring_recipient_contractor"), nullable=True)
+    recipient_name: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    recipient_nip: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    recipient_address: Mapped[str] = mapped_column(Text, default="", server_default="")
+    recipient_country: Mapped[str] = mapped_column(String(2), default="PL", server_default="PL")
+    recipient_role: Mapped[str] = mapped_column(String(3), default="", server_default="")
     items_json: Mapped[str] = mapped_column(Text, default="[]")
     prices_gross: Mapped[bool] = mapped_column(default=False)
     payment_method: Mapped[str] = mapped_column(String(15), default="transfer")
@@ -1306,12 +1419,15 @@ class RecurringInvoice(Base):
     # Marka (logo) na PDF i w mailach; NULL = logo firmy (app/brands.py).
     brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
     brand: Mapped["CompanyBrand | None"] = relationship()
+    # Konto na fakturach z umowy; NULL = konto domyslne firmy w dniu wystawienia.
+    bank_account_id: Mapped[int | None] = mapped_column(ForeignKey("company_bank_accounts.id", ondelete="SET NULL"),
+                                                        nullable=True)
     contract_notes: Mapped[str] = mapped_column(Text, default="", server_default="")  # adnotacje do umowy
     source_ref: Mapped[str] = mapped_column(String(120), default="", server_default="", index=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
     company: Mapped[Company] = relationship()
-    contractor: Mapped[Contractor | None] = relationship()
+    contractor: Mapped[Contractor | None] = relationship(foreign_keys=[contractor_id])
     mail_account: Mapped["MailAccount | None"] = relationship()
 
     @property
@@ -1741,6 +1857,13 @@ class Organisation(Base):
     trial_reminded: Mapped[str] = mapped_column(String(20), default="", server_default="")
     # Do kiedy oplacony jest plan (zmiana planu w Ustawienia -> Plan i platnosc, app/plan_change.py).
     paid_until: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    # Miejsce na dane (app/quota.py): dokupione GB (pakiety), do kiedy oplacone, ostatni pomiar zajetosci
+    # (bajty, liczony co godzine i po wgraniu pliku) i ostatnie wyslane ostrzezenie (0 / 80 / 100 %).
+    storage_extra_gb: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    storage_extra_until: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    storage_used: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    storage_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    storage_alert: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
@@ -1760,6 +1883,60 @@ class Signup(Base):
     confirmed_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     organisation_id: Mapped[int | None] = mapped_column(ForeignKey("organisations.id"), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class SygnavoNotice(Base):
+    """Mail do wlasciciela Sygnavo o kliencie (nowa firma, zmiana planu, koniec okresu probnego), czeka na wysylke
+    w zadaniu w tle (app/owner_notify.py). org_ref to tylko numer organizacji klienta (bez klucza obcego), wiec
+    wpis zostaje w historii takze po usunieciu firmy testowej."""
+
+    __tablename__ = "sygnavo_notices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    subject: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text, default="")
+    org_ref: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class SygnavoTemplate(Base):
+    """Wzor maila Sygnavo do klientow abonamentu (Panel Sygnavo -> Maile). key = wzor systemowy
+    (app/sygnavo_mails.py SYSTEM; wiersz nadpisuje domyslna tresc), NULL = wlasny szablon operatora."""
+
+    __tablename__ = "sygnavo_templates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str | None] = mapped_column(String(30), nullable=True, unique=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    subject: Mapped[str] = mapped_column(String(300), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    body_html: Mapped[str] = mapped_column(Text, default="")
+    approve: Mapped[bool] = mapped_column(default=False)  # wysylka dopiero po zatwierdzeniu operatora
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class SygnavoMail(Base):
+    """Mail Sygnavo do klienta abonamentu: czeka na zatwierdzenie, w kolejce, wyslany albo odrzucony.
+    Dane operatora (nie klienta): bez organisation_id, org_ref tylko do opisu i sprzatania."""
+
+    __tablename__ = "sygnavo_mails"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_ref: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(30), default="")
+    to_email: Mapped[str] = mapped_column(String(500), default="")
+    subject: Mapped[str] = mapped_column(String(300), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    body_html: Mapped[str] = mapped_column(Text, default="")
+    invoice_ref: Mapped[int | None] = mapped_column(Integer, nullable=True)  # PDF faktury w zalaczniku
+    status: Mapped[str] = mapped_column(String(15), default="czeka", index=True)  # MAIL_STATES
+    error: Mapped[str] = mapped_column(Text, default="")
+    approved_by: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class RateHit(Base):
@@ -2063,6 +2240,21 @@ class PayLink(Base):
     company: Mapped[Company] = relationship()
     invoice: Mapped[Invoice | None] = relationship()
     order: Mapped["Order | None"] = relationship()
+
+
+class PayLinkVisit(Base):
+    """Klient otworzyl strone platnosci (/zaplac/<token>). Zapisujemy tylko czas i rodzaj urzadzenia (bez IP).
+    Wpis powstaje dopiero po sygnale od czlowieka na stronie (ruch myszy, dotyk, przewiniecie albo kilka sekund
+    widocznej strony), bez zalogowanych uzytkownikow Sygnavo i bez znanych robotow (skanery linkow w poczcie)."""
+
+    __tablename__ = "pay_link_visits"
+    __table_args__ = (Index("ix_pay_visit_link_at", "link_id", "at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    link_id: Mapped[int] = mapped_column(ForeignKey("pay_links.id", ondelete="CASCADE"))
+    at: Mapped[dt.datetime] = mapped_column(DateTime)  # czas polski bez strefy, jak daty maili
+    device: Mapped[str] = mapped_column(String(10), default="")  # telefon / komputer
 
 
 class OnlinePayment(Base):

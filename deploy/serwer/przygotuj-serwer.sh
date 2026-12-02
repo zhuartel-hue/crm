@@ -18,7 +18,7 @@ timedatectl set-timezone Europe/Warsaw
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get -y -q upgrade
-apt-get install -y -q ca-certificates curl git gnupg fail2ban unattended-upgrades ufw restic jq
+apt-get install -y -q ca-certificates curl git gnupg fail2ban unattended-upgrades ufw restic jq rclone
 
 log "Automatyczne latki bezpieczenstwa (bez samoczynnego restartu)"
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'CONF'

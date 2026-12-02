@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Maile do klientów · Panel Sygnavo{% endblock %}
+{% block content %}
+<style>
+.sg-list{border-collapse:collapse;width:100%;font-size:calc(13px*var(--fs,1))}
+.sg-list td,.sg-list th{padding:5px 6px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
+.sg-tag{display:inline-block;font-size:calc(11px*var(--fs,1));padding:1px 6px;border-radius:3px;background:var(--line2)}
+.sg-tag.w{background:var(--accent);color:#fff}
+.sg-err{color:var(--danger)}
+.sg-btn{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
+</style>
+<p class="muted" style="margin:0"><a href="/operator">← Panel Sygnavo</a></p>
+<div class="row"><h1>Maile do klientów</h1><span class="spacer"></span><a class="btn primary" href="/operator/maile/nowy">Napisz do klientów</a></div>
+<p class="muted">Maile Sygnavo do właścicieli firm z rejestracji, z info@sygnavo.com. Wzór „po zatwierdzeniu” czeka tutaj, aż klikniesz Wyślij; pozostałe wychodzą same.</p>
+
+<h2>Czekają na zatwierdzenie{% if waiting %} ({{ waiting|length }}){% endif %}</h2>
+{% for m in waiting %}
+<form method="post" action="/operator/maile/{{ m.id }}/wyslij" class="card">
+  <div class="muted" style="font-size:calc(13px*var(--fs,1))">{{ m.created_at.strftime("%d.%m.%Y %H:%M") if m.created_at }} · do: <b>{{ m.to_email }}</b></div>
+  <label style="margin-top:6px">Temat</label><input name="subject" value="{{ m.subject }}" style="width:100%">
+  <label style="margin-top:6px">Treść (możesz poprawić przed wysłaniem)</label>
+  <textarea name="body" rows="10" data-html-editor data-logo="{logo}">{{ editor[m.id] }}</textarea>
+  <div class="row" style="margin-top:8px"><button class="btn primary">Wyślij</button>
+    <button class="btn" formaction="/operator/maile/{{ m.id }}/odrzuc" formnovalidate>Nie wysyłaj</button></div>
+</form>
+{% else %}<p class="muted">Nic nie czeka.</p>{% endfor %}
+
+<h2>Wzory maili systemowych</h2>
+<div class="card" style="overflow-x:auto"><table class="sg-list">
+<tr><th>Mail</th><th>Kiedy wychodzi</th><th>Wysyłka</th></tr>
+{% for t in systems %}<tr><td><a href="/operator/maile/wzor/{{ t.key }}">{{ t.name }}</a>{% if t.changed %} <span class="sg-tag">zmieniony</span>{% endif %}</td>
+<td>{{ t.when }}</td><td>{% if t.approve %}<span class="sg-tag w">po zatwierdzeniu</span>{% else %}automatycznie{% endif %}</td></tr>{% endfor %}
+</table></div>
+
+<h2>Twoje szablony</h2>
+<div class="card">
+{% for t in own %}<div class="row" style="margin:2px 0"><a href="/operator/maile/szablon/{{ t.id }}">{{ t.name }}</a><span class="muted" style="font-size:calc(13px*var(--fs,1))">{{ t.subject }}</span><span class="spacer"></span><a class="btn small" href="/operator/maile/nowy?szablon={{ t.id }}">Wyślij</a></div>
+{% else %}<p class="muted" style="margin:0 0 6px">Jeszcze nie masz własnych szablonów.</p>{% endfor %}
+<a class="btn small" href="/operator/maile/szablon/nowy" style="margin-top:6px">Nowy szablon</a>
+</div>
+
+<h2>Wysłane i w kolejce</h2>
+<div class="card" style="overflow-x:auto">
+{% if history %}<table class="sg-list"><tr><th>Kiedy</th><th>Do</th><th>Temat</th><th>Stan</th></tr>
+{% for m in history %}<tr><td style="white-space:nowrap">{{ (m.sent_at or m.created_at).strftime("%d.%m.%Y %H:%M") if (m.sent_at or m.created_at) }}</td>
+<td style="overflow-wrap:anywhere">{{ m.to_email }}</td><td>{{ m.subject }}</td>
+<td>{% if m.status == 'blad' %}<span class="sg-err">{{ m.error }}</span> · <form method="post" action="/operator/maile/{{ m.id }}/ponow" style="display:inline;margin:0"><button class="sg-btn">wyślij ponownie</button></form>{% else %}{{ STATES.get(m.status, m.status) }}{% endif %}</td></tr>{% endfor %}
+</table>{% else %}<p class="muted" style="margin:0">Jeszcze nic.</p>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/htmledit.js?v=2"></script>{% endblock %}

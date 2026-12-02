@@ -70,7 +70,7 @@ def test_receivables_sort(client):
 def test_other_lists_accept_sort(client):
     for url in ["/kontrahenci?sort=-nazwa", "/produkty?sort=-stan", "/wz?sort=odbiorca", "/oferty?sort=-brutto",
                 "/zamowienia?sort=termin", "/koszty?sort=-brutto", "/koszty?status=all&sort=sprzedawca",
-                "/kontakty?sort=firma", "/auta?sort=cena",
+                "/kontakty?sort=firma", "/auta?sort=cena", "/sprzet?sort=klient", "/sprzet?widok=przeglady&sort=-przeglad",
                 "/polaczenia?sort=-czas", "/polaczenia?q=jan&sort=klient", "/umowy?sort=klient"]:
         r = client.get(url)
         assert r.status_code == 200, url

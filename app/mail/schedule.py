@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import re
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -68,6 +69,18 @@ def default_when(ref: dt.datetime | None = None) -> dt.datetime:
     return dt.datetime.strptime(f"{p['date']} {p['time']}", "%Y-%m-%d %H:%M")
 
 
+def parse_time(value: str) -> dt.time:
+    """Godzina wpisana recznie: 8, 08, 830, 0830, 8:30, 8.30, 8 30 -> 08:30. ValueError, gdy to nie godzina."""
+    v = re.sub(r"[.,\-h ]", ":", (value or "").strip())
+    m = re.fullmatch(r"(\d{1,2})(?::?(\d{2}))?", v) or re.fullmatch(r"(\d{1,2}):(\d{1,2})", v)
+    if not m:
+        raise ValueError(value)
+    h, mi = int(m.group(1)), int(m.group(2) or 0)
+    if h > 23 or mi > 59:
+        raise ValueError(value)
+    return dt.time(h, mi)
+
+
 def parse(date_s: str, time_s: str, ref: dt.datetime | None = None) -> dt.datetime:
     """Data (RRRR-MM-DD albo DD.MM.RRRR) i godzina (GG:MM) w czasie polskim. ValueError z opisem po polsku."""
     ref = ref or now()
@@ -84,7 +97,7 @@ def parse(date_s: str, time_s: str, ref: dt.datetime | None = None) -> dt.dateti
     if d is None:
         raise ValueError("Niepoprawna data wysyłki.")
     try:
-        t = dt.datetime.strptime(time_s[:5], "%H:%M").time()
+        t = parse_time(time_s)
     except ValueError:
         raise ValueError("Niepoprawna godzina wysyłki.") from None
     when = dt.datetime.combine(d, t)
@@ -102,6 +115,15 @@ def meta(m: MailMessage) -> dict:
         return {}
 
 
+def find_twin(db: Session, account_id: int, to: str, subject: str, body: str, when: dt.datetime,
+              invoice_id: int | None) -> MailMessage | None:
+    """Ten sam mail juz czeka w Zaplanowanych (ta sama skrzynka, odbiorca, temat, tresc, termin, faktura)."""
+    rows = db.scalars(select(MailMessage).where(
+        MailMessage.direction == "sch", MailMessage.account_id == account_id, MailMessage.send_at == when,
+        MailMessage.to_addrs == to, MailMessage.subject == subject)).all()
+    return next((m for m in rows if (m.body_text or "") == (body or "") and m.invoice_id == invoice_id), None)
+
+
 def deliver(db: Session, m: MailMessage, actor: str) -> MailMessage:
     """Wysyla zaplanowany mail teraz (zadanie w tle albo "Wyslij teraz"). Po wyslaniu kopia jest w Wyslanych,
     a zaplanowany wpis znika. Blad: MailError, wpis zostaje w Zaplanowanych ze stanem "error"."""
@@ -113,7 +135,7 @@ def deliver(db: Session, m: MailMessage, actor: str) -> MailMessage:
     info = meta(m)
     if acc is None or not acc.active:
         raise MailError("Skrzynka nadawcy jest wyłączona albo usunięta.")
-    files = [(a.filename, a.content_type, a.data) for a in m.attachments if a.data is not None]
+    files = [(a.filename, a.content_type, a.data) for a in m.attachments if a.stored]
     inv = db.get(Invoice, m.invoice_id) if m.invoice_id else None
     if inv is not None and inv.company_id != acc.company_id:
         inv = None

@@ -37,6 +37,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import brands, config, secretbox
+from . import dsn
 from ..mail_templates import LOGO_MARK
 from ..models import Company, Contact, Contractor, Invoice, MailAccount, MailAttachment, MailBlock, MailMessage
 
@@ -725,6 +726,12 @@ def _firmao_twin(db: Session, acc: MailAccount, direction: str, sender: str, sub
     return None
 
 
+def quota_keep(db: Session, acc: MailAccount) -> bool:
+    """Czy zapisywac zalaczniki nowych maili (False, gdy organizacja przekroczyla limit miejsca)."""
+    from .. import quota
+    return quota.mail_keep_attachments(db, acc.company_id)
+
+
 def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | None, direction: str,
           seen: bool = False, aliases: set[str] | None = None, keep_data: bool = True) -> MailMessage | None:
     msg, text, html_body, atts, date = _parse(raw)
@@ -755,9 +762,10 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
             twin.body_html = html_body
         if not twin.attachments:
             for name, ctype, size, data, cid in atts:
+                inl = _inline(cid, html_body)
                 twin.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size,
-                                                       data=data, content_id=cid,
-                                                       inline=_inline(cid, html_body)))
+                                                       data=data if keep_data or inl else None, content_id=cid,
+                                                       inline=inl))
         return twin
     if direction == "in":
         people = [a for _, a in frm]
@@ -780,6 +788,11 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
         m.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size,
                                             data=data if keep_data or inl else None, content_id=cid, inline=inl))
     db.add(m)
+    if direction == "out":
+        # Status doreczenia: swieze wyslane (z Sygnavo albo z telefonu); historii sprzed funkcji nie oceniamy.
+        m.dsn_track = m.date is not None and m.date >= dsn.now_local() - dt.timedelta(days=1)
+    elif direction == "in":
+        dsn.handle_incoming(db, acc, raw, m)
     return m
 
 
@@ -818,7 +831,8 @@ def _sync_folder(db: Session, acc: MailAccount, m, folder: str, direction: str, 
         if raw is None:
             continue
         seen = b"\\Seen" in (flags or b"")
-        if store(db, acc, raw, folder, uid, direction, seen=seen, aliases=aliases) is not None:
+        keep = quota_keep(db, acc)
+        if store(db, acc, raw, folder, uid, direction, seen=seen, aliases=aliases, keep_data=keep) is not None:
             count += 1
         last = max(last, uid)
     if not uids and not last:
@@ -846,6 +860,11 @@ def sync_account(db: Session, acc: MailAccount) -> int:
             db.flush()
             push_seen(db, acc, m)
             pull_seen(db, acc, m)
+            try:
+                with db.begin_nested():
+                    dsn.rescan(db, acc)
+            except Exception:  # noqa: BLE001  (status zwrotow nie moze zatrzymac pobierania poczty)
+                pass
         finally:
             try:
                 m.logout()
@@ -1059,9 +1078,16 @@ def fetch_attachment(db: Session, att: MailAttachment) -> bytes | None:
     p = _same_part(_parse(raw)[3], msg, att)
     if p is None or p[3] is None:
         return None
+    from .. import quota
+    if not quota.mail_keep_attachments(db, acc_company(msg)):
+        return p[3]  # organizacja ponad limitem miejsca: tylko podajemy plik, nie zapisujemy
     att.data = p[3]
     db.commit()
     return att.data
+
+
+def acc_company(msg: MailMessage) -> int:
+    return msg.account.company_id
 
 
 def needs_inline(msg: MailMessage) -> bool:
@@ -1069,7 +1095,7 @@ def needs_inline(msg: MailMessage) -> bool:
     html_body = (msg.body_html or "").lower()
     if "cid:" not in html_body:
         return False
-    have = {a.content_id.lower() for a in msg.attachments if a.content_id and a.data is not None}
+    have = {a.content_id.lower() for a in msg.attachments if a.content_id and a.stored}
     refs = set(re.findall(r"cid:([^\s\"'>)]+)", html_body))
     return bool(refs - have)
 
@@ -1093,7 +1119,7 @@ def ensure_inline(db: Session, msg: MailMessage) -> bool:
             msg.attachments.append(att)
         att.content_id = cid
         att.inline = _inline(cid, msg.body_html or html_body)
-        if att.data is None:
+        if not att.stored:
             att.data = data
         changed = True
     if changed:
@@ -1161,9 +1187,7 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         msg["In-Reply-To"] = in_reply_to
         msg["References"] = in_reply_to
     text = body or ""
-    sig = (acc.signature or "").replace("{logo}", LOGO_MARK).strip()
-    if sig and sig not in text:
-        text = text.rstrip() + "\n\n-- \n" + sig
+    # Nic nie doklejamy przy wysylce: podpis i stopka sa w tresci szablonu (wlasciciel 2.12.2026).
     # Logo tylko tam, gdzie uzytkownik wstawil {logo} w szablonie (albo [logo firmy] w tresci), np. w stopce.
     company = db.get(Company, acc.company_id) if acc.company_id else None
     # Marka: wybrana przy wysylce (np. marka faktury) albo domyslna marka skrzynki; inaczej logo firmy.
@@ -1172,8 +1196,6 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
     body_html = clean_html(body_html) if (body_html or "").strip() else ""
     if body_html and not (body or "").strip():
         text = html_to_text(body_html)
-        if sig and sig not in text:
-            text = text.rstrip() + "\n\n-- \n" + sig
     has_mark = LOGO_MARK in text or LOGO_MARK in body_html
     logo_data, logo_type = brands.logo(company, brand) if has_mark else (None, None)
     plain = re.sub(r"[ \t]*" + re.escape(LOGO_MARK) + r"[ \t]*\n?", "", text) if has_mark else text
@@ -1182,10 +1204,7 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         plain = plain.rstrip() + "\n\n" + quote["header"] + "\n" + quote["text"] + "\n"
     msg.set_content(plain)
     if body_html or (has_mark and logo_data) or quote:
-        if body_html:
-            if sig and sig not in html_to_text(body_html):
-                body_html += "<br>\n-- <br>\n" + html.escape(sig).replace("\n", "<br>\n")
-        else:
+        if not body_html:
             body_html = html.escape(text).replace("\n", "<br>\n")
         cid = None
         if has_mark and logo_data:
@@ -1209,8 +1228,9 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         msg.add_attachment(data, maintype=main, subtype=sub or "octet-stream", filename=name)
     raw = msg.as_bytes()
     s = connect_smtp(acc)
+    refused: dict = {}
     try:
-        s.send_message(msg)
+        refused = s.send_message(msg) or {}
     except (smtplib.SMTPException, OSError) as e:
         raise MailError(f"Wysyłka nie powiodła się: {e}") from e
     finally:
@@ -1233,6 +1253,13 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
     stored = store(db, acc, raw, "", None, "out", seen=True)
     if stored is not None and invoice_id:
         stored.invoice_id = invoice_id
+    if stored is not None:
+        stored.dsn_track = True
+        if refused and isinstance(refused, dict):
+            # Serwer nadawcy od razu odrzucil czesc adresow (pozostale wyszly).
+            dsn.apply(stored, {"state": "bounced", "recipients": [
+                {"addr": str(a).lower(), "status": "", "diag": f"{c[0]} {c[1].decode('utf-8', 'replace') if isinstance(c[1], bytes) else c[1]}"
+                 if isinstance(c, tuple) and len(c) == 2 else str(c)} for a, c in refused.items()]}, None)
     db.flush()
     return stored
 

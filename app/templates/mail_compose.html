@@ -2,12 +2,12 @@
 {% block title %}Nowa wiadomość{% endblock %}
 {% block content %}
 <div class="row" style="margin-bottom:8px"><h1 style="margin-bottom:0">{{ 'Zaplanowana wiadomość' if draft.scheduled else 'Wersja robocza' if draft.draft_id else 'Nowa wiadomość' }}</h1><span class="spacer"></span>
-{% if draft.draft_id and not draft.scheduled %}<form method="post" action="/poczta/robocze/{{ draft.draft_id }}/usun" style="margin:0" onsubmit="return confirm('Usunąć tę wersję roboczą? Tego nie da się cofnąć.')"><button class="btn small danger">Usuń roboczą</button></form>{% endif %}</div>
+{% if draft.draft_id and not draft.scheduled %}<form method="post" action="/poczta/robocze/{{ draft.draft_id }}/usun" style="margin:0" onsubmit="return confirm('Usunąć tę wersję roboczą? Tego nie da się cofnąć.')"><button class="btn small del">Usuń roboczą</button></form>{% endif %}</div>
 {% if draft.scheduled %}<div class="sched-note">🕓 Zaplanowana na <b>{{ draft.scheduled }}</b> (czas polski). Po zmianach kliknij „Zaplanuj”, żeby zapisać, albo „Wyślij”, żeby wysłać od razu.</div>{% endif %}
 {% if not accounts %}
 <div class="card">Brak aktywnej skrzynki dla {{ company.short_name }}. <a href="/ustawienia/poczta">Dodaj skrzynkę →</a></div>
 {% else %}
-<form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card compose">
+<form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card compose" data-once>
 <input type="hidden" name="in_reply_to" value="{{ draft.in_reply_to }}">
 <input type="hidden" name="back" value="{{ (query or {}).get('wroc', '') }}">
 <input type="hidden" name="invoice_id" value="{{ draft.invoice_id or '' }}">
@@ -25,11 +25,9 @@
     {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == draft.account_id }}>{{ a.label }}</option>{% endfor %}</select></div>{% endif %}
   {% set bl = brands() %}{% if bl %}<div style="grid-column:1/-1"><label>Logo w mailu (w miejscu znacznika [logo firmy])</label><select name="brand_id">
     <option value="">jak w skrzynce</option>{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if (draft.brand_id|string) == (b.id|string) }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
-  <div><label>Do (kilka adresów po przecinku)</label><input name="to" value="{{ draft.to }}" required inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
+  <div><label>Do (kilka adresów po przecinku)</label><input name="to" id="c-to" value="{{ draft.to }}" required inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
   <div><label>DW</label><input name="cc" value="{{ draft.cc }}" inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
   <div style="grid-column:1/-1"><label>Temat</label><input name="subject" value="{{ draft.subject }}"></div>
-  {% if footers %}<div style="grid-column:1/-1"><label>Podpis (kto pisze; <a href="/szablony?rodzaj=podpis">zarządzaj</a>)</label><select id="c-podpis">
-    <option value="">— bez podpisu —</option>{% for f in footers %}<option value="{{ f.id }}" {{ 'selected' if tpl is defined and tpl and tpl.footer_id == f.id }}>{{ f.name }}</option>{% endfor %}</select></div>{% endif %}
   <div style="grid-column:1/-1">{% if ai_left is not none %}<div class="aifix-head"><label>Treść</label>
     <button type="button" class="btn small" id="aifix" title="AI poprawi pisownię, interpunkcję i układ tekstu. Podpis i cytat zostają bez zmian. Nic się samo nie wysyła.">✨ Popraw tekst</button>
     <span class="muted aifix-left" id="aifix-left">zostało {{ ai_left }} w tym miesiącu</span></div>
@@ -38,12 +36,14 @@
   {% if quote %}<div style="grid-column:1/-1"><input type="hidden" name="reply_id" value="{{ draft.reply_id }}">
     <details class="mquote"><summary>… pokaż cytowaną wiadomość</summary>
       <div class="mquote-h">{{ quote.header }}</div><div class="mquote-b">{{ quote.preview }}</div>
-      <label class="muted" style="font-size:12px;margin-top:6px"><input type="checkbox" name="quote_on" value="1" {{ 'checked' if draft.quote_on }}> Dołącz cytowaną wiadomość (odbiorca zobaczy ją pod Twoją odpowiedzią, z oryginalnym formatowaniem)</label>
+      <label class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px"><input type="checkbox" name="quote_on" value="1" {{ 'checked' if draft.quote_on }}> Dołącz cytowaną wiadomość (odbiorca zobaczy ją pod Twoją odpowiedzią, z oryginalnym formatowaniem)</label>
     </details></div>{% endif %}
   {% if inv %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_invoice" value="1" checked style="width:auto"> Załącz PDF: {{ inv.kind_label }} {{ inv.display_number }}</label></div>{% endif %}
   {% if order is defined and order %}<div style="grid-column:1/-1" class="row"><label style="margin:0"><input type="checkbox" name="attach_order" value="1" checked style="width:auto"> Załącz PDF: zamówienie {{ order.display_number }}</label>
     <label style="margin:0"><input type="checkbox" name="order_prices" value="1" {{ 'checked' if order.direction != 'purchase' }} style="width:auto"> z cenami</label></div>{% endif %}
   {% if offer %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_offer" value="1" checked style="width:auto"> Załącz PDF: oferta {{ offer.display_number }}</label></div>{% endif %}
+  {% if fwd %}<div style="grid-column:1/-1" class="fwd-att"><div class="muted" style="font-size:calc(12px*var(--fs,1))">Wysyłasz tylko pliki: bez treści i bez cytatu oryginalnego maila.</div>
+    {% for a in fwd %}<label style="margin:0"><input type="checkbox" name="fwd_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label>{% endfor %}</div>{% endif %}
   {% for a in kept %}<div style="grid-column:1/-1"><label style="margin:0"><input type="checkbox" name="keep_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label></div>{% endfor %}
 </div>
 <div class="compose-bar">
@@ -72,26 +72,13 @@
 </script>
 <script>
 (function () {
-  // Podpis osoby: wstawia sie na koncu tresci (z stopka skrzynki nadawcy); zmiana podpisu podmienia poprzedni.
-  const sel = document.getElementById('c-podpis'), ta = document.getElementById('c-body'); if (!sel || !ta) return;
-  const F = {{ footers_json|safe }}, from = document.querySelector('[name="account_id"]');
-  function put() {
-    const box = document.createElement('div'); box.innerHTML = ta.value;
-    const old = box.querySelector('[data-podpis]');
-    const html = sel.value && F[sel.value] ? (F[sel.value][from ? from.value : ''] || Object.values(F[sel.value])[0] || '') : '';
-    if (old) { if (html) old.outerHTML = html; else old.remove(); }
-    else if (html) {
-      // Podpis ma wlasne "Pozdrawiam": koncowe pozdrowienie z szablonu znika, zeby nie bylo dwa razy.
-      box.innerHTML = box.innerHTML.replace(/(?:<br\s*\/?>|\s|&nbsp;)*(?:Pozdrawiam|Z poważaniem)[,.!]?(?:<br\s*\/?>|\s|&nbsp;)*$/i, '');
-      box.insertAdjacentHTML('beforeend', '<br><br>' + html);
-    }
-    if (ta._hed) ta._hed.set(box.innerHTML); else ta.value = box.innerHTML;
+  // Nowa wiadomosc bez odbiorcy: kursor od razu w polu "Do" (wpisujesz kontrahenta albo osobe). Odpowiedz,
+  // wiadomosc z dokumentu z adresem albo robocza z odbiorca: bez zmian.
+  const to = document.getElementById('c-to');
+  if (to && !to.value.trim() && !{{ 'true' if draft.reply_id or draft.in_reply_to else 'false' }}) {
+    try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); }
   }
-  sel.addEventListener('change', put);
-  if (from) from.addEventListener('change', () => { if (sel.value) put(); });
 })();
-</script>
-<script>
 (function () {
   const ta = document.getElementById('c-body');
   if (ta) { const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, window.innerHeight * 0.75) + 'px'; };

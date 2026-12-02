@@ -12,7 +12,7 @@ Wbudowanych statusów nie da się usunąć, ale możesz je ukryć z listy wyboru
 {% for r in rows %}<tr class="st-row">
   <td style="white-space:nowrap"><span class="dash-grip" title="Przeciągnij">⠿</span><button type="button" class="btn small st-up" title="W górę">↑</button><button type="button" class="btn small st-down" title="W dół">↓</button></td>
   <td><input type="hidden" name="k" value="{{ r.k }}"><input name="label" value="{{ r.label }}" maxlength="60" required>
-    {% if r.builtin %}<span class="muted" style="font-size:12px">wbudowany</span>{% endif %}</td>
+    {% if r.builtin %}<span class="muted" style="font-size:calc(12px*var(--fs,1))">wbudowany</span>{% endif %}</td>
   <td><select name="group">{% for g, gl in GROUPS.items() %}<option value="{{ g }}" {{ 'selected' if r.group == g }}>{{ gl }}</option>{% endfor %}</select></td>
   <td><select name="color" class="st-color">{% for c, cl in COLORS.items() %}<option value="{{ c }}" {{ 'selected' if r.color == c }}>{{ cl }}</option>{% endfor %}</select>
     <span class="badge {{ r.color }} st-prev">{{ r.label }}</span></td>

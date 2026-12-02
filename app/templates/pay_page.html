@@ -24,11 +24,24 @@
   {% else %}
   <p>Płatność online jest teraz niedostępna.</p>
   {% endif %}
-  {% if company.bank_account %}<p class="muted" style="margin-bottom:0">Przelew tradycyjny: konto {{ company.bank_account }}, w tytule {{ inv.display_number if inv else doc }}.</p>{% endif %}
+  {% set acc = inv.pay_account if inv else company.bank_account %}{% if acc %}<p class="muted" style="margin-bottom:0">Przelew tradycyjny: konto {{ acc }}, w tytule {{ inv.display_number if inv else doc }}.</p>{% endif %}
   {% set pq = pay_qr_svg(inv) if inv else "" %}{% if pq %}<div class="row" style="gap:12px;margin-top:10px"><div style="width:130px">{{ pq|safe }}</div><span class="muted" style="font-size:.85em">Albo zeskanuj kod w aplikacji banku: przelew wypełni się sam.</span></div>{% endif %}
 {% else %}
   <p><b>Ten dokument jest opłacony.</b> Dziękujemy!</p>
 {% endif %}
 </div>
 <p class="muted" style="text-align:center;font-size:.8em">Sygnavo</p>
-</main></body></html>
+</main>
+<script>
+// Sprzedawca widzi przy mailu "klient otworzyl link": wysylamy sygnal dopiero, gdy strone oglada czlowiek
+// (ruch, dotyk, przewiniecie, klawisz albo 8 s widocznej strony). Skanery linkow w poczcie tego nie robia.
+(function () {
+  var sent = false, url = location.pathname.replace(/\/(powrot)?$/, '') + '/w';
+  function go() {
+    if (sent) return; sent = true;
+    try { fetch(url, {method: 'POST', credentials: 'same-origin', keepalive: true}); } catch (e) {}
+  }
+  ['pointermove', 'touchstart', 'scroll', 'keydown'].forEach(function (ev) { addEventListener(ev, go, {once: true, passive: true}); });
+  var t = 0; setInterval(function () { if (!document.hidden && ++t >= 8) go(); }, 1000);
+})();
+</script></body></html>

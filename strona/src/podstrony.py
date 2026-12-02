@@ -47,7 +47,7 @@ PODSTRONY = [
         ],
         pytania=[
             ("Czy mogę wystawiać faktury do KSeF w darmowym planie?",
-             "Tak. Plan Start za 0 zł obejmuje jedną osobę i do 10 faktur w miesiącu, razem z wysyłką do KSeF."),
+             "Tak. Plan Start za 0 zł obejmuje jedną osobę i do 5 faktur w miesiącu, razem z wysyłką do KSeF."),
             ("Czego potrzebuję, żeby podłączyć KSeF?",
              "Tokenu KSeF albo certyfikatu KSeF dla NIP Twojej firmy. Oba wygenerujesz w Aplikacji Podatnika "
              "KSeF Ministerstwa Finansów. W Sygnavo wklejasz token albo wgrywasz certyfikat w Ustawieniach."),
@@ -277,8 +277,17 @@ PODSTRONY += [
        "firmy, a odebrane maile lądują na karcie właściwego klienta.", "k5",
        [("Jakie skrzynki", "Każda skrzynka z IMAP i SMTP: Gmail (z hasłem aplikacji), Google Workspace, "
          "Microsoft, poczta u dostawcy hostingu.", []),
-        ("Na karcie klienta", "Maile z załącznikami są na osi czasu kontrahenta, obok faktur i notatek.", [])],
-       [("W którym planie?", "Własna skrzynka jest od planu Faktury, maile na karcie klienta od planu Firma.")],
+        ("Na karcie klienta", "Maile z załącznikami są na osi czasu kontrahenta, obok faktur i notatek.", []),
+        ("Nadawca nie wie, że otworzyłeś mail", "Obrazki w mailach często służą do śledzenia: mówią nadawcy, że mail "
+         "otwarto, kiedy i z jakiego urządzenia. Sygnavo domyślnie je ukrywa.", [
+           "Obrazy z internetu pokazują się dopiero po kliknięciu „Pokaż obrazy”",
+           "Piksele śledzące są usuwane zawsze, także po pokazaniu obrazów",
+           "Zaufanych nadawców dodajesz przyciskiem „Zawsze pokazuj od…”, a listę zmieniasz w ustawieniach poczty",
+           "Obrazy idą przez serwer Sygnavo, więc nadawca nie widzi Twojego adresu IP ani przeglądarki",
+       ])],
+       [("W którym planie?", "Własna skrzynka jest od planu Faktury, maile na karcie klienta od planu Firma."),
+        ("Czy nadawca dowie się, że przeczytałem jego mail?", "Nie z obrazków w treści. Sygnavo ukrywa obrazy z "
+         "internetu i usuwa piksele śledzące. Nadawca dowie się tylko wtedy, gdy sam odpiszesz albo potwierdzisz odbiór.")],
        "integracje"),
     _s("branze/autokomis", "Autokomis i handel autami", "Program dla autokomisu: auta, faktury, klienci · Sygnavo",
        "Program dla komisu i handlu samochodami: ewidencja aut z VIN i ceną zakupu, faktura VAT "

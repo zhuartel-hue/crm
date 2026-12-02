@@ -10,15 +10,15 @@
   <div style="grid-column:1/-1"><label>Pełna nazwa</label><input id="f_name" name="name" value="{{ company.name }}" required></div>
   <div><label>NIP</label><div class="row" style="flex-wrap:nowrap"><input id="f_nip" name="nip" value="{{ company.nip }}" inputmode="numeric">
     <button type="button" class="btn small" data-nip-lookup='{"nip":"f_nip","name":"f_name","street":"f_street","postal":"f_postal","city":"f_city","account":"f_account","info":"f_nip_info"}'>Pobierz z GUS</button></div>
-    <div class="muted" id="f_nip_info" style="font-size:12px"></div></div>
+    <div class="muted" id="f_nip_info" style="font-size:calc(12px*var(--fs,1))"></div></div>
   <div style="grid-column:1/-1"><label>Ulica i numer</label><input id="f_street" name="street" value="{{ company.street }}"></div>
   <div><label>Kod pocztowy</label><input id="f_postal" name="postal_code" value="{{ company.postal_code }}"></div>
   <div><label>Miasto</label><input id="f_city" name="city" value="{{ company.city }}"></div>
   <div><label>Miejsce wystawienia</label><input name="issue_place" value="{{ company.issue_place }}" placeholder="domyślnie miasto"></div>
-  <div><label>Bank</label><input name="bank_name" value="{{ company.bank_name }}"></div>
-  <div style="grid-column:span 2"><label>Numer konta</label><input id="f_account" name="bank_account" value="{{ company.bank_account }}"></div>
   <div><label>E-mail</label><input name="email" value="{{ company.email }}"></div>
   <div><label>Telefon</label><input name="phone" value="{{ company.phone }}"></div>
+  <div style="grid-column:1/-1"><label>Konto bankowe (domyślne)</label><div style="padding:6px 0">{% if company.bank_account %}{{ company.bank_account }}{% if company.bank_name %} <span class="muted">· {{ company.bank_name }}</span>{% endif %}{% else %}<span class="muted">brak</span>{% endif %}
+    · <a href="#konta">{{ 'zmień albo dodaj kolejne konto' if company.bank_account else 'dodaj konto' }}</a></div></div>
 </div>
 <h2>Numeracja</h2>
 <p class="muted">{nr} – kolejny numer, {MM} – miesiąc, {RRRR} – rok.</p>
@@ -39,6 +39,29 @@
 </div>
 <p><button class="btn primary">Zapisz</button></p>
 </form>
+{% set kb = bank_accounts() %}
+<div class="card" id="konta">
+<h2 style="margin-top:0">Konta bankowe · {{ company.short_name }}</h2>
+<p class="muted">Konto domyślne podpowiada się na nowych fakturach, proformach, ofertach i umowach cyklicznych. Gdy kont jest kilka,
+na dokumencie wybierasz, które ma być. Wystawiona faktura zachowuje konto z dnia wystawienia (PDF, QR do przelewu, „Zapłać” i KSeF).</p>
+{% for a in kb %}<div class="row bank-acc" style="gap:6px;flex-wrap:wrap;align-items:center;padding:6px 0;border-top:1px solid var(--line)">
+<form method="post" action="/ustawienia/konta" class="row" style="margin:0;gap:6px;flex-wrap:wrap;flex:1 1 520px;align-items:center">
+<input type="hidden" name="id" value="{{ a.id }}">
+<input name="label" value="{{ a.label }}" placeholder="opis, np. EUR" style="flex:0 1 120px;min-width:90px" aria-label="Opis konta">
+<input name="bank_name" value="{{ a.bank_name }}" placeholder="bank" style="flex:0 1 150px;min-width:110px" aria-label="Bank">
+<input name="account" value="{{ a.account }}" required style="flex:1 1 300px;min-width:0" aria-label="Numer konta">
+<button class="btn small">Zapisz</button></form>
+{% if a.is_default %}<b style="font-size:calc(13px*var(--fs,1))">domyślne</b>{% else %}<form method="post" action="/ustawienia/konta/{{ a.id }}/domyslne" style="margin:0"><button class="btn small">Ustaw domyślne</button></form>{% endif %}
+<form method="post" action="/ustawienia/konta/{{ a.id }}/usun" onsubmit="return confirm('Usunąć konto? Wystawione dokumenty zachowają swój numer konta.')" style="margin:0"><button class="btn small danger">Usuń</button></form>
+</div>{% endfor %}
+<form method="post" action="/ustawienia/konta" class="grid" style="margin-top:8px">
+  <div><label>Nowe konto: opis</label><input name="label" placeholder="np. PLN, EUR"></div>
+  <div><label>Bank</label><input name="bank_name"></div>
+  <div style="grid-column:span 2"><label>Numer konta</label><input id="f_account" name="account" required></div>
+  <div><label><input type="checkbox" name="is_default" value="1" {{ 'checked' if not kb }}> domyślne</label></div>
+  <div style="align-self:end"><button class="btn primary">Dodaj konto</button></div>
+</form>
+</div>
 <form method="post" action="/ustawienia/wyglad" class="card" enctype="multipart/form-data" id="wyglad">
 <h2 style="margin-top:0">Wygląd faktury</h2>
 <div class="grid">
@@ -48,7 +71,7 @@
     {% if company.logo %}<label style="margin-top:6px"><input type="checkbox" name="logo_remove" value="1"> usuń logo</label>{% endif %}</div>
   <div><label>Wzór</label>
     {% for k, v in INVOICE_TEMPLATES.items() %}<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="radio" name="invoice_template" value="{{ k }}" {{ 'checked' if company.invoice_template == k }}> {{ v }}
-      <a href="/ustawienia/wzor/{{ k }}" target="_blank" class="muted" style="font-size:13px">podgląd PDF</a></label>{% endfor %}</div>
+      <a href="/ustawienia/wzor/{{ k }}" target="_blank" class="muted" style="font-size:calc(13px*var(--fs,1))">podgląd PDF</a></label>{% endfor %}</div>
 </div>
 <p><button class="btn primary">Zapisz wygląd</button></p>
 </form>

@@ -11,7 +11,7 @@ w **Poczta** i na kartach kontrahentów. Każda skrzynka należy do jednej firmy
 2. W sekcji **Nowa skrzynka** wpisz **Adres e-mail**, **Nazwa nadawcy**, **Login** (zwykle adres e-mail) i **Hasło**.
 3. Wpisz **Serwer IMAP** i **Port IMAP (SSL)**, **Serwer SMTP**, **Port SMTP** i **Szyfrowanie SMTP**
    (SSL/TLS zwykle port 465, STARTTLS zwykle 587). Te dane podaje dostawca poczty.
-4. Opcjonalnie **Podpis**. Kliknij **Zapisz skrzynkę**, potem **Test** przy skrzynce na liście.
+4. Kliknij **Zapisz skrzynkę**, potem **Test** przy skrzynce na liście.
    ![Nowa skrzynka](../zrzuty/poczta-skrzynka.png)
 
 ## Gmail
@@ -24,6 +24,7 @@ W **Poczta → Wiadomości** po lewej (na telefonie u góry) są foldery: **Odeb
 (starsze: data). Nieprzeczytane są pogrubione, a liczba przy Odebranych to nieprzeczytane.
 - Otwarcie maila oznacza go jako przeczytany: po powrocie (**← Wróć do listy** albo Wstecz w przeglądarce) nie jest
   już pogrubiony, a licznik Odebranych jest mniejszy. Rozwinięcie maila na karcie kontrahenta też go oznacza.
+- Niebieski przycisk **← Wróć do listy** stoi w wierszu przycisków pod tematem, pierwszy od lewej, przed **Odpowiedz**.
 - Przeczytanie przenosi się na skrzynkę na serwerze (np. w Gmailu mail też będzie przeczytany) przy najbliższym
   pobraniu poczty, a mail przeczytany w innym programie (np. Gmail na telefonie) staje się przeczytany w Sygnavo.
   Maile z historii Firmao są tylko w Sygnavo, więc tam nic się nie zmienia na serwerze.
@@ -46,7 +47,7 @@ Jutro 13:00, Pon. 8:00, Za 1 godz.; po północy zamiast „Jutro” jest „Dzi
 zapisuje wysyłkę.
 - Działa wszędzie, gdzie wysyłasz maila: nowa wiadomość, odpowiedź, faktura (**Wyślij e-mailem**, **Przypomnij
   o płatności**), oferta (**Wyślij mailem**), zamówienie (**Wyślij do dostawcy**) i szybki mail na karcie kontrahenta.
-- Godziny są w czasie polskim. Mail wychodzi ze skrzynki wybranej w polu **Od**, z jej podpisem i logo marki.
+- Godziny są w czasie polskim. Mail wychodzi ze skrzynki wybranej w polu **Od**, z treścią i stopką z szablonu.
 - Załączniki (też PDF faktury, oferty, zamówienia) zapisują się w chwili planowania: wyjdzie dokładnie to, co widzisz.
 - Zaplanowane maile są w folderze **Zaplanowane** z terminem przy każdym. Po otwarciu: **Wyślij teraz**,
   **Zmień termin**, **Edytuj** (treść, adresy, załączniki) albo **Anuluj wysyłkę** (mail wraca do Roboczych).
@@ -61,7 +62,7 @@ Przy polu **Treść** w nowej wiadomości jest przycisk **✨ Popraw tekst**. Pi
 a po kilku sekundach w polu jest ten sam mail poprawiony: bez literówek, z polskimi znakami i przecinkami,
 ułożony w czytelne akapity i napisany uprzejmie.
 - AI nie dodaje nowych informacji i nie zmienia kwot, dat, numerów ani nazw. Linki, obrazki, logo, znaczniki
-  (np. {numer}) i kolory zostają na swoim miejscu. Podpis osoby i cytowana wiadomość zostają bez zmian.
+  (np. {numer}) i kolory zostają na swoim miejscu. Pozdrowienie na dole i cytowana wiadomość zostają bez zmian.
 - Nic nie wysyła się samo. Przeczytaj tekst i kliknij **Wyślij** jak zwykle. **Cofnij poprawkę** przywraca
   Twój tekst (przycisk znika, gdy zaczniesz dalej pisać).
 - Każdy użytkownik ma miesięczny limit poprawek (obok przycisku widać „zostało … w tym miesiącu”). Limit
@@ -83,11 +84,37 @@ z kolorami, układem, przyciskami i obrazkami wysłanymi w samym mailu (np. **ko
   Niewidoczne „piksele śledzące” (obrazki 1×1, którymi nadawcy liczą otwarcia) Sygnavo zawsze usuwa.
 - **Pokaż jako tekst** nad mailem pokazuje samą treść bez grafiki, a **Pokaż wygląd oryginalny** wraca do grafiki.
 - Mail dopasowuje się do szerokości telefonu. W ciemnym motywie zostaje na białym tle, tak jak go zaprojektował nadawca.
+- Zwykły mail z Gmaila, Outlooka czy telefonu, w którym nadawca nie wybrał czcionki, pokazuje się czytelną czcionką
+  bezszeryfową (jak w Gmailu). Gdy nadawca ustawił własną czcionkę, rozmiar lub kolory, widać dokładnie jego wygląd.
+  Drobny dopisek pod podpisem (np. klauzula poufności) jest mały, bo tak ustawił go nadawca.
 - Skrypty, formularze i ukryte przekierowania z maili są zawsze wyłączone. Linki otwierają się w nowej karcie.
 - Obrazki z treści maila nie są pokazywane na liście **Załączniki**, bo widać je w samym mailu.
 - Starsze maile pobrane przed tą zmianą: przy pierwszym otwarciu Sygnavo raz doczytuje z serwera poczty brakujące
   obrazki z treści (tylko odczyt, nic się nie zmienia w skrzynce). Maile z historii Firmao mają zwykle sam tekst,
   bo Firmao nie przechowuje grafiki.
+
+## Status wysłanego maila: doręczony, odrzucony, klient otworzył link
+Przy każdym wysłanym mailu po prawej stronie wiersza (Poczta, maile kontrahenta, otwarty mail) widać status:
+- **Wysłany**: serwer poczty wysłał maila, przez pierwsze 30 minut czekamy na odpowiedź serwera odbiorcy.
+- **Doręczony**: minęło 30 minut i serwer odbiorcy nie odesłał zwrotu. Zły adres serwery odrzucają zwykle od razu,
+  więc to bardzo pewna informacja, ale nie znaczy, że ktoś już przeczytał maila. Gdy zwrot przyjdzie później,
+  status sam zmieni się na „Odrzucony”.
+- **Odrzucony**: serwer odbiorcy odesłał maila. Obok powód po polsku (nie ma takiego adresu, skrzynka pełna,
+  blokada) i link „Pokaż zwrot od serwera”. Popraw adres u kontrahenta i wyślij ponownie.
+- **Opóźniony**: serwer odbiorcy chwilowo nie przyjmuje maili, poczta próbuje dalej.
+- **Otwarto 14:05** / **Zapłacono 14:07** (maile z fakturą i linkiem „Zapłać”): klient wszedł na stronę płatności
+  albo zapłacił online. Ten sam link jest w PDF faktury i w kodzie QR, więc nie wiemy, czy kliknął w mailu.
+
+Skąd to wiemy: zwroty (maile od „Mail Delivery System”) program łączy z wysłanym mailem. Otwarcia maila nie
+śledzimy (bez niewidocznych obrazków). Wejście na stronę płatności liczy się dopiero, gdy na stronie jest człowiek
+(ruch myszy, dotyk albo kilka sekund oglądania), więc skanery linków w poczcie klienta go nie wywołują. Twoje własne
+wejścia, gdy jesteś zalogowany, się nie liczą. Zapisujemy tylko godzinę i typ urządzenia, bez adresu IP.
+Status mają maile wysłane od 1 grudnia 2026; starsze zostają bez statusu. Oferty idą jako PDF w załączniku,
+więc przy nich widać tylko status doręczenia.
+
+### FAQ
+- **Czy „Doręczony” znaczy, że klient przeczytał?** Nie. Znaczy, że serwer klienta przyjął maila.
+- **Dlaczego klient mówi, że nie dostał, a jest „Doręczony”?** Najczęściej mail trafił do spamu u klienta.
 
 ## Historia starszych maili
 Po podłączeniu skrzynki Sygnavo najpierw pobiera ostatnie maile, a potem w tle dociąga całą starszą historię, paczka co
@@ -186,22 +213,23 @@ hasło aplikacji), zły serwer albo port.
 - Program pobiera nowe maile ze wszystkich skrzynek co minutę. Otwarta lista wiadomości sama się odświeża, gdy przyjdzie nowy mail (sprawdza co 30 sekund; nie odświeża, gdy coś zaznaczasz albo wpisujesz).
 - Od razu: przycisk ↻ obok wyszukiwarki pobiera pocztę natychmiast.
 
-## Znacznik {stopka}: jeden szablon dla wszystkich skrzynek
+## Kolory przycisków
 
-- Wpisz w szablonie znacznik `{stopka}` (zwykle na końcu). Przy wysyłce program wstawi stopkę skrzynki, z której idzie mail: logo marki, nazwę, adres, e-mail i stronę. Dzięki temu jeden szablon „Faktura cykliczna” wystarcza dla wszystkich skrzynek, a każda marka wysyła swoją stopkę.
-- Podgląd w szablonie pokazuje stopkę skrzynki wybranej w polu „Skrzynka”.
-- Szablon z „wszystkie skrzynki” zaznaczony jako domyślny działa w każdej skrzynce, która nie ma własnego domyślnego szablonu tego rodzaju. Własny domyślny skrzynki ma pierwszeństwo.
+- W Poczcie i przy mailach na kartach kontrahenta i osoby: **Odpowiedz** jest zielony, **Usuń** czerwony, **Archiwizuj** bladoczerwony, **← Wróć do listy** niebieski. Kolory są te same w jasnym i ciemnym motywie.
 
+## Stopka i podpis są w treści szablonu
+
+- Osobnej stopki ani podpisu nie ma (od 2.12.2026). Pozdrowienie, imię i nazwisko, logo i dane firmy piszesz na dole treści szablonu. Program nic nie dokleja przy wysyłce: klient dostaje dokładnie to, co widzisz w podglądzie szablonu.
+- Gotowy blok z logo i danymi wstawisz przyciskiem „Wstaw A”, „Wstaw B” albo „Wstaw C” nad znacznikami. Wpisze się on jako zwykły tekst z danymi wybranej skrzynki (nazwa nadawcy, marka, adres, e-mail, strona) i możesz go poprawić. Logo zostaje znacznikiem {logo}: przy wysyłce wstawia się logo marki.
+- Każda skrzynka ma swoje szablony, więc marki się nie mieszają. Gdy maile piszą różne osoby, zrób dwa szablony (np. „Faktura – Monika” i „Faktura – Arkadiusz”) i wybierz właściwy przy pisaniu.
 - Lista szablonów (Poczta → Szablony) to jedna tabela: nazwa, rodzaj, skrzynka, domyślny, temat. Nad tabelą filtry: rodzaj i skrzynka („wspólne” to szablony dla każdej skrzynki). „☆ ustaw” zmienia szablon domyślny.
-- Link „zapłać online” program wstawia nad „Pozdrawiam” (czyli nad stopką), gdy szablon nie ma znacznika {link_platnosci}.
-- Gdzie edytować stopkę {stopka}: nazwa nagłówka to „Nazwa nadawcy” skrzynki (Poczta → Skrzynki); logo i nazwa marki: Ustawienia → Marki, a potem pole „Marka” przy skrzynce; adres, NIP i telefon: Ustawienia → Dane na fakturze. Własny układ: w szablonie zamień {stopka} na wzór z przycisku „Wstaw A/B/C” i popraw go. Pole „Dodatkowy podpis tekstowy” przy skrzynce zwykle zostaje puste, bo dopisuje się pod każdym mailem.
+- Szablon z „wszystkie skrzynki” zaznaczony jako domyślny działa w każdej skrzynce, która nie ma własnego domyślnego szablonu tego rodzaju. Własny domyślny skrzynki ma pierwszeństwo.
+- Link „Zapłać online” program wstawia nad „Pozdrawiam”, gdy szablon nie ma znacznika {link_platnosci}.
+- Starsze szablony ze znacznikami {stopka} albo {podpis} działają jak dawniej, dopóki ich treść nie zostanie wpisana do szablonu (robi to obsługa Sygnavo jednym poleceniem; mail dla klienta wygląda tak samo).
 
-## Podpisy osób
-
-- Gdy maile piszą różne osoby (np. właściciel i pracownik), każda ma swój **podpis**: Poczta → Szablony → „+ Szablon”, rodzaj „Podpis osoby”. Domyślnie: „Pozdrawiam”, imię i nazwisko, a pod spodem `{stopka}` (logo i dane skrzynki).
-- W szablonie maila pole „Podpis osoby” wybiera, czyj podpis wstawia się w miejscu znacznika `{podpis}`. Szablon faktury cyklicznej może mieć np. podpis pracownika odpowiedzialnego za faktury.
-- Przy pisaniu maila pole „Podpis” wstawia podpis na końcu treści; zmiana podpisu podmienia poprzedni. Podpis bierze stopkę skrzynki, z której wysyłasz.
-- Link „Zapłać online” program wstawia nad podpisem.
+### FAQ
+- **Gdzie zmienić stopkę albo podpis?** W Poczta → Szablony, na dole treści szablonu skrzynki.
+- **Gdzie zniknęło pole „Podpis” przy skrzynce i w nowej wiadomości?** Usunęliśmy je, żeby wszystko było w jednym miejscu, w szablonie.
 
 ## Domyślna skrzynka nowej wiadomości
 
@@ -212,4 +240,11 @@ hasło aplikacji), zły serwer albo port.
 ## Dlaczego w nowej wiadomości jest mało szablonów
 
 - W „Nowej wiadomości” bez dokumentu są tylko szablony rodzaju „Ogólny” (wspólne i przypisane do wybranej skrzynki). Szablony faktury, oferty, WZ i przypomnienia mają znaczniki dokumentu ({numer}, {kwota}), więc pojawiają się, gdy wysyłasz dokument przyciskiem „Wyślij e-mailem”.
+- Nowa wiadomość bez odbiorcy: kursor od razu stoi w polu „Do”. Wpisz fragment nazwy kontrahenta, osoby kontaktowej, adresu albo NIP, a lista podpowie adresy. Przy odpowiedzi i mailu z dokumentu (adres już wpisany) kursor zostaje bez zmian.
+
+## Wyślij załączniki
+
+- W otwartym mailu przy „Załączniki” jest przycisk „Wyślij załączniki do…”. Gdy plików jest kilka, zaznaczasz, które wysłać.
+- Otwiera się nowa wiadomość z samymi plikami: bez treści i bez cytatu oryginalnego maila, więc odbiorca nie widzi, od kogo i po co przyszły pliki. Temat podpowiada się z nazwy pliku, kursor stoi w polu „Do”.
+- Mail wychodzi ze skrzynki, na którą przyszedł oryginał (można zmienić), z domyślnym szablonem tej skrzynki. Trafia do historii kontrahenta, do którego go wysłano. Można go też zaplanować albo zapisać jako roboczy (pliki zostają).
 

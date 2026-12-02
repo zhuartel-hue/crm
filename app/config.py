@@ -36,6 +36,11 @@ SYSTEM_MAIL_FROM = os.environ.get("SYSTEM_MAIL_FROM", "info@sygnavo.com").strip(
 MAIL_SCHEDULED_SECONDS = int(os.environ.get("MAIL_SCHEDULED_SECONDS", "30"))
 ACCOUNT_MAIL_SECONDS = int(os.environ.get("ACCOUNT_MAIL_SECONDS", "20"))
 PUSH_SEND_SECONDS = int(os.environ.get("PUSH_SEND_SECONDS", "60"))
+# Sprzatanie magazynu plikow (obiekty bez wiersza w bazie), co ile godzin; 0 wylacza.
+FILES_SWEEP_HOURS = float(os.environ.get("PLIKI_SPRZATANIE_GODZINY", "24"))
+# Pomiar miejsca na dane i ostrzezenia 80% / 100% (app/quota.py), co ile minut; 0 wylacza.
+QUOTA_CHECK_MINUTES = int(os.environ.get("LIMITY_MIEJSCA_MINUTY", "60"))
+SYNC_WATCH_MINUTES = int(os.environ.get("STRAZ_POBIERANIA_MINUTY", "60"))  # 0 = wylaczony
 
 # Panel testowy (test.sygnavo.com): kopia danych, ale ZERO kontaktu ze swiatem - bez wysylki maili, bez
 # pobierania poczty, bez KSeF, bez banku i bez zadan w tle. Ustawiane tylko w .env instancji testowej.
@@ -65,3 +70,8 @@ TERMS_VERSION = os.environ.get("WERSJA_REGULAMINU", "2026-11-30-v2").strip()
 TERMS_URL = os.environ.get("REGULAMIN_URL", "https://sygnavo.com/regulamin")
 DPA_URL = os.environ.get("UMOWA_POWIERZENIA_URL", "https://sygnavo.com/umowa-powierzenia")
 PRIVACY_URL = os.environ.get("POLITYKA_PRYWATNOSCI_URL", "https://sygnavo.com/polityka-prywatnosci")
+# Dokad ida powiadomienia dla wlasciciela Sygnavo o klientach (nowa firma, zmiana planu, koniec okresu probnego).
+# Kilka adresow po przecinku. Domyslnie adres marki Sygnavo (SYSTEM_MAIL_FROM). Operator zmienia liste w Panelu
+# Sygnavo -> Powiadomienia (zapis w bazie ma pierwszenstwo). "nie" = bez maili (zostaje lista w Panelu Sygnavo).
+OWNER_NOTIFY_EMAILS = [a.strip().lower() for a in (os.environ.get("SYGNAVO_POWIADOMIENIA", "").strip()
+                                                    or SYSTEM_MAIL_FROM).replace(";", ",").split(",") if a.strip()]

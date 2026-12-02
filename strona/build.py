@@ -5,6 +5,7 @@ Strony glowna i cennik sa w src/*.html (sam srodek strony), dokumenty prawne
 w prawne/*.md (Markdown, zamieniany przez pandoc). Uruchom: python3 build.py
 """
 import html
+import os
 import json
 import pathlib
 import re
@@ -25,7 +26,7 @@ SITE = "https://sygnavo.com"
 
 # Piksel Meta (Facebook/Instagram). Pusty = strona nie laduje niczego od Meta i nie pokazuje banera cookies.
 # Piksel laduje sie dopiero po zgodzie odwiedzajacego (RODO/ePrivacy). Zgoda pamietana w localStorage.
-META_PIXEL_ID = ""
+META_PIXEL_ID = os.environ.get("SYGNAVO_META_PIXEL_ID", "").strip()  # test: zmienna srodowiskowa
 
 FIRMA = ("ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · "
          "NIP 5552144076 · KRS 0001179031")
@@ -128,18 +129,21 @@ LAYOUT = """<!doctype html>
 ZROBIONE = []  # adresy stron do mapy strony (sitemap.xml)
 
 
-PIXEL_HTML = """<div id="zgoda" hidden style="position:fixed;left:12px;right:12px;bottom:12px;z-index:50;max-width:560px;margin:0 auto;background:#fff;color:#111;border:1px solid #d6dbe1;border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.15);font-size:14px;line-height:1.45">
- Używamy plików cookie Meta (Facebook, Instagram), żeby mierzyć skuteczność naszych reklam. Możesz się nie zgodzić, strona działa tak samo. <a href="/polityka-prywatnosci">Polityka prywatności</a>
- <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm ink" data-z="1">Akceptuję</button><button class="btn sm" data-z="0">Tylko niezbędne</button></div>
+PIXEL_HTML = """<div id="zgoda" role="dialog" aria-label="Zgoda na cookies" hidden style="position:fixed;left:12px;right:12px;bottom:12px;z-index:50;max-width:560px;margin:0 auto;background:#fff;color:#111;border:1px solid #d6dbe1;border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.15);font-size:14px;line-height:1.45">
+ Za Twoją zgodą używamy cookies marketingowych Meta (Facebook, Instagram), żeby mierzyć skuteczność naszych reklam i pokazywać je osobom, które odwiedziły stronę. Bez zgody strona działa tak samo. Zgodę zmienisz w każdej chwili w stopce („Ustawienia cookies”). <a href="/cookies">Polityka cookies</a>
+ <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-z="1">Zgadzam się</button><button class="btn sm" data-z="0">Nie zgadzam się</button></div>
 </div>
-<script>(function(){var ID="__ID__",K="sygnavo-zgoda",b=document.getElementById("zgoda");
+<script>(function(){var ID="__ID__",K="sygnavo-zgoda",ROK=365*864e5,b=document.getElementById("zgoda");
 function px(){if(window.fbq)return;!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");fbq("init",ID);fbq("track","PageView");}
-var z=null;try{z=localStorage.getItem(K)}catch(e){}
-if(z==="1")px();else if(z===null)b.hidden=false;
-b.addEventListener("click",function(e){var v=e.target.getAttribute("data-z");if(v===null)return;try{localStorage.setItem(K,v)}catch(e){}b.hidden=true;if(v==="1")px();});
+function czytaj(){try{var z=JSON.parse(localStorage.getItem(K));if(z&&(z.m===0||z.m===1)&&Date.now()-z.t<ROK)return z.m;localStorage.removeItem(K)}catch(e){}return null}
+function usunMeta(){["_fbp","_fbc"].forEach(function(n){[location.hostname,"."+location.hostname.replace(/^www[.]/,"")].forEach(function(d){document.cookie=n+"=; Max-Age=0; path=/; domain="+d});document.cookie=n+"=; Max-Age=0; path=/"})}
+var z=czytaj();if(z===1)px();else if(z===null)b.hidden=false;
+b.addEventListener("click",function(e){var v=e.target.getAttribute("data-z");if(v===null)return;v=+v;var bylo=czytaj();
+try{localStorage.setItem(K,JSON.stringify({m:v,t:Date.now(),w:1}))}catch(e){}b.hidden=true;
+if(v===1)px();else{usunMeta();if(window.fbq||bylo===1)location.reload()}});
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a");if(!a||!window.fbq)return;var h=a.getAttribute("href")||"";
 if(h.indexOf("mailto:")===0||h.indexOf("/rejestracja")>=0)fbq("track","Lead");else if(h.indexOf("/login")>=0)fbq("trackCustom","Logowanie");});
-window.sygnavoZgoda=function(){try{localStorage.removeItem(K)}catch(e){}b.hidden=false;};})();</script>
+window.sygnavoZgoda=function(){b.hidden=false;b.querySelector("button").focus()};})();</script>
 """
 
 
@@ -171,7 +175,7 @@ APP_LD = {"@context": "https://schema.org", "@type": "SoftwareApplication", "nam
 
 
 def page(path, title, desc, body, index=True, ld=""):
-    ver = "8"
+    ver = "9"
     robots = "" if index else '<meta name="robots" content="noindex">\n'
     if index:
         ZROBIONE.append(path)
@@ -202,7 +206,8 @@ def fill(text):
 
 # Dokumenty obowiazujace (bez banera „Projekt”, indeksowane, z PDF do pobrania). Pozostale to projekty.
 OBOWIAZUJE = {"regulamin": "/dokumenty/sygnavo-regulamin.pdf",
-              "polityka-prywatnosci": "/dokumenty/sygnavo-polityka-prywatnosci.pdf"}
+              "polityka-prywatnosci": "/dokumenty/sygnavo-polityka-prywatnosci.pdf",
+              "cookies": "/dokumenty/sygnavo-polityka-cookies.pdf"}
 
 PRAWNE = [("01-regulamin.md", "regulamin"), ("02-polityka-prywatnosci.md", "polityka-prywatnosci"),
           ("03-polityka-cookies.md", "cookies"), ("04-umowa-powierzenia.md", "umowa-powierzenia"),
@@ -238,7 +243,9 @@ def legal(md_name, path):
     opis = {"regulamin": "Regulamin usługi Sygnavo: zasady korzystania z programu, zawarcia i rozwiązania umowy, "
                          "płatności, reklamacje i odpowiedzialność. Usługodawca ARI ERDMANN WORLDS sp. z o.o.",
             "polityka-prywatnosci": "Polityka prywatności Sygnavo: kto przetwarza dane, w jakim celu, jak długo, "
-                                    "komu je przekazujemy i jakie masz prawa."}.get(path, meta["title"])
+                                    "komu je przekazujemy i jakie masz prawa.",
+            "cookies": "Polityka cookies Sygnavo: jakie pliki cookies zapisuje strona i program, po co, "
+                       "jak długo i jak zmienić lub wycofać zgodę (Meta Pixel tylko po zgodzie)."}.get(path, meta["title"])
     page(path, meta["title"] + " · Sygnavo", opis, body, index=bool(pdf))
 
 

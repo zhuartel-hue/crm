@@ -1,31 +1,38 @@
 {% extends "base.html" %}
+{% from "_mail_status.html" import mstat %}
 {% block title %}{{ m.subject or 'Wiadomość' }}{% endblock %}
 {% block content %}
-<div class="row" style="margin-bottom:4px"><a class="btn" href="{{ back }}">← Wróć do listy</a></div>
 <div class="row"><h1>{{ m.subject or '(bez tematu)' }}</h1></div>
 <div class="row" style="margin-bottom:12px">
-  <a class="btn primary" href="/poczta/nowa?odpowiedz={{ m.id }}">Odpowiedz</a>
+  <a class="btn primary eqw" href="{{ back }}">← Wróć do listy</a>
+  <a class="btn reply eqw" href="/poczta/nowa?odpowiedz={{ m.id }}">Odpowiedz</a>
   {% if m.box == 'kosz' %}<form method="post" action="/poczta/{{ m.id }}/przywroc" style="margin:0"><button class="btn">Przywróć z kosza</button></form>
   <form method="post" action="/poczta/{{ m.id }}/usun-na-zawsze" style="margin:0" onsubmit="return confirm('Usunąć na zawsze? Wiadomość zniknie z Sygnavo i z kosza na serwerze poczty. Tego nie da się cofnąć.')"><button class="btn danger">Usuń na zawsze</button></form>
-  {% else %}<form method="post" action="/poczta/{{ m.id }}/usun" style="margin:0"><input type="hidden" name="f" value="{{ 'spam' if m.box == 'spam' else 'archiwum' if m.box == 'archiwum' else 'wyslane' if m.direction == 'out' else 'odebrane' }}"><button class="btn" title="Przenieś do kosza (także na serwerze poczty)">🗑 Usuń</button></form>{% endif %}
-  {% if m.box not in ('spam', 'kosz') %}<form method="post" action="/poczta/{{ m.id }}/archiwum" style="margin:0"><button class="btn">{{ 'Przywróć z archiwum' if m.box == 'archiwum' else 'Archiwizuj' }}</button></form>{% endif %}
+  {% else %}<form method="post" action="/poczta/{{ m.id }}/usun" style="margin:0"><input type="hidden" name="f" value="{{ 'spam' if m.box == 'spam' else 'archiwum' if m.box == 'archiwum' else 'wyslane' if m.direction == 'out' else 'odebrane' }}"><button class="btn del" title="Przenieś do kosza (także na serwerze poczty)">🗑 Usuń</button></form>{% endif %}
+  {% if m.box not in ('spam', 'kosz') %}<form method="post" action="/poczta/{{ m.id }}/archiwum" style="margin:0"><button class="btn{{ '' if m.box == 'archiwum' else ' arch' }}">{{ 'Przywróć z archiwum' if m.box == 'archiwum' else 'Archiwizuj' }}</button></form>{% endif %}
   {% if m.box == 'spam' %}<form method="post" action="/poczta/{{ m.id }}/nie-spam" style="margin:0"><button class="btn">To nie spam</button></form>{% endif %}
   {% if m.direction == 'in' and m.box not in ('spam', 'kosz') %}<span class="spacer"></span>
   <form method="post" action="/poczta/{{ m.id }}/spam" style="margin:0" onsubmit="return confirm('Oznaczyć jako spam? Mail trafi do folderu spamu na serwerze poczty i do folderu Spam w Sygnavo.')"><button class="btn">Spam</button></form>
   <form method="post" action="/poczta/{{ m.id }}/blokuj" style="margin:0" onsubmit="return confirm('Blokować {{ m.from_addr }}? Kolejne maile od niego nie będą pobierane.')"><button class="btn">Blokuj nadawcę</button></form>
   <form method="post" action="/poczta/{{ m.id }}/blokuj" style="margin:0" onsubmit="return confirm('Blokować całą domenę nadawcy? Kolejne maile z tej domeny nie będą pobierane.')"><input type="hidden" name="domena" value="1"><button class="btn">Blokuj domenę</button></form>{% endif %}
 </div>
-<div class="card">
+<div class="card mv-head">{% set mst = mail_statuses([m]) %}{% if mst.get(m.id) %}<div class="mv-st">{{ mstat(mst.get(m.id), full=True) }}{% if m.dsn_mail_id %}<div><a href="/poczta/{{ m.dsn_mail_id }}" style="font-size:calc(12.5px*var(--fs,1))">Pokaż zwrot od serwera →</a></div>{% endif %}</div>{% endif %}
   <b>{{ m.from_name or m.from_addr }}</b> &lt;{{ m.from_addr }}&gt;<br>
   <span class="muted">do {{ m.to_addrs }}{% if m.cc_addrs %}, dw {{ m.cc_addrs }}{% endif %} · {{ m.date.strftime('%d.%m.%Y %H:%M') if m.date }} · skrzynka {{ m.account.email }}</span>
   {% if m.contractor %}<br>Kontrahent: {{ klink(m.contractor_id, m.contractor.name) }}{% endif %}
   {% if m.invoice %}<br>Faktura: <a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number }}</a>{% endif %}
+  {% if m.dsn_for_id %}<br><span class="mst bounced" style="margin-top:4px">Zwrot</span> Serwer poczty odesłał ten mail. Dotyczy: <a href="/poczta/{{ m.dsn_for_id }}">wysłanego maila</a>{% endif %}
 </div>
-{% if m.files %}<div class="card"><div class="muted">Załączniki</div>
-{% for a in m.files %}{% if a.data is not none %}<a href="/poczta/zalacznik/{{ a.id }}">{{ a.filename }}</a>{% else %}{{ a.filename }} <span class="muted">(za duży, otwórz w poczcie)</span>{% endif %}
- <span class="muted">{{ a.size|rozmiar }}</span><br>{% endfor %}</div>{% endif %}
+{% if m.files %}{% set sendable = m.files|selectattr('stored')|list %}<div class="card att-card">
+<form method="get" action="/poczta/nowa" class="att-send" onsubmit="var b=[...this.querySelectorAll('input[data-att]:checked')].map(function(x){return x.value});this.querySelector('[name=zalaczniki]').value=b.join(',');if(!b.length)return false">
+<input type="hidden" name="zalaczniki" value="">
+<div class="row att-head"><span class="muted">Załączniki</span><span class="spacer"></span>
+{% if sendable %}<button class="btn small" title="Nowa wiadomość z samymi plikami: bez treści i bez cytatu tego maila">📎 Wyślij załączniki do…</button>{% endif %}</div>
+{% for a in m.files %}<div class="att-row">{% if a.stored %}{% if sendable|length > 1 %}<input type="checkbox" data-att value="{{ a.id }}" checked aria-label="Wyślij {{ a.filename }}">{% else %}<input type="checkbox" data-att value="{{ a.id }}" checked hidden>{% endif %}<a href="/poczta/zalacznik/{{ a.id }}">{{ a.filename }}</a>{% else %}{{ a.filename }} <span class="muted">(za duży, otwórz w poczcie)</span>{% endif %}
+ <span class="muted">{{ a.size|rozmiar }}</span></div>{% endfor %}
+</form></div>{% endif %}
 {% if as_text %}
-<div class="card">{% if has_html %}<div class="row" style="margin:-4px 0 8px;font-size:13px"><span class="muted">Tekst maila</span><span class="spacer"></span><a href="/poczta/{{ m.id }}">Pokaż wygląd oryginalny</a></div>{% endif %}
+<div class="card">{% if has_html %}<div class="row" style="margin:-4px 0 8px;font-size:calc(13px*var(--fs,1))"><span class="muted">Tekst maila</span><span class="spacer"></span><a href="/poczta/{{ m.id }}">Pokaż wygląd oryginalny</a></div>{% endif %}
 <div style="white-space:pre-wrap;word-break:break-word">{{ m.body_text }}</div>
 {% if not m.body_text and m.folder == 'firmao' %}<p class="muted">Firmao nie oddaje treści maili. Treść i załączniki pojawią się po pobraniu historii skrzynki {{ m.account.email }} z serwera poczty.</p>{% endif %}
 </div>

@@ -1,13 +1,14 @@
 <!doctype html>
 {% from "_icons.html" import icon %}
 {% set _th = theme if theme is defined and theme in THEMES else "auto" %}
-<html lang="pl"{% if _th != "auto" %} data-theme="{{ _th }}"{% endif %}>
+{% set _fs = font_size if font_size is defined and font_size in FONT_SIZES else "standard" %}
+<html lang="pl"{% if _th != "auto" %} data-theme="{{ _th }}"{% endif %}{% if _fs != "standard" %} data-font="{{ _fs }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=59">
+<link rel="stylesheet" href="/static/app.css?v=84">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -17,7 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
-{% if TEST_PANEL %}<div style="background:#b45309;color:#fff;text-align:center;font-size:12px;padding:3px 8px;position:sticky;top:0;z-index:1000">PANEL TESTOWY · kopia danych · maile, KSeF i bank wyłączone · zmiany tutaj nie trafiają do programu</div>{% endif %}
+{% if TEST_PANEL %}<div style="background:#b45309;color:#fff;text-align:center;font-size:12px;padding:3px 8px;position:sticky;top:0;z-index:1000;pointer-events:none">PANEL TESTOWY · kopia danych · maile, KSeF i bank wyłączone · zmiany tutaj nie trafiają do programu</div>{% endif %}
 {% set p = request.url.path %}
 {% set groups = [
   ('', [('/', 'Start', 'home', p == '/')]),
@@ -59,6 +60,7 @@
   '/kontrahenci': ('/kontrahenci/nowy', 'Nowy kontrahent'), '/kontakty': ('/kontakty/nowy', 'Nowa osoba kontaktowa'),
   '/auta': ('/auta/nowe', 'Nowe auto'), '/sprzet': ('/sprzet/nowy', 'Nowy sprzęt'), '/poczta': ('/poczta/nowa', 'Nowy mail'),
   '/zadania': ('/zadania/nowe', 'Nowe zadanie')} %}
+{% set gs_on = can_open is not defined or can_open('/kontrahenci') or can_open('/kontakty') or can_open('/poczta') or can_open('/faktury') or can_open('/oferty') or can_open('/produkty') %}
 <div class="app">
 <aside class="side" id="side">
 {% set unread = mail_unread() if mail_unread is defined else {} %}
@@ -86,10 +88,26 @@
   <button class="iconbtn only-sm" id="menu-btn" aria-label="Menu">{{ icon('menu') }}{% if unread %}{% set others = unread.items()|rejectattr(0, 'equalto', company.id)|map(attribute=1)|sum %}<i class="mdot" id="mdot" title="Nowe maile w innej firmie"{% if not others %} hidden{% endif %}></i>{% endif %}</button>
   <a class="co-head only-sm" href="/" title="Start">{% if company.logo %}<img class="co-logo sm" src="/firma/logo?v={{ company.id }}" alt="{{ company.short_name }}">{% else %}<span class="co-name">{{ company.short_name }}</span>{% endif %}</a>{% if unread %}<a class="mlink only-sm" href="/poczta?f=odebrane" title="Nieprzeczytane maile" aria-label="Nieprzeczytane maile">{{ mbadge(company.id) }}</a>{% endif %}
   <span class="spacer"></span>
+  {% if gs_on %}<button class="iconbtn" id="gs-open" type="button" aria-label="Szukaj w całym programie" title="Szukaj">{{ icon('search') }}</button>{% endif %}
   <button class="iconbtn" id="reload-btn" aria-label="Odśwież" title="Odśwież">{{ icon('refresh') }}</button>
 </header>
+{% if gs_on %}{# Wyszukiwarka calego programu: kontrahenci, osoby kontaktowe, maile, faktury, oferty, produkty (static/globalsearch.js). #}
+<div class="gsbar no-print" id="gsbar">
+  <div class="gs" id="gs" data-firma="{{ company.short_name }}">
+    <div class="gs-box">{{ icon('search') }}
+      <input id="gs-q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+             placeholder="Szukaj w całym programie: klient, osoba, mail, faktura, oferta, produkt…" aria-label="Szukaj w całym programie"
+             role="combobox" aria-expanded="false" aria-controls="gs-panel" aria-autocomplete="list">
+      <i class="gs-spin" aria-hidden="true"></i><kbd class="gs-kbd hide-sm" title="Skrót klawiszowy">Ctrl K</kbd>
+    </div>
+    <button type="button" class="gs-cancel" id="gs-cancel">Anuluj</button>
+    <div class="gs-panel" id="gs-panel" role="listbox" aria-label="Wyniki wyszukiwania" hidden></div>
+  </div>
+</div>{% endif %}
 <main>
 {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+{% if readonly_paths and request.url.path.startswith(readonly_paths) %}<div class="flash warn">Ten moduł jest w Twoim planie tylko do odczytu: dane są bezpieczne i możesz je przeglądać. Żeby dodawać i zmieniać, <a href="/ustawienia/plan">zmień plan</a>.</div>{% endif %}
+{% set qs = quota_state() if quota_state is defined else None %}{% if qs and qs.warn %}<div class="flash warn">{% if qs.over %}Skończyło się miejsce na dane ({{ human_size(qs.used) }} z {{ human_size(qs.limit) }}): nowe pliki nie zostaną dodane, a załączniki nowych maili otworzysz z serwera poczty.{% else %}Zajęte {{ qs.pct }}% miejsca na dane ({{ human_size(qs.used) }} z {{ human_size(qs.limit) }}).{% endif %} <a href="/ustawienia/plan#miejsce">Dokup miejsce</a></div>{% endif %}
 {% if error %}<div class="error">{{ error }}</div>{% endif %}
 {% block content %}{% endblock %}
 </main>
@@ -102,7 +120,7 @@
   {% if can_open is not defined or can_open('/naleznosci') %}<a href="/naleznosci" class="{{ 'on' if p.startswith('/naleznosci') }}">{{ icon('cash') }}<span>Należności</span></a>{% endif %}
   <a href="#" id="tab-menu">{{ icon('menu') }}<span>Więcej</span></a>
 </nav>
-<script src="/static/itemrows.js?v=1"></script>
+<script src="/static/itemrows.js?v=2"></script>
 {% block scripts %}{% endblock %}
 <script src="/static/productpicker.js?v=1" defer></script>
 {% if feature is defined and feature('czytnik_kodow') %}<script src="/static/scanner.js?v=3" defer></script>{% endif %}
@@ -121,13 +139,34 @@
 </div>
 <script src="/static/pomoc.js?v=2" defer></script>
 {% endif %}
-<script src="/static/picker.js?v=4"></script>
+<script src="/static/picker.js?v=5"></script>
 <script src="/static/filepick.js?v=1" defer></script>
 <script src="/static/address.js?v=2"></script>
-<script src="/static/clientname.js?v=2" defer></script>
-<script src="/static/tables.js?v=5" defer></script>
+<script src="/static/clientname.js?v=3" defer></script>
+<script src="/static/tables.js?v=11" defer></script>
+<script src="/static/datepick.js?v=3" defer></script>
 <script src="/static/livesearch.js?v=5" defer></script>
+{% if gs_on %}<script src="/static/globalsearch.js?v=2" defer></script>{% endif %}
 <script>
+// Formularze z data-once (wysylka i planowanie maila): drugi klik albo Enter w trakcie wysylania nic nie robi,
+// zeby ten sam mail nie wyszedl (albo nie zostal zaplanowany) kilka razy. Przycisk pokazuje "Chwileczkę…".
+document.addEventListener('submit', function (e) {
+  const f = e.target;
+  if (!f.matches || !f.matches('form[data-once]') || e.defaultPrevented) return;
+  if (f.dataset.busy) { e.preventDefault(); return; }
+  f.dataset.busy = '1';
+  const b = e.submitter;
+  setTimeout(function () {  // po zebraniu danych formularza, zeby wartosc klikniętego przycisku poszla na serwer
+    Array.prototype.forEach.call(f.elements, function (x) { if (x.tagName === 'BUTTON' && x.type !== 'button') x.disabled = true; });
+    if (b) { b.dataset.label = b.textContent; b.textContent = 'Chwileczkę…'; }
+  }, 0);
+});
+window.addEventListener('pageshow', function () {  // powrot Wstecz: formularz znow aktywny
+  document.querySelectorAll('form[data-once][data-busy]').forEach(function (f) {
+    delete f.dataset.busy;
+    Array.prototype.forEach.call(f.elements, function (x) { if (x.tagName === 'BUTTON' && x.disabled) { x.disabled = false; if (x.dataset.label) x.textContent = x.dataset.label; } });
+  });
+});
 (function () {
   const side = document.getElementById('side'), scrim = document.getElementById('scrim');
   const toggle = (open) => { document.body.classList.toggle('menu-open', open); };

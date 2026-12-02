@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=8">
+<link rel="stylesheet" href="/styl.css?v=9">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Skrzynki pocztowe", "item": "https://sygnavo.com/pomoc/poczta-skrzynki"}]}</script>
 
 </head>
@@ -173,14 +173,19 @@ Twojego adresu IP ani urządzenia. Niewidoczne „piksele śledzące”
 <strong>Pokaż jako tekst</strong> nad mailem pokazuje samą treść bez
 grafiki, a <strong>Pokaż wygląd oryginalny</strong> wraca do grafiki. -
 Mail dopasowuje się do szerokości telefonu. W ciemnym motywie zostaje na
-białym tle, tak jak go zaprojektował nadawca. - Skrypty, formularze i
-ukryte przekierowania z maili są zawsze wyłączone. Linki otwierają się w
-nowej karcie. - Obrazki z treści maila nie są pokazywane na liście
-<strong>Załączniki</strong>, bo widać je w samym mailu. - Starsze maile
-pobrane przed tą zmianą: przy pierwszym otwarciu Sygnavo raz doczytuje z
-serwera poczty brakujące obrazki z treści (tylko odczyt, nic się nie
-zmienia w skrzynce). Maile z historii Firmao mają zwykle sam tekst, bo
-Firmao nie przechowuje grafiki.</p>
+białym tle, tak jak go zaprojektował nadawca. - Zwykły mail z Gmaila,
+Outlooka czy telefonu, w którym nadawca nie wybrał czcionki, pokazuje
+się czytelną czcionką bezszeryfową (jak w Gmailu). Gdy nadawca ustawił
+własną czcionkę, rozmiar lub kolory, widać dokładnie jego wygląd. Drobny
+dopisek pod podpisem (np. klauzula poufności) jest mały, bo tak ustawił
+go nadawca. - Skrypty, formularze i ukryte przekierowania z maili są
+zawsze wyłączone. Linki otwierają się w nowej karcie. - Obrazki z treści
+maila nie są pokazywane na liście <strong>Załączniki</strong>, bo widać
+je w samym mailu. - Starsze maile pobrane przed tą zmianą: przy
+pierwszym otwarciu Sygnavo raz doczytuje z serwera poczty brakujące
+obrazki z treści (tylko odczyt, nic się nie zmienia w skrzynce). Maile z
+historii Firmao mają zwykle sam tekst, bo Firmao nie przechowuje
+grafiki.</p>
 <h2 id="historia-starszych-maili">Historia starszych maili</h2>
 <p>Po podłączeniu skrzynki Sygnavo najpierw pobiera ostatnie maile, a
 potem w tle dociąga całą starszą historię, paczka co kilka minut (w
@@ -398,6 +403,44 @@ faktury.</li>
 zmiana podpisu podmienia poprzedni. Podpis bierze stopkę skrzynki, z
 której wysyłasz.</li>
 <li>Link „Zapłać online” program wstawia nad podpisem.</li>
+</ul>
+<h2 id="domyślna-skrzynka-nowej-wiadomości">Domyślna skrzynka nowej
+wiadomości</h2>
+<ul>
+<li>W Poczcie przy skrzynce jest ☆ (pojawia się po najechaniu, na
+telefonie zawsze). Kliknięcie ustawia skrzynkę jako domyślną: przy niej
+widać „★ domyślna” i z niej startuje „Nowa wiadomość”.</li>
+<li>Ustawienie jest osobne dla każdej osoby i firmy (np. właściciel
+pisze z ipkam.pl, pracownik z innej skrzynki). Bez wyboru domyślna jest
+pierwsza skrzynka w kolejności.</li>
+<li>Nowa wiadomość otwarta z konkretnej skrzynki wychodzi z tej
+skrzynki. Odpowiedź zawsze idzie z adresu, na który przyszła
+wiadomość.</li>
+</ul>
+<h2 id="dlaczego-w-nowej-wiadomości-jest-mało-szablonów">Dlaczego w
+nowej wiadomości jest mało szablonów</h2>
+<ul>
+<li>W „Nowej wiadomości” bez dokumentu są tylko szablony rodzaju
+„Ogólny” (wspólne i przypisane do wybranej skrzynki). Szablony faktury,
+oferty, WZ i przypomnienia mają znaczniki dokumentu ({numer}, {kwota}),
+więc pojawiają się, gdy wysyłasz dokument przyciskiem „Wyślij
+e-mailem”.</li>
+<li>Nowa wiadomość bez odbiorcy: kursor od razu stoi w polu „Do”. Wpisz
+fragment nazwy kontrahenta, osoby kontaktowej, adresu albo NIP, a lista
+podpowie adresy. Przy odpowiedzi i mailu z dokumentu (adres już wpisany)
+kursor zostaje bez zmian.</li>
+</ul>
+<h2 id="wyślij-załączniki">Wyślij załączniki</h2>
+<ul>
+<li>W otwartym mailu przy „Załączniki” jest przycisk „Wyślij załączniki
+do…”. Gdy plików jest kilka, zaznaczasz, które wysłać.</li>
+<li>Otwiera się nowa wiadomość z samymi plikami: bez treści i bez cytatu
+oryginalnego maila, więc odbiorca nie widzi, od kogo i po co przyszły
+pliki. Temat podpowiada się z nazwy pliku, kursor stoi w polu „Do”.</li>
+<li>Mail wychodzi ze skrzynki, na którą przyszedł oryginał (można
+zmienić), z domyślnym szablonem tej skrzynki. Trafia do historii
+kontrahenta, do którego go wysłano. Można go też zaplanować albo zapisać
+jako roboczy (pliki zostają).</li>
 </ul>
 
  <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>

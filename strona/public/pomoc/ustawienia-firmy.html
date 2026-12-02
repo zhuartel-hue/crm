@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=8">
+<link rel="stylesheet" href="/styl.css?v=9">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Ustawienia firmy: dane, numeracja, logo, wzór faktury", "item": "https://sygnavo.com/pomoc/ustawienia-firmy"}]}</script>
 
 </head>
@@ -48,7 +48,7 @@
 <article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>Ustawienia firmy: dane, numeracja, logo, wzór faktury</h1>
- <p class="sub">Aktualizacja: 2026-11-27</p>
+ <p class="sub">Aktualizacja: 2026-12-01</p>
  <h2 id="do-czego-służy">Do czego służy</h2>
 <p>Dane, które drukują się na fakturach, numeracja dokumentów i wygląd
 faktury. Każda firma ma własne ustawienia: najpierw wybierz firmę
@@ -57,13 +57,36 @@ Ustawienia</strong>.</p>
 <h2 id="dane-na-fakturze">Dane na fakturze</h2>
 <ol type="1">
 <li>Wpisz <strong>Nazwa krótka</strong> (widać ją w przełączniku firm),
-<strong>Pełna nazwa</strong>, <strong>NIP</strong>, adres,
-<strong>Bank</strong> i <strong>Numer konta</strong>.</li>
+<strong>Pełna nazwa</strong>, <strong>NIP</strong> i adres. Konto
+bankowe jest w osobnej sekcji <strong>Konta bankowe</strong>
+(niżej).</li>
 <li><strong>Miejsce wystawienia</strong> jest opcjonalne; puste = miasto
 firmy.</li>
 <li>Kliknij <strong>Zapisz</strong> pod sekcją
 <strong>Numeracja</strong>. <img
 src="/pomoc/img/ustawienia-dane-firmy.webp" loading="lazy" alt="Dane firmy" /></li>
+</ol>
+<h2 id="konta-bankowe-kilka-kont-jedno-domyślne">Konta bankowe (kilka
+kont, jedno domyślne)</h2>
+<ol type="1">
+<li>Sekcja <strong>Konta bankowe</strong>: wpisz <strong>opis</strong>
+(np. PLN, EUR), <strong>Bank</strong> i <strong>Numer konta</strong>,
+kliknij <strong>Dodaj konto</strong>.</li>
+<li>Jedno konto jest <strong>domyślne</strong>: podpowiada się na nowych
+fakturach, proformach, ofertach i umowach cyklicznych. Inne konto
+ustawisz przyciskiem <strong>Ustaw domyślne</strong>.</li>
+<li>Gdy kont jest kilka, na fakturze, proformie, ofercie i umowie
+cyklicznej pojawia się pole <strong>Konto do przelewu</strong> (wpisz
+fragment nazwy, banku albo numeru i wybierz z listy).</li>
+<li>Wybrane konto drukuje się na PDF, trafia do kodu QR do przelewu, na
+stronę <strong>Zapłać</strong>, do przypomnienia o płatności i do
+KSeF.</li>
+<li>Wystawiona faktura zachowuje konto z dnia wystawienia: zmiana konta
+domyślnego albo usunięcie konta jej nie zmienia.</li>
+<li>Umowa cykliczna bez wybranego konta wystawia faktury na konto
+domyślne z dnia faktury. Po usunięciu konta wybranego w umowie umowa
+przechodzi na konto domyślne.</li>
+<li>Wpłaty z banku rozpoznają firmę po każdym z jej kont.</li>
 </ol>
 <h2 id="numeracja">Numeracja</h2>
 <ul>

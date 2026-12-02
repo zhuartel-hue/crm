@@ -105,6 +105,31 @@ def _buyer_id(parent, inv):
     return country
 
 
+def _podmiot3(root, inv, role: str) -> None:
+    from .. import recipient
+
+    err = recipient.problem(inv)
+    if err:
+        raise Fa3Error(err)
+    p3 = _sub(root, "Podmiot3")
+    di = _sub(p3, "DaneIdentyfikacyjne")
+    nip = re.sub(r"[\s-]", "", inv.recipient_nip or "")
+    country = (inv.recipient_country or "PL").upper()
+    if re.fullmatch(r"\d{10}", nip):
+        _sub(di, "NIP", nip)
+    elif nip:
+        if country != "PL":
+            _sub(di, "KodKraju", country)
+        _sub(di, "NrID", nip[:50])
+    else:
+        _sub(di, "BrakID", "1")
+    _sub(di, "Nazwa", _clean(inv.recipient_name, 512))
+    lines = [x for x in (inv.recipient_address or "").splitlines() if x.strip()]
+    if lines:
+        _address(p3, "Adres", lines, country)
+    _sub(p3, "Rola", role)
+
+
 def _sums(fa, rows: list[dict]):
     vals: dict[str, Decimal] = {}
     for r in rows:
@@ -216,8 +241,12 @@ def build(inv, *, now: dt.datetime | None = None, ksef_number_of=None) -> bytes:
     p2 = _sub(root, "Podmiot2")
     country = _buyer_id(p2, inv)
     _address(p2, "Adres", (inv.buyer_address or "").splitlines(), country)
-    _sub(p2, "JST", "2")
-    _sub(p2, "GV", "2")
+    # Odbiorca inny niz nabywca (app/recipient.py): JST/GV "1" i Podmiot3 z rola (broszura MF FA(3), s. 17-18, 27-28).
+    role = (getattr(inv, "recipient_role", "") or "") if (getattr(inv, "recipient_name", "") or "").strip() else ""
+    _sub(p2, "JST", "1" if role == "8" else "2")
+    _sub(p2, "GV", "1" if role == "10" else "2")
+    if role:
+        _podmiot3(root, inv, role)
 
     fa = _sub(root, "Fa")
     _sub(fa, "KodWaluty", "PLN")
@@ -313,9 +342,9 @@ def _platnosc(fa, inv):
     else:
         _sub(p, "PlatnoscInna", "1")
         _sub(p, "OpisPlatnosci", inv.payment_label)
-    nrb = re.sub(r"[\s-]", "", inv.company.bank_account or "")
+    nrb = re.sub(r"[\s-]", "", inv.pay_account or "")
     if inv.payment_method == "transfer" and 10 <= len(nrb) <= 34:
         rb = _sub(p, "RachunekBankowy")
         _sub(rb, "NrRB", nrb[2:] if nrb[:2] == "PL" else nrb)
-        if inv.company.bank_name:
-            _sub(rb, "NazwaBanku", _clean(inv.company.bank_name))
+        if inv.pay_bank_name:
+            _sub(rb, "NazwaBanku", _clean(inv.pay_bank_name))

@@ -13,5 +13,7 @@ def request(method: str, url: str, **kw) -> httpx.Response:
         from .common import IntegrationError
 
         raise IntegrationError(config.TEST_PANEL_MSG)
+    from .. import net
+
     kw.setdefault("timeout", TIMEOUT)
-    return httpx.request(method, url, **kw)
+    return net.send(method, lambda: httpx.request(method, url, **kw))

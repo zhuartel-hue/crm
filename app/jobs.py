@@ -68,6 +68,23 @@ def _account_mail(db):
     recovery.send_pending(db)
     from . import signup
     signup.send_pending(db)
+    from . import owner_notify
+    owner_notify.send_pending(db)
+
+
+def _files_sweep(db):
+    from . import storage
+    storage.sweep_orphans(db)
+
+
+def _quota(db):
+    from . import quota
+    quota.run_job(db)
+
+
+def _sync_watch(db):
+    from . import sync_watch
+    sync_watch.scan(db)
 
 
 def all_jobs() -> list[Job]:
@@ -80,6 +97,9 @@ def all_jobs() -> list[Job]:
         Job("account-mail", config.ACCOUNT_MAIL_SECONDS, 5, _account_mail),
         Job("push-send", config.PUSH_SEND_SECONDS, 30, _push),
         Job("mail-scheduled", config.MAIL_SCHEDULED_SECONDS, 15, _mail_scheduled),
+        Job("files-sweep", config.FILES_SWEEP_HOURS * 3600, 3600, _files_sweep),
+        Job("storage-quota", config.QUOTA_CHECK_MINUTES * 60, 600, _quota),
+        Job("sync-watch", config.SYNC_WATCH_MINUTES * 60, 900, _sync_watch),
     ]
 
 

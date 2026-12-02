@@ -22,15 +22,15 @@
 {% for o in options %}
   <form method="post" action="/ustawienia/plan" class="card plan-opt" onsubmit="return confirm('Przejść na plan {{ o.name }}? Od razu wystawimy fakturę na {{ '%.2f'|format(o.amount) }} zł netto.')">
     <input type="hidden" name="plan" value="{{ o.key }}">
-    <b style="font-size:16px">{{ o.name }}</b>
+    <b style="font-size:calc(16px*var(--fs,1))">{{ o.name }}</b>
     <span class="muted">{{ o.month }} zł / os. / mies.{% if o.yearly %} · rocznie {{ o.year }} zł / os.{% endif %}</span>
     <span>Do zapłaty teraz: <b>{{ '%.2f'|format(o.amount) }} zł netto</b> + VAT</span>
-    <span class="muted" style="font-size:12px">{% if o.prorated %}Dopłata za {{ o.days }} dni do {{ o.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ o.until.strftime('%d.%m.%Y') }}{% endif %}, {{ o.users }} {{ 'osoba' if o.users == 1 else 'osoby' }}</span>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if o.prorated %}Dopłata za {{ o.days }} dni do {{ o.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ o.until.strftime('%d.%m.%Y') }}{% endif %}, {{ o.users }} {{ 'osoba' if o.users == 1 else 'osoby' }}</span>
     <button class="btn primary">Przejdź na {{ o.name }}</button>
   </form>
 {% endfor %}
 </div>
-<p class="muted" style="font-size:13px">Nowy plan działa od razu. Faktura VAT pojawi się poniżej: zapłacisz ją BLIKIEM, szybkim przelewem, kodem QR w aplikacji banku albo zwykłym przelewem w ciągu 7 dni.</p>
+<p class="muted" style="font-size:calc(13px*var(--fs,1))">Nowy plan działa od razu. Faktura VAT pojawi się poniżej: zapłacisz ją BLIKIEM, szybkim przelewem, kodem QR w aplikacji banku albo zwykłym przelewem w ciągu 7 dni.</p>
 {% endif %}
 
 <h2>Faktury za Sygnavo</h2>
@@ -41,9 +41,43 @@
 <td class="n">{{ i.total_gross|money }} zł</td>
 <td>{% if i.to_pay <= 0 %}<span class="badge ok">zapłacona</span>{% else %}do zapłaty {{ i.to_pay|money }} zł do {{ i.due_date.strftime('%d.%m.%Y') if i.due_date }}{% endif %}</td>
 <td>{% if i.to_pay > 0 %}{% if r.pay %}<a class="btn small primary" href="{{ r.pay }}" target="_blank">Zapłać BLIK / przelew</a>{% endif %}{% endif %}</td></tr>
-{% if i.to_pay > 0 %}{% set pq = pay_qr_svg(i) %}<tr><td colspan="5" class="muted" style="font-size:12px">Przelew: {{ r.seller }}, konto {{ r.bank }}, tytuł {{ i.number }}{% if pq %}<details style="display:inline-block;margin-left:8px"><summary style="cursor:pointer">kod QR</summary><div style="width:140px">{{ pq|safe }}</div></details>{% endif %}</td></tr>{% endif %}
+{% if i.to_pay > 0 %}{% set pq = pay_qr_svg(i) %}<tr><td colspan="5" class="muted" style="font-size:calc(12px*var(--fs,1))">Przelew: {{ r.seller }}, konto {{ r.bank }}, tytuł {{ i.number }}{% if pq %}<details style="display:inline-block;margin-left:8px"><summary style="cursor:pointer">kod QR</summary><div style="width:140px">{{ pq|safe }}</div></details>{% endif %}</td></tr>{% endif %}
 {% endfor %}</tbody></table>
 {% else %}<p class="muted">Nie ma jeszcze faktur.</p>{% endif %}
 {% endif %}
 <style>.plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.plan-opt{display:flex;flex-direction:column;gap:4px;margin:0}.plan-opt .btn{margin-top:6px;justify-content:center}</style>
+{% if usage %}
+<h2 id="miejsce">Miejsce na dane</h2>
+<div class="card">
+  {% if quota and quota.limit %}
+  <p style="margin:0 0 4px">Zajęte: <b>{{ human_size(quota.used) }}</b> z {{ human_size(quota.limit) }} ({{ quota.pct }}%){% if extra_gb %}, w tym dokupione {{ extra_gb }} GB do {{ org.storage_extra_until.strftime('%d.%m.%Y') if org.storage_extra_until }}{% endif %}</p>
+  <div class="qbar{% if quota.over %} over{% elif quota.warn %} warn{% endif %}"><i style="width:{{ [quota.pct, 100]|min }}%"></i></div>
+  <p class="muted" style="margin:4px 0;font-size:calc(13px*var(--fs,1))">Miejsce to suma limitów wszystkich osób w planie. Wliczają się treści maili i wszystkie pliki. Gdy miejsce się skończy, nic nie zniknie: poczta dalej przychodzi, tylko nowe pliki nie zostaną dodane, a załączniki nowych maili otworzysz z serwera poczty.</p>
+  {% else %}
+  <p style="margin:0 0 4px">Zajęte: <b>{{ human_size(usage.total) }}</b></p>
+  {% endif %}
+  <table class="table" style="margin:4px 0 0"><tbody>
+  {% for label, n in usage.categories %}<tr><td>{{ label }}</td><td class="n">{{ human_size(n) }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if usage.firms|length > 1 %}<p class="muted" style="margin:6px 0 0;font-size:calc(13px*var(--fs,1))">{% for f in usage.firms %}{{ f.name }}: {{ human_size(f.total) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</div>
+{% if packs %}
+<h3 style="margin:10px 0 4px">Dokup miejsce</h3>
+{% if not seller_ok %}<p class="muted">Zakup miejsca jest chwilowo niedostępny. Napisz do nas: info@sygnavo.com.</p>{% else %}
+<div class="plan-grid">
+{% for p in packs %}
+  <form method="post" action="/ustawienia/plan/miejsce" class="card plan-opt" onsubmit="return confirm('Dokupić {{ '1 TB' if p.gb == 1000 else p.gb ~ ' GB' }}? Od razu wystawimy fakturę na {{ '%.2f'|format(p.amount) }} zł netto.')">
+    <input type="hidden" name="pakiet" value="{{ p.key }}">
+    <b style="font-size:calc(16px*var(--fs,1))">+{{ '1 TB' if p.gb == 1000 else p.gb ~ ' GB' }}</b>
+    <span class="muted">{{ p.month }} zł / mies. netto{% if p.yearly %} · rocznie {{ p.month * 10 }} zł{% endif %}</span>
+    <span>Do zapłaty teraz: <b>{{ '%.2f'|format(p.amount) }} zł netto</b> + VAT</span>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if p.prorated %}Dopłata za {{ p.days }} dni do {{ p.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ p.until.strftime('%d.%m.%Y') }}{% endif %}</span>
+    <button class="btn">Dokup</button>
+  </form>
+{% endfor %}
+</div>{% endif %}
+{% endif %}
+{% endif %}
+{% if invoice_limit %}<p class="muted" style="font-size:calc(13px*var(--fs,1))">Twój plan pozwala wystawić {{ invoice_limit }} faktur w miesiącu (z wysyłką do KSeF). Proformy się nie liczą.</p>{% endif %}
+<style>.qbar{height:8px;background:var(--line,#e5e5e5);border-radius:4px;overflow:hidden;margin:4px 0}.qbar i{display:block;height:100%;background:var(--accent)}.qbar.warn i{background:var(--warn)}.qbar.over i{background:var(--danger,#c0392b)}</style>
 {% endblock %}

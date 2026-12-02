@@ -37,7 +37,8 @@ def request(method: str, url: str, **kw) -> httpx.Response:
     if config.TEST_PANEL and not url.startswith(SANDBOX_URL):
         raise PayUError("Panel testowy: działa tylko piaskownica PayU (płatności testowe).")
     kw.setdefault("timeout", TIMEOUT)
-    return httpx.request(method, url, **kw)
+    from .. import net
+    return net.send(method, lambda: httpx.request(method, url, **kw), retries=2)
 
 
 def base(sandbox: bool) -> str:

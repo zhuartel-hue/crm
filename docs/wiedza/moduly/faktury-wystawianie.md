@@ -52,6 +52,25 @@ i antyki; art. 119: biura podróży).
   VAT = podatek od marży, brutto = kwota od nabywcy.
 - Faktury marży nie da się ustawić jako cyklicznej.
 
+## Odbiorca inny niż nabywca (gmina, powiat, szkoła)
+Przykład: nabywcą (płaci, jego NIP) jest POWIAT CHOJNICKI, a towar lub usługę dostaje szkoła.
+1. W sekcji **Nabywca** wybierz powiat.
+2. Zaznacz **Odbiorca inny niż nabywca** i wybierz szkołę z bazy (wpisz fragment nazwy, nazwy skróconej albo NIP)
+   albo wpisz jej dane ręcznie.
+3. Wybierz **rolę odbiorcy w KSeF**:
+   - **JST – odbiorca**: jednostka gminy, powiatu lub województwa (szkoła, MOPS, ośrodek kultury),
+   - **Członek grupy VAT – odbiorca**: gdy nabywca jest grupą VAT,
+   - **Odbiorca**: oddział lub jednostka wewnętrzna nabywcy.
+4. Wystaw fakturę.
+
+Na fakturze i PDF odbiorca jest pod nabywcą. W KSeF nabywca dostaje znacznik JST (albo GV), a odbiorca idzie
+w części „Podmiot3” z wybraną rolą, więc szkoła też widzi fakturę w swoim KSeF. Jednostka samorządu i członek grupy
+VAT muszą mieć NIP, inaczej program nie wystawi faktury (ani nie zapisze umowy cyklicznej) i powie dlaczego; szkic zapiszesz bez NIP. Podstawa: broszura Ministerstwa Finansów
+o strukturze FA(3), lipiec 2025, s. 17-18 i 27-28.
+
+Odbiorca przechodzi na korektę, fakturę końcową, kopię („Kopiuj jako nową”) i do umowy cyklicznej (ta sama sekcja
+jest w formularzu umowy).
+
 ## Co dalej z wystawioną fakturą
 Na podglądzie faktury: **PDF**, **Wyślij e-mailem**, **Wyślij do KSeF**, **Oznacz jako zapłaconą**,
 **Przypomnij o płatności**, **Wystaw korektę**, **Kopiuj jako nową**, **Powtarzaj cyklicznie**, **Wystaw WZ**.

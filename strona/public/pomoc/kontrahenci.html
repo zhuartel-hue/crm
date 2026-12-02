@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=8">
+<link rel="stylesheet" href="/styl.css?v=9">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Kontrahenci i karta kontrahenta", "item": "https://sygnavo.com/pomoc/kontrahenci"}]}</script>
 
 </head>
@@ -69,8 +69,11 @@ płatności i faktury cykliczne podpowiadają e-mail do faktur, a gdy jest
 pusty, kontaktowy. <strong>Kraj</strong> wybierasz z listy (domyślnie
 Polska); idzie na faktury i do KSeF.</li>
 <li>Podsumowanie: <strong>Do zapłaty</strong> (wszystkie nieopłacone
-faktury), <strong>Po terminie</strong>, <strong>Sprzedaż
-razem</strong>.</li>
+faktury), <strong>Po terminie</strong>, <strong>Sprzedaż razem</strong>.
+Kliknięcie <strong>Do zapłaty</strong> lub <strong>Po terminie</strong>
+otwiera Należności wyszukane po NIP kontrahenta; sumy u góry
+(Nieopłacone, Po terminie) dotyczą wtedy tylko tego kontrahenta, tak jak
+na karcie. Bez wyszukiwania Należności pokazują sumy całej firmy.</li>
 <li>Pasek skrótów z liczbami, który przenosi do sekcji: Notatki, Maile,
 Faktury, WZ/PZ, Oferty, Zamówienia, Umowy, Zadania, Sprzęt, Koszty,
 Rozmowy, SMS, Pliki, Osoby, Historia.</li>
@@ -79,8 +82,29 @@ maile, rozmowy telefoniczne, oferty, zamówienia, umowy, zadania, sprzęt,
 koszty (faktury od tego kontrahenta, także dopasowane po NIP), osoby
 kontaktowe, historia zmian (kto i kiedy wystawił, zmienił albo zapłacił
 dokumenty tego kontrahenta).</li>
-<li>Dane kontrahenta edytujesz po rozwinięciu <strong>Dane kontrahenta
-(edycja)</strong>.</li>
+<li>Dane kontrahenta edytujesz wprost w nagłówku karty (opis niżej) albo
+wszystkie naraz w zakładce <strong>Dane</strong>.</li>
+</ul>
+<h2 id="edycja-pól-wprost-na-karcie">Edycja pól wprost na karcie</h2>
+<ul>
+<li>Przy każdej danej w nagłówku karty (nazwa, typ, następny kontakt,
+NIP, REGON, KRS, adres, telefon, e-mail, e-mail do faktur, strona www,
+adres do korespondencji, numer konta) jest mały ołówek
+<strong>✎</strong>. Kliknij go: pod nagłówkiem otwiera się pole tylko
+tej danej, wpisz nową wartość i kliknij <strong>Zapisz</strong> (Esc
+albo <strong>Anuluj</strong> zamyka bez zmian).</li>
+<li>Puste pola uzupełnisz przez <strong>+ dodaj</strong> na końcu linii
+z danymi: pojawia się lista brakujących pól do wyboru.</li>
+<li>Kliknięcie samego numeru telefonu dalej dzwoni, e-maila otwiera nową
+wiadomość, a strony www otwiera stronę.</li>
+<li>Adres zmienia się razem: ulica i numer, kod, miasto i kraj. Kraj i
+typ wybierasz, wpisując fragment nazwy.</li>
+<li>Przy zmianie NIP program podpowiada, jeśli taki NIP ma już inny
+kontrahent w bazie, a po zapisie od nowa sprawdza białą listę VAT i
+GUS.</li>
+<li>Każda zmiana trafia do zakładki <strong>Historia</strong> i na
+<strong>Oś czasu</strong>: co zmieniono, z jakiej wartości na jaką i
+kto.</li>
 </ul>
 <h2 id="faktury-do-ksef-automatycznie">Faktury do KSeF
 automatycznie</h2>

@@ -53,7 +53,7 @@
   <span class="muted">Status:</span>
   <div style="min-width:220px"><select name="status" class="searchable status-pick {{ z.status_class }}" data-placeholder="szukaj statusu" aria-label="Status zamówienia" onchange="this.form.submit()">
   {% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if z.status == k }}>{{ v }}</option>{% endfor %}</select></div>
-  <a class="muted" style="font-size:13px" href="/ustawienia/statusy-zamowien">Edytuj listę statusów</a>
+  <a class="muted" style="font-size:calc(13px*var(--fs,1))" href="/ustawienia/statusy-zamowien">Edytuj listę statusów</a>
 </form>
 {{ inline_items("/zamowienia/%d/pozycje" % z.id, z.items, z.prices_gross) }}
 {% if z.notes %}<div class="card"><div class="muted">Uwagi</div><span style="white-space:pre-line">{{ z.notes }}</span></div>{% endif %}

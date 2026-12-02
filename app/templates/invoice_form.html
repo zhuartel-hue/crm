@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_address.html" import address_fields %}
 {% from "_doc_items.html" import items_table with context %}
+{% from "_recipient.html" import recipient_fields with context %}
 {% block title %}{{ 'Edycja' if inv.id else 'Nowa faktura' }}{% endblock %}
 {% block content %}
 <style>#invoice-form:not(.is-margin) .margin-only{display:none}#invoice-form.is-margin .no-margin{display:none}</style>
@@ -15,7 +16,7 @@
       {% for k, v in MARGIN_PROCEDURES.items() %}<option value="{{ k }}" {{ 'selected' if inv.margin_procedure == k }}>VAT marża: {{ v|replace('procedura marży – ', '')|replace('procedura marży ', '') }}</option>{% endfor %}
     </select></div>
   </div>
-  <p class="muted margin-only" style="margin:6px 0 0;font-size:12px">Faktura VAT marża: wpisujesz cenę brutto dla nabywcy i cenę nabycia. VAT liczy się od marży i nie drukuje się na fakturze; na fakturze jest kwota do zapłaty i adnotacja o procedurze marży.</p>
+  <p class="muted margin-only" style="margin:6px 0 0;font-size:calc(12px*var(--fs,1))">Faktura VAT marża: wpisujesz cenę brutto dla nabywcy i cenę nabycia. VAT liczy się od marży i nie drukuje się na fakturze; na fakturze jest kwota do zapłaty i adnotacja o procedurze marży.</p>
 </div>
 {% elif inv.margin_procedure %}
 <input type="hidden" name="margin_procedure" value="{{ inv.margin_procedure }}">
@@ -27,7 +28,7 @@
   <p class="muted">Z dnia {{ inv.related.issue_date|date if inv.related }}. Poniżej stan przed korektą; zmień pozycje „po korekcie” (ilość 0 albo × na końcu wiersza usuwa pozycję).</p>
   <div class="tbl"><table>
   <tr><th>Przed korektą</th><th class="n">Ilość</th><th class="n">Cena</th><th class="n">VAT</th><th class="n">Brutto</th></tr>
-  {% for it in inv.before_items %}<tr><td>{{ it.name }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td><td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.gross|money }}</td></tr>{% endfor %}
+  {% for it in inv.before_items %}<tr><td>{{ plink(it.product_id, it.name, new_tab=True) }}</td><td class="n">{{ it.quantity|qty }} {{ it.unit }}</td><td class="n">{{ it.unit_price|money }}</td><td class="n">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.gross|money }}</td></tr>{% endfor %}
   </table></div>
   <p><label>Przyczyna korekty (drukowana na fakturze)</label><textarea name="correction_reason" required placeholder="np. rabat udzielony po sprzedaży, zwrot towaru, błędna cena">{{ inv.correction_reason }}</textarea></p>
 </div>
@@ -51,6 +52,7 @@
   <div><label>Płatność</label><select name="payment_method">{% for k, v in PAYMENT_METHODS.items() %}<option value="{{ k }}" {{ 'selected' if inv.payment_method == k }}>{{ v }}</option>{% endfor %}</select></div>
   <div><label>Termin płatności</label><input type="date" name="due_date" value="{{ inv.due_date or '' }}"></div>
   <div><label>Zapłacono</label><input name="paid" inputmode="decimal" value="{{ inv.paid|money if inv.paid else '' }}" placeholder="0,00"></div>
+  {% with doc=inv %}{% include "_bank_pick.html" %}{% endwith %}
 </div>
 
 <div class="card">
@@ -58,7 +60,7 @@
   <div class="grid">
     <div><label>Kontrahent z bazy (szukaj)</label><select name="contractor_id" id="contractor">
       <option value="">— nowy / wpisz ręcznie —</option>
-      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-nip="{{ c.nip }}" data-city="{{ c.city }}" data-name="{{ c.name }}" {{ 'selected' if inv.contractor_id == c.id }}>{{ c.name }}{% if c.nip %} ({{ c.nip }}){% endif %}</option>{% endfor %}
+      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" data-payer="{{ c.invoice_buyer_id or '' }}" data-nip="{{ c.nip }}" data-city="{{ c.city }}" data-name="{{ c.name }}" {{ 'selected' if inv.contractor_id == c.id }}>{{ c.name }}{% if c.nip %} ({{ c.nip }}){% endif %}</option>{% endfor %}
     </select></div>
     <div><label>NIP (pusty dla osoby prywatnej)</label><div class="row" style="flex-wrap:nowrap"><input name="buyer_nip" id="buyer_nip" data-client-nip="contractor" value="{{ inv.buyer_nip }}" inputmode="numeric">
       <button type="button" class="btn small" data-nip-lookup='{"nip":"buyer_nip","name":"buyer_name","street":"buyer_address_street","postal":"buyer_address_postal","city":"buyer_address_city","info":"buyer_nip_info","auto":true}'>Pobierz po NIP</button></div></div>
@@ -71,8 +73,9 @@
     <div><label for="buyer_invoice_email">E-mail do faktur</label><input name="buyer_invoice_email" id="buyer_invoice_email" type="text" inputmode="email" autocomplete="off" value="{{ inv.contractor.invoice_email if inv.contractor else '' }}" placeholder="pusty = na kontaktowy"></div>
     <div><label for="buyer_phone">Telefon</label><input name="buyer_phone" id="buyer_phone" type="tel" autocomplete="off" value="{{ inv.contractor.phone if inv.contractor else '' }}"></div>
   </div>
-  <div class="muted" style="font-size:12px;margin:4px 0 6px">E-maile i telefon zapisują się na karcie kontrahenta. Faktury wysyłamy na e-mail do faktur, a gdy jest pusty, na kontaktowy.</div>
+  <div class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0 6px">E-maile i telefon zapisują się na karcie kontrahenta. Faktury wysyłamy na e-mail do faktur, a gdy jest pusty, na kontaktowy.</div>
   <label id="save-wrap"><input type="checkbox" name="save_contractor" value="1" checked> zapisz jako nowego kontrahenta</label>
+  {{ recipient_fields(inv, contractors) }}
 </div>
 
 <div class="card">
@@ -115,5 +118,6 @@ const PRODUCTS = {{ products_json|safe }};
 </script>
 <script src="/static/docitems.js?v=4"></script>
 <script src="/static/invoice.js?v=6"></script>
+<script src="/static/recipient.js?v=2"></script>
 <script src="/static/nip.js?v=4"></script>
 {% endblock %}

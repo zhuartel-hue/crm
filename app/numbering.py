@@ -97,11 +97,19 @@ def issue(db: Session, invoice: Invoice) -> None:
         raise ValueError("Faktura nie ma pozycji.")
     if not invoice.buyer_name.strip():
         raise ValueError("Brak nabywcy.")
+    from . import recipient
+    err = recipient.problem(invoice)  # np. odbiorca JST bez NIP: blad teraz, a nie dopiero przy wysylce do KSeF
+    if err:
+        raise ValueError(err)
     check(invoice)
+    from . import quota
+    quota.check_invoice(db, invoice)  # limit faktur w miesiacu w planie (Start: 5)
     seq, number = next_number(db, invoice.company, series(invoice), invoice.issue_date)
     invoice.seq = seq
     invoice.number = number
     invoice.status = "issued"
+    from . import bank_accounts
+    bank_accounts.freeze(invoice)  # konto na fakturze zostaje takie, jak w dniu wystawienia
     if invoice.car is not None:
         # Proforma i zaliczka rezerwuja auto, faktura VAT i koncowa je sprzedaja.
         if invoice.kind in ("vat", "final"):

@@ -193,6 +193,12 @@ def test_trial_reminders_once(client, monkeypatch):
                     password_hash=pw.hash_password("x" * 12)))
         db.commit()
         oid = org.id
+    # Domyslnie (decyzja wlasciciela 2026-12-01) przypomnienia czekaja na zatwierdzenie; tu tryb automatyczny,
+    # w ktorym wychodza same (zatwierdzanie: tests/test_sygnavo_mails.py).
+    client.post("/operator/maile/wzor/przyp3", data={"subject": "Sygnavo: okres próbny kończy się {kiedy}",
+                                                     "body": "Okres próbny {firma} kończy się {kiedy}."})
+    client.post("/operator/maile/wzor/przyp1", data={"subject": "Sygnavo: okres próbny kończy się {kiedy}",
+                                                     "body": "Okres próbny {firma} kończy się {kiedy}."})
     assert _send(monkeypatch) == 1
     assert "za 3 dni" in _FakeSMTP.sent[-1]["Subject"] and _FakeSMTP.sent[-1]["To"] == "w@probna.pl"
     assert _send(monkeypatch) == 0

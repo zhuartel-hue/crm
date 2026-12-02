@@ -12,8 +12,6 @@ from .models import Company, Delivery, EmailTemplate, Invoice, Offer, Order
 
 PLACEHOLDERS = {
     "firma": "nazwa Twojej firmy",
-    "podpis": "podpis osoby wybrany w szablonie (np. Pozdrawiam, Monika Sadowska), pod nim zwykle {stopka}",
-    "stopka": "stopka skrzynki, z której wysyłasz: logo, nazwa, adres, kontakt (każda skrzynka i marka swoja)",
     "konto": "numer konta firmy",
     "nabywca": "nazwa klienta",
     "numer": "numer dokumentu",
@@ -121,14 +119,15 @@ def context(company: Company, inv: Invoice | None = None, delivery: Delivery | N
                    data_wystawienia=f"{inv.issue_date:%d.%m.%Y}", kwota=calc.format_money(inv.total_gross),
                    do_zaplaty=calc.format_money(max(inv.to_pay, 0)),
                    termin=f"{inv.due_date:%d.%m.%Y}" if inv.due_date else "",
-                   dni_po_terminie=str(inv.days_overdue))
+                   dni_po_terminie=str(inv.days_overdue), konto=inv.pay_account or "")
     if delivery is not None:
         ctx.update(nabywca=delivery.recipient_name, numer=delivery.display_number, rodzaj=delivery.kind_short,
                    data_wystawienia=f"{delivery.issue_date:%d.%m.%Y}", kwota=calc.format_money(delivery.total_gross))
     if offer is not None:
         ctx.update(nabywca=offer.recipient_name, numer=offer.display_number, rodzaj="oferta",
                    data_wystawienia=f"{offer.issue_date:%d.%m.%Y}", kwota=calc.format_money(offer.total_gross),
-                   termin=f"{offer.valid_until:%d.%m.%Y}" if offer.valid_until else "")
+                   termin=f"{offer.valid_until:%d.%m.%Y}" if offer.valid_until else "",
+                   konto=offer.pay_account or "")
     if order is not None:
         ctx.update(nabywca=order.recipient_name, numer=order.display_number, rodzaj="zamówienie",
                    data_wystawienia=f"{order.issue_date:%d.%m.%Y}", kwota=calc.format_money(order.total_gross),
@@ -223,8 +222,13 @@ def render_subject(text: str, ctx: dict) -> str:
     return out[:1].upper() + out[1:]
 
 
+# Stare znaczniki osobnej stopki i podpisu osoby: nie ma ich juz na liscie (wlasciciel 2.12.2026: wszystko w tresci
+# szablonu), ale stare szablony dzialaja, dopoki app.mail_footers nie wpisze ich tresci do szablonu.
+LEGACY_TAGS = ("stopka", "podpis")
+
+
 def unknown_tags(text: str) -> list[str]:
-    return sorted({t for t in _TAG.findall(text or "") if t not in PLACEHOLDERS})
+    return sorted({t for t in _TAG.findall(text or "") if t not in PLACEHOLDERS and t not in LEGACY_TAGS})
 
 
 def footer_presets(company: Company, acc=None) -> list[tuple[str, str]]:

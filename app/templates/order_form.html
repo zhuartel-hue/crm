@@ -15,7 +15,7 @@
   <div><label>Nr zamówienia klienta (opcjonalnie)</label><input name="customer_ref" value="{{ z.customer_ref }}" placeholder="np. PO/123/2026"></div>
   <div style="grid-column:1/-1"><label>Kontrahent z bazy</label><select name="contractor_id" id="contractor">
     <option value="">—</option>
-    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" data-email="{{ (c.email or '').split(',')[0]|trim }}" data-phone="{{ c.phone }}" {{ 'selected' if c.id == z.contractor_id }}>{{ c.name }}</option>{% endfor %}
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" data-email="{{ (c.email or '').split(',')[0]|trim }}" data-phone="{{ c.phone }}" {{ 'selected' if c.id == z.contractor_id }}>{{ c.name }}</option>{% endfor %}
   </select></div>
   <div style="grid-column:1/-1"><label>Klient / dostawca</label><input name="recipient_name" id="recipient_name" data-client="contractor" value="{{ z.recipient_name }}" required></div>
   {{ address_fields("recipient_address", z.recipient_address, "Adres dostawy", "recipient_country", z.recipient_country) }}
@@ -24,7 +24,7 @@
   <div><label>E-mail</label><input name="email" id="order_email" value="{{ z.email }}" inputmode="email"></div>
 </div>
 <h2>Pozycje</h2>
-<p><label><input type="checkbox" name="prices_gross" value="1" id="prices_gross" {{ 'checked' if z.prices_gross }}> Ceny brutto</label> <span class="muted" style="font-size:13px">Cena może zostać pusta (np. przy zamówieniu do dostawcy).</span></p>
+<p><label><input type="checkbox" name="prices_gross" value="1" id="prices_gross" {{ 'checked' if z.prices_gross }}> Ceny brutto</label> <span class="muted" style="font-size:calc(13px*var(--fs,1))">Cena może zostać pusta (np. przy zamówieniu do dostawcy).</span></p>
 {{ items_table(z.items, z.prices_gross, products, require_price=False) }}
 <div class="grid">
   <div style="grid-column:1/-1"><label>Uwagi (dla klienta, na fakturę/WZ przepisujesz sam)</label><textarea name="notes" rows="2">{{ z.notes }}</textarea></div>

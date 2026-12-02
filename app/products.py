@@ -49,7 +49,7 @@ def make_photo(raw: bytes, filename: str = "") -> ProductPhoto:
         img = img.convert("RGB")
     data = _jpeg(img, MAX_SIDE, 85)
     w, h = Image.open(io.BytesIO(data)).size
-    return ProductPhoto(filename=(filename or "")[:200], width=w, height=h, data=data, thumb=_jpeg(img, THUMB_SIDE, 80))
+    return ProductPhoto(filename=(filename or "")[:200], width=w, height=h, size=len(data), data=data, thumb=_jpeg(img, THUMB_SIDE, 80))
 
 
 def add_photos(product: Product, files: list[tuple[str, bytes]]) -> list[str]:

@@ -2,7 +2,10 @@
 zadanie w tle, zmiana terminu, anulowanie, "Wyslij teraz", bledy wysylki, izolacja firm."""
 import datetime as dt
 
+import pytest
+
 from test_app import _new_invoice
+from test_list_width import ROOT, _node_playwright, live_app  # noqa: F401
 from test_mail import FakeSmtp, _account, fake_mail  # noqa: F401
 from test_offers import _offer
 
@@ -46,6 +49,7 @@ def test_presets_and_parse():
         except ValueError as e:
             assert msg in str(e)
     assert schedule.label(dt.datetime(2026, 12, 4, 8, 0), True) == "pt. 4 gru 2026, 8:00"
+    assert schedule.parse("4.12.2026", "8.30", thu) == dt.datetime(2026, 12, 4, 8, 30)
 
 
 def test_schedule_invoice_mail_sends_on_time(client, fake_mail, monkeypatch):
@@ -57,6 +61,9 @@ def test_schedule_invoice_mail_sends_on_time(client, fake_mail, monkeypatch):
     form = client.get(f"/poczta/nowa?faktura={inv_id}&przypomnienie=1").text
     assert "🕓 Zaplanuj" in form and 'name="send_date"' in form and 'name="send_time"' in form
     assert "Czas polski" in form and "Kiedy wysłać?" in form
+    # wlasne pola Sygnavo (kalendarz i lista godzin), nie natywne pola przegladarki
+    assert 'name="send_date" data-datepick' in form and 'name="send_time" data-timepick' in form
+    assert 'type="date"' not in form.split('class="sched"')[1][:2000] and 'type="time"' not in form
     r = client.post("/poczta/nowa", data={
         "account_id": str(acc_id), "to": "klient@test.pl", "cc": "ksiegowa@test.pl", "subject": "Faktura FV/1/01/2027",
         "body": "W załączniku faktura.", "in_reply_to": "", "invoice_id": str(inv_id), "attach_invoice": "1",
@@ -275,3 +282,89 @@ def test_contractor_card_quick_mail_can_be_scheduled(client, fake_mail):
     assert r.headers["location"] == f"/kontrahenci/{cid}#maile" and not FakeSmtp.sent
     with SessionLocal() as db:
         assert len(_sch(db)) == 1
+
+
+def test_double_submit_schedules_once(client, fake_mail):
+    """Drugi klik w "Zaplanuj" (albo ponowne wyslanie formularza) nie tworzy drugiej kopii maila."""
+    from app.db import SessionLocal
+
+    inv_id = _new_invoice(client, "vat")
+    acc_id = _account(client)
+    form = client.get(f"/poczta/nowa?faktura={inv_id}").text
+    assert "data-once" in form
+    data = {"account_id": str(acc_id), "to": "klient@test.pl", "cc": "", "subject": "Faktura FV/1/01/2027",
+            "body": "W załączniku faktura.", "in_reply_to": "", "invoice_id": str(inv_id), "attach_invoice": "1",
+            "action": "schedule", "send_date": WHEN, "send_time": "13:00"}
+    for _ in range(5):
+        r = client.post("/poczta/nowa", data=data, follow_redirects=False)
+        assert r.status_code == 303
+    with SessionLocal() as db:
+        rows = _sch(db)
+        assert len(rows) == 1
+        mid = rows[0].id
+    assert r.headers["location"] == f"/poczta/{mid}"
+    assert "był już zaplanowany" in client.get(r.headers["location"]).text
+    assert client.get(f"/faktury/{inv_id}").text.count("zaplanowany na") == 1
+    # inny termin albo inna tresc to inny mail
+    client.post("/poczta/nowa", data={**data, "send_time": "14:00"})
+    client.post("/poczta/nowa", data={**data, "body": "Inna treść."})
+    with SessionLocal() as db:
+        assert len(_sch(db)) == 3
+    assert not FakeSmtp.sent
+
+
+def test_parse_time_typed_by_hand():
+    from app.mail import schedule
+
+    for raw, want in (("830", (8, 30)), ("0830", (8, 30)), ("8", (8, 0)), ("8.30", (8, 30)), ("8:30", (8, 30)),
+                      ("8 30", (8, 30)), ("13:05", (13, 5)), ("1305", (13, 5))):
+        assert schedule.parse_time(raw) == dt.time(*want), raw
+    for raw in ("", "2400", "8:75", "abc", "8h"):
+        try:
+            schedule.parse_time(raw)
+            raise AssertionError(raw)
+        except ValueError:
+            pass
+    ref = dt.datetime(2026, 12, 3, 22, 40)
+    assert schedule.parse("04.12.2026", "830", ref) == dt.datetime(2026, 12, 4, 8, 30)
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_schedule_in_real_browser(live_app, tmp_path):
+    """Komputer i iPhone 390x844: przycisk nie jest pod dolnym paskiem, "830" + od razu Zaplanuj zapisuje 08:30,
+    Enter w polu godziny planuje (a nie zapisuje roboczej), seria klikniec daje jeden mail."""
+    import json
+    import subprocess
+
+    from sqlalchemy import create_engine, text
+
+    base, c = live_app
+    dburl = f"sqlite:///{tmp_path / 'w.db'}"
+    eng = create_engine(dburl)
+    with eng.begin() as conn:
+        cid = conn.execute(text("SELECT id FROM companies ORDER BY id LIMIT 1")).scalar()
+        conn.execute(text("INSERT INTO mail_accounts (company_id, email, display_name, imap_host, imap_port, smtp_host,"
+                          " smtp_port, smtp_security, username, password_enc, signature, active, sync_state, last_error)"
+                          " VALUES (:c, 'info@firma-testowa.pl', 'Firma', '', 993, '', 465, 'ssl', '', '', '', 1, '{}', '')"),
+                     {"c": cid})
+    inv = _new_invoice(c, "vat")
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "mail_schedule.js"), base, "test-haslo", str(inv)],
+                         cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=240)
+    assert res.returncode == 0, res.stderr
+    out = {r["view"]: r for r in json.loads(res.stdout)}
+    with eng.connect() as conn:
+        rows = [tuple(r) for r in conn.execute(text(
+            "SELECT subject, send_at, direction FROM mail_messages WHERE direction IN ('sch', 'drf') ORDER BY id"))]
+    eng.dispose()
+    sch = [(s, str(t)[:16]) for s, t, d in rows if d == "sch"]
+    assert not [r for r in rows if r[2] == "drf"], rows  # Enter nie zapisal wersji roboczej
+    for view, hh in (("komputer", "10"), ("iphone", "11")):
+        r = out[view]
+        assert not r["errors"], r
+        assert r["coversGo"] is False, view
+        assert r["typedUrl"].endswith(f"/faktury/{inv}"), r
+        assert "/poczta" in r["enterUrl"] and "robocze" not in r["enterUrl"], r
+        assert [x for x in sch if x[0] == f"Enter {view}"] == [(f"Enter {view}", f"2027-03-05 {hh}:15")]
+        assert [x for x in sch if x[0] == f"Seria {view}"] == [(f"Seria {view}", f"2027-03-05 {hh}:45")]
+    typed = sorted(t for s, t in sch if s.startswith("Faktura") or s.startswith("Przypom") or "FV/" in s)
+    assert typed == ["2027-03-05 08:30", "2027-03-05 09:30"], sch

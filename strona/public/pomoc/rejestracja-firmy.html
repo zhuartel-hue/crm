@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=8">
+<link rel="stylesheet" href="/styl.css?v=9">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Rejestracja nowej firmy i okres próbny", "item": "https://sygnavo.com/pomoc/rejestracja-firmy"}]}</script>
 
 </head>
@@ -76,7 +76,8 @@ jesteś zalogowany jako właściciel firmy.</li>
 <ul>
 <li>Przez <strong>14 dni</strong> korzystasz za darmo z planu wybranego
 przy rejestracji, bez karty.</li>
-<li>3 dni i 1 dzień przed końcem dostajesz e-mail z przypomnieniem.</li>
+<li>3 dni i 1 dzień przed końcem dostajesz e-mail z przypomnieniem i
+linkiem do Ustawienia → Plan i płatność.</li>
 <li>Po okresie próbnym, jeśli nie opłacisz planu, konto samo przechodzi
 na darmowy plan <strong>Start</strong>. Żadne dane nie są usuwane;
 moduły spoza planu Start tylko znikają z menu, dopóki nie wybierzesz
@@ -115,6 +116,39 @@ się na ekranie (bez maili).</li>
 <code>UMOWA_POWIERZENIA_URL</code>,
 <code>POLITYKA_PRYWATNOSCI_URL</code>, <code>TURNSTILE_SITE_KEY</code> i
 <code>TURNSTILE_SECRET</code> (Cloudflare Turnstile, opcjonalnie).</li>
+<li><strong>Powiadomienia dla właściciela Sygnavo</strong> (Panel
+Sygnavo → Powiadomienia): e-mail z info@sygnavo.com, gdy nowa firma
+założy konto, klient zmieni plan albo dokupi miejsce i gdy skończy się
+okres próbny bez opłaty. Adresy (kilka po przecinku) ustawiasz na tej
+stronie; bez zapisu idą na <code>SYGNAVO_POWIADOMIENIA</code> albo
+info@sygnavo.com. Na tej samej stronie są wzory wszystkich maili (Twoich
+i klienta), przycisk „Wyślij powiadomienia testowe” (temat z [TEST]) i
+lista ostatnich powiadomień z ich stanem. Klient tych powiadomień nie
+dostaje ani nie widzi.</li>
+<li><strong>Maile do klientów</strong> (Panel Sygnavo → Maile do
+klientów), wszystkie z info@sygnavo.com: link aktywacyjny (zawsze od
+razu), powitanie po aktywacji, przypomnienia 3 dni i 1 dzień przed
+końcem okresu próbnego, mail na koniec okresu próbnego i faktura z PDF
+po zmianie planu albo dokupieniu miejsca. Każdy wzór edytujesz (edytor
+Grafika/HTML, znaczniki {firma}, {osoba}, {plan}, {data_konca},
+{link_planu}…, podgląd na przykładowej firmie) i ustawiasz „Wysyłaj
+dopiero po moim zatwierdzeniu”. Domyślnie po zatwierdzeniu idą:
+powitanie, przypomnienia 3 dni i 1 dzień przed końcem, koniec okresu
+próbnego i faktura. Przypomnienie, które straciło sens (okres próbny już
+minął, klient opłacił plan albo przyszedł czas na „jutro”), nie wyjdzie:
+dostaje stan „nieaktualny”. Zatwierdzone później bez zmian w treści
+liczy dni na nowo. Mail do zatwierdzenia czeka na stronie (możesz
+poprawić temat i treść, potem Wyślij albo Nie wysyłaj), a w
+powiadomieniu dla Ciebie jest o nim zdanie z linkiem. „Przywróć domyślną
+treść” cofa zmiany wzoru.</li>
+<li><strong>Własne maile do firm</strong>: „Napisz do klientów” (albo
+własny szablon → Wyślij). Adresaci: zaznaczone firmy (wyszukiwanie po
+nazwie i e-mailu), wszyscy klienci, firmy w okresie próbnym, po okresie
+próbnym bez opłaty albo na danym planie. Tylko firmy z rejestracji
+(Margot i ARI nigdy). Najpierw „Wyślij test do mnie” (przykładowa firma,
+temat z [TEST], na adresy z Powiadomień), potem lista adresatów do
+potwierdzenia i dopiero wtedy wysyłka. Każda firma dostaje swoją wersję.
+Historia wysłanych maili jest na dole strony.</li>
 <li>Opłacenie planu (PayU) podłączamy w osobnym kroku; wtedy plan firmy
 zmienia się na wybrany.</li>
 </ul>
