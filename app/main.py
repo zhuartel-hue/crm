@@ -5914,6 +5914,9 @@ async def purchase_update(pid: int, request: Request, db: Session = Depends(get_
           f"Koszt {p.invoice_number} od {p.seller_name[:80]}: {p.status_label}{', zapłacona' if p.paid_at else ''}",
           company_id=p.company_id, entity="purchase", entity_id=p.id)
     db.commit()
+    if request.headers.get("x-requested-with") == "fetch":  # okno podgladu na liscie: zmiana na miejscu, bez przeladowania
+        return JSONResponse({"ok": True, "id": p.id, "status": p.status, "label": p.status_label,
+                             "number": p.invoice_number or p.ksef_number})
     back = form.get("back") or ""
     if back.startswith("/koszty") and not back.startswith("//") and action in ("accepted", "rejected") and not go_next:
         flash(request, f"{p.invoice_number or p.ksef_number}: {'zweryfikowana' if action == 'accepted' else 'odrzucona'}.")

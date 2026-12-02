@@ -218,3 +218,74 @@ def test_cost_previews_can_be_framed_by_sygnavo(client):
     r = client.get(f"/koszty/{pid}/pliki/{fid}")
     assert r.headers["x-frame-options"] == "SAMEORIGIN" and "frame-ancestors 'self'" in r.headers["content-security-policy"]
     assert client.get("/koszty").headers["x-frame-options"] == "DENY"   # zwykle strony dalej nie do osadzenia
+
+
+def test_verify_from_preview_shows_result_on_screen(tmp_path):
+    """Wlasciciel 2.12.2026 11:27: "naciskam zweryfikuj ale nic sie nie zmienia". Zapis dzialal, ale wiersz znikal
+    i na jego miejsce wskakiwala nastepna faktura. Prawdziwa przegladarka: po kliknieciu wiersz zostaje z zielonym
+    "zweryfikowana", liczniki sie zmieniaja, jest komunikat z Cofnij, "Zweryfikuj i następna" otwiera kolejna."""
+    import json
+    import os
+    import socket
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    import httpx
+    import pytest
+
+    from tests.test_list_width import _node_playwright
+
+    if not _node_playwright():
+        pytest.skip("brak node + playwright")
+    root = Path(__file__).parent.parent
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'v.db'}", ADMIN_PASSWORD="test-haslo")
+    srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)], cwd=root, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(100):
+            try:
+                httpx.get(base + "/login", timeout=1)
+                break
+            except httpx.HTTPError:
+                time.sleep(0.2)
+        c = httpx.Client(base_url=base)
+        c.post("/login", data={"login": "admin", "password": "test-haslo"})
+        for n in ("FV 1/2026", "FV 2/2026", "FV 3/2026"):
+            r = c.post("/koszty/nowa", data={"invoice_number": n, "seller_name": "Dostawca", "issue_date": "2026-11-25",
+                                             "gross": "123,00", "currency": "PLN"})
+            assert r.status_code in (200, 303)
+        shot = tmp_path / "po-kliknieciu.png"
+        res = subprocess.run(["node", str(root / "tests" / "js" / "cost_verify.js"), base, "test-haslo", "1280", str(shot)],
+                             cwd=root / "tests" / "js", capture_output=True, text=True, timeout=120)
+        assert res.returncode == 0, res.stderr
+        out = json.loads(res.stdout)
+    finally:
+        srv.terminate()
+        srv.wait(10)
+    assert not out["errors"], out["errors"]
+    st = out["start"]
+    assert st["n"] == 3 and st["acc"] == 0 and len(st["rows"]) == 3
+    assert out["opened"]["dialog"]
+    first = out["opened"]["title"]
+    a = out["afterNext"]  # "Zweryfikuj i następna": wiersz zostaje, zielony, okno pokazuje kolejna fakture
+    row = next(r for r in a["rows"] if r["num"] == first)
+    assert row["ok"] and "zweryfikowana" in row["status"] and not row["btn"], a
+    assert row["bg"] not in ("rgba(0, 0, 0, 0)", "transparent"), row  # wiersz podswietlony
+    assert len(a["rows"]) == 3 and a["n"] == 2 and a["acc"] == 1, a
+    assert a["dialog"] and a["title"] != first, a
+    assert a["toastVisible"] and f"Faktura {first} zweryfikowana" in a["toast"] and "Cofnij" in a["toast"], a
+    b = out["afterOk"]  # zwykle "Zweryfikuj": okno sie zamyka, liczniki 1 / 2
+    assert not b["dialog"] and b["n"] == 1 and b["acc"] == 2 and b["toastVisible"], b
+    assert b["url"].endswith("/koszty?status=new")  # bez przeladowania
+    u = out["afterUndo"]  # Cofnij: faktura znow czeka
+    assert u["n"] == 2 and u["acc"] == 1 and sum(r["btn"] for r in u["rows"]) == 2 and "Cofnięto" in u["toast"], u
+    j = out["afterReject"]
+    assert j["n"] == 1 and j["rej"] == 1 and any(r["status"] == "odrzucona" for r in j["rows"]), j
+    r = out["reload"]  # zapisane w bazie: po odswiezeniu w "do weryfikacji" zostaje jedna
+    assert r["n"] == 1 and r["acc"] == 1 and r["rej"] == 1 and len(r["rows"]) == 1, r
