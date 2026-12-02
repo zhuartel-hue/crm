@@ -188,7 +188,9 @@
       var el = document.elementFromPoint(e.clientX, e.clientY);
       if (!el || !el.classList.contains('col-grip')) return;
       var th = el.closest('th'), st = state(table);
-      if (st.flex && String(st.flex.ci) === th.dataset.ci) st.flex = null; else delete st.widths[th.dataset.ci];
+      // kolumna rozciagana: jej przeciagniecie zamrozilo szerokosci pozostalych, wiec dwuklik wraca do ukladu domyslnego
+      if (st.flex && String(st.flex.ci) === th.dataset.ci) { reset(table); return; }
+      delete st.widths[th.dataset.ci];
       if (!Object.keys(st.widths).length && !st.flex) { reset(table); return; }
       applyWidths(table, st.widths, st.flex, st.v !== 2);  // bez wlasnej szerokosci kolumna wraca do szerokosci tresci
       save(table);
