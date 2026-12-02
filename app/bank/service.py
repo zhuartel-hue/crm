@@ -38,7 +38,18 @@ STATES = {
     "none": "bez dopasowania",
     "ignored": "pominięto",
     "out": "wypływ",
+    # Rozpoznane bez ksiegowania, poza lista "do sprawdzenia":
+    "settled": "faktura już zapłacona",  # tytul wskazuje fakture oznaczona wczesniej jako zaplacona (np. import)
+    "own": "własny przelew",  # z wlasnego rachunku firmy (np. rachunek VAT, drugie konto)
+    "payout": "wypłata z platformy",  # Allegro, Przelewy24, PayU, Stripe/Shopify...
+    "check": "do sprawdzenia",  # uzytkownik cofnal rozpoznanie: program juz tego nie rusza
 }
+REVIEW_STATES = ("suggested", "none")
+
+# Nadawcy, ktorzy wyplacaja srodki ze sprzedazy (nie sa klientami z fakturami).
+_PAYOUT = re.compile(r"\b(allegro\s*finance|allegro\s*pay|paypro|przelewy\s*24|payu|stripe|shopify|paypal|blue\s*media|"
+                     r"autopay|tpay|krajowy\s*integrator\s*platnosci|dotpay|imoje|sumup|amazon\s*payments|"
+                     r"ebay|vinted|erli)\b", re.I)
 
 _STOP = {"sp", "z", "o", "oo", "s", "a", "sa", "spolka", "firma", "ul", "pl", "zoo", "spzoo", "the", "i"}
 
@@ -190,7 +201,16 @@ def match(tx: BankTransaction, invoices: list[Invoice], known: list[Invoice] | N
     if referenced:
         opened = [i for i in referenced if i.id in open_ids]
         if not opened:
-            return [], "none", ""  # tytul wskazuje fakture juz zaplacona: nie szukamy innej
+            # Tytul wskazuje fakture juz zaplacona (np. oznaczona w imporcie z innego programu): nie szukamy innej.
+            # Gdy kwota pasuje, to ta sama wplata: przypinamy informacyjnie, bez zmiany kwoty zaplaconej.
+            paid_refs = sorted(referenced, key=lambda i: (i.issue_date, i.id))
+            total = sum((i.total_gross for i in paid_refs), Decimal("0"))
+            same = [i for i in paid_refs if abs(i.total_gross - tx.amount) <= eps]
+            if abs(total - tx.amount) <= eps:
+                return paid_refs, "settled", "number"
+            if same:
+                return same[:1], "settled", "number"
+            return [], "none", ""
         opened.sort(key=lambda i: (i.issue_date, i.id))
         if len(referenced) > 1:
             # Przelew na kilka faktur: kwota = suma do zaplaty (albo suma brutto, gdy czesc juz oznaczona)
@@ -244,6 +264,43 @@ def match(tx: BankTransaction, invoices: list[Invoice], known: list[Invoice] | N
     return [], "none", ""
 
 
+def own_marks(db: Session, company: Company) -> tuple[set[str], set[str]]:
+    """(numery wlasnych rachunkow, slowa nazwy firmy) do rozpoznania przelewow wlasnych."""
+    from ..models import BankConnection
+
+    accounts = {re.sub(r"\D", "", company.bank_account or "")[-26:]}
+    for conn in db.scalars(select(BankConnection).where(BankConnection.company_id == company.id)):
+        for a in conn.accounts:
+            accounts.add(re.sub(r"\D", "", a.get("iban") or "")[-26:])
+    for t in db.scalars(select(BankTransaction.account).where(BankTransaction.company_id == company.id).distinct()):
+        accounts.add(re.sub(r"\D", "", t or "")[-26:])
+    return {a for a in accounts if len(a) == 26}, _words(company.name)
+
+
+def other_kind(tx: BankTransaction, own: tuple[set[str], set[str]] | None) -> str | None:
+    """'own' (przelew z wlasnego rachunku albo od samej firmy), 'payout' (wyplata z platformy) albo None."""
+    if tx.amount <= 0:
+        return None
+    if own:
+        accounts, words = own
+        acc = re.sub(r"\D", "", tx.counterparty_account or "")[-26:]
+        if len(acc) == 26 and acc in accounts:
+            return "own"
+        if len(words) >= 2 and words <= _words(tx.counterparty):
+            return "own"
+    if _PAYOUT.search(_norm(tx.counterparty)):
+        return "payout"
+    return None
+
+
+def _set_info(tx: BankTransaction, invs: list[Invoice], state: str) -> None:
+    """Stan informacyjny (settled/own/payout): bez ksiegowania na fakturze."""
+    tx.extra.clear()
+    tx.applied_amount = Decimal("0")
+    tx.invoice_id = invs[0].id if (state == "settled" and invs) else None
+    tx.state = state
+
+
 def find_match(tx: BankTransaction, invoices: list[Invoice]) -> tuple[Invoice | None, str]:
     """Zgodnosc wstecz: pierwsza dopasowana faktura i stan."""
     invs, state, _ = match(tx, invoices)
@@ -281,6 +338,7 @@ def store(db: Session, actor: str, target: Company, rows: list[dict], source: st
     added = skipped = auto = suggested = 0
     invoices = open_invoices(db, target.id)
     known = known_invoices(db, target.id)
+    own = own_marks(db, target)
     for row in rows:
         if db.scalar(select(BankTransaction.id).where(BankTransaction.company_id == target.id,
                                                      BankTransaction.fingerprint == row["fingerprint"])):
@@ -300,7 +358,11 @@ def store(db: Session, actor: str, target: Company, rows: list[dict], source: st
         invs, state, _ = match(tx, invoices, known)
         if state == "auto" and auto_from and tx.booking_date < auto_from:
             state = "suggested"
-        if invs and state == "auto":
+        if state == "none":
+            state = other_kind(tx, own) or "none"
+        if state in ("settled", "own", "payout"):
+            _set_info(tx, invs, state)
+        elif invs and state == "auto":
             _apply(db, actor, tx, invs, "auto")
             auto += 1
             invoices = [i for i in invoices if i.to_pay > 0]
@@ -327,18 +389,28 @@ def rematch(db: Session, actor: str, company_id: int) -> tuple[int, int]:
     obecnych zasad nie pasuje, wraca do "bez dopasowania"."""
     since = dt.date.today() - dt.timedelta(days=REMATCH_DAYS)
     auto_since = dt.date.today() - dt.timedelta(days=AUTO_DAYS)
+    # Wszystkie wplywy bez faktury (takze starsze): rozpoznanie "faktura juz zaplacona / wlasny / platforma".
+    # Ksiegowanie i propozycje tylko z ostatnich REMATCH_DAYS dni.
     txs = list(db.scalars(select(BankTransaction).where(
-        BankTransaction.company_id == company_id, BankTransaction.state.in_(("none", "suggested")),
-        BankTransaction.amount > 0, BankTransaction.booking_date >= since)
+        BankTransaction.company_id == company_id, BankTransaction.state.in_(REVIEW_STATES),
+        BankTransaction.amount > 0)
         .order_by(BankTransaction.booking_date, BankTransaction.id)))
     if not txs:
         return 0, 0
     invoices = open_invoices(db, company_id)
     known = known_invoices(db, company_id)
+    own = own_marks(db, db.get(Company, company_id))
     auto = suggested = 0
     for tx in txs:
         was = (tx.state, tx.invoice_id)
         invs, state, by = match(tx, invoices, known)
+        if state == "none":
+            state = other_kind(tx, own) or "none"
+        if state in ("settled", "own", "payout"):
+            _set_info(tx, invs, state)
+            continue
+        if tx.booking_date < since:
+            continue
         if invs and state == "auto" and by == "number" and tx.booking_date >= auto_since:
             _apply(db, actor, tx, invs, "auto")
             auto += 1
@@ -406,10 +478,12 @@ def undo(db: Session, actor: str, company_id: int, tx_id: int) -> BankTransactio
             audit(db, actor, "invoice.unpaid",
                   f"{inv.number}: cofnięto wpłatę z banku {calc.format_money(amount)} zł",
                   company_id=inv.company_id, entity="invoice", entity_id=inv.id)
+    info = tx.state in ("settled", "own", "payout")
     tx.extra.clear()
     tx.invoice_id = None
     tx.applied_amount = Decimal("0")
-    tx.state = "none" if tx.amount > 0 else "out"
+    # Cofniete rozpoznanie (np. "to jednak wplata klienta") zostaje do recznego przypisania.
+    tx.state = ("check" if info else "none") if tx.amount > 0 else "out"
     return tx
 
 
@@ -441,7 +515,8 @@ def invoice_bank_payments(db: Session, invoice_id: int) -> list[dict]:
     """Wplaty z banku na fakture: przelewy z invoice_id i czesci przelewow na kilka faktur."""
     rows = [dict(booking_date=t.booking_date, applied_amount=t.applied_amount, counterparty=t.counterparty,
                  state=t.state)
-            for t in db.scalars(select(BankTransaction).where(BankTransaction.invoice_id == invoice_id))]
+            for t in db.scalars(select(BankTransaction).where(BankTransaction.invoice_id == invoice_id))
+            if t.state != "settled"]
     for a in db.scalars(select(BankAllocation).where(BankAllocation.invoice_id == invoice_id)):
         t = a.transaction
         rows.append(dict(booking_date=t.booking_date, applied_amount=a.amount, counterparty=t.counterparty,

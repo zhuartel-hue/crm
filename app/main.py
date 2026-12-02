@@ -2535,9 +2535,10 @@ def access_revoke(grant_id: str, request: Request, db: Session = Depends(get_db)
 # ---------------------------------------------------------------- bank
 
 BANK_FILTERS = {
-    "do-sprawdzenia": ("suggested", "none"),
-    "wplywy": ("auto", "manual", "suggested", "none", "ignored"),
-    "zaksiegowane": ("auto", "manual"),
+    "do-sprawdzenia": ("suggested", "none", "check"),
+    "wplywy": ("auto", "manual", "suggested", "none", "ignored", "settled", "own", "payout", "check"),
+    "zaksiegowane": ("auto", "manual", "settled"),
+    "inne": ("own", "payout", "ignored"),
     "wszystkie": None,
 }
 

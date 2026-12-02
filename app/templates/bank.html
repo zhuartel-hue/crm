@@ -22,8 +22,8 @@ Ten sam plik możesz wczytać kilka razy, powtórzone operacje są pomijane. Wp�
 pasującymi do jednej faktury księguje się sama. Firma jest rozpoznawana po numerze rachunku z Ustawień{% if not company.bank_account %} (uzupełnij rachunek w <a href="/ustawienia">Ustawieniach</a>){% endif %}.</p>
 </div>
 <div class="row" style="margin:12px 0">
-  {% for key, label in [('do-sprawdzenia', 'Do sprawdzenia'), ('zaksiegowane', 'Zaksięgowane'), ('wplywy', 'Wszystkie wpływy'), ('wszystkie', 'Wszystkie operacje')] %}
-  <a class="btn small {{ 'primary' if pokaz == key }}" href="/bank?pokaz={{ key }}">{{ label }}{% if key == 'do-sprawdzenia' %} ({{ (counts.get('suggested', 0) or 0) + (counts.get('none', 0) or 0) }}){% endif %}</a>
+  {% for key, label in [('do-sprawdzenia', 'Do sprawdzenia'), ('zaksiegowane', 'Zaksięgowane'), ('inne', 'Własne i platformy'), ('wplywy', 'Wszystkie wpływy'), ('wszystkie', 'Wszystkie operacje')] %}
+  <a class="btn small {{ 'primary' if pokaz == key }}" href="/bank?pokaz={{ key }}">{{ label }}{% if key == 'do-sprawdzenia' %} ({{ (counts.get('suggested', 0) or 0) + (counts.get('none', 0) or 0) + (counts.get('check', 0) or 0) }}){% endif %}</a>
   {% endfor %}
 </div>
 <datalist id="open-invoices">{% for i in open_invoices %}<option value="{{ i.number }}">{{ i.buyer_name }} · do zapłaty {{ i.to_pay|money }} zł</option>{% endfor %}</datalist>
@@ -38,6 +38,10 @@ pasującymi do jednej faktury księguje się sama. Firma jest rozpoznawana po nu
   {% if t.state in ('auto', 'manual') %}
     <a href="/faktury/{{ t.invoice_id }}">{{ t.invoice.number }}</a>{% for a in t.extra %}, <a href="/faktury/{{ a.invoice_id }}">{{ a.invoice.number }}</a>{% endfor %} <span class="badge">{{ states[t.state] }}</span>
     <form method="post" action="/bank/{{ t.id }}/cofnij" style="display:inline"><button class="btn small">Cofnij</button></form>
+  {% elif t.state == 'settled' and t.invoice %}
+    <a href="/faktury/{{ t.invoice_id }}">{{ t.invoice.number }}</a> <span class="badge">{{ states[t.state] }}</span>
+  {% elif t.state in ('own', 'payout') %}<span class="muted">{{ states[t.state] }}</span>
+    <form method="post" action="/bank/{{ t.id }}/cofnij" style="display:inline"><button class="btn small">To wpłata klienta</button></form>
   {% elif t.state == 'out' %}<span class="muted">wypływ</span>
   {% elif t.state == 'ignored' %}<span class="muted">pominięto</span>
     <form method="post" action="/bank/{{ t.id }}/cofnij" style="display:inline"><button class="btn small">Przywróć</button></form>

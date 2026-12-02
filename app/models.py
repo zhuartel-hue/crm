@@ -664,7 +664,7 @@ class AppSetting(Base):
     value: Mapped[str] = mapped_column(Text, default="")
 
 
-BANK_STATES = ("auto", "manual", "suggested", "none", "ignored", "out")
+BANK_STATES = ("auto", "manual", "suggested", "none", "ignored", "out", "settled", "own", "payout", "check")
 
 
 class BankTransaction(Base):

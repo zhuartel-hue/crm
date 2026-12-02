@@ -96,7 +96,8 @@ def test_title_with_paid_invoice_does_not_suggest_other_buyer(client):
         _op("270116", "369,00", "C", "150", "przelew", "KTOS INNY", opno="0000000000000023"),
     ])
     txs, paid = _state()
-    assert txs["0000000000000021"][:2] == ("none", None)
+    # numer faktury juz zaplaconej i ta sama kwota: przypieta informacyjnie, bez ksiegowania i poza lista
+    assert txs["0000000000000021"][:2] == ("settled", paid_inv) and paid[paid_inv] == Decimal("369.00")
     assert txs["0000000000000022"][:2] == ("none", None)
     assert txs["0000000000000023"][:2] == ("suggested", temis)
     assert paid[temis] == 0 and wodnik and paid_inv
@@ -132,8 +133,9 @@ def test_rematch_clears_wrong_suggestion(client):
         db.commit()
         service.rematch(db, "test", db.get(Company, 1).id)
         db.commit()
-    txs, _ = _state()
-    assert txs["0000000000000041"][:2] == ("none", None) and paid_inv
+    txs, paid = _state()
+    assert txs["0000000000000041"][:2] == ("settled", paid_inv) and paid[paid_inv] == Decimal("430.50")
+    assert paid[other] == 0
 
 
 def test_subscription_without_number_goes_to_invoice_of_payment_month(client):
@@ -169,3 +171,56 @@ def test_subscription_without_number_goes_to_invoice_of_payment_month(client):
     assert txs["tartak-04"][:2] == ("suggested", mar) and paid[jan] == 0
     assert txs["tartak-old"][:2] == ("none", None)
     assert paid[mar] == 0 and paid[other] == 0
+
+
+def test_own_transfers_and_platform_payouts_leave_review_list(client):
+    """Przelew z wlasnego rachunku / od samej firmy i wyplaty z platform nie czekaja "do sprawdzenia"."""
+    import datetime as dt
+
+    from app.bank import service
+    from app.db import SessionLocal
+    from app.models import Company
+
+    _set_account()
+    paid_inv = _new_invoice(client, "vat", item_price=["339,48"], buyer_name="Muzeum Testowe", paid="339,48")
+    with SessionLocal() as db:
+        company = db.get(Company, 1)
+        own_name, own_acc = company.name, company.bank_account
+        number = db.get(__import__("app.models", fromlist=["Invoice"]).Invoice, paid_inv).number
+
+    def row(ref, name, title, amount="100.00", acc=""):
+        return {"fingerprint": ref, "bank_ref": ref, "booking_date": dt.date.today(), "amount": Decimal(amount),
+                "title": title, "counterparty": name, "counterparty_account": acc}
+
+    with SessionLocal() as db:
+        service.store(db, "test", db.get(Company, 1), [
+            row("own-acc", "KTOKOLWIEK", "przelew VAT", acc="PL" + own_acc.replace(" ", "")),
+            row("own-name", own_name.upper(), "P 79101808293 26M10 VAT-70"),
+            row("allegro", "ALLEGRO FINANCE SP. Z O.O.", "Wyplata Allegro Finance"),
+            row("p24", "PAYPRO SPÓŁKA AKCYJNA UL. PASTEL", "Przelewy24 zwrot"),
+            row("berlin", "BERLINER HANDEL SP Z O O", "przelew"),  # nie platforma ("erli" w srodku slowa)
+            row("paid", "MUZEUM TESTOWE", f"{number} Z DNIA 20.11.2026", amount="339.48"),
+        ], "test")
+        db.commit()
+    txs, paid = _state()
+    assert txs["own-acc"][0] == "own" and txs["own-name"][0] == "own"
+    assert txs["allegro"][0] == "payout" and txs["p24"][0] == "payout"
+    assert txs["berlin"][0] == "none"
+    assert txs["paid"][:2] == ("settled", paid_inv) and paid[paid_inv] == Decimal("339.48")
+    page = client.get("/bank").text
+    assert "BERLINER" in page and "ALLEGRO FINANCE" not in page and "Do sprawdzenia (1)" in page
+    assert "ALLEGRO FINANCE" in client.get("/bank?pokaz=inne").text
+    assert "Wpłaty z banku" not in client.get(f"/faktury/{paid_inv}").text  # bez podwojnej wplaty na fakturze
+
+    # "To wpłata klienta": wraca do sprawdzenia i program juz jej nie przestawia
+    from app.models import BankTransaction
+
+    with SessionLocal() as db:
+        tx_id = db.scalar(select(BankTransaction.id).where(BankTransaction.bank_ref == "allegro"))
+    client.post(f"/bank/{tx_id}/cofnij")
+    with SessionLocal() as db:
+        service.rematch(db, "test", 1)
+        db.commit()
+    txs, _ = _state()
+    assert txs["allegro"][0] == "check"
+    assert "Do sprawdzenia (2)" in client.get("/bank").text
