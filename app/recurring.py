@@ -146,7 +146,8 @@ AUTO_EXPIRE_ACTION = "recurring.auto_expire"
 
 def expire_ended(db: Session, today: dt.date | None = None) -> int:
     """Umowy, ktorym minela data konca, dostaja status "wygasla" (wlasciciel, 2.12.2026).
-    Tylko status: fakturowanie dziala jak dotad (faktury konczy data konca albo "Zakoncz umowe").
+    Fakturowanie dziala jak dotad (faktury konczy data konca albo "Zakoncz umowe"); umowa, ktorej kolejny termin
+    wypada po minionej dacie konca, dostaje active=False, tak jak po ostatniej fakturze w generate.
     Raz na date konca: gdy ktos potem recznie przywroci inny status, program go nie nadpisze.
     Umowy z wlasnym statusem z grupy "zakonczona" zostaja bez zmian."""
     from zoneinfo import ZoneInfo
@@ -154,11 +155,18 @@ def expire_ended(db: Session, today: dt.date | None = None) -> int:
     from . import offer_statuses as ost
     from .models import AuditLog
     today = today or dt.datetime.now(ZoneInfo("Europe/Warsaw")).date()
+    changed = 0
+    # Termin kolejnej faktury po dacie konca, a umowa juz minela: kolejnej faktury nie bedzie (jak w generate),
+    # wiec lista, karta i zapis umowy maja widziec umowe jako zakonczona.
+    for r in db.scalars(select(RecurringInvoice).where(RecurringInvoice.active, RecurringInvoice.end_date.is_not(None),
+                                                       RecurringInvoice.end_date < today,
+                                                       RecurringInvoice.next_date > RecurringInvoice.end_date)).all():
+        r.active = False
+        changed += 1
     rows = db.scalars(select(RecurringInvoice).where(RecurringInvoice.end_date.is_not(None),
                                                      RecurringInvoice.end_date < today,
                                                      RecurringInvoice.contract_status != "expired")
                       .order_by(RecurringInvoice.id)).all()
-    changed = 0
     for r in rows:
         cfg = ost.find(db, r.company_id, r.contract_status, "contract")
         if cfg is not None and cfg.get("group") == "end":
@@ -295,6 +303,11 @@ def run_due(db: Session, today: dt.date | None = None, actor: str = "system (fak
                         .order_by(RecurringInvoice.id)).all():
         for _ in range(24):  # zabezpieczenie: najwyzej 2 lata zaleglosci naraz
             if not r.active or r.next_date > today:
+                break
+            if r.end_date and r.next_date > r.end_date:
+                # termin po dacie konca (np. umowa z importu): bez faktury, umowa konczy fakturowanie
+                r.active = False
+                db.commit()
                 break
             try:
                 generate(db, actor, r)

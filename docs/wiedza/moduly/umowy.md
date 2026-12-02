@@ -14,6 +14,10 @@ i zapisuje to w historii zmian („system (umowy)”). Robi to raz: jeśli potem
 program go nie nadpisze. Umowa z własnym statusem z grupy „zakończona” zostaje bez zmian. Faktury nie zmieniają
 się przez to w żaden sposób: kończy je sama data końca albo „Zakończ umowę”.
 
+**Po dacie końca nie powstanie żadna faktura.** Jeśli najbliższy termin faktury wypada po dacie końca umowy,
+program nie wystawi już faktury, a umowa przechodzi do zakończonych (lista i karta pokazują „—” zamiast
+następnej faktury). Żeby fakturować dalej, przedłuż datę końca albo kliknij „Wznów umowę”.
+
 ## 2. Faktury cykliczne (osobno)
 W umowie, w sekcji **Faktury cykliczne**, włączasz przełącznik „Wystawiaj faktury cykliczne z tej umowy”.
 Sekcja jest podzielona na cztery kroki:

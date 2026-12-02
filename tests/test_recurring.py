@@ -283,3 +283,94 @@ def test_status_expires_after_end_date(client):
         assert db.get(RecurringInvoice, rid2).contract_status == "active"
     import inspect
     assert "expire_ended" in inspect.getsource(notify.run_job)
+
+
+def _expired_contract_setup(db_url):
+    """Umowa jak z importu: aktywna, fakturuje, data konca minela, kolejny termin po dacie konca."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app import recurring
+    from app.models import RecurringInvoice
+    eng = create_engine(db_url)
+    with sessionmaker(bind=eng)() as db:
+        u = db.query(RecurringInvoice).one()
+        u.end_date, u.next_date, u.active, u.invoicing = dt.date(2026, 12, 1), dt.date(2027, 1, 1), True, True
+        db.commit()
+        assert recurring.expire_ended(db, today=dt.date(2026, 12, 2)) == 2  # koniec fakturowania + status
+        db.refresh(u)
+        assert (u.active, u.contract_status, u.next_date) == (False, "expired", dt.date(2027, 1, 1))
+        return u.id
+    eng.dispose()
+
+
+def test_run_due_never_invoices_after_end_date(client):
+    from app import recurring
+    from app.db import SessionLocal
+    from app.models import Invoice, RecurringInvoice
+    r = client.post("/umowy/nowa", data=_form(name="Po koncu"), follow_redirects=False)
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    with SessionLocal() as db:
+        u = db.get(RecurringInvoice, rid)
+        u.end_date, u.next_date = dt.date(2026, 12, 10), dt.date(2027, 1, 1)  # termin po dacie konca
+        db.commit()
+        assert recurring.run_due(db, today=dt.date(2027, 1, 2)) == 0
+        assert db.query(Invoice).filter_by(recurring_id=rid).count() == 0
+        assert db.get(RecurringInvoice, rid).active is False
+
+
+def test_expired_contract_list_card_and_save_in_browser(tmp_path):
+    """Ekran po kliknieciu: lista i karta zgodne ("—" zamiast nastepnej faktury), Zapisz na karcie dziala."""
+    import json
+    import os
+    import socket
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    import httpx
+    import pytest
+
+    from tests.test_list_width import _node_playwright
+
+    if not _node_playwright():
+        pytest.skip("brak node + playwright")
+    root = Path(__file__).parent.parent
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    db_url = f"sqlite:///{tmp_path / 'u.db'}"
+    env = dict(os.environ, DATABASE_URL=db_url, ADMIN_PASSWORD="test-haslo")
+    srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)], cwd=root, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(100):
+            try:
+                httpx.get(base + "/login", timeout=1)
+                break
+            except httpx.HTTPError:
+                time.sleep(0.2)
+        c = httpx.Client(base_url=base)
+        c.post("/login", data={"login": "admin", "password": "test-haslo"})
+        r = c.post("/umowy/nowa", data=_form(name="Umowa LTE", mode="draft", next_date="2026-11-10",
+                                              end_date="2026-12-31"))
+        assert r.status_code in (200, 303)
+        rid = _expired_contract_setup(db_url)
+        shot = tmp_path / "karta-po-zapisie.png"
+        res = subprocess.run(["node", str(root / "tests" / "js" / "contract_expired.js"), base, "test-haslo", str(rid),
+                              str(shot)], cwd=root / "tests" / "js", capture_output=True, text=True, timeout=120)
+        assert res.returncode == 0, res.stderr
+        out = json.loads(res.stdout)
+    finally:
+        srv.terminate()
+        srv.wait(10)
+    assert not out["errors"], out["errors"]
+    li = out["list"]
+    assert li["status"] == "wygasła" and li["next"] == "—" and "umowa zakończona" in li["text"], li
+    assert out["card"]["status"] == "wygasła" and out["card"]["ended"] and not out["card"]["make"], out["card"]
+    a = out["afterSave"]  # zapis dziala, bez bledu daty konca, ekran pokazuje nowy status
+    assert not a["error"] and "/umowy/" in a["url"] and a["status"] == "aktywna", a
+    la = out["listAfter"]
+    assert la["status"] == "aktywna" and la["next"] == "—", la
