@@ -492,6 +492,21 @@ def undo(db: Session, actor: str, company_id: int, tx_id: int) -> BankTransactio
     return tx
 
 
+def mark_kind(db: Session, actor: str, company_id: int, tx_id: int, kind: str) -> BankTransaction:
+    """Reczne oznaczenie wplywu jako wlasny przelew albo wyplata z platformy (takze cofniecie "To wpłata klienta")."""
+    tx = _get(db, company_id, tx_id)
+    if kind not in ("own", "payout"):
+        raise ValueError("Nieznany rodzaj operacji.")
+    if tx.amount <= 0:
+        raise ValueError("To nie jest wpłata.")
+    if tx.state in ("auto", "manual"):
+        raise ValueError("Ta wpłata jest zaksięgowana na fakturze. Najpierw ją cofnij.")
+    _set_info(tx, [], kind)
+    audit(db, actor, "bank.mark", f"Operacja {tx.booking_date:%d.%m.%Y} {calc.format_money(tx.amount)} zł "
+          f"({tx.counterparty[:60]}): {STATES[kind]}", company_id=company_id, entity="bank")
+    return tx
+
+
 def ignore(db: Session, actor: str, company_id: int, tx_id: int) -> BankTransaction:
     tx = _get(db, company_id, tx_id)
     if tx.state in ("auto", "manual"):

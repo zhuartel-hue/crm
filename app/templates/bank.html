@@ -23,25 +23,34 @@ pasującymi do jednej faktury księguje się sama. Firma jest rozpoznawana po nu
 </div>
 <div class="row" style="margin:12px 0">
   {% for key, label in [('do-sprawdzenia', 'Do sprawdzenia'), ('zaksiegowane', 'Zaksięgowane'), ('inne', 'Własne i platformy'), ('wplywy', 'Wszystkie wpływy'), ('wszystkie', 'Wszystkie operacje')] %}
-  <a class="btn small {{ 'primary' if pokaz == key }}" href="/bank?pokaz={{ key }}">{{ label }}{% if key == 'do-sprawdzenia' %} ({{ (counts.get('suggested', 0) or 0) + (counts.get('none', 0) or 0) + (counts.get('check', 0) or 0) }}){% endif %}</a>
+  <a class="btn small {{ 'primary' if pokaz == key }}" href="/bank?pokaz={{ key }}" data-tab="{{ key }}">{{ label }}{% if key == 'do-sprawdzenia' %} <span>(<span class="cnt">{{ (counts.get('suggested', 0) or 0) + (counts.get('none', 0) or 0) + (counts.get('check', 0) or 0) }}</span>)</span>{% elif key == 'inne' %} <span>(<span class="cnt">{{ (counts.get('own', 0) or 0) + (counts.get('payout', 0) or 0) + (counts.get('ignored', 0) or 0) }}</span>)</span>{% endif %}</a>
   {% endfor %}
 </div>
 <datalist id="open-invoices">{% for i in open_invoices %}<option value="{{ i.number }}">{{ i.buyer_name }} · do zapłaty {{ i.to_pay|money }} zł</option>{% endfor %}</datalist>
 <div class="card tbl"><table>
 <tr><th>Data</th><th>Od / tytuł</th><th class="n">Kwota</th><th>Faktura</th></tr>
 {% for t in rows %}
-<tr>
+{% set moved = t.id == zostaw and bylo and tab_states and t.state not in tab_states %}
+<tr id="tx-{{ t.id }}" data-state="{{ t.state }}"{% if t.id == zostaw %} class="just-changed" style="background:var(--hl, rgba(255,200,0,.14))"{% endif %}>
 <td>{{ t.booking_date|date }}</td>
 <td><b>{{ t.counterparty or '—' }}</b><br><span class="muted">{{ t.title }}</span></td>
 <td class="n" style="white-space:nowrap">{{ t.amount|money }} {{ t.currency }}</td>
 <td style="min-width:220px">
-  {% if t.state in ('auto', 'manual') %}
+  {% if moved %}
+    <span class="badge moved">przeniesione do „Do sprawdzenia”</span>
+    {% if bylo in ('own', 'payout') %}
+    <form method="post" action="/bank/{{ t.id }}/oznacz" style="display:inline">
+      <input type="hidden" name="kind" value="{{ bylo }}"><input type="hidden" name="back" value="{{ pokaz }}">
+      <button class="btn small undo">Cofnij</button></form>
+    {% endif %}
+    <a class="btn small" href="/bank?pokaz=do-sprawdzenia#tx-{{ t.id }}">Przypisz fakturę</a>
+  {% elif t.state in ('auto', 'manual') %}
     <a href="/faktury/{{ t.invoice_id }}">{{ t.invoice.number }}</a>{% for a in t.extra %}, <a href="/faktury/{{ a.invoice_id }}">{{ a.invoice.number }}</a>{% endfor %} <span class="badge">{{ states[t.state] }}</span>
     <form method="post" action="/bank/{{ t.id }}/cofnij" style="display:inline"><button class="btn small">Cofnij</button></form>
   {% elif t.state == 'settled' and t.invoice %}
     <a href="/faktury/{{ t.invoice_id }}">{{ t.invoice.number }}</a> <span class="badge">{{ states[t.state] }}</span>
   {% elif t.state in ('own', 'payout') %}<span class="muted">{{ states[t.state] }}</span>
-    <form method="post" action="/bank/{{ t.id }}/cofnij" style="display:inline"><button class="btn small">To wpłata klienta</button></form>
+    <form method="post" action="/bank/{{ t.id }}/klient" style="display:inline"><button class="btn small to-client">To wpłata klienta</button></form>
   {% elif t.state == 'out' %}<span class="muted">wypływ</span>
   {% elif t.state == 'ignored' %}<span class="muted">pominięto</span>
     <form method="post" action="/bank/{{ t.id }}/cofnij" style="display:inline"><button class="btn small">Przywróć</button></form>
@@ -55,6 +64,10 @@ pasującymi do jednej faktury księguje się sama. Firma jest rozpoznawana po nu
       <input name="invoice" list="open-invoices" placeholder="Numer faktury" style="max-width:160px">
       <button class="btn small">Przypisz</button></form>
     <form method="post" action="/bank/{{ t.id }}/pomin" style="display:inline"><button class="btn small">Pomiń</button></form>
+    <form method="post" action="/bank/{{ t.id }}/oznacz" style="display:inline">
+      <input type="hidden" name="back" value="{{ pokaz }}">
+      <button class="btn small mark-own" name="kind" value="own">Własny przelew</button>
+      <button class="btn small mark-payout" name="kind" value="payout">Wypłata z platformy</button></form>
   {% endif %}
 </td>
 </tr>

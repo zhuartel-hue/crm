@@ -20,7 +20,7 @@ Gdzie: **Finanse → Bank** (`/bank`), połączenie: **Bank → Połączenie z b
    - tytuł wskazuje fakturę już oznaczoną jako zapłaconą (np. z importu z innego programu) i kwota się zgadza → „faktura już zapłacona”, wpłata przypięta do faktury bez ponownego liczenia,
    - przelew z własnego rachunku firmy albo od samej firmy (np. z rachunku VAT) → „własny przelew”,
    - wypłaty z Allegro, Przelewy24, PayU, Stripe, Shopify, PayPal i podobnych → „wypłata z platformy”.
-   Widać je w zakładce **Własne i platformy**. Przycisk **To wpłata klienta** przenosi wpłatę z powrotem do sprawdzenia i program już jej sam nie przestawia.
+   Widać je w zakładce **Własne i platformy**. Przycisk **To wpłata klienta** przenosi wpłatę z powrotem do sprawdzenia i program już jej sam nie przestawia. Wiersz zostaje na ekranie z opisem „przeniesione do „Do sprawdzenia”” i przyciskiem **Cofnij**. W „Do sprawdzenia” każdą wpłatę można też oznaczyć ręcznie jako **Własny przelew** albo **Wypłata z platformy**.
 5. **Propozycja** do zatwierdzenia jednym kliknięciem: tylko kwota albo tylko nabywca (faktura z ostatnich 90 dni). Nie ma propozycji, gdy tytuł wskazuje fakturę już zapłaconą albo gdy przelew wysłał wyraźnie inny klient.
 6. Reszta zostaje „bez dopasowania”: można przypisać ręcznie (pole „Numer faktury”) albo pominąć.
 

@@ -2874,18 +2874,22 @@ BANK_FILTERS = {
 
 
 @app.get("/bank", response_class=HTMLResponse)
-def bank_list(request: Request, pokaz: str = "do-sprawdzenia", db: Session = Depends(get_db)):
+def bank_list(request: Request, pokaz: str = "do-sprawdzenia", zostaw: int = 0, bylo: str = "",
+              db: Session = Depends(get_db)):
     company = current_company(request, db)
     if pokaz not in BANK_FILTERS:
         pokaz = "do-sprawdzenia"
     stmt = select(BankTransaction).where(BankTransaction.company_id == company.id)
     states = BANK_FILTERS[pokaz]
     if states:
-        stmt = stmt.where(BankTransaction.state.in_(states))
+        # "zostaw": operacja, ktora wlasnie zmienila stan, zostaje na ekranie (z opisem i Cofnij), nie znika.
+        cond = BankTransaction.state.in_(states)
+        stmt = stmt.where(or_(cond, BankTransaction.id == zostaw) if zostaw else cond)
     rows = db.scalars(stmt.order_by(BankTransaction.booking_date.desc(), BankTransaction.id.desc()).limit(300)).all()
     counts = dict(db.execute(select(BankTransaction.state, func.count()).where(BankTransaction.company_id == company.id)
                              .group_by(BankTransaction.state)).all())
     return render(request, db, "bank.html", rows=rows, pokaz=pokaz, counts=counts, states=bank.STATES,
+                  zostaw=zostaw, bylo=bylo if bylo in ("own", "payout", "settled") else "", tab_states=states or (),
                   open_invoices=bank.open_invoices(db, company.id), conns=bank_connect.connections(db, company.id),
                   bank_warnings=bank_connect.warnings(db, company.id))
 
@@ -2947,6 +2951,45 @@ async def bank_confirm(tx_id: int, request: Request, db: Session = Depends(get_d
 @app.post("/bank/{tx_id}/cofnij")
 def bank_undo(tx_id: int, request: Request, db: Session = Depends(get_db)):
     return _bank_action(request, db, bank.undo, tx_id)
+
+
+def _tx_label(tx: BankTransaction) -> str:
+    return f"{tx.booking_date:%d.%m.%Y} {calc.format_money(tx.amount)} zł ({(tx.counterparty or '—')[:50]})"
+
+
+@app.post("/bank/{tx_id}/klient")
+def bank_to_client(tx_id: int, request: Request, db: Session = Depends(get_db)):
+    """"To wpłata klienta": z Wlasne i platformy do sprawdzenia. Wiersz zostaje na ekranie z Cofnij."""
+    company = current_company(request, db)
+    tx = db.get(BankTransaction, tx_id)
+    if tx is None or tx.company_id != company.id or tx.state not in ("own", "payout", "settled"):
+        flash(request, "Tej operacji nie można przenieść.")
+        return redirect("/bank?pokaz=inne")
+    was = tx.state
+    bank.undo(db, web_actor(request), company.id, tx_id)
+    db.commit()
+    flash(request, f"Operacja {_tx_label(tx)} przeniesiona do „Do sprawdzenia”: przypisz fakturę.")
+    tab = "zaksiegowane" if was == "settled" else "inne"
+    return redirect(f"/bank?pokaz={tab}&zostaw={tx_id}&bylo={was}#tx-{tx_id}")
+
+
+@app.post("/bank/{tx_id}/oznacz")
+async def bank_mark(tx_id: int, request: Request, db: Session = Depends(get_db)):
+    """Recznie: wlasny przelew / wyplata z platformy (takze Cofnij po "To wpłata klienta")."""
+    form = await request.form()
+    company = current_company(request, db)
+    kind = str(form.get("kind") or "")
+    back = str(form.get("back") or "do-sprawdzenia")
+    back = back if back in BANK_FILTERS else "do-sprawdzenia"
+    try:
+        tx = bank.mark_kind(db, web_actor(request), company.id, tx_id, kind)
+        db.commit()
+        flash(request, f"Operacja {_tx_label(tx)}: {bank.STATES[kind]}. Widać ją w zakładce „Własne i platformy”.")
+    except ValueError as e:
+        db.rollback()
+        flash(request, str(e))
+        return redirect(f"/bank?pokaz={back}")
+    return redirect(f"/bank?pokaz={back}&zostaw={tx_id}#tx-{tx_id}")
 
 
 @app.post("/bank/{tx_id}/pomin")

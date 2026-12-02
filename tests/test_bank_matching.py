@@ -208,7 +208,7 @@ def test_own_transfers_and_platform_payouts_leave_review_list(client):
     assert txs["berlin"][0] == "none"
     assert txs["paid"][:2] == ("settled", paid_inv) and paid[paid_inv] == Decimal("339.48")
     page = client.get("/bank").text
-    assert "BERLINER" in page and "ALLEGRO FINANCE" not in page and "Do sprawdzenia (1)" in page
+    assert "BERLINER" in page and "ALLEGRO FINANCE" not in page and "Do sprawdzenia <span>(<span class=\"cnt\">1</span>)" in page
     assert "ALLEGRO FINANCE" in client.get("/bank?pokaz=inne").text
     assert "Wpłaty z banku" not in client.get(f"/faktury/{paid_inv}").text  # bez podwojnej wplaty na fakturze
 
@@ -223,4 +223,70 @@ def test_own_transfers_and_platform_payouts_leave_review_list(client):
         db.commit()
     txs, _ = _state()
     assert txs["allegro"][0] == "check"
-    assert "Do sprawdzenia (2)" in client.get("/bank").text
+    assert "Do sprawdzenia <span>(<span class=\"cnt\">2</span>)" in client.get("/bank").text
+
+
+def test_to_client_click_keeps_row_with_undo_in_browser(tmp_path):
+    """Wlasne i platformy → "To wpłata klienta": wiersz zostaje na ekranie z opisem i Cofnij, liczniki sie zmieniaja,
+    Cofnij przywraca wyplate z platformy, a z "Do sprawdzenia" mozna oznaczyc wplate z powrotem."""
+    import json
+    import os
+    import socket
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    import httpx
+    import pytest
+
+    from tests.test_bank import _file, _op
+    from tests.test_list_width import _node_playwright
+
+    if not _node_playwright():
+        pytest.skip("brak node + playwright")
+    root = Path(__file__).parent.parent
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'b.db'}", ADMIN_PASSWORD="test-haslo")
+    srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)], cwd=root, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(100):
+            try:
+                httpx.get(base + "/login", timeout=1)
+                break
+            except httpx.HTTPError:
+                time.sleep(0.2)
+        c = httpx.Client(base_url=base)
+        c.post("/login", data={"login": "admin", "password": "test-haslo"})
+        ops = [_op("270115", "2517,51", "C", "150", "Wyplata Allegro Finance", "ALLEGRO FINANCE SP Z O O",
+                   opno="0000000000000061"),
+               _op("270116", "99,00", "C", "150", "przelew", "JAN NIEZNANY", opno="0000000000000062")]
+        r = c.post("/bank/import", files=[("files", ("w.txt", _file(ops), "text/plain"))])
+        assert r.status_code in (200, 303)
+        shot = tmp_path / "po-kliknieciu.png"
+        res = subprocess.run(["node", str(root / "tests" / "js" / "bank_to_client.js"), base, "test-haslo", "1280",
+                              str(shot)], cwd=root / "tests" / "js", capture_output=True, text=True, timeout=120)
+        assert res.returncode == 0, res.stderr
+        out = json.loads(res.stdout)
+    finally:
+        srv.terminate()
+        srv.wait(10)
+    assert not out["errors"], out["errors"]
+    st = out["start"]
+    assert st["review"] == 1 and st["other"] == 1 and len(st["rows"]) == 1 and st["rows"][0]["toClient"], st
+    a = out["afterClick"]  # wiersz zostaje, podswietlony, z opisem i Cofnij; liczniki 2 / 0; komunikat
+    assert "pokaz=inne" in a["url"] and len(a["rows"]) == 1, a
+    row = a["rows"][0]
+    assert row["visible"] and row["hl"] and "przeniesione do „Do sprawdzenia”" in row["text"] and row["undo"], row
+    assert a["review"] == 2 and a["other"] == 0 and a["flash"], a
+    u = out["afterUndo"]  # Cofnij: z powrotem wyplata z platformy
+    assert u["review"] == 1 and u["other"] == 1 and u["rows"][0]["state"] == "payout", u
+    rv = out["review"]  # w "Do sprawdzenia" sa przyciski oznaczenia
+    assert rv["review"] == 2 and any(r["state"] == "check" and r["markOwn"] for r in rv["rows"]), rv
+    m = out["afterMark"]  # oznaczenie z "Do sprawdzenia": wiersz zostaje z nowym stanem, licznik spada
+    assert m["review"] == 1 and m["other"] == 1, m
+    assert any(r["state"] == "payout" and r["hl"] and "wypłata z platformy" in r["text"] for r in m["rows"]), m
