@@ -224,3 +224,29 @@ def test_klink_inside_row_link_is_span():
     s = str(_klink(7, "Hurt & Co", inner=True))
     assert s.startswith('<span class="klink"') and 'data-href="/kontrahenci/7"' in s and "Hurt &amp; Co" in s
     assert str(_klink(None, "X", inner=True)) == "X"
+
+
+def test_contractor_mail_list_whole_row_opens_mail(client):
+    """Wlasciciel 2.12.2026: na liscie maili kontrahenta otwieral sie mail tylko po kliknieciu w temat;
+    caly wiersz ma prowadzic do maila, a podglad tresci bez gwiazdek z Firmao ("**Adres:**")."""
+    import datetime as dt
+
+    from app.db import SessionLocal
+    from app.models import MailAccount, MailMessage
+
+    cid = _contractor(client, name="Gmina Test", nip="5551908755")
+    with SessionLocal() as db:
+        acc = MailAccount(company_id=1, email="biuro2@margot.pl")
+        db.add(acc)
+        db.flush()
+        m = MailMessage(account_id=acc.id, direction="in", subject="dane do faktury", from_addr="d@gminatest.pl",
+                        body_text="**Nabywca:** Gmina **Adres:** ul. Prosta 1", date=dt.datetime(2026, 3, 26, 11, 59))
+        db.add(m)
+        from app.models import Contractor
+        db.get(Contractor, cid).email = "urzad@gminatest.pl"
+        db.commit()
+        mid = m.id
+    page = client.get(f"/kontrahenci/{cid}/maile").text
+    assert f'data-href="/poczta/{mid}"' in page and "mrow-link" in page
+    assert "Nabywca: Gmina Adres: ul. Prosta 1" in page and "**" not in page.split("dane do faktury", 1)[1][:400]
+    assert client.get(f"/poczta/{mid}").status_code == 200
