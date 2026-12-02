@@ -199,6 +199,9 @@
       if (!headRow(table)) return;
       tag(table);
       var k = keyOf(table), done = function (st) {
+        // zapis z innym zestawem kolumn (np. doszla kolumna Opis): numery kolumn juz nie pasuja, wiec szerokosci
+        // trafilyby w zle kolumny; uklad domyslny, az uzytkownik ustawi go od nowa
+        if (st && (!st.order || st.order.length !== headRow(table).cells.length)) st = null;
         if (st) { applyOrder(table, st.order); applyWidths(table, st.widths, st.flex, st.v !== 2); }
         wire(table);
       };

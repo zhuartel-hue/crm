@@ -103,6 +103,12 @@ table.one-line td.cut-title{width:18%}
 @media (max-width:1200px){table.one-line .hide-md{display:none}}
 /* większe litery: kolumny pomocnicze (netto, VAT, data) chowają się wcześniej, jak na węższym ekranie, żeby tabela mieściła się w oknie */
 @media (max-width:1380px){:root[data-font=wieksza] table.one-line .hide-md{display:none}}
+/* Magazyn WZ/PZ (lista, nie karta): Opis i Odbiorca dostaja miejsce, Netto i VAT chowaja sie wczesniej (Brutto zostaje) */
+@media (max-width:1439px){table.one-line .hide-lg{display:none}}
+@media (max-width:1640px){:root[data-font=wieksza] table.one-line .hide-lg{display:none}}
+@media (max-width:1840px){:root[data-font=najwieksza] table.one-line .hide-lg{display:none}}
+@media (min-width:701px){table.wz-rows td.cut-title{width:30%;min-width:calc(150px*var(--fs,1))}table.wz-rows td.cut:not(.cut-title){min-width:calc(110px*var(--fs,1))}}
+@media (min-width:1201px){table.wz-rows td.cut-title{min-width:calc(200px*var(--fs,1))}}
 @media (max-width:1560px){:root[data-font=najwieksza] table.one-line .hide-md{display:none}}
 /* Male tabelki w kartach bocznych (Wystawione z tej umowy, WZ do faktury, wplaty, korespondencja): rowne kolumny */
 table.mini{font-size:calc(13px*var(--fs,1));margin-top:2px}

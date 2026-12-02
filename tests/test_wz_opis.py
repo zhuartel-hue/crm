@@ -70,3 +70,27 @@ def test_migration_first_line():
     assert m.first_line("\n  Nazwa  \nopis dalej") == "Nazwa"
     assert m.first_line("") == "" and m.first_line(None) == ""
     assert len(m.first_line("x" * 500)) == 300
+
+
+def test_list_gives_opis_room_card_unchanged(client):
+    """Wlasciciel 2026-12-02 09:54: na /wz kolumna Opis byla za waska ("2026…"), Odbiorca tez uciety.
+    Lista Magazyn: tabela wz-rows (min. szerokosc Opisu i Odbiorcy), Netto/VAT chowaja sie ponizej 1440 px (hide-lg);
+    karta kontrahenta zostaje jak byla (hide-md, bez wz-rows)."""
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        c = Contractor(company_id=1, name="Powiatowy Zespół Szkół w Chojnicach", notes="")
+        db.add(c)
+        db.commit()
+        cid = c.id
+    _wz(client, contractor_id=str(cid), recipient_name="Powiatowy Zespół Szkół w Chojnicach", title="Szafy RACK")
+    lst = client.get("/wz").text
+    assert 'class="one-line wz-rows"' in lst and 'class="n hide-lg"' in lst and "hide-md" not in lst.split("wz-rows", 1)[1]
+    card = client.get(f"/kontrahenci/{cid}").text
+    assert "wz-rows" not in card and "hide-lg" not in card and 'value="Szafy RACK"' in card
+    root = Path(__file__).parents[1]
+    css = (root / "app/static/app.css").read_text()
+    assert "table.wz-rows td.cut-title{min-width:calc(200px*var(--fs,1))}" in css
+    assert "@media (max-width:1439px){table.one-line .hide-lg{display:none}}" in css
+    # zapis szerokosci kolumn z innym zestawem kolumn (przed dodaniem Opisu) nie trafia w zle kolumny
+    js = (root / "app/static/tables.js").read_text()
+    assert "st.order.length !== headRow(table).cells.length" in js
