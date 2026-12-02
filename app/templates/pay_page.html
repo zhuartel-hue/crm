@@ -31,4 +31,17 @@
 {% endif %}
 </div>
 <p class="muted" style="text-align:center;font-size:.8em">Sygnavo</p>
-</main></body></html>
+</main>
+<script>
+// Sprzedawca widzi przy mailu "klient otworzyl link": wysylamy sygnal dopiero, gdy strone oglada czlowiek
+// (ruch, dotyk, przewiniecie, klawisz albo 8 s widocznej strony). Skanery linkow w poczcie tego nie robia.
+(function () {
+  var sent = false, url = location.pathname.replace(/\/(powrot)?$/, '') + '/w';
+  function go() {
+    if (sent) return; sent = true;
+    try { fetch(url, {method: 'POST', credentials: 'same-origin', keepalive: true}); } catch (e) {}
+  }
+  ['pointermove', 'touchstart', 'scroll', 'keydown'].forEach(function (ev) { addEventListener(ev, go, {once: true, passive: true}); });
+  var t = 0; setInterval(function () { if (!document.hidden && ++t >= 8) go(); }, 1000);
+})();
+</script></body></html>

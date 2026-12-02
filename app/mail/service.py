@@ -37,6 +37,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import brands, config, secretbox
+from . import dsn
 from ..mail_templates import LOGO_MARK
 from ..models import Company, Contact, Contractor, Invoice, MailAccount, MailAttachment, MailBlock, MailMessage
 
@@ -787,6 +788,11 @@ def store(db: Session, acc: MailAccount, raw: bytes, folder: str, uid: int | Non
         m.attachments.append(MailAttachment(filename=name[:300], content_type=ctype[:100], size=size,
                                             data=data if keep_data or inl else None, content_id=cid, inline=inl))
     db.add(m)
+    if direction == "out":
+        # Status doreczenia: swieze wyslane (z Sygnavo albo z telefonu); historii sprzed funkcji nie oceniamy.
+        m.dsn_track = m.date is not None and m.date >= dsn.now_local() - dt.timedelta(days=1)
+    elif direction == "in":
+        dsn.handle_incoming(db, acc, raw, m)
     return m
 
 
@@ -854,6 +860,11 @@ def sync_account(db: Session, acc: MailAccount) -> int:
             db.flush()
             push_seen(db, acc, m)
             pull_seen(db, acc, m)
+            try:
+                with db.begin_nested():
+                    dsn.rescan(db, acc)
+            except Exception:  # noqa: BLE001  (status zwrotow nie moze zatrzymac pobierania poczty)
+                pass
         finally:
             try:
                 m.logout()
@@ -1224,8 +1235,9 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         msg.add_attachment(data, maintype=main, subtype=sub or "octet-stream", filename=name)
     raw = msg.as_bytes()
     s = connect_smtp(acc)
+    refused: dict = {}
     try:
-        s.send_message(msg)
+        refused = s.send_message(msg) or {}
     except (smtplib.SMTPException, OSError) as e:
         raise MailError(f"Wysyłka nie powiodła się: {e}") from e
     finally:
@@ -1248,6 +1260,13 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
     stored = store(db, acc, raw, "", None, "out", seen=True)
     if stored is not None and invoice_id:
         stored.invoice_id = invoice_id
+    if stored is not None:
+        stored.dsn_track = True
+        if refused and isinstance(refused, dict):
+            # Serwer nadawcy od razu odrzucil czesc adresow (pozostale wyszly).
+            dsn.apply(stored, {"state": "bounced", "recipients": [
+                {"addr": str(a).lower(), "status": "", "diag": f"{c[0]} {c[1].decode('utf-8', 'replace') if isinstance(c[1], bytes) else c[1]}"
+                 if isinstance(c, tuple) and len(c) == 2 else str(c)} for a, c in refused.items()]}, None)
     db.flush()
     return stored
 

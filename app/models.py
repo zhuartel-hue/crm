@@ -956,6 +956,16 @@ class MailMessage(Base):
     contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL"), nullable=True)
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    # Status doreczenia wyslanego maila (app/mail/dsn.py). dsn_track: mail wyslany, odkad Sygnavo sledzi zwroty
+    # (starszych nie oceniamy). dsn_state: "" (brak zwrotu) / "bounced" / "delayed"; dsn_mail_id: mail ze zwrotem.
+    # Na samym zwrocie dsn_for_id wskazuje wyslany mail, ktorego dotyczy.
+    dsn_track: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    dsn_state: Mapped[str] = mapped_column(String(10), default="", server_default="")
+    dsn_reason: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    dsn_detail: Mapped[str] = mapped_column(Text, default="", server_default="")
+    dsn_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    dsn_mail_id: Mapped[int | None] = mapped_column(ForeignKey("mail_messages.id", ondelete="SET NULL"), nullable=True)
+    dsn_for_id: Mapped[int | None] = mapped_column(ForeignKey("mail_messages.id", ondelete="SET NULL"), nullable=True)
 
     account: Mapped[MailAccount] = relationship()
     contractor: Mapped[Contractor | None] = relationship()
@@ -2227,6 +2237,21 @@ class PayLink(Base):
     company: Mapped[Company] = relationship()
     invoice: Mapped[Invoice | None] = relationship()
     order: Mapped["Order | None"] = relationship()
+
+
+class PayLinkVisit(Base):
+    """Klient otworzyl strone platnosci (/zaplac/<token>). Zapisujemy tylko czas i rodzaj urzadzenia (bez IP).
+    Wpis powstaje dopiero po sygnale od czlowieka na stronie (ruch myszy, dotyk, przewiniecie albo kilka sekund
+    widocznej strony), bez zalogowanych uzytkownikow Sygnavo i bez znanych robotow (skanery linkow w poczcie)."""
+
+    __tablename__ = "pay_link_visits"
+    __table_args__ = (Index("ix_pay_visit_link_at", "link_id", "at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    link_id: Mapped[int] = mapped_column(ForeignKey("pay_links.id", ondelete="CASCADE"))
+    at: Mapped[dt.datetime] = mapped_column(DateTime)  # czas polski bez strefy, jak daty maili
+    device: Mapped[str] = mapped_column(String(10), default="")  # telefon / komputer
 
 
 class OnlinePayment(Base):

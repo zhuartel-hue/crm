@@ -93,6 +93,29 @@ z kolorami, układem, przyciskami i obrazkami wysłanymi w samym mailu (np. **ko
   obrazki z treści (tylko odczyt, nic się nie zmienia w skrzynce). Maile z historii Firmao mają zwykle sam tekst,
   bo Firmao nie przechowuje grafiki.
 
+## Status wysłanego maila: doręczony, odrzucony, klient otworzył link
+Przy każdym wysłanym mailu po prawej stronie wiersza (Poczta, maile kontrahenta, otwarty mail) widać status:
+- **Wysłany**: serwer poczty wysłał maila, przez pierwsze 30 minut czekamy na odpowiedź serwera odbiorcy.
+- **Doręczony**: minęło 30 minut i serwer odbiorcy nie odesłał zwrotu. Zły adres serwery odrzucają zwykle od razu,
+  więc to bardzo pewna informacja, ale nie znaczy, że ktoś już przeczytał maila. Gdy zwrot przyjdzie później,
+  status sam zmieni się na „Odrzucony”.
+- **Odrzucony**: serwer odbiorcy odesłał maila. Obok powód po polsku (nie ma takiego adresu, skrzynka pełna,
+  blokada) i link „Pokaż zwrot od serwera”. Popraw adres u kontrahenta i wyślij ponownie.
+- **Opóźniony**: serwer odbiorcy chwilowo nie przyjmuje maili, poczta próbuje dalej.
+- **Otwarto 14:05** / **Zapłacono 14:07** (maile z fakturą i linkiem „Zapłać”): klient wszedł na stronę płatności
+  albo zapłacił online. Ten sam link jest w PDF faktury i w kodzie QR, więc nie wiemy, czy kliknął w mailu.
+
+Skąd to wiemy: zwroty (maile od „Mail Delivery System”) program łączy z wysłanym mailem. Otwarcia maila nie
+śledzimy (bez niewidocznych obrazków). Wejście na stronę płatności liczy się dopiero, gdy na stronie jest człowiek
+(ruch myszy, dotyk albo kilka sekund oglądania), więc skanery linków w poczcie klienta go nie wywołują. Twoje własne
+wejścia, gdy jesteś zalogowany, się nie liczą. Zapisujemy tylko godzinę i typ urządzenia, bez adresu IP.
+Status mają maile wysłane od 1 grudnia 2026; starsze zostają bez statusu. Oferty idą jako PDF w załączniku,
+więc przy nich widać tylko status doręczenia.
+
+### FAQ
+- **Czy „Doręczony” znaczy, że klient przeczytał?** Nie. Znaczy, że serwer klienta przyjął maila.
+- **Dlaczego klient mówi, że nie dostał, a jest „Doręczony”?** Najczęściej mail trafił do spamu u klienta.
+
 ## Historia starszych maili
 Po podłączeniu skrzynki Sygnavo najpierw pobiera ostatnie maile, a potem w tle dociąga całą starszą historię, paczka co
 kilka minut (w Gmailu także maile zarchiwizowane). Postęp widać w **Poczta → Skrzynki** przy dacie pobrania („pobieram

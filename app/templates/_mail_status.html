@@ -1,0 +1,15 @@
+{#- Status wyslanego maila po prawej stronie wiersza: doreczenie (zwroty od serwerow) i otwarcie strony platnosci.
+    Uzycie: {% from "_mail_status.html" import mstat %} ... {{ mstat(st.get(m.id)) }} gdzie st = mail_statuses(rows). -#}
+{%- macro mstat(s, full=False) -%}
+{%- if s -%}<span class="mst-wrap">
+{%- if s.dsn %}<span class="mst {{ s.dsn.key }}" title="{{ s.dsn.title }}">
+{%- if s.dsn.key == 'delivered' %}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+{%- elif s.dsn.key == 'bounced' %}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+{%- elif s.dsn.key == 'delayed' %}<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 5v3.3l2 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+{%- else %}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h9M8 4.5L11.5 8 8 11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>{% endif -%}
+<span>{{ s.dsn.label }}</span></span>{% endif -%}
+{%- if s.link %}<span class="mst {{ s.link.key }}" title="{{ s.link.title }}"><svg viewBox="0 0 16 16" aria-hidden="true">{% if s.link.key == 'paid' %}<rect x="2" y="4" width="12" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 7h12" stroke="currentColor" stroke-width="1.6"/>{% else %}<path d="M6.5 9.5l3-3M7 4.8l1.2-1.2a2.6 2.6 0 013.7 3.7L10.7 8.5M9 11.2l-1.2 1.2a2.6 2.6 0 01-3.7-3.7L5.3 7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>{% endif %}</svg><span>{{ s.link.label }}</span></span>{% endif -%}
+</span>
+{%- if full and s.dsn and s.dsn.key in ('bounced', 'delayed') %}<div class="mst-why">Powód: {{ s.dsn.reason or "serwer odbiorcy odrzucił mail" }}</div>{% endif -%}
+{%- endif -%}
+{%- endmacro -%}

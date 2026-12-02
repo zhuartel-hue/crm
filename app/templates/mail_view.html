@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_mail_status.html" import mstat %}
 {% block title %}{{ m.subject or 'Wiadomość' }}{% endblock %}
 {% block content %}
 <div class="row"><h1>{{ m.subject or '(bez tematu)' }}</h1></div>
@@ -15,11 +16,12 @@
   <form method="post" action="/poczta/{{ m.id }}/blokuj" style="margin:0" onsubmit="return confirm('Blokować {{ m.from_addr }}? Kolejne maile od niego nie będą pobierane.')"><button class="btn">Blokuj nadawcę</button></form>
   <form method="post" action="/poczta/{{ m.id }}/blokuj" style="margin:0" onsubmit="return confirm('Blokować całą domenę nadawcy? Kolejne maile z tej domeny nie będą pobierane.')"><input type="hidden" name="domena" value="1"><button class="btn">Blokuj domenę</button></form>{% endif %}
 </div>
-<div class="card">
+<div class="card mv-head">{% set mst = mail_statuses([m]) %}{% if mst.get(m.id) %}<div class="mv-st">{{ mstat(mst.get(m.id), full=True) }}{% if m.dsn_mail_id %}<div><a href="/poczta/{{ m.dsn_mail_id }}" style="font-size:calc(12.5px*var(--fs,1))">Pokaż zwrot od serwera →</a></div>{% endif %}</div>{% endif %}
   <b>{{ m.from_name or m.from_addr }}</b> &lt;{{ m.from_addr }}&gt;<br>
   <span class="muted">do {{ m.to_addrs }}{% if m.cc_addrs %}, dw {{ m.cc_addrs }}{% endif %} · {{ m.date.strftime('%d.%m.%Y %H:%M') if m.date }} · skrzynka {{ m.account.email }}</span>
   {% if m.contractor %}<br>Kontrahent: {{ klink(m.contractor_id, m.contractor.name) }}{% endif %}
   {% if m.invoice %}<br>Faktura: <a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number }}</a>{% endif %}
+  {% if m.dsn_for_id %}<br><span class="mst bounced" style="margin-top:4px">Zwrot</span> Serwer poczty odesłał ten mail. Dotyczy: <a href="/poczta/{{ m.dsn_for_id }}">wysłanego maila</a>{% endif %}
 </div>
 {% if m.files %}{% set sendable = m.files|selectattr('stored')|list %}<div class="card att-card">
 <form method="get" action="/poczta/nowa" class="att-send" onsubmit="var b=[...this.querySelectorAll('input[data-att]:checked')].map(function(x){return x.value});this.querySelector('[name=zalaczniki]').value=b.join(',');if(!b.length)return false">

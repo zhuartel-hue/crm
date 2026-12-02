@@ -147,7 +147,7 @@ code{background:var(--line2);padding:1px 5px;border-radius:2px;font-size:.9em}
 .choice{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:5px;padding:10px 12px;color:var(--text);font-size:calc(14px*var(--fs,1));margin:0;cursor:pointer}
 .choice:has(input:checked){border-color:var(--accent);background:var(--accent-weak)}
 /* lista maili w kolumnach (karta kontrahenta, osoba kontaktowa): rozwijane wiersze z rowna siatka */
-.ml-row{display:grid;grid-template-columns:calc(128px*var(--fs,1)) calc(84px*var(--fs,1)) minmax(0,240px) minmax(0,1fr);gap:10px;align-items:baseline}
+.ml-row{display:grid;grid-template-columns:calc(128px*var(--fs,1)) calc(84px*var(--fs,1)) minmax(0,240px) minmax(0,1fr) auto;gap:10px;align-items:baseline}
 .ml-row::-webkit-details-marker{display:none}
 .ml-head{padding:6px 0 5px;border-bottom:1px solid var(--line2);font-size:calc(11.5px*var(--fs,1));color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .ml-cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -164,7 +164,7 @@ dialog.pv::backdrop{background:rgba(0,0,0,.45)}
 #pv-none{margin:20px}
 /* telefon */
 @media (max-width:900px){
-  .ml-row{grid-template-columns:calc(112px*var(--fs,1)) calc(76px*var(--fs,1)) minmax(0,1fr);gap:6px}.ml-row>.hide-sm{display:none!important}
+  .ml-row{grid-template-columns:calc(112px*var(--fs,1)) calc(76px*var(--fs,1)) minmax(0,1fr);gap:6px}.ml-row>.ml-st{grid-column:1/-1;justify-self:end}.ml-row>.ml-st:empty{display:none}.ml-row>.hide-sm{display:none!important}
   .only-sm{display:inline-flex!important}.only-sm-block{display:flex!important}main{padding-top:8px!important}.hide-sm{display:none!important}
   .side{position:fixed;left:0;top:0;bottom:0;z-index:30;transform:translateX(-100%);transition:transform .2s ease;box-shadow:0 10px 40px rgba(0,0,0,.25);padding-top:calc(14px + env(safe-area-inset-top))}
   .menu-open .side{transform:none}
@@ -850,3 +850,31 @@ tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
 .pv-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:1000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:9px 12px;border-radius:6px;background:var(--text);color:var(--card);font-size:calc(14px*var(--fs,1));font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .pv-toast[hidden]{display:none}
 .pv-toast .btn{background:transparent;color:inherit;border-color:currentColor}
+/* Status wyslanego maila (doreczony / odrzucony / opozniony / otworzyl link) po prawej stronie wiersza */
+.mst-wrap{display:inline-flex;gap:4px;align-items:center;flex-wrap:nowrap}
+.mst{display:inline-flex;align-items:center;gap:3px;height:calc(19px*var(--fs,1));padding:0 6px 0 5px;border-radius:4px;font-size:calc(11.5px*var(--fs,1));font-weight:600;line-height:1;white-space:nowrap;background:var(--line2);color:var(--muted)}
+.mst svg{width:calc(11px*var(--fs,1));height:calc(11px*var(--fs,1));flex:none}
+.mst.delivered{background:var(--ok-weak);color:var(--ok)}
+.mst.bounced{background:var(--danger-weak);color:var(--danger)}
+.mst.delayed{background:var(--warn-weak);color:var(--warn)}
+.mst.opened{background:var(--accent-weak);color:var(--accent)}
+.mst.paid{background:var(--ok-weak);color:var(--ok)}
+.mst-why{margin-top:4px;color:var(--danger);font-size:calc(12.5px*var(--fs,1))}
+.mrow .mstat{display:none}
+.mlist.st .mrow{grid-template-columns:minmax(120px,210px) 1fr auto calc(190px*var(--fs,1)) 52px}
+.mlist.st.chips .mrow{grid-template-columns:110px minmax(120px,210px) 1fr auto calc(190px*var(--fs,1)) 52px}
+.mlist.st.sel .mrow{grid-template-columns:20px minmax(120px,210px) 1fr auto calc(190px*var(--fs,1)) 52px}
+.mlist.st.sel.chips .mrow{grid-template-columns:20px 110px minmax(120px,210px) 1fr auto calc(190px*var(--fs,1)) 52px}
+.mlist.st .mrow .mstat{display:flex;overflow:visible}
+@media (max-width:700px){
+  .mlist.st .mrow,.mlist.st.chips .mrow{grid-template-columns:1fr auto}
+  .mlist.st.sel .mrow,.mlist.st.sel.chips .mrow{grid-template-columns:24px 1fr auto}
+  .mlist.st .mrow:not(.has-st) .mstat{display:none}
+  .mrow.has-st{grid-template-areas:"who date" "sub st"}
+  .mlist.sel .mrow.has-st{grid-template-areas:"ck who date" "ck sub st"}
+  .mlist.st .mrow.has-st .mstat{display:flex;grid-area:st;justify-content:flex-end;align-self:center}
+}
+.mv-head{display:flow-root}
+.mv-head .mv-st{float:right;margin:0 0 6px 12px;text-align:right;max-width:46%}
+.mv-head .mv-st .mst-why{text-align:right}
+@media (max-width:700px){.mv-head .mv-st{float:none;margin:0 0 8px;text-align:left;max-width:none}.mv-head .mv-st .mst-why{text-align:left}}

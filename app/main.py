@@ -145,6 +145,20 @@ templates.env.globals.update(
 )
 
 templates.env.globals["ksef_cert_info"] = ksef.cert_info
+
+
+def _mail_statuses(rows) -> dict:
+    """Status doreczenia i otwarcia linku dla listy maili (jedno zapytanie na liste)."""
+    from .db import SessionLocal
+    from .mail import linkstat
+    rows = [r for r in (rows or []) if getattr(r, "direction", "") == "out"]
+    if not rows:
+        return {}
+    with SessionLocal() as sdb:
+        return linkstat.for_mails(sdb, rows)
+
+
+templates.env.globals["mail_statuses"] = _mail_statuses
 templates.env.globals["ksef_can_send"] = ksef.can_send
 templates.env.globals["wz_payment"] = wz.payment_state
 templates.env.globals["wz_summary_name"] = wz.SUMMARY_NAME
