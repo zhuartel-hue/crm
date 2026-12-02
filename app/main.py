@@ -5741,9 +5741,9 @@ def report_export(kind: str, fmt: str, request: Request, od: str | None = None, 
 
 # Foldery kosztow: klucz w adresie -> (etykieta, warunek). Brak parametru = Do weryfikacji (tu trafiaja nowe).
 PURCHASE_FOLDERS = {
+    "all": "Wszystkie",  # domyslny widok (wlasciciel 2.12.2026: zweryfikowane maja byc dalej widoczne)
     "new": "Do weryfikacji",
     "accepted": "Zweryfikowane",
-    "all": "Wszystkie",
     "nieoplacone": "Nieopłacone",
     "rejected": "Odrzucone",
 }
@@ -5778,7 +5778,7 @@ PURCHASE_SORT = {
 @app.get("/koszty", response_class=HTMLResponse)
 def purchases_list(request: Request, status: str | None = None, q: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
-    folder = "new" if status is None else (status if status in PURCHASE_FOLDERS else "all")
+    folder = "all" if status is None else (status if status in PURCHASE_FOLDERS else "all")
     base = select(PurchaseInvoice).where(PurchaseInvoice.company_id == company.id)
     stmt = base
     cond = _purchase_folder_cond(folder)
