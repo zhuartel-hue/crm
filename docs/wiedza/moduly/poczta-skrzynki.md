@@ -213,6 +213,10 @@ hasło aplikacji), zły serwer albo port.
 - Program pobiera nowe maile ze wszystkich skrzynek co minutę. Otwarta lista wiadomości sama się odświeża, gdy przyjdzie nowy mail (sprawdza co 30 sekund; nie odświeża, gdy coś zaznaczasz albo wpisujesz).
 - Od razu: przycisk ↻ obok wyszukiwarki pobiera pocztę natychmiast.
 
+## Kolory przycisków
+
+- W Poczcie i przy mailach na kartach kontrahenta i osoby: **Odpowiedz** jest zielony, **Usuń** czerwony, **Archiwizuj** bladoczerwony, **← Wróć do listy** niebieski. Kolory są te same w jasnym i ciemnym motywie.
+
 ## Stopka i podpis są w treści szablonu
 
 - Osobnej stopki ani podpisu nie ma (od 2.12.2026). Pozdrowienie, imię i nazwisko, logo i dane firmy piszesz na dole treści szablonu. Program nic nie dokleja przy wysyłce: klient dostaje dokładnie to, co widzisz w podglądzie szablonu.

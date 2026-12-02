@@ -238,3 +238,33 @@ def test_reply_quote_is_clean():
            "<https://vc.dtm.pl/x/>\r\n\r\nSławomir\r\n\r\ne-mail: s@dtm.pl <mailto:s@dtm.pl>\r\n\r\n\r\n> stary cytat\r\n")
     assert quote_text(src) == ("> Dzień dobry,\n>\n> Dziękuję za złożenie zamówienia – wysyłka w dniu dzisiejszym.\n>\n"
                                "> Z poważaniem\n>\n> Zapisz kontakt\n>\n> Sławomir\n>\n> e-mail: s@dtm.pl\n>\n> > stary cytat")
+
+
+def test_mail_action_colours(client, fake_mail):  # noqa: F811
+    """Usun: czerwone tlo, Archiwizuj: blade czerwone, Odpowiedz: zielone (wlasciciel 2.12.2026), w Poczcie i na kartach
+    kontrahenta i osoby. Tylko wyglad: te same adresy i akcje."""
+    import datetime as dt
+    _account(client)
+    from app.db import SessionLocal
+    from app.models import Contact, Contractor, MailAccount, MailMessage
+    with SessionLocal() as db:
+        acc = db.query(MailAccount).first()
+        k = Contractor(company_id=acc.company_id, name="Kolorowa Sp. z o.o.", email="a@b.test")
+        db.add(k); db.flush()
+        o = Contact(company_id=acc.company_id, contractor_id=k.id, first_name="Jan", last_name="Kolor", email="a@b.test")
+        db.add(o); db.flush()
+        m = MailMessage(account_id=acc.id, direction="in", folder="INBOX", subject="Kolor", from_addr="a@b.test",
+                        body_text="x", date=dt.datetime.now(), contractor_id=k.id)
+        db.add(m); db.commit(); mid, kid, oid = m.id, k.id, o.id
+    lst = client.get("/poczta").text
+    assert '<button class="btn small del" name="akcja" value="usun" disabled>🗑 Usuń</button>' in lst
+    assert '<button class="btn small arch" name="akcja" value="archiwum" disabled>Archiwizuj</button>' in lst
+    view = client.get(f"/poczta/{mid}").text
+    assert f'action="/poczta/{mid}/usun"' in view and '<button class="btn del"' in view
+    assert f'action="/poczta/{mid}/archiwum" style="margin:0"><button class="btn arch">Archiwizuj' in view
+    assert f'<a class="btn reply eqw" href="/poczta/nowa?odpowiedz={mid}">Odpowiedz</a>' in view
+    for page in (client.get(f"/kontrahenci/{kid}").text, client.get(f"/kontakty/{oid}").text):
+        assert f'<a class="btn small reply" href="/poczta/nowa?odpowiedz={mid}' in page
+    css = client.get("/static/app.css").text
+    assert ".btn.del{background:#dc2626" in css and ".btn.arch{background:var(--danger-weak)" in css
+    assert ".btn.reply{background:#16a34a" in css and "app.css?v=84" in lst

@@ -48,8 +48,8 @@
   <button class="btn small" name="akcja" value="przywroc" disabled>Przywróć</button>
   <button class="btn small danger" name="akcja" value="usun_na_zawsze" disabled data-confirm="Usunąć zaznaczone na zawsze? Znikną z Sygnavo i z kosza na serwerze poczty. Tego nie da się cofnąć.">Usuń na zawsze</button>
   {% else %}
-  <button class="btn small" name="akcja" value="usun" disabled>🗑 Usuń</button>
-  {% if folder not in ('robocze', 'spam') %}<button class="btn small" name="akcja" value="archiwum" disabled>{{ 'Przywróć z archiwum' if folder == 'archiwum' else 'Archiwizuj' }}</button>{% endif %}
+  <button class="btn small del" name="akcja" value="usun" disabled>🗑 Usuń</button>
+  {% if folder not in ('robocze', 'spam') %}<button class="btn small{{ '' if folder == 'archiwum' else ' arch' }}" name="akcja" value="archiwum" disabled>{{ 'Przywróć z archiwum' if folder == 'archiwum' else 'Archiwizuj' }}</button>{% endif %}
   {% if folder not in ('robocze', 'wyslane') %}<button class="btn small" name="akcja" value="przeczytane" disabled>Przeczytane</button>
   <button class="btn small" name="akcja" value="nieprzeczytane" disabled>Nieprzeczytane</button>{% endif %}
   {% endif %}

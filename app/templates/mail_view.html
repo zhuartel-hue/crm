@@ -5,11 +5,11 @@
 <div class="row"><h1>{{ m.subject or '(bez tematu)' }}</h1></div>
 <div class="row" style="margin-bottom:12px">
   <a class="btn primary eqw" href="{{ back }}">← Wróć do listy</a>
-  <a class="btn primary eqw" href="/poczta/nowa?odpowiedz={{ m.id }}">Odpowiedz</a>
+  <a class="btn reply eqw" href="/poczta/nowa?odpowiedz={{ m.id }}">Odpowiedz</a>
   {% if m.box == 'kosz' %}<form method="post" action="/poczta/{{ m.id }}/przywroc" style="margin:0"><button class="btn">Przywróć z kosza</button></form>
   <form method="post" action="/poczta/{{ m.id }}/usun-na-zawsze" style="margin:0" onsubmit="return confirm('Usunąć na zawsze? Wiadomość zniknie z Sygnavo i z kosza na serwerze poczty. Tego nie da się cofnąć.')"><button class="btn danger">Usuń na zawsze</button></form>
-  {% else %}<form method="post" action="/poczta/{{ m.id }}/usun" style="margin:0"><input type="hidden" name="f" value="{{ 'spam' if m.box == 'spam' else 'archiwum' if m.box == 'archiwum' else 'wyslane' if m.direction == 'out' else 'odebrane' }}"><button class="btn" title="Przenieś do kosza (także na serwerze poczty)">🗑 Usuń</button></form>{% endif %}
-  {% if m.box not in ('spam', 'kosz') %}<form method="post" action="/poczta/{{ m.id }}/archiwum" style="margin:0"><button class="btn">{{ 'Przywróć z archiwum' if m.box == 'archiwum' else 'Archiwizuj' }}</button></form>{% endif %}
+  {% else %}<form method="post" action="/poczta/{{ m.id }}/usun" style="margin:0"><input type="hidden" name="f" value="{{ 'spam' if m.box == 'spam' else 'archiwum' if m.box == 'archiwum' else 'wyslane' if m.direction == 'out' else 'odebrane' }}"><button class="btn del" title="Przenieś do kosza (także na serwerze poczty)">🗑 Usuń</button></form>{% endif %}
+  {% if m.box not in ('spam', 'kosz') %}<form method="post" action="/poczta/{{ m.id }}/archiwum" style="margin:0"><button class="btn{{ '' if m.box == 'archiwum' else ' arch' }}">{{ 'Przywróć z archiwum' if m.box == 'archiwum' else 'Archiwizuj' }}</button></form>{% endif %}
   {% if m.box == 'spam' %}<form method="post" action="/poczta/{{ m.id }}/nie-spam" style="margin:0"><button class="btn">To nie spam</button></form>{% endif %}
   {% if m.direction == 'in' and m.box not in ('spam', 'kosz') %}<span class="spacer"></span>
   <form method="post" action="/poczta/{{ m.id }}/spam" style="margin:0" onsubmit="return confirm('Oznaczyć jako spam? Mail trafi do folderu spamu na serwerze poczty i do folderu Spam w Sygnavo.')"><button class="btn">Spam</button></form>

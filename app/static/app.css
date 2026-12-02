@@ -82,6 +82,12 @@ details>summary{cursor:pointer;color:var(--accent);font-size:calc(14px*var(--fs,
 .btn.danger{color:var(--danger)}.btn.danger:hover{background:var(--danger-weak)}
 .btn.small{padding:3px 8px;font-size:calc(13px*var(--fs,1))}.btn .ico{width:16px;height:16px}
 .btn:disabled{opacity:.55;cursor:default}
+/* Usun w Poczcie: czerwone tlo (wlasciciel 2.12.2026); ten sam czerwony w jasnym i ciemnym motywie, bialy tekst */
+.btn.del{background:#dc2626;border-color:#dc2626;color:#fff}.btn.del:hover{background:#b91c1c;border-color:#b91c1c;color:#fff}
+/* Archiwizuj w Poczcie: blade czerwone tlo (wlasciciel 2.12.2026), w ciemnym motywie ciemnoczerwone z jasnym tekstem */
+.btn.arch{background:var(--danger-weak);border-color:var(--danger-weak);color:var(--danger)}.btn.arch:hover{border-color:var(--danger)}
+/* Odpowiedz na mail: zielone tlo (wlasciciel 2.12.2026), wszedzie gdzie jest (Poczta, karta kontrahenta i osoby) */
+.btn.reply{background:#16a34a;border-color:#16a34a;color:#fff}.btn.reply:hover{background:#15803d;border-color:#15803d;color:#fff}
 /* Przyciski jednej szerokosci jeden pod drugim (podglad maila: "Wroc do listy" i "Odpowiedz"). */
 .btn.eqw{min-width:136px;justify-content:center}
 /* tabele */
