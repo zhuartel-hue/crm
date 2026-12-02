@@ -110,7 +110,8 @@ def _nip_book(db: Session, company: Company, data: dict) -> tuple[dict[str, str]
     return book, conflicts
 
 
-def run(db: Session, company: Company, data: dict) -> dict:
+def run(db: Session, company: Company, data: dict, nip_decisions: dict[str, str] | None = None) -> dict:
+    """nip_decisions: {nazwa jednostki: NIP} rozstrzygniete przez czlowieka (konflikt_nip albo bez_nip); wygrywa nad zrodlami."""
     out = {"skrocone": 0, "skrocone_uciete_usuniete": 0, "odbiorcy": 0, "nip_odbiorcy_uzupelniony": 0,
            "odbiorcy_bez_faktury_w_sygnavo": 0, "nabywca_na_karcie": 0, "pominiete_reczne": 0, "jednostki": [],
            "konflikt_nip": [], "bez_nip": []}
@@ -143,6 +144,11 @@ def run(db: Session, company: Company, data: dict) -> dict:
         Invoice.company_id == company.id, Invoice.source_ref.like("firmao:%")))}
     units: dict[int, set[int]] = {}
     book, conflicts = _nip_book(db, company, data)
+    for name, nip in (nip_decisions or {}).items():
+        if not re.fullmatch(r"\d{10}", _nip(nip)):
+            raise ValueError(f"NIP dla „{name}” musi mieć 10 cyfr.")
+        book[_key(name)] = _nip(nip)
+        conflicts.pop(_key(name), None)
     clash: dict[str, str] = {}  # nazwa -> opis konfliktu (tylko dla odbiorcow, ktorym brakuje NIP)
 
     def lookup(name: str) -> str:
@@ -230,6 +236,8 @@ def main(argv=None) -> int:
     ap.add_argument("plik", nargs="+")
     ap.add_argument("--firma", required=True, help="NIP albo krótka nazwa firmy w Sygnavo")
     ap.add_argument("--zapisz", action="store_true", help="bez tego tylko liczby, nic nie zostaje w bazie")
+    ap.add_argument("--nip", action="append", default=[], metavar="NAZWA=NIP",
+                    help="NIP jednostki wybrany przez czlowieka (konflikt_nip / bez_nip); mozna podac kilka razy")
     a = ap.parse_args(argv)
     data = merge([read_bundle(p) for p in a.plik])
     with SessionLocal() as db:
@@ -237,7 +245,8 @@ def main(argv=None) -> int:
         if company is None:
             print(f"Nie ma firmy {a.firma}", file=sys.stderr)
             return 2
-        out = run(db, company, data)
+        decisions = dict(x.rsplit("=", 1) for x in a.nip if "=" in x)
+        out = run(db, company, data, decisions)
         for k, v in out.items():
             if k not in ("jednostki", "bez_nip", "konflikt_nip"):
                 print(f"{k}: {v}")
