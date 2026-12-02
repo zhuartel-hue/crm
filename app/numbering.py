@@ -97,6 +97,10 @@ def issue(db: Session, invoice: Invoice) -> None:
         raise ValueError("Faktura nie ma pozycji.")
     if not invoice.buyer_name.strip():
         raise ValueError("Brak nabywcy.")
+    from . import recipient
+    err = recipient.problem(invoice)  # np. odbiorca JST bez NIP: blad teraz, a nie dopiero przy wysylce do KSeF
+    if err:
+        raise ValueError(err)
     check(invoice)
     from . import quota
     quota.check_invoice(db, invoice)  # limit faktur w miesiacu w planie (Start: 5)

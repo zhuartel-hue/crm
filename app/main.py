@@ -1420,6 +1420,12 @@ def invoice_ksef_xml(invoice_id: int, request: Request, db: Session = Depends(ge
             data = ksef.preview_xml(inv)
         except ServiceError as e:
             return Response(str(e), status_code=422, media_type="text/plain; charset=utf-8")
+        if inv.ksef_number:
+            # Faktura wyslana do KSeF innym programem (np. Firmao): to nie jest plik, ktory poszedl do KSeF.
+            note = ("<!-- PODGLĄD, nie wysłany z Sygnavo: faktura trafiła do KSeF z innego programu "
+                    f"(numer KSeF {inv.ksef_number}); ten plik zbudowano teraz z danych faktury w Sygnavo. -->\n")
+            head, sep, rest = data.partition(b"?>")
+            data = head + sep + b"\n" + note.encode("utf-8") + rest.lstrip(b"\n") if sep else note.encode("utf-8") + data
     name = (inv.number or f"szkic-{inv.id}").replace("/", "-") + ".xml"
     return Response(data, media_type="application/xml", headers={"Content-Disposition": f'inline; filename="{name}"'})
 

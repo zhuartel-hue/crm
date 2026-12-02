@@ -111,7 +111,9 @@ def import_customers(db: Session, rows: list[dict], company_id: int) -> dict:
         street, postal, city, country = _address(r.get("officeAddress") or r.get("correspondenceAddress"))
         c.name, c.source_ref = name[:300], ref
         label = (r.get("label") or "").strip()
-        if label and label.upper() != name.upper() and not c.short_name:
+        key = lambda x: re.sub(r"[\W_]+", "", x.upper())  # noqa: E731
+        # Etykieta bedaca tylko ucietym poczatkiem pelnej nazwy (np. "AJA-ALKON  SPÓŁKA") to nie nazwa skrocona.
+        if label and not key(name).startswith(key(label)) and not c.short_name:
             c.short_name = label[:120]  # Firmao "label" = nazwa skrocona
         c.is_company = not bool(r.get("naturalPerson"))
         c.nip = nip or c.nip or ""

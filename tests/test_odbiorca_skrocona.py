@@ -377,6 +377,148 @@ def test_firmao_uzupelnij(client):
     assert out2["skrocone"] == 0 and out2["odbiorcy"] == 0 and out2["nabywca_na_karcie"] == 0
 
 
+def _firmao_invoice(db, company, buyer, ref, number):
+    from app.models import Invoice
+
+    inv = Invoice(company_id=company.id, kind="vat", number=number, contractor_id=buyer.id, buyer_name=buyer.name,
+                  buyer_nip=buyer.nip, buyer_address="", source_ref=ref, notes="", correction_reason="",
+                  payment_method="transfer", issue_date=dt.date(2026, 10, 1), sale_date=dt.date(2026, 10, 1),
+                  due_date=dt.date(2026, 10, 15), issue_place="Chojnice")
+    db.add(inv)
+    return inv
+
+
+def test_firmao_uzupelnij_fills_missing_recipient_nip_and_skips_truncated_labels(client):
+    """Panel testowy 2.12.2026: 17 odbiorcow JST bez NIP (ta sama szkola miala NIP na innej fakturze) i etykiety
+    Firmao bedace ucietym poczatkiem pelnej nazwy."""
+    from app import firmao_uzupelnij
+    from app.models import Company, Contractor, Invoice
+
+    with _db() as db:
+        company = db.scalars(select(Company)).first()
+        powiat = Contractor(company_id=company.id, name="POWIAT CHOJNICKI", nip="5551896650", source_ref="firmao:1")
+        alkon = Contractor(company_id=company.id, name="AJA-ALKON SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
+                           short_name="AJA-ALKON  SPÓŁKA", source_ref="firmao:779")
+        db.add_all([powiat, alkon])
+        db.flush()
+        a = _firmao_invoice(db, company, powiat, "firmao:600", "2026/10/032")  # odbiorca bez NIP
+        b = _firmao_invoice(db, company, powiat, "firmao:601", "2026/09/010")  # ta sama szkola z NIP
+        c = _firmao_invoice(db, company, powiat, "firmao:602", "2026/08/001")  # szkola, ktorej NIP nigdzie nie ma
+        db.commit()
+        ids = a.id, b.id, c.id, alkon.id
+    school = "Medyczna Szkoła Policealna im. ks. Jana Kaczkowskiego w Chojnicach"
+    data = {"customers": [{"id": 779, "name": "AJA-ALKON SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
+                           "label": "AJA-ALKON  SPÓŁKA"},
+                          {"id": 1, "name": "POWIAT CHOJNICKI", "label": "POWIAT CHOJNICKI"}],
+            "transactions": [
+                {"id": 600, "mode": "SALE", "customer": {"id": 1}, "customerName": "POWIAT CHOJNICKI",
+                 "recipientName": school.upper().replace(" W ", "  W ")},
+                {"id": 601, "mode": "SALE", "customer": {"id": 1}, "customerName": "POWIAT CHOJNICKI",
+                 "recipientName": school, "recipientNipNumber": "555-212-60-03"},
+                {"id": 602, "mode": "SALE", "customer": {"id": 1}, "customerName": "POWIAT CHOJNICKI",
+                 "recipientName": "ZSP w Nowym Kinczu"}]}
+    with _db() as db:
+        out = firmao_uzupelnij.run(db, db.scalars(select(Company)).first(), data)
+        db.commit()
+    a_id, b_id, c_id, alkon_id = ids
+    assert _get(Invoice, a_id).recipient_nip == "5552126003" and _get(Invoice, b_id).recipient_nip == "5552126003"
+    assert out["nip_odbiorcy_uzupelniony"] == 1
+    assert out["bez_nip"] == ["2026/08/001: ZSP w Nowym Kinczu"]  # nie zgadujemy, pokazujemy do recznego uzupelnienia
+    assert _get(Contractor, alkon_id).short_name == ""  # ucieta nazwa z wczesniejszego uruchomienia usunieta
+    assert out["skrocone_uciete_usuniete"] == 1 and out["skrocone"] == 0
+    # odbiorca wpisany wczesniej bez NIP (pierwsza wersja narzedzia) dostaje NIP przy ponownym uruchomieniu
+    with _db() as db:
+        inv = db.get(Invoice, c_id)
+        db.add(Contractor(company_id=inv.company_id, name="ZSP w Nowym Kinczu", nip="5551234563"))
+        db.commit()
+    with _db() as db:
+        out2 = firmao_uzupelnij.run(db, db.scalars(select(Company)).first(), data)
+        db.commit()
+    assert _get(Invoice, c_id).recipient_nip == "5551234563" and out2["bez_nip"] == []
+    assert out2["odbiorcy"] == 0
+
+
+def test_nip_book_does_not_guess_on_conflict(client):
+    from app import firmao_uzupelnij
+    from app.models import Company
+
+    data = {"transactions": [{"recipientName": "Szkoła X", "recipientNipNumber": "5552126003"},
+                             {"recipientName": "SZKOŁA  X", "recipientNipNumber": "5551234563"}]}
+    with _db() as db:
+        book = firmao_uzupelnij._nip_book(db, db.scalars(select(Company)).first(), data)
+    assert firmao_uzupelnij._key("Szkoła X") not in book
+
+
+def test_firmao_import_skips_truncated_label(client):
+    from app import firmao_import
+    from app.models import Company, Contractor
+
+    rows = [{"id": 779, "name": "AJA-ALKON SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ", "label": "AJA-ALKON  SPÓŁKA",
+             "nipNumber": "5260250995"},
+            {"id": 780, "name": "AGENCJA OCHRONY GRYF SP. Z O.O.", "label": "Gryf Agencja Ochrony"}]
+    with _db() as db:
+        firmao_import.import_customers(db, rows, db.scalars(select(Company)).first().id)
+        db.commit()
+        got = {c.source_ref: c.short_name for c in db.scalars(select(Contractor))}
+    assert got["firmao:779"] == "" and got["firmao:780"] == "Gryf Agencja Ochrony"
+
+
+def test_issue_blocked_when_jst_recipient_has_no_nip(client):
+    """Faktura z odbiorca JST bez NIP nie moze sie wystawic (inaczej wywrocilaby sie dopiero przy wysylce do KSeF,
+    takze w trybie automatycznym i w umowach cyklicznych). Szkic zapisuje sie normalnie."""
+    from app.models import Invoice
+
+    data = {"kind": "vat", "issue_date": "2027-01-05", "sale_date": "2027-01-05", "issue_place": "Chojnice",
+            "payment_method": "transfer", "due_date": "2027-01-12", "paid": "", "buyer_name": "POWIAT CHOJNICKI",
+            "buyer_nip": "5551896650", "buyer_address": "ul. 31 Stycznia 56\n89-600 Chojnice", "contractor_id": "",
+            "car_id": "", "notes": "", "item_name": ["Usługa"], "item_qty": ["1"], "item_unit": ["szt."],
+            "item_price": ["123,00"], "item_rate": ["23"], "item_purchase": [""], "prices_gross": "1",
+            "odb_on": "1", "odb_name": "ZSP w Nowym Kinczu", "odb_nip": "", "odb_role": "8", "odb_country": "PL",
+            "action": "issue"}
+    r = client.post("/faktury/nowa", data=data, follow_redirects=False)
+    assert r.status_code == 200 and "muszą mieć NIP" in r.text
+    with _db() as db:
+        assert db.scalars(select(Invoice).where(Invoice.status == "issued")).first() is None
+    r = client.post("/faktury/nowa", data=dict(data, action="draft"), follow_redirects=False)
+    assert r.status_code == 303
+    iid = int(r.headers["location"].rsplit("/", 1)[1])
+    r = client.post(f"/faktury/{iid}/wystaw", follow_redirects=True)
+    assert "muszą mieć NIP" in r.text and _get(Invoice, iid).status == "draft"
+    from app import services
+    import pytest
+    with _db() as db, pytest.raises(services.ServiceError):
+        services.issue_invoice(db, "test", iid)
+    # rola "Odbiorca" (oddzial) moze byc bez NIP
+    r = client.post("/faktury/nowa", data=dict(data, odb_role="2"), follow_redirects=False)
+    assert r.status_code == 303
+
+
+def test_recurring_with_jst_recipient_without_nip_not_saved(client):
+    from app.models import RecurringInvoice
+    from test_recurring import _form
+
+    r = client.post("/umowy/nowa", data=_form(odb_on="1", odb_name="GOPS", odb_nip="", odb_role="8"))
+    assert r.status_code == 200 and "muszą mieć NIP" in r.text
+    with _db() as db:
+        assert db.scalars(select(RecurringInvoice)).first() is None
+
+
+def test_ksef_xml_of_invoice_sent_by_other_program_is_labelled(client):
+    from app.models import Invoice
+
+    iid = _new_invoice(client, "vat")
+    assert "nie wysłany z Sygnavo" not in client.get(f"/faktury/{iid}").text
+    with _db() as db:
+        inv = db.get(Invoice, iid)
+        inv.ksef_status, inv.ksef_number, inv.ksef_xml = "accepted", "5551859956-20261001-0100001AF629-AF", ""
+        db.commit()
+    assert "XML (podgląd, nie wysłany z Sygnavo)" in client.get(f"/faktury/{iid}").text
+    r = client.get(f"/faktury/{iid}/ksef/xml")
+    assert r.status_code == 200 and "PODGLĄD, nie wysłany z Sygnavo" in r.text
+    assert r.text.startswith("<?xml")
+    validate(r.content)  # komentarz nie psuje pliku
+
+
 # ---------- wyglad ----------
 
 def test_new_css_uses_font_scale():

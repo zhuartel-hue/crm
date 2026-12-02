@@ -11,7 +11,7 @@
       <div><label for="odb_contractor">Odbiorca z bazy (szukaj)</label><select name="odb_contractor_id" id="odb_contractor" data-kontrahent><option value="">— wpisz ręcznie —</option>
         {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" data-nip="{{ c.nip }}" data-city="{{ c.city }}" data-name="{{ c.name }}" data-street="{{ c.street }}" data-postal="{{ c.postal_code }}" data-country="{{ c.country or 'PL' }}" data-role="{{ c.invoice_role }}" {{ 'selected' if c.id == doc.recipient_contractor_id }}>{{ c.name }}{% if c.nip %} ({{ c.nip }}){% endif %}</option>{% endfor %}</select></div>
       <div><label for="odb_role">Rola odbiorcy w KSeF</label><select name="odb_role" id="odb_role">{% for k, v in RECIPIENT_ROLES.items() %}<option value="{{ k }}" {{ 'selected' if (doc.recipient_role or '8') == k }}>{{ v }}</option>{% endfor %}</select></div>
-      <div><label for="odb_nip">NIP odbiorcy</label><input name="odb_nip" id="odb_nip" data-client-nip="odb_contractor" value="{{ doc.recipient_nip or '' }}" inputmode="numeric"></div>
+      <div><label for="odb_nip">NIP odbiorcy <span class="muted">(wymagany przy JST i grupie VAT)</span></label><input name="odb_nip" id="odb_nip" data-client-nip="odb_contractor" value="{{ doc.recipient_nip or '' }}" inputmode="numeric"></div>
     </div>
     <p><label for="odb_name">Nazwa odbiorcy</label><input name="odb_name" id="odb_name" data-client="odb_contractor" value="{{ doc.recipient_name or '' }}"></p>
     <div class="grid">
