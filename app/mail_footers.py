@@ -35,7 +35,8 @@ def _account_for(db, t: EmailTemplate, accounts: list[MailAccount], skrzynka: in
         RecurringInvoice.template_id == t.id, RecurringInvoice.company_id == t.company_id, RecurringInvoice.active))}
     if used:
         # Umowa bez skrzynki wysyla z pierwszej aktywnej skrzynki firmy (recurring._send).
-        ids = {u or (accounts[0].id if accounts else None) for u in used}
+        first_active = next((a.id for a in accounts if a.active), None)
+        ids = {u or first_active for u in used}
         if len(ids) == 1:
             return next((a for a in accounts if a.id in ids), None), "skrzynka umów cyklicznych"
         return None, "umowy wysyłają ten szablon z kilku skrzynek"
@@ -67,8 +68,8 @@ def inline(db, company: Company, skrzynka: int | None = None) -> tuple[list[str]
     from . import mail_templates as mt
     from .mail.service import clean_html, html_to_text
     out, ok = [], True
-    accounts = list(db.scalars(select(MailAccount).where(MailAccount.company_id == company.id, MailAccount.active)
-                               .order_by(MailAccount.id)))
+    # Wszystkie skrzynki firmy (takze nieaktywne, np. na panelu testowym): to jednorazowe przepisanie tresci.
+    accounts = list(db.scalars(select(MailAccount).where(MailAccount.company_id == company.id).order_by(MailAccount.id)))
     rows = list(db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id, EmailTemplate.kind != "podpis")
                            .order_by(EmailTemplate.id)))
     for t in rows:
