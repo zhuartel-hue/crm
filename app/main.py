@@ -2958,8 +2958,9 @@ def _tx_label(tx: BankTransaction) -> str:
 
 
 @app.post("/bank/{tx_id}/klient")
-def bank_to_client(tx_id: int, request: Request, db: Session = Depends(get_db)):
-    """"To wpłata klienta": z Wlasne i platformy do sprawdzenia. Wiersz zostaje na ekranie z Cofnij."""
+async def bank_to_client(tx_id: int, request: Request, db: Session = Depends(get_db)):
+    """"To wpłata klienta": z Wlasne i platformy do sprawdzenia. Wiersz zostaje na ekranie (ta sama zakladka) z Cofnij."""
+    form = await request.form()
     company = current_company(request, db)
     tx = db.get(BankTransaction, tx_id)
     if tx is None or tx.company_id != company.id or tx.state not in ("own", "payout", "settled"):
@@ -2969,7 +2970,8 @@ def bank_to_client(tx_id: int, request: Request, db: Session = Depends(get_db)):
     bank.undo(db, web_actor(request), company.id, tx_id)
     db.commit()
     flash(request, f"Operacja {_tx_label(tx)} przeniesiona do „Do sprawdzenia”: przypisz fakturę.")
-    tab = "zaksiegowane" if was == "settled" else "inne"
+    tab = str(form.get("back") or "")
+    tab = tab if tab in BANK_FILTERS else ("zaksiegowane" if was == "settled" else "inne")
     return redirect(f"/bank?pokaz={tab}&zostaw={tx_id}&bylo={was}#tx-{tx_id}")
 
 

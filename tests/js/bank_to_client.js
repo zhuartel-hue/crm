@@ -31,6 +31,22 @@ const { chromium } = require('playwright');
   out.review = await state();
   await Promise.all([p.waitForNavigation(), p.locator('tr[data-state=check] button.mark-payout').first().click()]);
   out.afterMark = await state();
+  // "To wpłata klienta" klikniete w "Do sprawdzenia": zostajemy w tej samej zakladce
+  await Promise.all([p.waitForNavigation(), p.locator('tr.just-changed button.to-client').first().click()]);
+  out.backSameTab = await state();
+  // telefon 390 px: bez przewijania w bok, przyciski w zasiegu
+  const m = await (await b.newContext({ viewport: { width: 390, height: 800 }, storageState: await p.context().storageState() })).newPage();
+  m.on('pageerror', e => errors.push(e.message));
+  await m.goto(base + '/bank?pokaz=wplywy');
+  out.mobile = await m.evaluate(() => {
+    const tbl = document.querySelector('.bank-tbl');
+    const btns = [...document.querySelectorAll('.bank-tbl button, .bank-tbl .badge, .bank-tbl td.n')]
+      .filter((e) => e.getBoundingClientRect().width > 0);
+    return { pageW: document.documentElement.scrollWidth, vw: innerWidth, tblScroll: tbl.scrollWidth, tblW: tbl.clientWidth,
+             outside: btns.filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.textContent.trim()),
+             n: btns.length };
+  });
+  if (shot) await m.screenshot({ path: shot.replace('.png', '-390.png'), fullPage: true });
   out.errors = errors;
   console.log(JSON.stringify(out));
   await b.close();

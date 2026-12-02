@@ -27,8 +27,21 @@ pasującymi do jednej faktury księguje się sama. Firma jest rozpoznawana po nu
   {% endfor %}
 </div>
 <datalist id="open-invoices">{% for i in open_invoices %}<option value="{{ i.number }}">{{ i.buyer_name }} · do zapłaty {{ i.to_pay|money }} zł</option>{% endfor %}</datalist>
-<div class="card tbl"><table>
-<tr><th>Data</th><th>Od / tytuł</th><th class="n">Kwota</th><th>Faktura</th></tr>
+<style>
+.tx-note{font-size:calc(12.5px*var(--fs,1));color:var(--ok,#15803d);font-weight:600;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+@media (max-width:640px){
+  .bank-tbl{overflow:visible}
+  .bank-tbl table,.bank-tbl tbody,.bank-tbl tr,.bank-tbl td{display:block;width:auto}
+  .bank-tbl tr.hdr{display:none}
+  .bank-tbl tr{padding:8px 10px;border-bottom:1px solid var(--line)}
+  .bank-tbl td{border:0!important;padding:2px 0!important;min-width:0!important;text-align:left!important;white-space:normal!important}
+  .bank-tbl td.n{font-weight:600}
+  .bank-tbl td .row{flex-wrap:wrap}
+  .bank-tbl input{max-width:none!important;flex:1;min-width:0}
+}
+</style>
+<div class="card tbl bank-tbl"><table>
+<tr class="hdr"><th>Data</th><th>Od / tytuł</th><th class="n">Kwota</th><th>Faktura</th></tr>
 {% for t in rows %}
 {% set moved = t.id == zostaw and bylo and tab_states and t.state not in tab_states %}
 <tr id="tx-{{ t.id }}" data-state="{{ t.state }}"{% if t.id == zostaw %} class="just-changed" style="background:var(--hl, rgba(255,200,0,.14))"{% endif %}>
@@ -36,13 +49,16 @@ pasującymi do jednej faktury księguje się sama. Firma jest rozpoznawana po nu
 <td><b>{{ t.counterparty or '—' }}</b><br><span class="muted">{{ t.title }}</span></td>
 <td class="n" style="white-space:nowrap">{{ t.amount|money }} {{ t.currency }}</td>
 <td style="min-width:220px">
-  {% if moved %}
-    <span class="badge moved">przeniesione do „Do sprawdzenia”</span>
-    {% if bylo in ('own', 'payout') %}
+  {% if t.id == zostaw %}
+  <div class="tx-note" role="status">✓ {% if t.state == 'check' %}Przeniesione do „Do sprawdzenia”: przypisz fakturę{% else %}Oznaczono: {{ states[t.state] }}{% endif %}
+    {% if t.state == 'check' and bylo in ('own', 'payout') %}
     <form method="post" action="/bank/{{ t.id }}/oznacz" style="display:inline">
       <input type="hidden" name="kind" value="{{ bylo }}"><input type="hidden" name="back" value="{{ pokaz }}">
       <button class="btn small undo">Cofnij</button></form>
     {% endif %}
+  </div>
+  {% endif %}
+  {% if moved %}
     <a class="btn small" href="/bank?pokaz=do-sprawdzenia#tx-{{ t.id }}">Przypisz fakturę</a>
   {% elif t.state in ('auto', 'manual') %}
     <a href="/faktury/{{ t.invoice_id }}">{{ t.invoice.number }}</a>{% for a in t.extra %}, <a href="/faktury/{{ a.invoice_id }}">{{ a.invoice.number }}</a>{% endfor %} <span class="badge">{{ states[t.state] }}</span>
@@ -50,7 +66,7 @@ pasującymi do jednej faktury księguje się sama. Firma jest rozpoznawana po nu
   {% elif t.state == 'settled' and t.invoice %}
     <a href="/faktury/{{ t.invoice_id }}">{{ t.invoice.number }}</a> <span class="badge">{{ states[t.state] }}</span>
   {% elif t.state in ('own', 'payout') %}<span class="muted">{{ states[t.state] }}</span>
-    <form method="post" action="/bank/{{ t.id }}/klient" style="display:inline"><button class="btn small to-client">To wpłata klienta</button></form>
+    <form method="post" action="/bank/{{ t.id }}/klient" style="display:inline"><input type="hidden" name="back" value="{{ pokaz }}"><button class="btn small to-client">To wpłata klienta</button></form>
   {% elif t.state == 'out' %}<span class="muted">wypływ</span>
   {% elif t.state == 'ignored' %}<span class="muted">pominięto</span>
     <form method="post" action="/bank/{{ t.id }}/cofnij" style="display:inline"><button class="btn small">Przywróć</button></form>

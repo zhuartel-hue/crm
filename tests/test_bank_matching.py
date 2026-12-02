@@ -281,7 +281,7 @@ def test_to_client_click_keeps_row_with_undo_in_browser(tmp_path):
     a = out["afterClick"]  # wiersz zostaje, podswietlony, z opisem i Cofnij; liczniki 2 / 0; komunikat
     assert "pokaz=inne" in a["url"] and len(a["rows"]) == 1, a
     row = a["rows"][0]
-    assert row["visible"] and row["hl"] and "przeniesione do „Do sprawdzenia”" in row["text"] and row["undo"], row
+    assert row["visible"] and row["hl"] and "Przeniesione do „Do sprawdzenia”" in row["text"] and row["undo"], row
     assert a["review"] == 2 and a["other"] == 0 and a["flash"], a
     u = out["afterUndo"]  # Cofnij: z powrotem wyplata z platformy
     assert u["review"] == 1 and u["other"] == 1 and u["rows"][0]["state"] == "payout", u
@@ -289,4 +289,9 @@ def test_to_client_click_keeps_row_with_undo_in_browser(tmp_path):
     assert rv["review"] == 2 and any(r["state"] == "check" and r["markOwn"] for r in rv["rows"]), rv
     m = out["afterMark"]  # oznaczenie z "Do sprawdzenia": wiersz zostaje z nowym stanem, licznik spada
     assert m["review"] == 1 and m["other"] == 1, m
-    assert any(r["state"] == "payout" and r["hl"] and "wypłata z platformy" in r["text"] for r in m["rows"]), m
+    assert any(r["state"] == "payout" and r["hl"] and "Oznaczono: wypłata z platformy" in r["text"] for r in m["rows"]), m
+    k = out["backSameTab"]  # klikniete w "Do sprawdzenia": ta sama zakladka, wynik przy wierszu z Cofnij
+    assert "pokaz=do-sprawdzenia" in k["url"] and k["review"] == 2, k
+    assert any(r["state"] == "check" and r["hl"] and "Przeniesione do" in r["text"] and r["undo"] for r in k["rows"]), k
+    mob = out["mobile"]  # telefon: karta, nic poza ekranem
+    assert mob["pageW"] <= mob["vw"] and mob["tblScroll"] <= mob["tblW"] + 1 and not mob["outside"] and mob["n"], mob
