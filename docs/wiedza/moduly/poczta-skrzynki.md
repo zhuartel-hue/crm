@@ -24,6 +24,7 @@ W **Poczta → Wiadomości** po lewej (na telefonie u góry) są foldery: **Odeb
 (starsze: data). Nieprzeczytane są pogrubione, a liczba przy Odebranych to nieprzeczytane.
 - Otwarcie maila oznacza go jako przeczytany: po powrocie (**← Wróć do listy** albo Wstecz w przeglądarce) nie jest
   już pogrubiony, a licznik Odebranych jest mniejszy. Rozwinięcie maila na karcie kontrahenta też go oznacza.
+- Niebieski przycisk **← Wróć do listy** stoi w wierszu przycisków pod tematem, pierwszy od lewej, przed **Odpowiedz**.
 - Przeczytanie przenosi się na skrzynkę na serwerze (np. w Gmailu mail też będzie przeczytany) przy najbliższym
   pobraniu poczty, a mail przeczytany w innym programie (np. Gmail na telefonie) staje się przeczytany w Sygnavo.
   Maile z historii Firmao są tylko w Sygnavo, więc tam nic się nie zmienia na serwerze.
