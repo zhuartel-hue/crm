@@ -1,5 +1,5 @@
 # Umowy: statusy, faktury cykliczne i dokumenty
-Aktualizacja: 2026-12-01 · wersja: nowy wygląd sekcji Faktury cykliczne
+Aktualizacja: 2026-12-02 · wersja: status „wygasła” ustawia się sam po dacie końca
 
 Umowa w Sygnavo ma trzy niezależne części.
 
@@ -8,6 +8,11 @@ Statusy jak w Firmao: nowa, wysłana, zaakceptowana, aktywna, wygasła. Status z
 w umowie. Listę statusów edytujesz pod przyciskiem **Statusy**.
 
 **Status nie zatrzymuje ani nie włącza faktur.** To wyłącznie informacja.
+
+**Po dacie końca status ustawia się sam.** Dzień po dacie końca umowy program sam zmienia status na „wygasła”
+i zapisuje to w historii zmian („system (umowy)”). Robi to raz: jeśli potem ręcznie przywrócisz inny status,
+program go nie nadpisze. Umowa z własnym statusem z grupy „zakończona” zostaje bez zmian. Faktury nie zmieniają
+się przez to w żaden sposób: kończy je sama data końca albo „Zakończ umowę”.
 
 ## 2. Faktury cykliczne (osobno)
 W umowie, w sekcji **Faktury cykliczne**, włączasz przełącznik „Wystawiaj faktury cykliczne z tej umowy”.

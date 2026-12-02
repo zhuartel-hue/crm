@@ -351,6 +351,8 @@ def send_pending(db: Session, client=None, limit: int = 200) -> int:
 def run_job(db: Session) -> None:
     overdue_scan(db)
     contracts_ending_scan(db)
+    from . import recurring
+    recurring.expire_ended(db)  # po dacie konca umowa sama dostaje status "wygasla"
     send_pending(db)
 
 

@@ -141,6 +141,42 @@ def end_contract(r: RecurringInvoice, today: dt.date | None = None) -> None:
     r.contract_status = "expired"
 
 
+AUTO_EXPIRE_ACTION = "recurring.auto_expire"
+
+
+def expire_ended(db: Session, today: dt.date | None = None) -> int:
+    """Umowy, ktorym minela data konca, dostaja status "wygasla" (wlasciciel, 2.12.2026).
+    Tylko status: fakturowanie dziala jak dotad (faktury konczy data konca albo "Zakoncz umowe").
+    Raz na date konca: gdy ktos potem recznie przywroci inny status, program go nie nadpisze.
+    Umowy z wlasnym statusem z grupy "zakonczona" zostaja bez zmian."""
+    from zoneinfo import ZoneInfo
+
+    from . import offer_statuses as ost
+    from .models import AuditLog
+    today = today or dt.datetime.now(ZoneInfo("Europe/Warsaw")).date()
+    rows = db.scalars(select(RecurringInvoice).where(RecurringInvoice.end_date.is_not(None),
+                                                     RecurringInvoice.end_date < today,
+                                                     RecurringInvoice.contract_status != "expired")
+                      .order_by(RecurringInvoice.id)).all()
+    changed = 0
+    for r in rows:
+        cfg = ost.find(db, r.company_id, r.contract_status, "contract")
+        if cfg is not None and cfg.get("group") == "end":
+            continue
+        mark = f"data końca {r.end_date:%d.%m.%Y}"
+        done = db.scalar(select(AuditLog.id).where(AuditLog.action == AUTO_EXPIRE_ACTION, AuditLog.entity == "recurring",
+                                                   AuditLog.entity_id == r.id, AuditLog.summary.contains(mark)).limit(1))
+        if done is not None:
+            continue
+        r.contract_status = "expired"
+        audit(db, "system (umowy)", AUTO_EXPIRE_ACTION, f"Umowa „{r.name}”: status wygasła, minęła {mark}",
+              company_id=r.company_id, entity="recurring", entity_id=r.id)
+        changed += 1
+    if changed:
+        db.commit()
+    return changed
+
+
 def generate(db: Session, actor: str, r: RecurringInvoice, advance: bool = True) -> Invoice:
     """Tworzy fakture za termin r.next_date. advance=True przesuwa harmonogram na kolejny termin."""
     when = r.next_date

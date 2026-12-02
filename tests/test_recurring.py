@@ -243,3 +243,43 @@ def test_recurring_send_without_ksef_tick_only_mails(client, fake_mail, monkeypa
     with SessionLocal() as db:
         assert recurring.run_due(db, today=today) == 1
     assert FakeSmtp.sent[-1]["To"] == "klient@x.pl"
+
+
+def test_status_expires_after_end_date(client):
+    """Wlasciciel 2.12.2026: po dacie konca umowa sama dostaje status "wygasla", raz, bez ruszania faktur."""
+    from app import notify, recurring
+    from app.db import SessionLocal
+    from app.models import AuditLog, RecurringInvoice
+    r = client.post("/umowy/nowa", data=_form(name="Umowa konczaca sie", end_date="2026-12-31"),
+                    follow_redirects=False)
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    with SessionLocal() as db:
+        u = db.get(RecurringInvoice, rid)
+        assert u.contract_status == "active" and u.invoicing
+        before = (u.active, u.invoicing, u.next_date, u.end_date)
+        assert recurring.expire_ended(db, today=dt.date(2026, 12, 31)) == 0  # ostatni dzien umowy: jeszcze trwa
+        assert recurring.expire_ended(db, today=dt.date(2027, 1, 1)) >= 1
+        db.refresh(u)
+        assert u.contract_status == "expired"
+        assert (u.active, u.invoicing, u.next_date, u.end_date) == before  # fakturowanie bez zmian
+        assert db.query(AuditLog).filter_by(action="recurring.auto_expire", entity_id=rid).count() == 1
+    # ktos recznie przywraca "aktywna": program tego nie nadpisuje
+    client.post(f"/umowy/{rid}/status", data={"status": "active"})
+    with SessionLocal() as db:
+        assert recurring.expire_ended(db, today=dt.date(2027, 1, 5)) == 0
+        assert db.get(RecurringInvoice, rid).contract_status == "active"
+    # przedluzenie umowy i ponowny koniec: znowu "wygasla"
+    with SessionLocal() as db:
+        u = db.get(RecurringInvoice, rid)
+        u.end_date = dt.date(2027, 6, 30)
+        db.commit()
+        assert recurring.expire_ended(db, today=dt.date(2027, 7, 1)) >= 1
+        assert db.get(RecurringInvoice, rid).contract_status == "expired"
+    # bez daty konca nic sie nie dzieje; zadanie w tle wywoluje sprawdzenie
+    r = client.post("/umowy/nowa", data=_form(name="Bez konca"), follow_redirects=False)
+    rid2 = int(r.headers["location"].rsplit("/", 1)[1])
+    with SessionLocal() as db:
+        notify.run_job(db)
+        assert db.get(RecurringInvoice, rid2).contract_status == "active"
+    import inspect
+    assert "expire_ended" in inspect.getsource(notify.run_job)
