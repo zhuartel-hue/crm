@@ -18,7 +18,8 @@
   const BTN = [
     ['bold', '<b>B</b>', 'Pogrubienie'], ['italic', '<i>I</i>', 'Kursywa'], ['underline', '<u>U</u>', 'Podkreślenie'],
     ['insertUnorderedList', '• Lista', 'Lista'], ['link', '🔗 Link', 'Wstaw link'], ['color', '', 'Kolor tekstu'],
-    ['img', '🖼 Obraz', 'Obraz z adresu https'], ['logo', 'Logo', 'Logo firmy / marki w tym miejscu'],
+    ['pic', '🖼 Obraz', 'Wstaw obrazek z dysku w miejscu kursora (zrzut ekranu możesz też wkleić: Ctrl+V / ⌘V)'],
+    ['img', '🌐 Obraz z adresu', 'Obraz z adresu https'], ['logo', 'Logo', 'Logo firmy / marki w tym miejscu'],
     ['removeFormat', '⌫ Format', 'Usuń formatowanie zaznaczenia'],
   ];
   function enhance(ta) {
@@ -35,8 +36,18 @@
     bVis.className = 'cur'; modes.append(bVis, bHtml);
     const tools = document.createElement('span'); tools.className = 'hed-tools';
     let color;
+    // Obrazki w tresci (Nowa wiadomosc, odpowiedz): przycisk, wklejenie zrzutu ekranu i przeciagniecie pliku.
+    const pics = 'images' in ta.dataset;
+    let file = null;
+    if (pics) {
+      file = document.createElement('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/gif,image/webp';
+      file.multiple = true; file.hidden = true; file.className = 'hed-file';
+      file.addEventListener('change', () => { addFiles([...file.files]); file.value = ''; });
+    }
     BTN.forEach(([cmd, label, title]) => {
       if (cmd === 'logo' && !ta.dataset.logo) return;
+      if (cmd === 'pic' && !pics) return;
+      if (cmd === 'img' && !pics) { label = '🖼 Obraz'; }
       if (cmd === 'color') {
         color = document.createElement('input'); color.type = 'color'; color.value = '#1f2937'; color.title = title;
         color.setAttribute('aria-label', title);
@@ -54,6 +65,8 @@
         } else if (cmd === 'img') {
           const u = window.prompt('Adres obrazka (https://…)', 'https://');
           if (u && /^https:\/\//i.test(u.trim())) document.execCommand('insertHTML', false, '<img src="' + u.trim().replace(/"/g, '&quot;') + '" alt="" style="max-width:220px">');
+        } else if (cmd === 'pic') {
+          file.click(); return;
         } else if (cmd === 'logo') {
           document.execCommand('insertText', false, ta.dataset.logo);
         } else {
@@ -64,6 +77,7 @@
       tools.append(b);
     });
     bar.append(modes, tools);
+    if (file) bar.append(file);
     ta.parentNode.insertBefore(wrap, ta);
     wrap.append(bar, area, ta);
     ta.classList.add('hed-code');
@@ -83,6 +97,65 @@
     const restore = () => { if (range) { const s = window.getSelection(); s.removeAllRanges(); s.addRange(range); } };
     function sync() { ta.value = back(area.innerHTML); ta.dispatchEvent(new Event('input', { bubbles: true })); save(); }
     area.addEventListener('input', sync);
+    function readImage(f) {
+      // Duzy zrzut (np. Retina) zmniejszamy do 1600 px szerokosci; zdjecie bez przezroczystosci jako JPEG.
+      return new Promise((ok) => {
+        const r = new FileReader();
+        r.onerror = () => ok(null);
+        r.onload = () => {
+          const src = r.result, im = new Image();
+          im.onerror = () => ok(null);
+          im.onload = () => {
+            const max = 1600, w = im.naturalWidth, h = im.naturalHeight;
+            if (f.type === 'image/gif' || (w <= max && f.size <= 1500000)) { ok({ src, w }); return; }
+            const k = Math.min(1, max / w), c = document.createElement('canvas');
+            c.width = Math.round(w * k); c.height = Math.round(h * k);
+            c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+            let out = c.toDataURL('image/png');
+            if (out.length > 2000000) {
+              const j = document.createElement('canvas'); j.width = c.width; j.height = c.height;
+              const g = j.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, j.width, j.height); g.drawImage(c, 0, 0);
+              out = j.toDataURL('image/jpeg', 0.85);
+            }
+            ok({ src: out, w: c.width });
+          };
+          im.src = src;
+        };
+        r.readAsDataURL(f);
+      });
+    }
+    async function addFiles(files) {
+      const imgs = files.filter((f) => /^image\/(png|jpeg|gif|webp)$/.test(f.type));
+      if (!imgs.length) return false;
+      for (const f of imgs) {
+        if (f.size > 10 * 1024 * 1024) { window.alert('Obrazek ' + (f.name || '') + ' jest za duży (ponad 10 MB).'); continue; }
+        const d = await readImage(f);
+        if (!d) continue;
+        // Szerokosc wyswietlana: zrzut z ekranu Retina pokazujemy w polowie, najwyzej 640 px; na telefonie 100%.
+        const w = Math.min(640, d.w > 1000 ? Math.round(d.w / 2) : d.w);
+        if (html) mode(false);
+        area.focus(); restore();
+        document.execCommand('insertHTML', false, '<img src="' + d.src + '" alt="' + esc((f.name || 'obraz').replace(/\.[a-z0-9]+$/i, '')) +
+          '" width="' + w + '" style="max-width:100%;height:auto"><br>');
+        sync();
+      }
+      return true;
+    }
+    if (pics) {
+      area.addEventListener('paste', (e) => {
+        const fs = [...((e.clipboardData && e.clipboardData.items) || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+        if (fs.some((f) => /^image\//.test(f.type))) { e.preventDefault(); addFiles(fs); }
+      });
+      area.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+      area.addEventListener('drop', (e) => {
+        const fs = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+        if (fs.some((f) => /^image\//.test(f.type))) {
+          e.preventDefault();
+          if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(e.clientX, e.clientY); if (r) range = r; }
+          addFiles(fs);
+        }
+      });
+    }
     area.addEventListener('keyup', save); area.addEventListener('mouseup', save); area.addEventListener('blur', save);
     function mode(toHtml) {
       if (toHtml === html) return;

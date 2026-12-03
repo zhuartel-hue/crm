@@ -3779,7 +3779,8 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
 @app.post("/poczta/nowa")
 async def mail_send(request: Request, db: Session = Depends(get_db)):
     company = current_company(request, db)
-    form = await request.form()
+    # Tresc moze miec wklejone obrazki (zrzuty ekranu jako data:), wiec pole tresci bywa wieksze niz domyslny 1 MB.
+    form = await request.form(max_part_size=30 * 1024 * 1024)
     accounts = {a.id: a for a in _company_accounts(db, company.id) if a.active}
     draft = {k: (form.get(k) or "") for k in ("to", "cc", "subject", "body", "in_reply_to", "reminder", "brand_id",
                                               "send_date", "send_time")}

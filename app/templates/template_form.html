@@ -32,7 +32,7 @@
 {% if t.id %}<form method="post" action="/szablony/{{ t.id }}/usun" onsubmit="return confirm('Usunąć szablon?')"><button class="btn danger small">Usuń szablon</button></form>{% endif %}
 {% endblock %}
 {% block scripts %}
-<script src="/static/htmledit.js?v=2"></script>
+<script src="/static/htmledit.js?v=3"></script>
 <script>
 (function () {
   const SAMPLE = {{ sample_json|safe }};

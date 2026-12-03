@@ -66,6 +66,49 @@ def get_mail(db: Session, mail_id: int) -> dict:
     return _msg_dict(m, full=True)
 
 
+IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
+
+
+def inline_images(body: str, body_html: str, images: list) -> tuple[str, str]:
+    """Obrazki w tresci maila (np. zrzut ekranu w odpowiedzi klientowi): kazdy {name, content_base64[, content_type]}
+    trafia w miejsce znacznika [obraz: name] w tresci (albo na koniec, gdy znacznika nie ma). Wysylka zamienia je na
+    czesci maila cid: (mail.embed_images), tak jak przy wklejeniu zrzutu w edytorze."""
+    import base64
+    import binascii
+    import html as _h
+    import re
+    from . import mail_templates
+    if not images:
+        return body, body_html
+    if not isinstance(images, list) or len(images) > 20:
+        raise svc.ServiceError("images: lista najwyżej 20 obrazków.")
+    if not (body_html or "").strip():
+        body_html = mail_templates.text_to_html(body or "")
+    for im in images:
+        name = str((im or {}).get("name") or "").strip()
+        if not name:
+            raise svc.ServiceError("Każdy obrazek potrzebuje nazwy (name).")
+        ctype = (im.get("content_type") or IMAGE_TYPES.get(name.rsplit(".", 1)[-1].lower(), "")).lower()
+        if ctype not in IMAGE_TYPES.values():
+            raise svc.ServiceError(f"{name}: obrazek musi być PNG, JPEG, GIF albo WEBP.")
+        raw = re.sub(r"\s+", "", str(im.get("content_base64") or ""))
+        try:
+            size = len(base64.b64decode(raw, validate=True))
+        except (binascii.Error, ValueError):
+            raise svc.ServiceError(f"{name}: content_base64 nie jest poprawnym base64.") from None
+        if not size:
+            raise svc.ServiceError(f"{name}: pusty obrazek.")
+        tag = (f'<img src="data:{ctype};base64,{raw}" alt="{_h.escape(name.rsplit(".", 1)[0], quote=True)}" '
+               'style="max-width:100%;height:auto">')
+        mark = re.compile(r"\[obraz:\s*" + re.escape(name) + r"\s*\]", re.I)
+        if mark.search(body_html):
+            body_html = mark.sub(lambda _m: tag, body_html)
+        else:
+            body_html += "<div><br></div><div>" + tag + "</div>"
+        body = mark.sub("", body or "")
+    return body, body_html
+
+
 def send_email(db: Session, actor: str, data: dict) -> dict:
     accounts = _accounts(db, data.get("company"))
     if not accounts:
@@ -86,10 +129,11 @@ def send_email(db: Session, actor: str, data: dict) -> dict:
             from .online_pay import service as online_pay
             online_pay.ensure_pdf_link(db, inv)
             files.append((f"{inv.number.replace('/', '_')}.pdf", "application/pdf", pdf.render_invoice(inv)))
+    body, body_html = inline_images(data.get("body", ""), data.get("body_html", ""), data.get("images") or [])
     try:
-        msg = mail.send(db, acc, data.get("to", ""), data.get("subject", ""), data.get("body", ""),
+        msg = mail.send(db, acc, data.get("to", ""), data.get("subject", ""), body,
                         cc=data.get("cc", ""), attachments=files, in_reply_to=data.get("in_reply_to", ""),
-                        invoice_id=invoice_id)
+                        invoice_id=invoice_id, body_html=body_html)
     except MailError as e:
         db.rollback()
         raise svc.ServiceError(str(e)) from None

@@ -260,6 +260,15 @@ hasło aplikacji), zły serwer albo port.
 - **Gdzie ustawić domyślną skrzynkę?** Poczta → Ustawienia → „Domyślna skrzynka” albo ☆ przy skrzynce w Poczcie.
 - Nowa wiadomość otwarta z konkretnej skrzynki wychodzi z tej skrzynki. Odpowiedź zawsze idzie z adresu, na który przyszła wiadomość.
 
+## Obrazek w treści maila (np. zrzut ekranu)
+
+- W „Nowej wiadomości” i w odpowiedzi obrazek wstawisz w miejscu kursora na trzy sposoby: wklej zrzut ekranu (Ctrl+V, na Macu ⌘V), przeciągnij plik w treść albo kliknij „🖼 Obraz” i wybierz plik (PNG, JPEG, GIF, WEBP, do 10 MB).
+- Odbiorca widzi obrazek w treści, w tym samym miejscu (jak w Gmailu), a nie jako załącznik. Tak samo w folderze Wysłane.
+- Duży zrzut (np. z ekranu Retina) jest zmniejszany do 1600 px szerokości, a w mailu wyświetla się najwyżej na 640 px; na telefonie odbiorcy dopasowuje się do ekranu.
+- „🌐 Obraz z adresu” wstawia obrazek z adresu https (jak dotąd).
+- Wersja robocza i mail zaplanowany zachowują obrazki.
+- **Dlaczego obrazek nie jest załącznikiem?** Bo jest częścią treści. Jeśli klient ma dostać plik do pobrania, dodaj go przez „Wybierz pliki”.
+
 ## Dlaczego w nowej wiadomości jest mało szablonów
 
 - W „Nowej wiadomości” bez dokumentu są tylko szablony rodzaju „Ogólny” (wspólne i przypisane do wybranej skrzynki). Szablony faktury, oferty, WZ i przypomnienia mają znaczniki dokumentu ({numer}, {kwota}), więc pojawiają się, gdy wysyłasz dokument przyciskiem „Wyślij e-mailem”.

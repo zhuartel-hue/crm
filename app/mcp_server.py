@@ -294,10 +294,19 @@ TOOLS += [
     Tool("send_email", "Wyślij maila",
          "Wysyła maila ze skrzynki firmy podłączonej w Sygnavo (zapisuje się w historii kontrahenta). "
          "invoice_id: dołącza PDF wystawionej faktury. Najpierw pokaż użytkownikowi nadawcę, odbiorców, temat "
-         "i treść; wywołuj tylko po jego wyraźnym potwierdzeniu w tej rozmowie. Nieodwracalne.", "issue",
+         "i treść; wywołuj tylko po jego wyraźnym potwierdzeniu w tej rozmowie. Nieodwracalne. images: obrazki w treści "
+         "w miejscu [obraz: nazwa] (u odbiorcy widać je w treści, nie jako załącznik).", "issue",
          _obj({"company": COMPANY, "mailbox": {"type": "string", "description": "Adres skrzynki; domyślnie pierwsza."},
                "to": {"type": "string", "description": "Adresy oddzielone przecinkami."}, "cc": {"type": "string"},
                "subject": {"type": "string"}, "body": {"type": "string"},
+               "body_html": {"type": "string", "description": "Treść w HTML (opcjonalnie; wtedy body to wersja tekstowa)."},
+               "images": {"type": "array", "description": "Obrazki w treści (np. zrzut ekranu). Wstaw [obraz: nazwa] "
+                          "w body / body_html tam, gdzie ma być obrazek; bez znacznika obrazek idzie na koniec treści.",
+                          "items": {"type": "object", "properties": {
+                              "name": {"type": "string", "description": "Nazwa pliku, np. zrzut.png"},
+                              "content_base64": {"type": "string"},
+                              "content_type": {"type": "string", "description": "image/png, image/jpeg, image/gif, image/webp"}},
+                              "required": ["name", "content_base64"]}},
                "invoice_id": {"type": "integer"}, "attach_pdf": {"type": "boolean", "default": True},
                "in_reply_to": {"type": "string", "description": "message_id maila, na który odpowiadamy."}},
               ["company", "to", "subject", "body"]), _t_send_email, read_only=False, destructive=True),

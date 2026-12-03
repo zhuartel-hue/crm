@@ -34,7 +34,8 @@
     <button type="button" class="btn small" id="aifix" title="AI poprawi pisownię, interpunkcję i układ tekstu. Podpis i cytat zostają bez zmian. Nic się samo nie wysyła.">✨ Popraw tekst</button>
     <span class="muted aifix-left" id="aifix-left">zostało {{ ai_left }} w tym miesiącu</span></div>
     <div class="aifix-note" id="aifix-note" hidden><span id="aifix-msg"></span> <button type="button" class="btn small" id="aifix-undo" hidden>Cofnij poprawkę</button></div>
-    {% else %}<label>Treść</label>{% endif %}<textarea name="body" rows="14" id="c-body" data-html-editor data-logo="[logo firmy]">{{ draft.body }}</textarea></div>
+    {% else %}<label>Treść</label>{% endif %}<textarea name="body" rows="14" id="c-body" data-html-editor data-images data-logo="[logo firmy]">{{ draft.body }}</textarea>
+    <small class="muted">Obrazek w treści: wklej zrzut ekranu (Ctrl+V / ⌘V), przeciągnij plik albo kliknij „🖼 Obraz”. Trafi w miejsce kursora.</small></div>
   {% if quote %}<div style="grid-column:1/-1"><input type="hidden" name="reply_id" value="{{ draft.reply_id }}">
     {% if draft.fwd %}<details class="mquote" open><summary>Przekazywana wiadomość</summary>
       <div class="mquote-h fwd-h">{{ quote.header }}</div>{% if fwd_frame %}<div class="fwd-frame-wrap"><iframe id="fwd-frame" class="fwd-frame" title="Przekazywana wiadomość" src="/poczta/{{ fwd_frame }}/html"
@@ -70,10 +71,10 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
-<script src="/static/htmledit.js?v=2"></script>
+<script src="/static/htmledit.js?v=3"></script>
 {% if fwd_frame %}<script src="/static/mailframe.js?v=1"></script>
 <script>mailFrame(document.getElementById('fwd-frame'));</script>{% endif %}
-{% if ai_left is not none %}<script src="/static/aifix.js?v=1"></script>{% endif %}
+{% if ai_left is not none %}<script src="/static/aifix.js?v=2"></script>{% endif %}
 <script>
 (function () {
   // Logo w tresci ([logo firmy], stopka) widac w edytorze: marka wybrana w polu Logo, inaczej skrzynka nadawcy.

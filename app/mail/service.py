@@ -1228,6 +1228,41 @@ def _valid_list(value: str) -> list[str]:
     return out
 
 
+MAX_INLINE_IMAGE = 10 * 1024 * 1024
+MAX_INLINE_TOTAL = 20 * 1024 * 1024
+_DATA_IMG = re.compile(r"(<img\b[^>]*?\bsrc\s*=\s*)([\"'])data:(image/(?:png|jpe?g|gif|webp));base64,([A-Za-z0-9+/=\s]+)\2",
+                       re.I)
+_DATA_IMG_OTHER = re.compile(r"<img\b[^>]*?\bsrc\s*=\s*[\"']?data:[^>]*>", re.I)
+
+
+def embed_images(body_html: str, domain: str) -> tuple[str, list[tuple[str, str, bytes]]]:
+    """Obrazki wstawione w tresc (wklejony zrzut ekranu, plik z dysku: <img src="data:...">) jako czesci maila cid:,
+    tak jak robi to Gmail; data: w tresci wiekszosc programow pocztowych blokuje. Zwraca (HTML, [(cid, typ, dane)])."""
+    import base64
+    import binascii
+    parts: list[tuple[str, str, bytes]] = []
+
+    def rep(m):
+        try:
+            data = base64.b64decode(re.sub(r"\s+", "", m.group(4)), validate=True)
+        except (binascii.Error, ValueError):
+            raise MailError("Obrazek w treści jest uszkodzony. Wstaw go jeszcze raz.") from None
+        if len(data) > MAX_INLINE_IMAGE:
+            raise MailError("Obrazek w treści jest za duży (ponad 10 MB). Wstaw mniejszy albo dodaj go jako załącznik.")
+        ctype = m.group(3).lower().replace("image/jpg", "image/jpeg")
+        cid = email.utils.make_msgid(domain=domain)[1:-1]
+        parts.append((cid, ctype, data))
+        return f"{m.group(1)}{m.group(2)}cid:{cid}{m.group(2)}"
+
+    if "data:" not in (body_html or ""):
+        return body_html, parts
+    out = _DATA_IMG.sub(rep, body_html)
+    if sum(len(d) for _, _, d in parts) > MAX_INLINE_TOTAL:
+        raise MailError("Obrazki w treści są za duże (razem ponad 20 MB).")
+    # Inne obrazki data: (np. SVG) nie wyjda poprawnie u odbiorcy: usuwamy je z tresci.
+    return _DATA_IMG_OTHER.sub("", out), parts
+
+
 def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: str = "",
          attachments: list[tuple[str, str, bytes]] | None = None, in_reply_to: str = "",
          invoice_id: int | None = None, brand=None, quote: dict | None = None, body_html: str = "") -> MailMessage:
@@ -1256,6 +1291,7 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
     body_html = clean_html(body_html) if (body_html or "").strip() else ""
     if body_html and not (body or "").strip():
         text = html_to_text(body_html)
+    body_html, inline_imgs = embed_images(body_html, acc.email.split("@")[-1])
     has_mark = LOGO_MARK in text or LOGO_MARK in body_html
     logo_data, logo_type = brands.logo(company, brand) if has_mark else (None, None)
     plain = re.sub(r"[ \t]*" + re.escape(LOGO_MARK) + r"[ \t]*\n?", "", text) if has_mark else text
@@ -1289,6 +1325,11 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         if cid:
             main, _, sub = (logo_type or "image/png").partition("/")
             msg.get_payload()[1].add_related(logo_data, maintype=main, subtype=sub or "png", cid=cid)
+        for n, (icid, ictype, idata) in enumerate(inline_imgs, 1):
+            # Obrazki wstawione w tresc (zrzuty ekranu): w miejscu, w ktorym je wstawiono, nie jako zalacznik.
+            main, _, sub = ictype.partition("/")
+            msg.get_payload()[1].add_related(idata, maintype=main, subtype=sub, cid=f"<{icid}>", disposition="inline",
+                                             filename=f"obraz-{n}.{'jpg' if sub == 'jpeg' else sub}")
         for icid, ictype, idata in (quote or {}).get("inline") or []:
             # Przekazanie dalej: obrazki z tresci oryginalu (logo w stopce, zrzuty) jako czesci HTML.
             if idata:
