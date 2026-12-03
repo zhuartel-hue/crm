@@ -230,7 +230,7 @@ def test_add_files_from_firmao(client, tmp_path):
     (kat / "2" / "MailImage1.png").write_bytes(b"png")
     (kat / "lista.jsonl").write_text(json.dumps({"fid": 2, "box": "INBOX", "files": [
         {"name": "CV.pdf", "contentType": "application/pdf", "fileSize": 11, "inline": False},
-        {"name": "MailImage1.png", "contentType": "image/png", "fileSize": 3, "inline": True},
+        {"name": "MailImage1.png", "contentType": "image/png", "fileSize": 3, "inline": False},
         {"name": "brak.pdf", "contentType": "application/pdf", "fileSize": 5, "inline": False}]}) + "\n"
         + json.dumps({"fid": 999, "box": "INBOX", "files": []}) + "\n", encoding="utf-8")
     with SessionLocal() as db:

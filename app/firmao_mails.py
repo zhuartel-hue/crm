@@ -361,6 +361,10 @@ def mark_attachments(db: Session, path: str, company: Company) -> int:
     return n
 
 
+# Obrazki z tresci/stopki: Firmao nie zawsze oznacza je jako DESCRIPTION, ale nazywa je MailImage1.png itd.
+MAIL_IMAGE_RE = re.compile(r"^MailImage\d+\.(png|jpe?g|gif|bmp|webp)$", re.I)
+
+
 def _safe_name(name: str) -> str:
     """Nazwa pliku na dysku: tak samo jak tools/firmao_mail_files.py bezpieczna_nazwa."""
     n = name.replace("/", "_").replace("\\", "_").strip() or "plik"
@@ -395,7 +399,7 @@ def add_files(db: Session, folder: str, company: Company, only: int | None = Non
             continue
         have = {a.filename for a in m.attachments}
         for f in r["files"]:
-            if f.get("inline") and not with_images:
+            if (f.get("inline") or MAIL_IMAGE_RE.match(str(f["name"]))) and not with_images:
                 stats["obrazki_pominiete"] += 1
                 continue
             name = str(f["name"])[:300]
