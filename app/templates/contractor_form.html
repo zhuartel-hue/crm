@@ -67,7 +67,7 @@
   <a class="btn small" href="#dane">Dane</a>
 </div>
 {# Akcje pod zakladkami, po lewej, blisko tresci (wlasciciel 3.12.2026: "trzeba przeniesc je") #}
-<div class="row kactions" id="kactions" style="gap:4px;margin-bottom:8px"><a class="btn small primary" href="/faktury/nowa?kontrahent={{ c.id }}">+ Faktura</a><a class="btn small" href="/wz/nowa?kontrahent={{ c.id }}">+ WZ</a><a class="btn small" href="/oferty/nowa?kontrahent={{ c.id }}">+ Oferta</a><a class="btn small" href="/kontrahenci/{{ c.id }}?napisz=1#napisz">E-mail</a><a class="btn small" href="#sms">SMS</a></div>
+<div class="row kactions" id="kactions" style="gap:4px;margin-bottom:8px"><a class="btn small primary" href="/faktury/nowa?kontrahent={{ c.id }}">+ Faktura</a><a class="btn small" href="/wz/nowa?kontrahent={{ c.id }}">+ WZ</a><a class="btn small" href="/oferty/nowa?kontrahent={{ c.id }}">+ Oferta</a><a class="btn small" href="{{ '#napisz' if accounts else '#maile' }}">E-mail</a><a class="btn small" href="#sms">SMS</a></div>
 {% else %}<h1>Nowy kontrahent</h1>{% endif %}
 {% if c.id %}<details id="dane" class="card" style="padding:6px 10px"><summary style="cursor:pointer;font-weight:600">Dane kontrahenta (edycja)</summary>{% endif %}
 <form method="post" {% if not c.id %}class="card"{% else %}style="margin-top:8px"{% endif %}>
@@ -268,4 +268,4 @@
 {% else %}<p class="muted">Brak wpisów.</p>{% endif %}
 </div>{% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/nip.js?v=4"></script><script src="/static/ktabs.js?v=2"></script><script src="/static/kfields.js?v=1"></script><script src="/static/ksefbtn.js?v=1"></script>{% endblock %}
+{% block scripts %}<script src="/static/nip.js?v=4"></script><script src="/static/ktabs.js?v=3"></script><script src="/static/kfields.js?v=1"></script><script src="/static/ksefbtn.js?v=1"></script>{% endblock %}
