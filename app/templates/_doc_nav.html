@@ -1,0 +1,42 @@
+{# Pasek nawigacji na ekranach dokumentow (wlasciciel 3.12.2026, wariant 2 „zwarty pasek”):
+   ← Wróć (tam, skad przyszedl) + sciezka + akcje kontrahenta, pod spodem zakladki karty kontrahenta w jednym rzedzie.
+   Ten sam pasek na podgladzie, nowym dokumencie i edycji: faktury, WZ/PZ, oferty, zamowienia, umowy, koszty.
+   Bez kontrahenta: sam „Wróć do listy” i sciezka. Zakladki = te same co na karcie (contractor_form.html). #}
+{% set DOC_NAV_KINDS = {
+  'invoice': ('/faktury', 'Faktury', 'faktury', 'Faktury'),
+  'wz': ('/wz', 'Magazyn WZ / PZ', 'wz', 'WZ/PZ'),
+  'offer': ('/oferty', 'Oferty', 'oferty', 'Oferty'),
+  'order': ('/zamowienia', 'Zamówienia', 'zamowienia', 'Zamówienia'),
+  'contract': ('/umowy', 'Umowy', 'umowy', 'Umowy'),
+  'purchase': ('/koszty', 'Koszty', 'koszty', 'Koszty'),
+} %}
+{% set DOC_NAV_TABS = [('os', 'Oś czasu'), ('notatki', 'Notatki'), ('maile', 'Maile'), ('faktury', 'Faktury'), ('wz', 'WZ/PZ'), ('oferty', 'Oferty'), ('zamowienia', 'Zamówienia'), ('umowy', 'Umowy'), ('zadania', 'Zadania'), ('sprzet', 'Sprzęt'), ('koszty', 'Koszty'), ('rozmowy', 'Rozmowy'), ('sms', 'SMS'), ('pliki', 'Pliki'), ('osoby', 'Osoby'), ('historia', 'Historia'), ('dane', 'Dane')] %}
+{% macro doc_nav(kind, contractor_id, here, list_url=None, nip=None) %}
+{%- set k = DOC_NAV_KINDS[kind] %}{% set lst = list_url or k[0] %}
+{%- set c = doc_nav_ctr(contractor_id, nip) %}
+{%- set home = '/kontrahenci/%d' % c.id if c else '' %}
+{%- set back = home ~ '#' ~ k[2] if c else lst %}
+<nav class="docnav{{ ' has-c' if c }}" id="docnav" aria-label="Nawigacja dokumentu" data-default="{{ back }}" data-default-label="{{ ((c.short_name or c.name) ~ ' › ' ~ k[3]) if c else k[1] }}">
+  <div class="dn-l1">
+    <a class="btn small primary dn-back" id="dn-back" href="{{ back }}" title="Wróć do: {{ ((c.short_name or c.name) ~ ' › ' ~ k[3]) if c else k[1] }}">← {{ 'Wróć' if c else 'Wróć do listy' }}</a>
+    <span class="dn-crumb">
+      {%- if c %}<a class="nm" href="{{ home }}" title="{{ c.name }}">{{ c.short_name or c.name }}</a><span class="sep">›</span><a href="{{ back }}">{{ k[3] }}</a>
+      {%- else %}<a href="{{ lst }}">{{ k[1] }}</a>{% endif %}<span class="sep">›</span><b>{{ here }}</b></span>
+    {%- if c %}<span class="dn-vsep" aria-hidden="true"></span>
+    <span class="dn-acts"><a class="btn small primary" href="/faktury/nowa?kontrahent={{ c.id }}">+ Faktura</a><a class="btn small" href="/wz/nowa?kontrahent={{ c.id }}">+ WZ</a><a class="btn small" href="/oferty/nowa?kontrahent={{ c.id }}">+ Oferta</a><a class="btn small" href="{{ home }}#{{ 'napisz' if c.dn_mail else 'maile' }}">E-mail</a><a class="btn small" href="{{ home }}#sms">SMS</a></span>{% endif %}
+  </div>
+  {%- if c %}
+  <div class="dn-tabs ktabs">{% for anchor, label in DOC_NAV_TABS %}<a class="btn small{{ ' on' if anchor == k[2] }}" href="{{ home }}#{{ anchor }}">{{ label }}</a>{% endfor %}</div>
+  {%- endif %}
+</nav>
+{%- endmacro %}
+{# Sam „← Wróć” + sciezka (formularze spoza dokumentow: nowa wiadomosc, zadanie, kontrahent...). Ten sam skrypt docnav.js:
+   wraca tam, skad przyszedl, a przy niezapisanych zmianach pyta. #}
+{% macro back_nav(list_url, list_label, here) %}
+<nav class="docnav" id="docnav" aria-label="Nawigacja" data-default="{{ list_url }}" data-default-label="{{ list_label }}">
+  <div class="dn-l1">
+    <a class="btn small primary dn-back" id="dn-back" href="{{ list_url }}" title="Wróć do: {{ list_label }}">← Wróć</a>
+    <span class="dn-crumb"><a href="{{ list_url }}">{{ list_label }}</a><span class="sep">›</span><b>{{ here }}</b></span>
+  </div>
+</nav>
+{%- endmacro %}

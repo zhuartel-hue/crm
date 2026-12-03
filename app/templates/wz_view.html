@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% from "_doc_items.html" import inline_items with context %}
 {% block title %}{{ d.display_number }}{% endblock %}
 {% block content %}
+{{ doc_nav('wz', d.contractor_id, d.display_number) }}
 <div class="row"><h1>{{ d.kind_short }} {{ d.display_number }}</h1>
 {% if d.status == 'draft' %}<span class="badge warn">szkic</span>{% elif d.signature_png %}<span class="badge ok">podpisana</span>{% endif %}</div>
 <div class="row" style="margin-bottom:16px">
