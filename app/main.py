@@ -3306,7 +3306,8 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
             stmt = stmt.where(global_search.mail_cond(q))
         order = (MailMessage.send_at, MailMessage.id) if f == "zaplanowane" else \
             (MailMessage.date.desc(), MailMessage.id.desc())
-        rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.blob))
+        rows = db.scalars(stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.blob),
+                                       selectinload(MailMessage.contractor), selectinload(MailMessage.invoice))
                           .order_by(*order).limit(200)).all()
         all_ids = [a.id for a in accounts]
         # Liczniki dla kazdej skrzynki: nieprzeczytane w Odebranych, robocze, zaplanowane, spam.
@@ -3328,6 +3329,7 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
     resp = render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
                   FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today(), when_label=mail_schedule.label,
                   meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if a.active),
+                  kontr=mail.list_contractors(db, company.id, rows),
                   mail_default=_mail_default_id(db, request, company.id, accounts))
     # Po powrocie z wiadomosci (przycisk Wstecz) przegladarka nie moze pokazac starej listy z pamieci:
     # wiadomosc jest juz przeczytana, a licznik mniejszy.

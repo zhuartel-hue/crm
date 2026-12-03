@@ -36,6 +36,10 @@ with SessionLocal() as db:
                from_addr=accs[i % 2].email, to_addrs="ksiegowosc.przedsiebiorstwo.hydraulik@example.com", date=now - dt.timedelta(hours=i + 1),
                body_text="Dzień dobry, w załączeniu faktura. Możesz zapłacić online.", seen=True, contractor_id=c.id,
                invoice_id=inv.id, dsn_track=True, dsn_state="bounced" if i == 3 else ""))
+        # Odebrane: kontrahent przypisany i nieprzypisany (kolumna Kontrahent pusta).
+        db.add(MailMessage(account_id=accs[i % 2].id, direction="in", subject=f"Pytanie o fakturę {i} i termin płatności",
+               from_addr="ksiegowosc@hydraulik.pl", from_name="Księgowość Hydraulik", date=now - dt.timedelta(hours=i + 1),
+               body_text="Dzień dobry", seen=i % 2 == 0, contractor_id=c.id if i != 2 else None))
     link = pay.ensure_link(db, invoice=inv)
     db.add(PayLinkVisit(company_id=co.id, link_id=link.id, at=now - dt.timedelta(minutes=10), device="telefon"))
     db.commit()
@@ -61,14 +65,25 @@ def test_mail_list_with_status_fits_window(live_app, tmp_path):
                          timeout=180)
     assert res.returncode == 0, res.stderr
     out = json.loads(res.stdout)
-    assert len(out) == 15   # 5 szerokosci x (skrzynka, wszystkie skrzynki, najwieksze litery)
+    assert len(out) == 25   # 5 szerokosci x (wyslane: skrzynka, wszystkie, najwieksze litery; odebrane: skrzynka, wszystkie)
     for m in out:
         assert not m["errors"], m
         assert m["page"] <= m["vw"], m                     # strona bez przewijania w bok
         assert m["card"] <= m["vw"], m                     # lista miesci sie w oknie
-        assert " st" in m["cls"], m                        # lista ze statusami
+        if "wyslane" in m["path"]:
+            assert " st" in m["cls"], m                    # lista ze statusami
         assert m["rows"], m
         for row in m["rows"]:
+            # Kolumna Kontrahent (3.12.2026): przy przypisanym mailu widoczna, w oknie, z pelna nazwa po najechaniu,
+            # obok nadawcy/odbiorcy, nie na nim; przy nieprzypisanym pusta.
+            if "Pytanie o fakturę 2 " in row["subj"]:
+                assert not row["kt"] or (row["kt"]["text"] == "" and not row["kt"]["full"]), (m["w"], row)
+            elif row["kt"] and row["kt"]["text"]:
+                assert row["kt"]["full"].startswith("PRZEDSIĘBIORSTWO"), (m["w"], row)
+                assert row["kt"]["w"] >= 60 and row["kt"]["r"] <= m["card"], (m["w"], m["path"], row)
+                assert row["kt"]["l"] >= row["who"]["r"], (m["w"], m["path"], row)
+            elif m["w"] > 700:
+                assert False, ("brak kolumny Kontrahent", m["w"], m["path"], row)
             assert row["rowR"] <= m["card"] + 1, (m["w"], row)
             assert row["date"] and row["date"]["r"] <= m["card"], (m["w"], row)    # godzina cala
             assert row["sub"] and row["sub"]["w"] >= 60, (m["w"], row)            # temat widoczny

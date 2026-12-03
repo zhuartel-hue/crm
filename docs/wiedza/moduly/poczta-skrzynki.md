@@ -40,6 +40,16 @@ W **Poczta → Wiadomości** po lewej (na telefonie u góry) są foldery: **Odeb
 - **Zapisz roboczą** w nowej wiadomości zapisuje ją w Robocze (bez załączników z dysku); po wysłaniu robocza znika.
 - **Spam** przenosi mail do folderu Spam (w Sygnavo i na serwerze). **To nie spam** przywraca go do Odebranych w Sygnavo.
 
+## Kolumna Kontrahent na liście maili
+Na liście maili (Odebrane, Wysłane i pozostałe foldery) obok nadawcy lub odbiorcy jest kolumna z kontrahentem.
+- Odebrany mail: kontrahent rozpoznany po adresie nadawcy. Wysłany: po adresach odbiorców (Do, potem DW).
+- Pasuje adres e-mail kontrahenta, adres do faktur albo adres jego osoby kontaktowej (wielkość liter bez znaczenia).
+- Nazwa jest linkiem do karty kontrahenta. Długa nazwa kończy się „…”, pełna pojawia się po najechaniu.
+- Gdy adres nie pasuje do żadnego kontrahenta tej firmy, komórka jest pusta. Wystarczy dopisać adres u
+  kontrahenta, a kolumna od razu pokaże go także przy starszych mailach.
+- Kontrahenci innej firmy nigdy się tu nie pojawiają.
+- Na telefonie kontrahent jest w pierwszej linii, między nadawcą a godziną.
+
 ## Zaplanowana wysyłka (Zaplanuj)
 Mail napisany wieczorem może wyjść rano. Piszesz całą wiadomość jak zwykle, a na końcu obok **Wyślij** klikasz
 **🕓 Zaplanuj**. W okienku „Kiedy wysłać?” wpisujesz **datę i godzinę** albo klikasz gotowy termin (Jutro 8:00,

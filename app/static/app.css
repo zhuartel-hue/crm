@@ -572,7 +572,7 @@ th.n .sort-link{flex-direction:row-reverse}
 .mfolders a.on{background:var(--line2);font-weight:650}
 .mfolders a b{font-weight:650;font-size:calc(12px*var(--fs,1));color:var(--muted)}
 .mlist{padding:0;overflow:hidden}
-.mrow{display:grid;grid-template-columns:minmax(120px,210px) 1fr auto 52px;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line2);color:var(--text);font-size:calc(14px*var(--fs,1))}
+.mrow{--w0:minmax(120px,210px);--kt:minmax(110px,190px);--s0:1fr;display:grid;grid-template-columns:var(--w0) var(--kt) var(--s0) auto 52px;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line2);color:var(--text);font-size:calc(14px*var(--fs,1))}
 .mrow:last-child{border-bottom:0}
 .mrow:hover{background:var(--line2);color:var(--text)}
 .mrow>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -610,10 +610,10 @@ th.n .sort-link{flex-direction:row-reverse}
 .maccs-m{display:none}
 .mchip{display:inline-block;max-width:110px;font-size:calc(11.5px*var(--fs,1));font-weight:600;padding:1px 6px;border-radius:4px;text-align:center;
   color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mlist.chips .mrow{grid-template-columns:110px minmax(120px,210px) 1fr auto 52px}
-.mlist.sel .mrow{grid-template-columns:20px minmax(120px,210px) 1fr auto 52px}
-.mlist.sel.chips .mrow{grid-template-columns:20px 110px minmax(120px,210px) 1fr auto 52px}
-.mlist.sch.chips .mrow{grid-template-columns:110px minmax(120px,210px) 1fr auto auto}
+.mlist.chips .mrow{grid-template-columns:110px var(--w0) var(--kt) var(--s0) auto 52px}
+.mlist.sel .mrow{grid-template-columns:20px var(--w0) var(--kt) var(--s0) auto 52px}
+.mlist.sel.chips .mrow{grid-template-columns:20px 110px var(--w0) var(--kt) var(--s0) auto 52px}
+.mlist.sch.chips .mrow{grid-template-columns:110px var(--w0) var(--kt) var(--s0) auto auto}
 .mck{display:flex;align-items:center;justify-content:center;align-self:stretch;margin:-7px 0 -7px -4px;padding:0 0 0 4px;cursor:pointer}
 .mck input,.mall input{width:15px;height:15px;margin:0;cursor:pointer}
 .mrow.picked{background:color-mix(in srgb,var(--accent,#2f6bed) 8%,transparent)}
@@ -681,7 +681,7 @@ th.n .sort-link{flex-direction:row-reverse}
   .sched{align-items:flex-end}
   .sched-box{width:100%;border-radius:10px 10px 0 0;border:0;padding:12px 12px calc(16px + env(safe-area-inset-bottom))}
 }
-.mlist.sch .mrow{grid-template-columns:minmax(120px,210px) 1fr auto auto}
+.mlist.sch .mrow{grid-template-columns:var(--w0) var(--kt) var(--s0) auto auto}
 .mlist.sch .mrow .mdate{overflow:visible}
 @media (max-width:700px){.mlist.sch .mrow{grid-template-columns:1fr auto}}
 /* Mail HTML: tresc maila w ramce na bialej "kartce" (tez w ciemnym motywie, kolory nadawcy sa pod jasne tlo). */
@@ -883,22 +883,27 @@ tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
 .mst-why{margin-top:4px;color:var(--danger);font-size:calc(12.5px*var(--fs,1))}
 .mrow .mstat{display:none}
 .mlist.st .mrow{--who:minmax(100px,180px);--sub:minmax(120px,1fr);--tg:minmax(0,max-content);--st:calc(120px*var(--fs,1));--dt:52px;
-  grid-template-columns:var(--who) var(--sub) var(--tg) var(--st) var(--dt)}
-.mlist.st.chips .mrow{grid-template-columns:110px var(--who) var(--sub) var(--tg) var(--st) var(--dt)}
-.mlist.st.sel .mrow{grid-template-columns:20px var(--who) var(--sub) var(--tg) var(--st) var(--dt)}
-.mlist.st.sel.chips .mrow{grid-template-columns:20px 110px var(--who) var(--sub) var(--tg) var(--st) var(--dt)}
+  grid-template-columns:var(--who) var(--kt) var(--sub) var(--tg) var(--st) var(--dt)}
+.mlist.st.chips .mrow{grid-template-columns:110px var(--who) var(--kt) var(--sub) var(--tg) var(--st) var(--dt)}
+.mlist.st.sel .mrow{grid-template-columns:20px var(--who) var(--kt) var(--sub) var(--tg) var(--st) var(--dt)}
+.mlist.st.sel.chips .mrow{grid-template-columns:20px 110px var(--who) var(--kt) var(--sub) var(--tg) var(--st) var(--dt)}
 .mlist.st .mrow .mstat{display:flex;overflow:visible}
 .mlist.st .mrow .mstat .mst-wrap{flex-direction:column;align-items:flex-start;gap:2px}
 .mlist.st .mrow .mtags{min-width:0;overflow:hidden}
 .mlist.st .mrow .mtags .badge{max-width:calc(150px*var(--fs,1));overflow:hidden;text-overflow:ellipsis}
+/* Kolumna Kontrahent do 1440 px: nadawca i kontrahent dziela miejsce z tematem (temat dostaje wiecej) */
+@media (max-width:1440px){
+  .mrow{--w0:minmax(100px,1fr);--kt:minmax(90px,1fr);--s0:minmax(120px,2.5fr)}
+  .mlist.st .mrow{--who:minmax(90px,1fr);--kt:minmax(90px,1fr);--sub:minmax(120px,2.5fr)}
+}
 /* Wezsze okno: w znacznikach tylko numer faktury, do 1100 px bez znacznikow (numer jest w temacie), temat ma miejsce */
-@media (max-width:1360px){.mlist.st .mrow .mtags .mk{display:none}}
 @media (max-width:1100px) and (min-width:701px){
-  .mlist.st .mrow{--who:minmax(90px,140px);--sub:minmax(100px,1fr);--tg:0px;--dt:46px;gap:8px;column-gap:8px}
+  .mrow{--w0:minmax(60px,1fr);--kt:minmax(60px,1fr);--s0:minmax(100px,2fr)}
+  .mlist.st .mrow{--who:minmax(60px,1fr);--kt:minmax(60px,1fr);--sub:minmax(100px,2fr);--tg:0px;--dt:46px;gap:8px;column-gap:8px}
   .mlist.st .mrow .mtags{visibility:hidden}
   /* wszystkie skrzynki: zamiast etykiety skrzynki kolorowy pasek z lewej (jak na telefonie) */
-  .mlist.st.chips .mrow{grid-template-columns:var(--who) var(--sub) var(--tg) var(--st) var(--dt);box-shadow:inset 3px 0 0 var(--c)}
-  .mlist.st.sel.chips .mrow{grid-template-columns:20px var(--who) var(--sub) var(--tg) var(--st) var(--dt)}
+  .mlist.st.chips .mrow{grid-template-columns:var(--who) var(--kt) var(--sub) var(--tg) var(--st) var(--dt);box-shadow:inset 3px 0 0 var(--c)}
+  .mlist.st.sel.chips .mrow{grid-template-columns:20px var(--who) var(--kt) var(--sub) var(--tg) var(--st) var(--dt)}
   .mlist.st.chips .mrow .mchip{display:none}
 }
 @media (max-width:700px){
@@ -908,6 +913,19 @@ tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
   .mrow.has-st{grid-template-areas:"who date" "sub st"}
   .mlist.sel .mrow.has-st{grid-template-areas:"ck who date" "ck sub st"}
   .mlist.st .mrow.has-st .mstat{display:flex;grid-area:st;justify-content:flex-end;align-self:center}
+}
+/* Poczta: kolumna Kontrahent (wlasciciel 3.12.2026): kontrahent rozpoznany po adresie nadawcy (odebrane) lub odbiorcy
+   (wyslane), link do karty; pusta, gdy adres nie pasuje. Na telefonie w pierwszej linii miedzy nadawca a godzina. */
+.mrow .mkt{color:var(--text)}
+.mrow .mkt .klink{color:inherit}
+@media (max-width:700px){
+  /* !important: jeden uklad dla wszystkich wariantow listy (ptaszki, skrzynki, statusy, zaplanowane) */
+  .mlist .mrow{grid-template-columns:minmax(0,1fr) auto auto!important;grid-template-areas:"who kt date" "sub sub sub"!important}
+  .mlist.sel .mrow{grid-template-columns:24px minmax(0,1fr) auto auto!important;grid-template-areas:"ck who kt date" "ck sub sub sub"!important}
+  .mlist .mrow.has-st{grid-template-areas:"who kt date" "sub sub st"!important}
+  .mlist.sel .mrow.has-st{grid-template-areas:"ck who kt date" "ck sub sub st"!important}
+  .mrow .mkt{grid-area:kt;max-width:42vw;color:var(--muted);font-size:calc(12.5px*var(--fs,1))}
+  .mrow .mkt:empty{display:none}
 }
 .mv-head{display:flow-root}
 .mv-head .mv-st{float:right;margin:0 0 6px 12px;text-align:right;max-width:46%}
