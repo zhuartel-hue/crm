@@ -66,3 +66,7 @@ def test_brand_data_file(client, fake_mail, tmp_path):  # noqa: F811
     with SessionLocal() as db:
         h = db.query(EmailTemplate).filter_by(account_id=a1, kind="general").one().body_html
     assert "IPKAM" in h and "Monitoring &lt;i sieci&gt;" in h and "tel:+481" in h and "border-left:3px solid #1e88e5" in h
+    # Wlasciciel 3.12.2026: linia z nazwa firmy, adresem i NIP na dole jest zbedna.
+    with SessionLocal() as db:
+        c = db.query(Company).order_by(Company.id).first()
+        assert c.name not in h and "NIP" not in h and (not c.street or c.street not in h)

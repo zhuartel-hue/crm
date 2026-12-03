@@ -1,8 +1,8 @@
 """Osobny szablon "Ogólny" dla kazdej skrzynki, z ladnym zakonczeniem w jej marce (wlasciciel 3.12.2026: "szablony powinny
 byc inne dla kazdego maila, poniewaz kazdy mail to inna marka").
 
-Zakonczenie to zwykla tresc szablonu (bez osobnej stopki): "Pozdrawiam" i blok wzoru A (pionowa linia; nazwa nadawcy
-albo marki skrzynki, firma, kontakt, adres i NIP). Logo tylko, gdy skrzynka ma marke z wlasnym logo albo nazwa nadawcy
+Zakonczenie to zwykla tresc szablonu (bez osobnej stopki): "Pozdrawiam" i blok wzoru A (pionowa linia; nazwa marki,
+haslo, kontakt; z danymi marki bez linii firma/adres/NIP). Logo tylko, gdy skrzynka ma marke z wlasnym logo albo nazwa nadawcy
 skrzynki to nazwa firmy (wtedy logo firmy jest jej logo); inaczej wersja tekstowa, zeby logo jednej marki nie trafilo do
 maili innej. Dane tylko z bazy, nic na sztywno.
 
@@ -34,7 +34,8 @@ def has_own_logo(company: Company, acc: MailAccount) -> bool:
 
 def brand_block(company: Company, acc: MailAccount, d: dict) -> str:
     """Blok wzoru A z danymi marki skrzynki podanymi przy uruchomieniu (ze strony marki): nazwa, haslo, telefon,
-    strona, kolor linii. Firma, adres i NIP z bazy. Logo ({logo}) tylko wlasne marki."""
+    strona, kolor linii. Bez linii z nazwa firmy, adresem i NIP (wlasciciel 3.12.2026: "to co jest na dole napisane,
+    to mozna usunac"). Logo ({logo}) tylko wlasne marki."""
     import html as _h
     e = lambda v: _h.escape(v or "", quote=True)  # noqa: E731
     color = d.get("kolor") or "#1e88e5"
@@ -47,15 +48,13 @@ def brand_block(company: Company, acc: MailAccount, d: dict) -> str:
         f'<a href="tel:{e(phone.replace(" ", ""))}" style="color:{dark};text-decoration:none">{e(phone)}</a>' if phone else "",
         f'<a href="mailto:{e(acc.email)}" style="color:{dark};text-decoration:none">{e(acc.email)}</a>',
         f'<a href="https://{e(www)}" style="color:{color};text-decoration:none">{e(www)}</a>' if www else "") if x)
-    addr = ", ".join(x for x in ((company.street or "").strip(), f"{company.postal_code or ''} {company.city or ''}".strip()) if x)
-    place = " · ".join(e(x) for x in (company.name, addr, f"NIP {company.nip}" if company.nip else "") if x)
     font = "font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:" + dark
     logo = LOGO_CELL if has_own_logo(company, acc) else ""
     return (f'<table cellpadding="0" cellspacing="0" style="{font};margin-top:16px"><tr>{logo}'
             f'<td style="border-left:3px solid {color};padding-left:14px;vertical-align:middle">'
             f'<div style="font-size:15px;font-weight:bold">{e(d.get("nazwa") or label(acc))}</div>'
             + (f'<div style="color:{grey};font-size:12px">{e(d["haslo"])}</div>' if d.get("haslo") else "")
-            + f'<div>{contact}</div><div style="color:{grey};font-size:12px">{place}</div></td></tr></table>')
+            + f'<div>{contact}</div></td></tr></table>')
 
 
 def ending_html(company: Company, acc: MailAccount, d: dict | None = None) -> str:
