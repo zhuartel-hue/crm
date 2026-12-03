@@ -5,6 +5,7 @@ Na górze każdego dokumentu (podgląd, nowy dokument i edycja) jest pasek:
 - niebieski przycisk **← Wróć**: wraca na stronę, z której otworzyłeś dokument, np. kartę kontrahenta na zakładce
   **WZ/PZ** albo listę z Twoimi filtrami i wyszukiwaniem. Gdy dokument otworzysz z linku w nowej karcie przeglądarki,
   **Wróć** prowadzi na zakładkę kontrahenta (albo na listę, gdy dokument nie ma kontrahenta),
+  Gdy wcześniej byłeś na karcie innego kontrahenta, **Wróć** prowadzi do kontrahenta tego dokumentu (tego ze ścieżki),
 - ścieżka, np. **Zremb Chojnice › WZ/PZ › WZ/3/12/2026**; nazwa kontrahenta otwiera jego kartę,
 - przyciski kontrahenta jak na jego karcie: **+ Faktura**, **+ WZ**, **+ Oferta**, **E-mail**, **SMS**,
 - pod spodem zakładki jego karty (Oś czasu, Notatki, Maile, Faktury, WZ/PZ...) w jednym rzędzie; na telefonie
