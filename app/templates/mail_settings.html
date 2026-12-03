@@ -3,13 +3,18 @@
 {% block content %}
 {% include "_mail_tabs.html" %}
 <h1>Skrzynki pocztowe · {{ company.short_name }}</h1>
+{% if accounts %}<div class="card mail-default-box"><b>Domyślna skrzynka</b> <span class="muted">(z niej startuje każda nowa wiadomość, także „Napisz e-mail” na karcie kontrahenta i osoby; odpowiedź zawsze idzie z adresu, na który przyszedł mail)</span>
+<form method="post" action="/poczta/skrzynki/domyslna" class="row" style="margin-top:6px;flex-wrap:wrap"><input type="hidden" name="wroc" value="/ustawienia/poczta">
+<select name="konto" aria-label="Domyślna skrzynka" style="max-width:320px">{% for a in accounts if a.active %}<option value="{{ a.id }}" {{ 'selected' if a.id == mail_default }}>{{ a.email }}{{ '  ★ domyślna' if a.id == mail_default }}</option>{% endfor %}</select>
+<button class="btn small primary">Ustaw jako domyślną</button></form></div>
+{% endif %}
 <p class="muted">Każda skrzynka należy do jednej firmy (przełącznik u góry). Sygnavo pobiera pocztę co kilka minut i niczego nie usuwa ani nie zmienia na serwerze poczty.
 Hasło jest zapisane w bazie w postaci zaszyfrowanej i nigdzie się nie wyświetla. Dla Gmaila potrzebne jest „hasło aplikacji” (imap.gmail.com 993, smtp.gmail.com 465).</p>
 <p class="muted"><b>Alias jako osobna skrzynka</b> (np. adres w drugiej domenie Google Workspace): w polu „Adres e-mail” wpisz alias, a w polu „Login” główny adres konta i jego hasło aplikacji. Sygnavo pokaże tu tylko maile wysłane na alias i odpowie z aliasu (w Gmailu alias musi być dodany w „Wyślij pocztę jako”). Skrzynka główna pomija maile, które przyszły tylko na alias.</p>
 {% if accounts %}<div class="card tbl"><table>
 <tr><th>Skrzynka</th><th>Ostatnie pobranie</th><th></th></tr>
 {% for a in accounts %}<tr>
-<td><b>{{ a.email }}</b>{% if a.username and '@' in a.username and a.username|lower != a.email|lower %} <span class="badge">alias konta {{ a.username }}</span>{% endif %}{% if not a.active %} <span class="badge">wyłączona</span>{% endif %}<br><span class="muted">IMAP {{ a.imap_host }}:{{ a.imap_port }} · SMTP {{ a.smtp_host }}:{{ a.smtp_port }}</span>
+<td><b>{{ a.email }}</b>{% if a.id == mail_default %} <span class="badge ok" title="Z tej skrzynki startuje nowa wiadomość">★ domyślna</span>{% endif %}{% if a.username and '@' in a.username and a.username|lower != a.email|lower %} <span class="badge">alias konta {{ a.username }}</span>{% endif %}{% if not a.active %} <span class="badge">wyłączona</span>{% endif %}<br><span class="muted">IMAP {{ a.imap_host }}:{{ a.imap_port }} · SMTP {{ a.smtp_host }}:{{ a.smtp_port }}</span>
 {% if a.last_error %}<br><span class="error" style="display:inline-block">{{ a.last_error }}</span>{% endif %}</td>
 <td>{{ a.last_sync.strftime('%d.%m %H:%M') if a.last_sync else '—' }}<br><span class="muted">{{ {'done': 'cała historia pobrana', 'running': 'pobieram starszą historię…', 'waiting': 'starsza historia: czeka'}[a.history_status] }}</span></td>
 <td style="white-space:nowrap">

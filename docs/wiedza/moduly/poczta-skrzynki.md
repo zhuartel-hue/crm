@@ -254,7 +254,10 @@ hasło aplikacji), zły serwer albo port.
 ## Domyślna skrzynka nowej wiadomości
 
 - W Poczcie przy skrzynce jest ☆ (pojawia się po najechaniu, na telefonie zawsze). Kliknięcie ustawia skrzynkę jako domyślną: przy niej widać „★ domyślna” i z niej startuje „Nowa wiadomość”.
+- Drugie miejsce: Poczta → Ustawienia (zakładka Skrzynki), pole „Domyślna skrzynka” na górze i przycisk „Ustaw jako domyślną”. W tabeli skrzynek domyślna ma znaczek „★ domyślna”.
+- Domyślna skrzynka obowiązuje wszędzie, gdzie zaczyna się nowy mail: „Nowa wiadomość”, „Napisz e-mail” i przycisk „E-mail” na karcie kontrahenta, „Napisz e-mail” na karcie osoby. W polu „Od” jest oznaczona „★”. Inną skrzynkę dla jednego maila wybierasz w tym polu.
 - Ustawienie jest osobne dla każdej osoby i firmy (np. właściciel pisze z ipkam.pl, pracownik z innej skrzynki). Bez wyboru domyślna jest pierwsza skrzynka w kolejności.
+- **Gdzie ustawić domyślną skrzynkę?** Poczta → Ustawienia → „Domyślna skrzynka” albo ☆ przy skrzynce w Poczcie.
 - Nowa wiadomość otwarta z konkretnej skrzynki wychodzi z tej skrzynki. Odpowiedź zawsze idzie z adresu, na który przyszła wiadomość.
 
 ## Dlaczego w nowej wiadomości jest mało szablonów

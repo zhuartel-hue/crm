@@ -29,7 +29,11 @@
     if (target) {
       if (target.tagName === 'DETAILS') target.open = true;
       target.scrollIntoView({block: 'start'});
-      var f = target.querySelector('input:not([type=hidden]),textarea'); if (f && target.open !== false) try { f.focus({preventScroll: true}); } catch (e) {}
+      // Kursor w pierwszym pustym polu (np. Temat), nie w polu wyboru skrzynki: pole wyboru po kliknieciu czysci
+      // podglad i wygladaloby na puste, choc domyslna skrzynka jest wybrana.
+      var fs = [].slice.call(target.querySelectorAll('input:not([type=hidden]):not([type=file]),textarea')).filter(function (x) { return !x.closest('.picker'); });
+      var f = fs.filter(function (x) { return !x.value; })[0] || fs[0];
+      if (f && target.open !== false) try { f.focus({preventScroll: true}); } catch (e) {}
     }
     return target;
   }

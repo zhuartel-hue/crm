@@ -1755,6 +1755,7 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
                   CSTATUSES=ost.visible(db, company_id, kind="contract"), totals={r.id: recurring.totals(r) for r in contracts},
                   reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files, CONTRACT_FILE_KINDS=CONTRACT_FILE_KINDS,
                   mail_files=mail_files, timeline=timeline, accounts=accounts, phones=phones,
+                  mail_default=_mail_default_id(db, request, company_id, accounts),
                   emails=emails, CUSTOMER_TYPES=CUSTOMER_TYPES, sms_ready=sms_mod.provider_configured(None),
                   orders=order_rows, calls=call_rows, CALL_DIRECTIONS=CALL_DIRECTIONS,
                   deliveries=deliveries, equipment=equipment, contracts=contracts, today=dt.date.today(),
@@ -3769,6 +3770,7 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
     if racc is not None:
         draft["account_id"] = racc.id
     kw["logos_json"] = script_json(_logo_uris(db, current_company(request, db)))
+    kw["mail_default"] = _mail_default_id(db, request, current_company(request, db).id, accounts)
     kw["ai_left"] = ai_text.remaining(db, request) if ai_text.available(db, request) else None
     return render(request, db, "mail_compose.html", accounts=accounts, draft=draft, presets=mail_schedule.presets(),
                   sched_label=mail_schedule.label, **kw)
@@ -4255,7 +4257,8 @@ def mail_settings(request: Request, edytuj: int = 0, db: Session = Depends(get_d
     blocks = db.scalars(select(MailBlock).where(MailBlock.company_id == company.id).order_by(MailBlock.pattern)).all()
     trusts = db.scalars(select(MailImageTrust).where(MailImageTrust.company_id == company.id)
                         .order_by(MailImageTrust.pattern)).all()
-    return render(request, db, "mail_settings.html", accounts=accounts, acc=acc, blocks=blocks, trusts=trusts)
+    return render(request, db, "mail_settings.html", accounts=accounts, acc=acc, blocks=blocks, trusts=trusts,
+                  mail_default=_mail_default_id(db, request, company.id, accounts))
 
 
 @app.post("/ustawienia/poczta")

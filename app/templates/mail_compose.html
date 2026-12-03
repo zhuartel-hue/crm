@@ -23,7 +23,8 @@
   {% if reply_acc %}<div style="grid-column:1/-1"><label>Od ({{ 'przekazujesz ze skrzynki, do której należy wiadomość' if draft.fwd else 'odpowiedź idzie z adresu, na który przyszła wiadomość' }})</label>
     <input type="hidden" name="account_id" value="{{ reply_acc.id }}"><input value="{{ reply_acc.label }}" readonly tabindex="-1" class="c-from-fixed"></div>
   {% else %}<div style="grid-column:1/-1"><label>Od</label><select name="account_id">
-    {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == draft.account_id }}>{{ a.label }}</option>{% endfor %}</select></div>{% endif %}
+    {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == draft.account_id }}>{{ a.label }}{{ '  ★ domyślna' if a.id == mail_default }}</option>{% endfor %}</select>
+    <small class="muted">★ domyślna: z niej startuje każda nowa wiadomość. Zmienisz ją w <a href="/ustawienia/poczta">Poczta → Ustawienia</a>.</small></div>{% endif %}
   {% set bl = brands() %}{% if bl %}<div style="grid-column:1/-1"><label>Logo w mailu (w miejscu znacznika [logo firmy])</label><select name="brand_id">
     <option value="">jak w skrzynce</option>{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if (draft.brand_id|string) == (b.id|string) }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
   <div><label>Do (kilka adresów po przecinku)</label><input name="to" id="c-to" value="{{ draft.to }}" required inputmode="email" data-suggest="email" data-suggest-pick="email"></div>
