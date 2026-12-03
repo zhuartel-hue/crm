@@ -67,6 +67,7 @@ const { chromium, devices } = require('playwright');
   p = await page({ ...devices['iPhone 13'] });
   await p.goto(base + '/faktury');
   out.phone = await measure(p);
+  await p.locator('a.kor-k').first().evaluate(e => e.scrollIntoView({ block: 'center' }));
   await p.screenshot({ path: dir + '/3-lista-iphone.png' });
   await p.context().close();
 
