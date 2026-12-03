@@ -184,3 +184,34 @@ def test_backfill_fills_bodies_without_duplicates(client, tmp_path, monkeypatch)
         again = mail_backfill.backfill(db, acc, log=lambda *_: None)
         db.commit()
         assert again["pobrane"] == 0 and db.query(MailMessage).count() == 2
+
+
+def test_firmao_attachment_notice(client, tmp_path):
+    """Mail z Firmao mial zalacznik (Firmao nie oddaje plikow): widok mowi to wprost (wlasciciel 3.12.2026, mail "CV")."""
+    from app import firmao_mails
+    from app.db import SessionLocal
+    from app.models import MailMessage
+    rows = [{"id": 7, "box": "INBOX", "mailAccount": {"id": 2, "label": "ipkam"}, "sender": "k@x.test",
+             "to": ["info@ipkam.test"], "subject": "CV", "sentDate": "2026-09-26T19:34:46Z", "attachment": True,
+             "contentMarkdown": "W załączniku przesyłam CV"},
+            {"id": 8, "box": "INBOX", "mailAccount": {"id": 2, "label": "ipkam"}, "sender": "k@x.test",
+             "to": ["info@ipkam.test"], "subject": "Bez", "sentDate": "2026-09-27T08:00:00Z", "attachment": False,
+             "contentMarkdown": "x"}]
+    path = _write(tmp_path, rows)
+    with SessionLocal() as db:
+        margot, _ = _setup(db)
+        firmao_mails.import_mails(db, path, margot, log=lambda *_: None)
+        db.commit()
+        cv = db.query(MailMessage).filter_by(uid=7, folder="firmao").one()
+        other = db.query(MailMessage).filter_by(uid=8, folder="firmao").one()
+        assert cv.firmao_attachment and not other.firmao_attachment
+        cv_id, other_id = cv.id, other.id
+        # tylko znacznik: zmiana stanu przeczytania w Sygnavo zostaje
+        cv.firmao_attachment, cv.seen = False, True
+        db.commit()
+        assert firmao_mails.mark_attachments(db, path, margot) == 1
+        db.commit()
+        assert cv.firmao_attachment and cv.seen and not other.firmao_attachment
+    page = client.get(f"/poczta/{cv_id}").text
+    assert "Ten mail miał załącznik w Firmao" in page and "26.09.2026" in page
+    assert "załącznik w Firmao" not in client.get(f"/poczta/{other_id}").text

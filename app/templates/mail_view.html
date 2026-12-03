@@ -25,6 +25,8 @@
   {% if m.invoice %}<br>Faktura: <a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number }}</a>{% endif %}
   {% if m.dsn_for_id %}<br><span class="mst bounced" style="margin-top:4px">Zwrot</span> Serwer poczty odesłał ten mail. Dotyczy: <a href="/poczta/{{ m.dsn_for_id }}">wysłanego maila</a>{% endif %}
 </div>
+{% if m.firmao_attachment and not m.files %}<div class="card att-card"><div class="row att-head"><span class="muted">Załączniki</span></div>
+<div class="att-row">📎 Ten mail miał załącznik w Firmao. Firmao nie udostępnia plików załączników, więc nie został przeniesiony. Otworzysz go w Firmao: Poczta, mail od {{ m.from_addr }} z {{ m.date.strftime('%d.%m.%Y') if m.date }}.</div></div>{% endif %}
 {% if m.files %}{% set sendable = m.files|selectattr('stored')|list %}<div class="card att-card">
 <form method="get" action="/poczta/nowa" class="att-send" onsubmit="var b=[...this.querySelectorAll('input[data-att]:checked')].map(function(x){return x.value});this.querySelector('[name=zalaczniki]').value=b.join(',');if(!b.length)return false">
 <input type="hidden" name="zalaczniki" value="">
