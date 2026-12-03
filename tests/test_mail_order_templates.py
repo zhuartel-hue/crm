@@ -159,6 +159,9 @@ def test_default_mailbox_for_new_message(client, fake_mail):  # noqa: F811
     page = client.get("/poczta/nowa").text
     assert re.search(rf'<option value="{a2}"[^>]*selected', page)
     assert re.search(rf'<option value="{a1}"[^>]*selected', client.get(f"/poczta/nowa?konto={a1}").text)  # otwarta skrzynka wygrywa
+    # Podglad szablonu startuje od domyslnej skrzynki (wlasciciel 3.12.2026: chce info@ipkam.pl).
+    form = client.get("/szablony/nowy?rodzaj=invoice").text.split('id="p_acc"')[1].split("</select>")[0]
+    assert re.search(rf'<option value="{a2}"[^>]*selected', form) and not re.search(rf'<option value="{a1}"[^>]*selected', form)
     assert 'class="mdef"' in client.get("/poczta").text
     other = _foreign_company()
     from app.db import SessionLocal

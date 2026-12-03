@@ -6421,7 +6421,9 @@ def _template_form(request: Request, db: Session, t: EmailTemplate, error: str |
     company = current_company(request, db)
     sample = mail_templates.sample_context(company)
     kinds = TEMPLATE_KINDS_UI if t.kind != "podpis" else {"podpis": TEMPLATE_KINDS["podpis"]}  # stary podpis do przepisania
-    return render(request, db, "template_form.html", t=t, KINDS=kinds, PLACEHOLDERS=mail_templates.PLACEHOLDERS,
+    accs = _company_accounts(db, company.id)
+    return render(request, db, "template_form.html", t=t, KINDS=kinds, mail_default=_mail_default_id(db, request, company.id, accs),
+                  PLACEHOLDERS=mail_templates.PLACEHOLDERS,
                   mail_accounts=_company_accounts(db, company.id),
                   presets_json=script_json({str(a.id) if a else "": [list(x) for x in mail_templates.footer_presets(company, a)]
                                             for a in [None, *_company_accounts(db, company.id)]}),

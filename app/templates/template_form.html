@@ -24,9 +24,9 @@
 <div class="card tpl-preview">
   <div class="muted" style="font-size:calc(12px*var(--fs,1));text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd (przykładowe dane, tak jak zobaczy klient)</div>
   {% if mail_accounts %}<div class="row" id="p_acc_row" style="margin-bottom:8px"><label style="margin:0">Podgląd dla skrzynki</label>
-    <select id="p_acc" data-native style="width:auto">{% for a in mail_accounts %}<option value="{{ a.id }}">{{ a.display_name ~ ' <' ~ a.email ~ '>' if a.display_name else a.email }}</option>{% endfor %}</select></div>{% endif %}
+    <select id="p_acc" data-native style="width:auto">{% for a in mail_accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == mail_default }}>{{ a.display_name ~ ' <' ~ a.email ~ '>' if a.display_name else a.email }}</option>{% endfor %}</select></div>{% endif %}
   <div class="mail-subj" id="p_subject">{{ preview_subject }}</div>
-  <div class="error" id="p_warn" style="display:none;margin:6px 0"></div>
+  <div class="muted" id="p_note" style="display:none;margin:6px 0;font-size:calc(12px*var(--fs,1))"></div>
   <iframe class="tpl-prev" id="p_body" sandbox title="Podgląd treści"></iframe>
 </div>
 {% if t.id %}<form method="post" action="/szablony/{{ t.id }}/usun" onsubmit="return confirm('Usunąć szablon?')"><button class="btn danger small">Usuń szablon</button></form>{% endif %}
@@ -37,7 +37,9 @@
 (function () {
   const SAMPLE = {{ sample_json|safe }};
   const subj = document.getElementById('t_subject'), body = document.getElementById('t_body');
-  const fill = (t) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k in SAMPLE ? SAMPLE[k] : m));
+  // Jak przy wysylce (mail_templates._OLD_PHRASES): stare "przesylam {rodzaj}" w bierniku.
+  const old = (t) => t.replace(/przesyłam \{rodzaj\} \{numer\}/g, 'przesyłam {rodzaj_b} {numer}').replace(/płatności za \{rodzaj\} \{numer\}/g, 'płatności za {rodzaj_b} {numer}');
+  const fill = (t) => old(t).replace(/\{([a-z_]+)\}/g, (m, k) => (k in SAMPLE ? SAMPLE[k] : m));
   let last = body;
   [subj, body].forEach((el) => el.addEventListener('focus', () => { last = el; }));
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -55,7 +57,7 @@
     const l = P[curAcc()] || P[''] || []; return l.length ? l[0][1] : ''; };
   const FOOT = {{ footers_json|safe }};
   const podpis = () => Object.values(FOOT)[0] || '';  // stary szablon z {podpis}, do czasu przepisania
-  const fillHtml = (t, deep) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k === 'logo' ? logoTag() : k === 'stopka' ? stopka().replace(/\{logo\}/g, logoTag())
+  const fillHtml = (t, deep) => old(t).replace(/\{([a-z_]+)\}/g, (m, k) => (k === 'logo' ? logoTag() : k === 'stopka' ? stopka().replace(/\{logo\}/g, logoTag())
     : k === 'podpis' ? (deep || !podpis() ? '' : '<div data-podpis="1">' + fillHtml(podpis(), true) + '</div>') : k in SAMPLE ? esc(SAMPLE[k]) : m));
   // Link do platnosci online program dopisuje sam do maili z faktura, gdy firma ma wlaczone platnosci, a szablon go nie ma.
   const PAY_ON = {{ 'true' if pay_on else 'false' }};
@@ -71,9 +73,11 @@
     if (PAY_ON && k !== 'general' && k !== 'order' && v.indexOf('{link_platnosci}') < 0) h = addPay(h);
     document.getElementById('p_body').srcdoc = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
       + window.sygnavoHtmlEditor.clean(h) + '</div>';
-    const w = document.getElementById('p_warn'), noFoot = k !== 'podpis' && !/\{stopka\}|\{logo\}/.test(v) && !(/\{podpis\}/.test(v) && /\{stopka\}|\{logo\}/.test(podpis()));
-    w.style.display = noFoot ? '' : 'none';
-    w.textContent = noFoot ? 'Ten szablon nie ma logo ani danych firmy na dole. Jeśli mają być w mailu, kliknij „Wstaw A” nad znacznikami.' : '';
+    // Bez osobnej stopki (wlasciciel 2.12.2026): zadnych ostrzezen o stopce. Tylko informacja, skad jest przycisk Zaplac.
+    const n = document.getElementById('p_note'), pay = PAY_ON && k !== 'general' && k !== 'order' && v.indexOf('{link_platnosci}') < 0;
+    n.style.display = pay ? '' : 'none';
+    n.textContent = pay ? 'Przycisk „Zapłać online” program dodaje sam w mailu z fakturą (nad „Pozdrawiam”), bo w Sygnavo są włączone płatności online.' : '';
+    pVis();
   }
   if (kindSel) kindSel.addEventListener('change', upd);
   subj.addEventListener('input', upd); body.addEventListener('input', upd);
@@ -100,7 +104,9 @@
   if (accSel) accSel.addEventListener('change', () => { drawPresets(); relogo(); });
   const brSel = document.querySelector('select[name="brand_id"]'); if (brSel) brSel.addEventListener('change', relogo);
   const pAcc = document.getElementById('p_acc'), pRow = document.getElementById('p_acc_row');
-  const pVis = () => { if (pRow) pRow.style.display = accSel && accSel.value ? 'none' : ''; };
+  // Wybor skrzynki do podgladu tylko, gdy cos w tresci od niej zalezy (logo marki, stare {stopka}/{podpis}).
+  function pVis() { const r = document.getElementById('p_acc_row'), a = document.querySelector('select[name="account_id"]');
+    if (r) r.style.display = (a && a.value) || !/\{logo\}|\{stopka\}|\{podpis\}/.test(body.value) ? 'none' : ''; }
   if (pAcc) pAcc.addEventListener('change', relogo);
   if (accSel) accSel.addEventListener('change', pVis);
   const dh = document.getElementById('def_hint'); const dVis = () => { if (dh) dh.style.display = accSel && accSel.value ? 'none' : ''; };
