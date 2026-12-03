@@ -100,3 +100,22 @@ def test_edit_other_company_404(client):
                                                        "issue_date": "2027-01-06", "gross": "1"}).status_code == 404
     client.post("/firma/1")
     assert _inv(pro)[3] == "Jan Kowalski"
+
+
+def test_issue_message_names_document_kind(client):
+    """Panel testowy 3.12.2026: po wystawieniu proformy bylo „Wystawiono fakturę PRO/…”."""
+    r = client.post("/faktury/nowa", data=dict(PRO, action="issue"))
+    assert "Wystawiono proformę PRO/1/01/2027." in r.text and "Wystawiono fakturę PRO" not in r.text
+    d = client.post("/faktury/nowa", data=dict(PRO, kind="vat", action="draft"), follow_redirects=False)
+    iid = int(d.headers["location"].rsplit("/", 1)[1])
+    assert "Wystawiono fakturę FV/1/01/2027." in client.post(f"/faktury/{iid}/wystaw").text
+    pd = client.post("/faktury/nowa", data=dict(PRO, action="draft"), follow_redirects=False)
+    pid = int(pd.headers["location"].rsplit("/", 1)[1])
+    assert "Wystawiono proformę PRO/2/01/2027." in client.post(f"/faktury/{pid}/wystaw").text
+
+
+def test_manual_cost_edit_button_at_top(client):
+    pid = _cost(client)
+    page = client.get(f"/koszty/{pid}").text
+    edit = page.index(f'href="/koszty/{pid}/edytuj"')
+    assert edit < page.index("verify-bar") and edit < page.index("Zapisz uwagi")

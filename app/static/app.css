@@ -495,7 +495,9 @@ th.n .sort-link{flex-direction:row-reverse}
 .di-lp{width:calc(26px*var(--fs,1));text-align:right;color:var(--muted);font-size:calc(13px*var(--fs,1));padding-right:4px}
 .di-name{flex:1 1 200px!important;display:flex;align-items:center;gap:6px;position:relative}
 .di-name input[name=item_name]{flex:1;min-width:0;font-weight:500}
-.di-code{font-size:calc(12px*var(--fs,1));white-space:nowrap}
+.di-code{font-size:calc(12px*var(--fs,1));white-space:nowrap;flex:0 1 auto;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis}
+/* Dlugi kod produktu nie moze zwezic nazwy: kod skraca sie z „…” (pelny w podpowiedzi), nazwa ma zawsze miejsce */
+.di-name input[name=item_name]{min-width:calc(110px*var(--fs,1))}
 .di-qty{width:calc(70px*var(--fs,1))}.di-unit{width:calc(56px*var(--fs,1))}.di-price{width:calc(100px*var(--fs,1))}.di-rate{width:calc(72px*var(--fs,1))}
 .di-pgross,.di-purchase{width:calc(100px*var(--fs,1))}
 .di-row>.picker{flex:none;width:calc(76px*var(--fs,1))}.di-row>.picker input{padding-right:22px;background-position:calc(100% - 13px) 55%,calc(100% - 8px) 55%}
@@ -527,6 +529,7 @@ th.n .sort-link{flex-direction:row-reverse}
   .di-head{display:none}
   .di #items .item{flex-wrap:wrap;padding:6px 0;row-gap:2px}
   .di-name{flex:1 1 calc(100% - 64px*var(--fs,1))!important;order:0}
+  .di-code{max-width:32%}
   .di-row .di-del{order:1}
   .di-row .di-lp{order:-1}
   .di-row>.di-qty,.di-row>.di-unit,.di-row>.di-price,.di-row>.di-pgross,.di-row>.di-purchase,.di-row>.di-rate,.di-row>.picker,.di-row>.di-net,.di-row>.di-vat,.di-row>.di-gross{order:2}

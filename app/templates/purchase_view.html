@@ -5,7 +5,8 @@
 <div class="row" style="margin-bottom:6px"><a class="btn small" href="/koszty?status={{ pi.status }}">← {{ {'new': 'Do weryfikacji', 'accepted': 'Zweryfikowane', 'rejected': 'Odrzucone'}.get(pi.status, 'Koszty') }}</a>
 <h1 style="margin:0">Koszt {{ pi.invoice_number or pi.ksef_number }}</h1>
 <span class="badge {{ 'warn' if pi.status == 'new' else ('ok' if pi.status == 'accepted' else '') }}">{{ pi.status_label }}</span>
-{% if pi.paid_at %}<span class="badge ok">zapłacona {{ pi.paid_at|date }}</span>{% endif %}</div>
+{% if pi.paid_at %}<span class="badge ok">zapłacona {{ pi.paid_at|date }}</span>{% endif %}
+{% if not pi.xml and (pi.ksef_number or '').startswith('RECZNA-') %}<a class="btn small" href="/koszty/{{ pi.id }}/edytuj" title="Popraw numer, sprzedawcę, daty, kwoty albo konto">Edytuj</a>{% endif %}</div>
 
 <form method="post" action="/koszty/{{ pi.id }}" class="verify-bar {{ 'done' if pi.status == 'accepted' }}">
   {% if pi.status == 'new' %}
@@ -96,7 +97,6 @@
 </form>
 </div>
 <div class="row no-print">
-  {% if not pi.xml and (pi.ksef_number or '').startswith('RECZNA-') %}<a class="btn small" href="/koszty/{{ pi.id }}/edytuj">Edytuj</a>{% endif %}
   {% if pi.xml %}<a class="btn small" href="/koszty/{{ pi.id }}/podglad.pdf" target="_blank">PDF z KSeF</a><a class="btn small" href="/koszty/{{ pi.id }}/xml">XML</a>{% endif %}
   {% if pi.contractor %}<a class="btn small" href="/kontrahenci/{{ pi.contractor_id }}">Karta kontrahenta</a>{% endif %}
 </div>

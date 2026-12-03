@@ -1113,6 +1113,12 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     calc.recalculate(inv)
 
 
+def _issued_msg(inv: Invoice) -> str:
+    """Komunikat po wystawieniu: „proformę”, „korektę” albo „fakturę” (wlasciciel 2026-12-03)."""
+    what = {"proforma": "proformę", "correction": "korektę"}.get(inv.kind, "fakturę")
+    return f"Wystawiono {what} {inv.number}."
+
+
 async def _save(request: Request, db: Session, inv: Invoice, is_new: bool):
     form = await request.form()
     company = current_company(request, db)
@@ -1131,7 +1137,7 @@ async def _save(request: Request, db: Session, inv: Invoice, is_new: bool):
         db.rollback()
         ctx = _form_context(db, company)
         return render(request, db, "invoice_form.html", inv=inv, error=str(e), **ctx)
-    flash(request, f"Wystawiono fakturę {inv.number}." if inv.status == "issued" else "Zapisano szkic.")
+    flash(request, _issued_msg(inv) if inv.status == "issued" else "Zapisano szkic.")
     if inv.status == "issued":
         msg = ksef.auto_send(db, web_actor(request), inv)
         if msg:
@@ -1248,7 +1254,7 @@ def invoice_issue(invoice_id: int, request: Request, db: Session = Depends(get_d
               f"Wystawiono {inv.number} dla {inv.buyer_name} na {calc.format_money(inv.total_gross)} zł",
               company_id=inv.company_id, entity="invoice", entity_id=inv.id)
         db.commit()
-        flash(request, f"Wystawiono fakturę {inv.number}.")
+        flash(request, _issued_msg(inv))
     except ValueError as e:
         db.rollback()
         flash(request, str(e))
