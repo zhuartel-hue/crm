@@ -37,6 +37,9 @@ podglądem. Pliki są w bazie, więc są też w kopii zapasowej. Ikona spinacza 
 Przycisk **Dodaj koszt**: wpisz numer, NIP (nazwa uzupełni się sama z GUS / białej listy VAT), daty i kwoty
 (brutto liczy się samo z netto i VAT), dodaj skan. Koszt trafia do **Do weryfikacji**. W kolumnie KSeF ma czerwony
 krzyżyk z podpowiedzią „Dodana ręcznie, spoza KSeF”.
+Pomyłkę w takim koszcie (numer, sprzedawca, daty, kwoty, konto) poprawisz przyciskiem **Edytuj** na stronie kosztu.
+Po zmianie NIP albo konta białą listę trzeba sprawdzić od nowa. Kosztu z KSeF nie da się zmienić: to dokument
+sprzedawcy, możesz dopisać uwagi.
 
 ![Dodaj koszt](../zrzuty/koszty-dodaj.png)
 

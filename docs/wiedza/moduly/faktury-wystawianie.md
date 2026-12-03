@@ -1,8 +1,12 @@
 # Wystawianie faktury
-Aktualizacja: 2026-11-30
+Aktualizacja: 2026-12-03
 
 ## Do czego służy
 Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i fakturę końcową robisz z istniejącej faktury.
+
+Wystawioną **proformę** można zmienić przyciskiem **Edytuj** (numer zostaje, data w tym samym miesiącu), bo proforma
+nie jest fakturą VAT i nie idzie do KSeF. Wystawionej faktury VAT, zaliczkowej i końcowej nie zmienia się:
+różnicę robi się fakturą korygującą.
 
 ## Jak wystawić fakturę (krok po kroku)
 1. Menu **Sprzedaż → Faktury**, kliknij **+ Faktura**. Proformę albo zaliczkową wybierzesz obok, w **+ inna…**.

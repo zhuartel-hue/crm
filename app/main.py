@@ -1177,18 +1177,63 @@ def invoice_view(invoice_id: int, request: Request, db: Session = Depends(get_db
 @app.get("/faktury/{invoice_id}/edytuj", response_class=HTMLResponse)
 def invoice_edit(invoice_id: int, request: Request, db: Session = Depends(get_db)):
     inv = get_invoice(db, request, invoice_id)
-    if inv.status != "draft":
+    if not _editable_invoice(inv):
         flash(request, "Wystawionej faktury nie można zmieniać. Zmiany robi się fakturą korygującą.")
         return redirect(f"/faktury/{inv.id}")
-    return render(request, db, "invoice_form.html", inv=inv, **_form_context(db, inv.company))
+    return render(request, db, "invoice_form.html", inv=inv, **_form_context(db, inv.company),
+                  proforma_vat=_proforma_vat(db, inv))
+
+
+def _editable_invoice(inv: Invoice) -> bool:
+    """Szkic zawsze; wystawiona tylko proforma (nie jest faktura VAT i nie idzie do KSeF, wlasciciel 2026-12-03)."""
+    return inv.status == "draft" or inv.kind == "proforma"
+
+
+def _proforma_vat(db: Session, inv: Invoice) -> Invoice | None:
+    if inv.kind != "proforma" or inv.status != "issued":
+        return None
+    return db.scalar(select(Invoice).where(Invoice.related_id == inv.id, Invoice.kind == "vat").order_by(Invoice.id).limit(1))
 
 
 @app.post("/faktury/{invoice_id}/edytuj")
 async def invoice_update(invoice_id: int, request: Request, db: Session = Depends(get_db)):
     inv = get_invoice(db, request, invoice_id)
-    if inv.status != "draft":
+    if not _editable_invoice(inv):
         raise HTTPException(409, "Faktura jest już wystawiona.")
+    if inv.status == "issued":
+        return await _save_issued_proforma(request, db, inv)
     return await _save(request, db, inv, is_new=False)
+
+
+async def _save_issued_proforma(request: Request, db: Session, inv: Invoice):
+    """Zmiana wystawionej proformy: numer zostaje, data tylko w tym samym okresie numeracji."""
+    form = await request.form()
+    old_date = inv.issue_date
+    try:
+        _apply_form(db, inv, form)
+        if not inv.items:
+            raise ValueError("Faktura nie ma pozycji.")
+        if not inv.buyer_name.strip():
+            raise ValueError("Brak nabywcy.")
+        if numbering.period_for(inv.company, inv.issue_date) != numbering.period_for(inv.company, old_date):
+            okres = "miesiącu" if inv.company.numbering_reset == "month" else "roku"
+            raise ValueError(f"Datę wystawienia można zmienić tylko w tym samym {okres}, z którego jest numer "
+                             f"{inv.number} (inaczej numer nie pasowałby do daty).")
+        db.flush()
+        audit(db, web_actor(request), "invoice.edit",
+              f"Zmieniono wystawioną proformę {inv.number} ({inv.buyer_name}, {calc.format_money(inv.total_gross)} zł)",
+              company_id=inv.company_id, entity="invoice", entity_id=inv.id)
+        db.commit()
+    except ValueError as e:
+        db.rollback()
+        return render(request, db, "invoice_form.html", inv=inv, error=str(e), proforma_vat=_proforma_vat(db, inv),
+                      **_form_context(db, inv.company))
+    msg = f"Zapisano zmiany w proformie {inv.number}."
+    vat = _proforma_vat(db, inv)
+    if vat is not None:
+        msg += f" Faktura VAT {vat.display_number} z tej proformy nie zmieniła się sama."
+    flash(request, msg)
+    return redirect(f"/faktury/{inv.id}")
 
 
 @app.post("/faktury/{invoice_id}/wystaw")
@@ -4356,6 +4401,8 @@ def wz_new(request: Request, faktura: int = 0, rodzaj: str = "wz", kontrahent: i
 
 async def _wz_save(request: Request, db: Session, d: Delivery):
     form = await request.form()
+    issued = d.id is not None and d.status == "issued"
+    before = wz.snapshot(d) if issued else None
     d.recipient_name = (form.get("recipient_name") or "").strip()[:300]
     d.recipient_address = addr.from_form(form, "recipient_address")
     if "recipient_country" in form:
@@ -4369,19 +4416,26 @@ async def _wz_save(request: Request, db: Session, d: Delivery):
     cid = form.get("contractor_id") or ""
     d.contractor_id = int(cid) if cid.isdigit() and _own(db, request, Contractor, int(cid)) else None
     iid = form.get("invoice_id") or ""
-    if iid.isdigit():
+    if iid.isdigit() and not issued:
         inv = db.get(Invoice, int(iid))
         d.invoice_id = inv.id if inv and inv.company_id == d.company_id else None
     try:
         d.issue_date = dt.date.fromisoformat(form.get("issue_date") or "")
     except ValueError:
-        d.issue_date = dt.date.today()
+        d.issue_date = before["date"] if issued else dt.date.today()
+    changes: list[str] = []
     try:
         wz.set_items(db, d, form.getlist("item_name"), form.getlist("item_qty"), form.getlist("item_unit"),
                      form.getlist("item_product"), form.getlist("item_price"), form.getlist("item_rate"))
         db.add(d)
         db.flush()
-        if form.get("action") == "issue":
+        if issued:
+            changes = wz.apply_issued_edit(db, d, before)
+            audit(db, web_actor(request), "wz.edit",
+                  f"Zmieniono wystawioną {d.number} ({d.recipient_name}, {len(d.items)} poz., brutto "
+                  f"{calc.format_money(d.total_gross)} zł)" + ("; " + "; ".join(changes) if changes else ""),
+                  company_id=d.company_id, entity="wz", entity_id=d.id)
+        elif form.get("action") == "issue":
             wz.issue(db, d)
             audit(db, web_actor(request), "wz.issue", f"Wystawiono {d.number} dla {d.recipient_name}",
                   company_id=d.company_id, entity="wz", entity_id=d.id)
@@ -4389,7 +4443,15 @@ async def _wz_save(request: Request, db: Session, d: Delivery):
     except ValueError as e:
         db.rollback()
         return _wz_form(request, db, d, error=str(e))
-    flash(request, f"Wystawiono {d.number}." if d.status == "issued" else f"Zapisano szkic {d.kind_short}.")
+    if issued:
+        msg = f"Zapisano zmiany w {d.number}."
+        if changes:
+            msg += " " + "; ".join(c[0].upper() + c[1:] for c in changes) + "."
+        if d.invoice_id:
+            msg += " Faktura do tej WZ nie zmieniła się sama."
+        flash(request, msg)
+    else:
+        flash(request, f"Wystawiono {d.number}." if d.status == "issued" else f"Zapisano szkic {d.kind_short}.")
     return redirect(f"/wz/{d.id}")
 
 
@@ -4437,18 +4499,13 @@ async def wz_title(wid: int, request: Request, db: Session = Depends(get_db)):
 
 @app.get("/wz/{wid}/edytuj", response_class=HTMLResponse)
 def wz_edit(wid: int, request: Request, db: Session = Depends(get_db)):
-    d = _get_wz(db, request, wid)
-    if d.status != "draft":
-        raise HTTPException(409, "Dokument jest już wystawiony.")
-    return _wz_form(request, db, d)
+    """Edycja szkicu i wystawionej WZ/PZ (numer zostaje, magazyn dostaje roznice)."""
+    return _wz_form(request, db, _get_wz(db, request, wid))
 
 
 @app.post("/wz/{wid}/edytuj")
 async def wz_update(wid: int, request: Request, db: Session = Depends(get_db)):
-    d = _get_wz(db, request, wid)
-    if d.status != "draft":
-        raise HTTPException(409, "Dokument jest już wystawiony.")
-    return await _wz_save(request, db, d)
+    return await _wz_save(request, db, _get_wz(db, request, wid))
 
 
 @app.post("/wz/{wid}/wystaw")
@@ -5953,23 +6010,7 @@ async def purchase_new(request: Request, db: Session = Depends(get_db)):
 
     company = current_company(request, db)
     form = await request.form()
-    v = {k: (form.get(k) or "").strip() for k in ("invoice_number", "seller_nip", "seller_name", "issue_date", "due_date",
-                                                  "net", "vat", "gross", "bank_account", "notes", "currency")}
-    net = calc.parse_decimal(v["net"], None)
-    vat = calc.parse_decimal(v["vat"], None)
-    gross = calc.parse_decimal(v["gross"], None)
-    if gross is None and net is not None:
-        gross = net + (vat or Decimal("0"))
-    if net is None and gross is not None:
-        net = gross - (vat or Decimal("0"))
-    vat = vat if vat is not None else ((gross or Decimal("0")) - (net or Decimal("0")))
-    error = ""
-    if not v["invoice_number"] or not v["seller_name"]:
-        error = "Podaj numer faktury i sprzedawcę."
-    elif gross is None:
-        error = "Podaj kwotę brutto albo netto."
-    elif not _form_date(v["issue_date"]):
-        error = "Podaj datę wystawienia."
+    v, net, vat, gross, error = _purchase_form_values(form)
     if error:
         return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v=v, error=error)
     nip = "".join(ch for ch in v["seller_nip"] if ch.isalnum())[:20]
@@ -5994,6 +6035,80 @@ async def purchase_new(request: Request, db: Session = Depends(get_db)):
     if full:
         msg += " " + quota.FULL_MSG.format(names=", ".join(full))
     flash(request, msg)
+    return redirect(f"/koszty/{p.id}")
+
+
+def _purchase_form_values(form):
+    """Pola recznie dodanego kosztu: (wartosci tekstowe, netto, VAT, brutto, blad)."""
+    v = {k: (form.get(k) or "").strip() for k in ("invoice_number", "seller_nip", "seller_name", "issue_date", "due_date",
+                                                  "net", "vat", "gross", "bank_account", "notes", "currency")}
+    try:
+        net = calc.parse_decimal(v["net"], None)
+        vat = calc.parse_decimal(v["vat"], None)
+        gross = calc.parse_decimal(v["gross"], None)
+    except ValueError:
+        return v, None, None, None, "Niepoprawna kwota."
+    if gross is None and net is not None:
+        gross = net + (vat or Decimal("0"))
+    if net is None and gross is not None:
+        net = gross - (vat or Decimal("0"))
+    vat = vat if vat is not None else ((gross or Decimal("0")) - (net or Decimal("0")))
+    error = ""
+    if not v["invoice_number"] or not v["seller_name"]:
+        error = "Podaj numer faktury i sprzedawcę."
+    elif gross is None:
+        error = "Podaj kwotę brutto albo netto."
+    elif not _form_date(v["issue_date"]):
+        error = "Podaj datę wystawienia."
+    return v, net, vat, gross, error
+
+
+def _manual_purchase(p: PurchaseInvoice) -> bool:
+    """Koszt dodany recznie (spoza KSeF): jego dane mozna poprawic. Faktury z KSeF sa dokumentem sprzedawcy."""
+    return not p.xml and (p.ksef_number or "").startswith("RECZNA-")
+
+
+@app.get("/koszty/{pid}/edytuj", response_class=HTMLResponse)
+def purchase_edit_form(pid: int, request: Request, db: Session = Depends(get_db)):
+    p = _get_purchase(db, request, pid)
+    if not _manual_purchase(p):
+        flash(request, "Faktury z KSeF nie można zmieniać: to dokument sprzedawcy. Możesz dopisać uwagi.")
+        return redirect(f"/koszty/{p.id}")
+    m = lambda x: calc.format_money(x) if x is not None else ""  # noqa: E731
+    v = dict(invoice_number=p.invoice_number, seller_nip=p.seller_nip, seller_name=p.seller_name,
+             issue_date=p.issue_date.isoformat() if p.issue_date else "", due_date=p.due_date.isoformat() if p.due_date else "",
+             net=m(p.net), vat=m(p.vat), gross=m(p.gross), bank_account=p.bank_account, notes=p.notes, currency=p.currency)
+    return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v=v, error="", pi=p)
+
+
+@app.post("/koszty/{pid}/edytuj")
+async def purchase_edit(pid: int, request: Request, db: Session = Depends(get_db)):
+    p = _get_purchase(db, request, pid)
+    if not _manual_purchase(p):
+        raise HTTPException(409, "Faktury z KSeF nie można zmieniać.")
+    form = await request.form()
+    v, net, vat, gross, error = _purchase_form_values(form)
+    if error:
+        return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v=v, error=error, pi=p)
+    nip = "".join(ch for ch in v["seller_nip"] if ch.isalnum())[:20]
+    account = v["bank_account"].replace(" ", "")[:40]
+    if nip != p.seller_nip:
+        c = db.scalar(select(Contractor).where(Contractor.company_id == p.company_id, Contractor.nip == nip)
+                      .limit(1)) if nip else None
+        p.contractor_id = c.id if c else None
+    if nip != p.seller_nip or account != p.bank_account:  # biala liste trzeba sprawdzic od nowa
+        p.wl_status, p.wl_checked_at, p.wl_request_id = "", None, ""
+    p.invoice_number, p.seller_nip, p.seller_name = v["invoice_number"][:256], nip, v["seller_name"][:512]
+    p.issue_date, p.due_date = _form_date(v["issue_date"]), _form_date(v["due_date"])
+    p.net, p.vat, p.gross = net, vat, gross
+    p.currency = (v["currency"] or "PLN").upper()[:3]
+    p.bank_account = account
+    p.notes = v["notes"]
+    audit(db, web_actor(request), "purchase.edit",
+          f"Zmieniono koszt {p.invoice_number} od {p.seller_name[:80]} ({calc.format_money(p.gross)} {p.currency})",
+          company_id=p.company_id, entity="purchase", entity_id=p.id)
+    db.commit()
+    flash(request, f"Zapisano zmiany w koszcie {p.invoice_number}.")
     return redirect(f"/koszty/{p.id}")
 
 
