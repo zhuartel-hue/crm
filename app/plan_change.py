@@ -12,7 +12,7 @@ Zasady (decyzja wlasciciela 2026-11-30):
 - Umowa "Sygnavo" w firmie sprzedajacej dostaje nowy plan, status "aktywna" i date nastepnej platnosci;
   fakturowanie cykliczne zostaje wylaczone (odnowienia wlacza wlasciciel).
 - Dodatkowe miejsce (decyzja 30.11.2026, app/quota.py): pakiety +10 GB 9 zl, +100 GB 49 zl, +1 TB 299 zl miesiecznie
-  netto, rocznie 10 miesiecy. Pierwszy pakiet: faktura za okres (miesiac albo rok), miejsce do konca okresu. Kolejny
+  netto, rocznie 12 miesiecy z rabatem (features.year_price). Pierwszy pakiet: faktura za okres (miesiac albo rok), miejsce do konca okresu. Kolejny
   pakiet, gdy jakis dziala: doplata za dni do konca tego samego okresu. Pakiet trafia do pozycji umowy "Sygnavo".
 """
 from __future__ import annotations
@@ -138,7 +138,7 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
         if r is not None:
             full = _price({"month": q["month"], "year": q["year"]}, q["yearly"])
             r.items_json = json.dumps([{"name": f"Abonament Sygnavo – plan {q['name']} ({period})", "quantity": str(q["users"]),
-                                        "unit": "os.", "unit_price": f"{full}.00", "vat_rate": "23", "product_id": None}],
+                                        "unit": "os.", "unit_price": f"{full:.2f}", "vat_rate": "23", "product_id": None}],
                                       ensure_ascii=False)
             r.contract_status = "active"
             r.next_date = org.paid_until + dt.timedelta(days=1)
@@ -164,7 +164,7 @@ def pack_quote(db: Session, org: Organisation, key: str) -> dict:
         raise services.ServiceError("Nie ma takiego pakietu miejsca.")
     gb, month = quota.PACKS[key]
     yearly = org.billing_period == "rok"
-    period_price = Decimal(month * (10 if yearly else 1))
+    period_price = features.year_price(month) if yearly else Decimal(month)
     if quota.extra_gb(org) and org.storage_extra_until and org.storage_extra_until >= today():
         period = 365 if yearly else 30
         left = min((org.storage_extra_until - today()).days + 1, period)
@@ -218,9 +218,9 @@ def buy_pack(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
         r = db.scalar(select(RecurringInvoice).where(RecurringInvoice.source_ref == signup.source_ref(org.id)))
         if r is not None:
             items = json.loads(r.items_json or "[]")
-            unit = q["month"] * (10 if q["yearly"] else 1)
+            unit = features.year_price(q["month"]) if q["yearly"] else Decimal(q["month"])
             items.append({"name": f"Dodatkowe miejsce na dane +{label} ({'rok' if q['yearly'] else 'miesiąc'})",
-                          "quantity": "1", "unit": "szt.", "unit_price": f"{unit}.00", "vat_rate": "23",
+                          "quantity": "1", "unit": "szt.", "unit_price": f"{unit:.2f}", "vat_rate": "23",
                           "product_id": None})
             r.items_json = json.dumps(items, ensure_ascii=False)
         org.storage_alert = 0  # nowe progi ostrzezen liczone od nowej puli

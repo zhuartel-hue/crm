@@ -11,7 +11,7 @@
   {% if paid %}<span class="badge ok">opłacony do {{ org.paid_until.strftime('%d.%m.%Y') }}</span>{% endif %}</p>
   {% if in_trial %}<p class="muted" style="margin:0">Po okresie próbnym konto przejdzie na darmowy plan Start, chyba że wybierzesz plan poniżej. Dane zostają.</p>
   {% elif not paid %}<p class="muted" style="margin:0">Masz darmowy plan Start. Wybierz plan poniżej, żeby odblokować więcej modułów.</p>{% endif %}
-  <p class="muted" style="margin:4px 0 0">Płatność: {{ 'rocznie (10 miesięcy, 2 gratis)' if org.billing_period == 'rok' else 'miesięcznie' }}.</p>
+  <p class="muted" style="margin:4px 0 0">Płatność: {{ 'rocznie (12 miesięcy −10%)' if org.billing_period == 'rok' else 'miesięcznie' }}.</p>
 </div>
 
 <h2>Zmień plan</h2>
@@ -23,7 +23,7 @@
   <form method="post" action="/ustawienia/plan" class="card plan-opt" onsubmit="return confirm('Przejść na plan {{ o.name }}? Od razu wystawimy fakturę na {{ '%.2f'|format(o.amount) }} zł netto.')">
     <input type="hidden" name="plan" value="{{ o.key }}">
     <b style="font-size:calc(16px*var(--fs,1))">{{ o.name }}</b>
-    <span class="muted">{{ o.month }} zł / os. / mies.{% if o.yearly %} · rocznie {{ o.year }} zł / os.{% endif %}</span>
+    <span class="muted">{{ o.month }} zł / os. / mies.{% if o.yearly %} · rocznie {{ '%.2f'|format(o.year)|replace('.', ',') }} zł / os.{% endif %}</span>
     <span>Do zapłaty teraz: <b>{{ '%.2f'|format(o.amount) }} zł netto</b> + VAT</span>
     <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if o.prorated %}Dopłata za {{ o.days }} dni do {{ o.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ o.until.strftime('%d.%m.%Y') }}{% endif %}, {{ o.users }} {{ 'osoba' if o.users == 1 else 'osoby' }}</span>
     <button class="btn primary">Przejdź na {{ o.name }}</button>
@@ -69,7 +69,7 @@
   <form method="post" action="/ustawienia/plan/miejsce" class="card plan-opt" onsubmit="return confirm('Dokupić {{ '1 TB' if p.gb == 1000 else p.gb ~ ' GB' }}? Od razu wystawimy fakturę na {{ '%.2f'|format(p.amount) }} zł netto.')">
     <input type="hidden" name="pakiet" value="{{ p.key }}">
     <b style="font-size:calc(16px*var(--fs,1))">+{{ '1 TB' if p.gb == 1000 else p.gb ~ ' GB' }}</b>
-    <span class="muted">{{ p.month }} zł / mies. netto{% if p.yearly %} · rocznie {{ p.month * 10 }} zł{% endif %}</span>
+    <span class="muted">{{ p.month }} zł / mies. netto{% if p.yearly %} · rocznie {{ '%.2f'|format(p.month * 10.8)|replace('.', ',') }} zł{% endif %}</span>
     <span>Do zapłaty teraz: <b>{{ '%.2f'|format(p.amount) }} zł netto</b> + VAT</span>
     <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if p.prorated %}Dopłata za {{ p.days }} dni do {{ p.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ p.until.strftime('%d.%m.%Y') }}{% endif %}</span>
     <button class="btn">Dokup</button>

@@ -21,7 +21,7 @@
     const year = document.querySelector('input[name=okres]:checked')?.value === 'rok';
     document.querySelectorAll('.plan .price').forEach((el) => {
       const m = +el.dataset.m, y = +el.dataset.y;
-      el.textContent = !m ? '0 zł' : year ? y + ' zł / os. / rok' : m + ' zł / os. / mies.';
+      el.textContent = !m ? '0 zł' : year ? y.toFixed(2).replace('.', ',') + ' zł / os. / rok' : m + ' zł / os. / mies.';
     });
   }
   document.querySelectorAll('input[name=okres]').forEach((r) => r.addEventListener('change', prices));

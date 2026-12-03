@@ -317,7 +317,7 @@ def test_contract_in_seller_company(anon, client, monkeypatch):
         assert r.company_id == ari_id and not r.active and not r.invoicing and r.mode == "draft"
         assert r.interval_months == 12 and r.brand.name == "Sygnavo" and r.contract_status == "new"
         item = json.loads(r.items_json)[0]
-        assert "Firma" in item["name"] and item["unit_price"] == "890.00"
+        assert "Firma" in item["name"] and item["unit_price"] == "961.20"
         k = db.get(Contractor, r.contractor_id)
         assert k.company_id == ari_id and k.nip == NIP
     # Usuniecie firmy testowej sprzata tez umowe i kontrahenta w ARI

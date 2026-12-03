@@ -1,7 +1,7 @@
 """Samodzielna rejestracja nowej firmy ("Wypróbuj za darmo" na sygnavo.com).
 
 1. /rejestracja: NIP (dane z GUS / bialej listy MF jednym przyciskiem), nazwa i adres firmy, imie, e-mail,
-   haslo, plan z cennika i okres (miesiecznie / rocznie = 10 miesiecy), zgoda na regulamin.
+   haslo, plan z cennika i okres (miesiecznie / rocznie = 12 miesiecy z rabatem), zgoda na regulamin.
    Ochrona: CAPTCHA (Cloudflare Turnstile, gdy sa klucze; inaczej pytanie + pole-pulapka + minimalny czas),
    limity prob na IP i na e-mail w bazie (RateHit, bez stanu w pamieci procesu).
 2. Zgloszenie (Signup) czeka na potwierdzenie e-maila. Link wysyla zadanie w tle "account-mail" ze skrzynki
@@ -21,6 +21,7 @@ import json
 import logging
 import math
 import secrets
+from decimal import Decimal
 
 import httpx
 from fastapi import APIRouter, Depends, Form, Request
@@ -39,7 +40,7 @@ router = APIRouter()
 
 LINK_TTL = dt.timedelta(hours=48)
 KEEP_UNCONFIRMED = dt.timedelta(days=7)
-PERIODS = {"miesiac": "miesięcznie", "rok": "rocznie (2 miesiące gratis)"}
+PERIODS = {"miesiac": "miesięcznie", "rok": f"rocznie (−{features.YEAR_DISCOUNT_PCT}%)"}
 FREE_PLAN = "start"
 # Limity: (ile, w jakim czasie)
 LIMIT_SIGNUP_IP = ((5, dt.timedelta(hours=1)), (20, dt.timedelta(days=1)))
@@ -266,12 +267,12 @@ def trial_reminders(db: Session, acc) -> int:
 
 
 def plan_choices(db: Session) -> list[dict]:
-    """Plany z cennika (edytor w Panelu Sygnavo) z cena roczna = 10 miesiecy."""
+    """Plany z cennika (edytor w Panelu Sygnavo) z cena roczna (features.year_price)."""
     out = []
     for p in features.load_plans(db):
         digits = "".join(ch for ch in p["price"] if ch.isdigit())
         month = int(digits) if digits else 0
-        out.append({"key": p["key"], "name": p["name"], "month": month, "year": month * 10})
+        out.append({"key": p["key"], "name": p["name"], "month": month, "year": features.year_price(month)})
     return out
 
 
@@ -432,7 +433,7 @@ def create_contract(db: Session, org: Organisation, company: Company, person: st
         brand = db.scalar(select(CompanyBrand).where(CompanyBrand.company_id == seller.id,
                                                      func.lower(CompanyBrand.name).like("%sygnavo%")))
         item = {"name": f"Abonament Sygnavo – plan {p['name']} ({'rok' if yearly else 'miesiąc'}, 1 osoba)",
-                "quantity": "1", "unit": "szt.", "unit_price": f"{price}.00", "vat_rate": "23", "product_id": None}
+                "quantity": "1", "unit": "szt.", "unit_price": f"{Decimal(price):.2f}", "vat_rate": "23", "product_id": None}
         db.add(RecurringInvoice(
             company_id=seller.id, name=f"Sygnavo – {company.name}"[:200], contractor_id=k.id, buyer_name=company.name,
             buyer_nip=company.nip, buyer_address=", ".join(x for x in (company.street,

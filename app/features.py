@@ -99,6 +99,18 @@ def all_keys() -> list[str]:
 # PLANS i Feature.plan to tylko stan poczatkowy. Wlasciciel Sygnavo zmienia sklad, nazwy i ceny planow
 # oraz dodaje nowe plany w /operator; zapis w app_settings pod kluczem PLANS_KEY (JSON).
 PLANS_KEY = "plany"
+# Platnosc roczna: 12 miesiecy z rabatem (wlasciciel 2026-12-03: przelacznik miesiac/rok, przy roku -10%;
+# wczesniej rok = 10 miesiecy, "2 miesiace gratis").
+YEAR_DISCOUNT_PCT = 10
+
+
+def year_price(month) -> "Decimal":
+    """Cena za rok z miesiecznej: 12 miesiecy minus YEAR_DISCOUNT_PCT, do grosza (np. 89 -> 961.20)."""
+    from decimal import ROUND_HALF_UP, Decimal
+
+    return (Decimal(str(month)) * 12 * (100 - YEAR_DISCOUNT_PCT) / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+
 INTERNAL = "wewnetrzny"  # zawsze wszystkie moduly, nieedytowalny
 
 
