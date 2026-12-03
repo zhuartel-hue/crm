@@ -1,5 +1,5 @@
 # Lista faktur sprzedaży
-Aktualizacja: 2026-11-30 (usuwanie faktur)
+Aktualizacja: 2026-12-03 (znacznik K przy fakturze z korektą)
 
 Menu **Sprzedaż → Faktury**. W jednym wierszu nad listą: wyszukiwarka (działa w trakcie pisania), daty
 wystawienia **od – do** (kliknij pole: otworzy się kalendarz, wybierz dzień; na komputerze datę można też wpisać, np. 1.11.2026 i Enter; **Wyczyść** usuwa datę), szybki wybór **okres…** (ten miesiąc, poprzedni miesiąc, kwartał, rok, cały okres), rodzaj
@@ -21,6 +21,13 @@ przy większej liczbie zawęź okres albo użyj **Drukuj** (w oknie drukowania m
 Lista zawsze wypełnia szerokość okna. Kolumnę można poszerzyć, przeciągając prawą krawędź nagłówka: program zapamięta
 proporcje kolumn, a nie stałe piksele, więc po zmianie okna tabela nadal się dopasowuje. Dwuklik na krawędzi nagłówka
 przywraca układ domyślny.
+
+## Znacznik K: faktura ma korektę
+Przy numerze faktury, do której wystawiono korektę, stoi czerwona litera **K**. Najedź na nią (na telefonie przytrzymaj),
+a zobaczysz numer korekty; kliknij, a otworzy się korekta (gdy jest kilka, najnowsza, a podpowiedź wymienia wszystkie).
+Gdy korekta jest dopiero **szkicem** (niewystawiona), K jest tylko obrysowane na czerwono. Dzięki temu łatwo sprawdzić,
+czy faktura była już korygowana, zanim zrobisz kolejną korektę. Ten sam znacznik jest na zakładce **Faktury** w karcie
+kontrahenta i w karcie auta. Numer faktury, PDF i dane w KSeF się nie zmieniają.
 
 ## Kolumna KSeF
 Jedna ikona przy każdej fakturze:

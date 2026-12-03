@@ -71,3 +71,11 @@ def test_service_order_from_equipment(client):
     with SessionLocal() as db:
         t = db.query(Task).filter_by(equipment_id=eid).one()
         assert t.contractor_id == cid and t.address == "biuro"
+
+
+def test_task_actions_left_next_to_title(client):
+    """Wlasciciel 3.12.2026: "+ Zadanie" i "Kalendarz" po lewej, zaraz za tytulem, przed filtrami (nie w prawym rogu)."""
+    page = client.get("/zadania").text
+    row = page[page.index(">Zadania</h1>"):]
+    assert row.index('href="/zadania/nowe"') < row.index('href="/kalendarz"') < row.index("Na dziś")
+    assert "spacer" not in row[:row.index("</form>")]

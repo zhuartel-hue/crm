@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Faktury{% endblock %}
 {% block content %}
-<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Faktury</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
+<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Faktury</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button><a class="btn primary small" href="/faktury/nowa">+ Faktura</a><select style="max-width:130px" aria-label="Inny rodzaj faktury" onchange="if(this.value)location.href=this.value"><option value="">+ inna…</option>
+    <option value="/faktury/nowa?marza=3_1">VAT marża</option><option value="/faktury/nowa?rodzaj=proforma">Proforma</option><option value="/faktury/nowa?rodzaj=advance">Zaliczkowa</option></select> 
   <input type="search" name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="numer, nabywca, NIP" style="max-width:240px" aria-label="Szukaj">
   <span class="inv-dates"><input type="text" name="od" value="{{ od.strftime('%d.%m.%Y') if od else '' }}" placeholder="od" data-datepick inputmode="decimal" autocomplete="off" maxlength="10" aria-label="Data wystawienia od (dd.mm.rrrr)" title="Wystawione od, np. 1.11.2026" onchange="this.form.submit()"><span class="muted">–</span><input type="text" name="do" value="{{ do.strftime('%d.%m.%Y') if do else '' }}" placeholder="do" data-datepick inputmode="decimal" autocomplete="off" maxlength="10" aria-label="Data wystawienia do (dd.mm.rrrr)" title="Wystawione do, np. 30.11.2026" onchange="this.form.submit()"></span>
   <select style="max-width:150px" aria-label="Okres" onchange="if(this.value){var v=this.value.split('|');this.form.od.value=v[0];this.form.do.value=v[1];this.form.submit()}"><option value="">okres…</option>
@@ -11,10 +12,6 @@
     {% for k, v in INVOICE_KINDS.items() %}<option value="{{ k }}" {{ 'selected' if rodzaj == k }}>{{ v }}</option>{% endfor %}</select>
   {% if ksef_select %}<select name="ksef" style="max-width:150px" aria-label="KSeF" onchange="this.form.submit()"><option value="">KSeF: wszystkie</option>
     <option value="do-wyslania" {{ 'selected' if ksef_f == 'do-wyslania' }}>do wysłania</option></select>{% endif %}
-  <span class="spacer"></span>
-  <a class="btn primary small" href="/faktury/nowa">+ Faktura</a>
-  <select style="max-width:130px" aria-label="Inny rodzaj faktury" onchange="if(this.value)location.href=this.value"><option value="">+ inna…</option>
-    <option value="/faktury/nowa?marza=3_1">VAT marża</option><option value="/faktury/nowa?rodzaj=proforma">Proforma</option><option value="/faktury/nowa?rodzaj=advance">Zaliczkowa</option></select>
 </form>
 <div class="row inv-tabs"><nav class="folders" aria-label="Zapłata">
   {% for k, label in PAY_TABS.items() %}<a href="/faktury{{ '?' if tab_qs or k }}{{ tab_qs }}{{ '&' if tab_qs and k }}{{ ('zaplata=' ~ k) if k }}" class="{{ 'on' if zaplata == k }}">{{ label }} <span class="cnt">{{ pay_counts[k] }}</span></a>{% endfor %}

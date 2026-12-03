@@ -115,6 +115,10 @@ Przy każdym wysłanym mailu po prawej stronie wiersza (Poczta, maile kontrahent
 - **Otwarto 14:05** / **Zapłacono 14:07** (maile z fakturą i linkiem „Zapłać”): klient wszedł na stronę płatności
   albo zapłacił online. Ten sam link jest w PDF faktury i w kodzie QR, więc nie wiemy, czy kliknął w mailu.
 
+Wszystkie statusy doręczenia mają ten sam rozmiar i stoją w jednej linii, więc kolumnę czyta się jednym spojrzeniem;
+różnią się kolorem i ikoną (szary Wysłany, zielony Doręczony, czerwony Odrzucony, pomarańczowy Opóźniony).
+„Otwarto” / „Zapłacono” stoi obok (na telefonie i w kolumnie Poczty pod spodem).
+
 Skąd to wiemy: zwroty (maile od „Mail Delivery System”) program łączy z wysłanym mailem. Otwarcia maila nie
 śledzimy (bez niewidocznych obrazków). Wejście na stronę płatności liczy się dopiero, gdy na stronie jest człowiek
 (ruch myszy, dotyk albo kilka sekund oglądania), więc skanery linków w poczcie klienta go nie wywołują. Twoje własne

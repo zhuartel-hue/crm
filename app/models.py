@@ -1035,6 +1035,9 @@ class Delivery(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     # Opis dla nas (jak tytul oferty; w Firmao "nazwa" WZ): kolumna na listach, nie drukuje sie na PDF
     title: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    # Kolumna "Zaplacone" na listach WZ: None = automatycznie (ptaszek, gdy faktura do WZ jest wystawiona),
+    # True/False = zaznaczone albo odznaczone recznie. Tylko informacja: nie tworzy faktur, wplat ani ruchow magazynu.
+    paid_mark: Mapped[bool | None] = mapped_column(nullable=True)
     signed_by: Mapped[str] = mapped_column(String(200), default="")
     signature_png: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     signed_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)

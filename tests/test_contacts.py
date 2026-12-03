@@ -348,6 +348,6 @@ def test_contractor_actions_under_tabs_on_left(client):
     assert f'href="/faktury/nowa?kontrahent={cid}"' not in head and f'href="/wz/nowa?kontrahent={cid}"' not in head
     acts = card[card.index('id="kactions"'):]
     acts = acts[:acts.index("</div>")]
-    order = [f'/faktury/nowa?kontrahent={cid}', f'/wz/nowa?kontrahent={cid}', f'/oferty/nowa?kontrahent={cid}', "napisz=1", 'href="#sms"']
+    order = [f'/faktury/nowa?kontrahent={cid}', f'/wz/nowa?kontrahent={cid}', f'/oferty/nowa?kontrahent={cid}', '>E-mail<', 'href="#sms"']
     pos = [acts.index(x) for x in order]
     assert pos == sorted(pos) and "spacer" not in acts

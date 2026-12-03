@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Produkty{% endblock %}
 {% block content %}
-<form class="row" style="margin-bottom:6px" method="get">{% if przypisz %}<input type="hidden" name="przypisz" value="{{ przypisz }}">{% endif %}<h1 style="margin:0 6px 0 0">Produkty</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
+<form class="row" style="margin-bottom:6px" method="get">{% if przypisz %}<input type="hidden" name="przypisz" value="{{ przypisz }}">{% endif %}<h1 style="margin:0 6px 0 0">Produkty</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button><a class="btn primary small" href="/produkty/nowy">+ Produkt</a>
   <input name="q" data-suggest="produkt" data-suggest-pick="karta" value="{{ q }}" type="search" placeholder="Kod, nazwa albo EAN" style="max-width:260px" aria-label="Szukaj">
   <a class="btn small {{ 'primary' if pokaz != 'wszystkie' }}" href="/produkty?q={{ q|urlencode }}">aktywne</a>
   <a class="btn small {{ 'primary' if pokaz == 'wszystkie' }}" href="/produkty?pokaz=wszystkie&q={{ q|urlencode }}">wszystkie</a>
-  <span class="spacer"></span><a class="btn primary small" href="/produkty/nowy">+ Produkt</a>
 </form>
 {% if przypisz %}<div class="card" style="padding:8px 10px">Kod <b>{{ przypisz }}</b> nie ma jeszcze produktu. Wyszukaj produkt i kliknij <b>Przypisz kod</b> albo <a href="/produkty/nowy?ean={{ przypisz|urlencode }}">dodaj nowy produkt z tym kodem</a>.</div>{% endif %}
 {% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>

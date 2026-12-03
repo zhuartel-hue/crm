@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Umowy{% endblock %}
 {% block content %}
-<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Umowy i faktury cykliczne</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
+<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Umowy i faktury cykliczne</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button><a class="btn primary small" href="/umowy/nowa">+ Umowa</a>
   <input type="search" name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="numer, nazwa, klient" style="max-width:240px" aria-label="Szukaj">
   <select name="status" style="width:auto" aria-label="Status" onchange="this.form.submit()"><option value="">trwające umowy</option><option value="wystawiaja" {{ 'selected' if status == 'wystawiaja' }}>wystawiają faktury</option><option value="wstrzymane" {{ 'selected' if status == 'wstrzymane' }}>faktury wstrzymane</option><option value="zakonczone" {{ 'selected' if status == 'zakonczone' }}>zakończone</option><option value="wszystkie" {{ 'selected' if status == 'wszystkie' }}>wszystkie</option>
   <optgroup label="status umowy">{% for k, v in CSTATUSES.items() %}<option value="s:{{ k }}" {{ 'selected' if status == 's:' ~ k }}>{{ v }}</option>{% endfor %}</optgroup></select>
-  <span class="spacer"></span><a class="btn primary small" href="/umowy/nowa">+ Umowa</a></form>
+</form>
 <div class="kstats">
   <span class="kstat"><span class="l">Trwające umowy</span><b>{{ active_count }}</b></span>
   <span class="kstat"><span class="l">Faktury cykliczne średnio miesięcznie</span><b>{{ monthly|money }} zł</b></span>

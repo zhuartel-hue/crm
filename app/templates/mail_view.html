@@ -58,26 +58,7 @@
 <iframe id="mail-frame" title="Treść maila" src="/poczta/{{ m.id }}/html{{ '?obrazy=1' if show_images and not trusted else '' }}"
   sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" scrolling="no"></iframe>
 </div>
-<script>
-// Ramka ma wysokość treści maila (bez drugiego paska przewijania); szeroki mail zmniejszamy do szerokości ekranu.
-(function () {
-  var f = document.getElementById('mail-frame');
-  function fit() {
-    var d = f.contentDocument; if (!d || !d.documentElement) return;
-    var de = d.documentElement; de.style.zoom = '';
-    f.style.height = '40px';  // mierzymy samą treść (maile często mają html{height:100%})
-    var w = f.clientWidth, sw = Math.max(de.scrollWidth, d.body ? d.body.scrollWidth : 0);
-    if (sw > w + 2) de.style.zoom = (w / sw).toFixed(3);
-    f.style.height = Math.max(de.scrollHeight, 40) + 'px';
-  }
-  f.addEventListener('load', function () {
-    fit();
-    var d = f.contentDocument;
-    if (d) Array.prototype.forEach.call(d.images, function (i) { if (!i.complete) i.addEventListener('load', fit); });
-    setTimeout(fit, 400); setTimeout(fit, 1500);
-  });
-  var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(fit, 150); });
-})();
-</script>
+<script src="/static/mailframe.js?v=1"></script>
+<script>mailFrame(document.getElementById('mail-frame'));</script>
 {% endif %}
 {% endblock %}
