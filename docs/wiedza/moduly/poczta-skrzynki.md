@@ -263,6 +263,7 @@ hasło aplikacji), zły serwer albo port.
 - Drugie miejsce: Poczta → Ustawienia (zakładka Skrzynki), pole „Domyślna skrzynka” na górze i przycisk „Ustaw jako domyślną”. W tabeli skrzynek domyślna ma znaczek „★ domyślna”.
 - Domyślna skrzynka obowiązuje wszędzie, gdzie zaczyna się nowy mail: „Nowa wiadomość”, „Napisz e-mail” i przycisk „E-mail” na karcie kontrahenta, „Napisz e-mail” na karcie osoby. W polu „Od” jest oznaczona „★”. Inną skrzynkę dla jednego maila wybierasz w tym polu.
 - Ustawienie jest osobne dla każdej osoby i firmy (np. właściciel pisze z ipkam.pl, pracownik z innej skrzynki). Bez wyboru domyślna jest pierwsza skrzynka w kolejności.
+- **Zamiast adresu e-mail widzę „[email protected]”. Co to znaczy?** To była ochrona adresów przed robotami po stronie pośrednika sieciowego (Cloudflare), która w treści maila w programie zostawała zamiast adresu. Mail u odbiorcy miał prawdziwe adresy. Sygnavo wyłącza tę podmianę dla swoich stron, więc adresy widać normalnie.
 - **Gdzie ustawić domyślną skrzynkę?** Poczta → Ustawienia → „Domyślna skrzynka” albo ☆ przy skrzynce w Poczcie.
 - Nowa wiadomość otwarta z konkretnej skrzynki wychodzi z tej skrzynki. Odpowiedź zawsze idzie z adresu, na który przyszła wiadomość.
 

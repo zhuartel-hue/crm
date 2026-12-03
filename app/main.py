@@ -257,6 +257,17 @@ app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 PUBLIC_PATHS = ("/polityka-prywatnosci", "/regulamin", "/login", "/rejestracja", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/", "/zaplac/")
 
 
+def _no_transform(response):
+    """Strony HTML z naglowkiem Cache-Control: no-transform. Cloudflare (proxy app.sygnavo.com) wtedy nie podmienia
+    adresow e-mail na "[email protected]" (Email Address Obfuscation). Podmiana psula adresy w tresci maili: ramka
+    z trescia maila nie uruchamia skryptow, wiec skrypt Cloudflare nie mogl ich odtworzyc (wlasciciel 3.12.2026)."""
+    if (response.headers.get("content-type") or "").startswith("text/html"):
+        cc = response.headers.get("cache-control") or ""
+        if "no-transform" not in cc.lower():
+            response.headers["Cache-Control"] = (cc + ", " if cc else "") + "no-transform"
+    return response
+
+
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     if not request.url.path.startswith(PUBLIC_PATHS) and not request.session.get("user"):
@@ -291,12 +302,12 @@ async def require_login(request: Request, call_next):
             tenancy.reset_scope(token)
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        return response
+        return _no_transform(response)
     response = await call_next(request)
     # Strona zgody OAuth i formularze nie moga byc osadzone w cudzej ramce (clickjacking).
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    return response
+    return _no_transform(response)
 
 
 def _check_session(request: Request) -> tuple[list[int], tuple[str, ...], tuple[str, ...]] | None:
