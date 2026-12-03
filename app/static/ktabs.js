@@ -44,6 +44,8 @@
   tabs.addEventListener('click', onClick);
   var acts = document.getElementById('kactions'); if (acts) acts.addEventListener('click', onClick);
   window.addEventListener('hashchange', function () { show(location.hash.slice(1), false); });
+  // Powrot z pamieci przegladarki (bfcache, np. „← Wróć”/Wstecz): zakladka zawsze wedlug adresu.
+  window.addEventListener('pageshow', function (e) { if (e.persisted && location.hash) show(location.hash.slice(1), false); });
   card.classList.add('tabbed');
   var t0 = show(location.hash.slice(1) || order[0], false);
   if (location.hash && !t0) window.scrollTo(0, 0);
