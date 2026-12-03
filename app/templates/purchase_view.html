@@ -96,6 +96,7 @@
 </form>
 </div>
 <div class="row no-print">
+  {% if not pi.xml and (pi.ksef_number or '').startswith('RECZNA-') %}<a class="btn small" href="/koszty/{{ pi.id }}/edytuj">Edytuj</a>{% endif %}
   {% if pi.xml %}<a class="btn small" href="/koszty/{{ pi.id }}/podglad.pdf" target="_blank">PDF z KSeF</a><a class="btn small" href="/koszty/{{ pi.id }}/xml">XML</a>{% endif %}
   {% if pi.contractor %}<a class="btn small" href="/kontrahenci/{{ pi.contractor_id }}">Karta kontrahenta</a>{% endif %}
 </div>

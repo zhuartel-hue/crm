@@ -7,6 +7,7 @@
 <div class="row" style="margin-bottom:16px">
   <a class="btn small" href="/wz/{{ d.id }}/pdf" target="_blank" title="Otwórz PDF (stamtąd można go też zapisać)">PDF</a>
   {% if d.items|selectattr('unit_price', 'ne', none)|list %}<a class="btn small" href="/wz/{{ d.id }}/pdf?ceny=0" target="_blank" title="Sam towar i ilości, bez cen i wartości">PDF bez cen</a>{% endif %}
+  {% if d.status == 'issued' %}<a class="btn small" href="/wz/{{ d.id }}/edytuj">Edytuj</a>{% endif %}
   {% if d.status == 'issued' and d.kind == 'wz' and not d.invoice_id %}
   <form id="wz-inv" method="post" action="/wz/{{ d.id }}/faktura"><button class="btn small primary">Wystaw fakturę z WZ</button></form>
   {% with fid='wz-inv' %}{% include "_wz_invoice_opts.html" %}{% endwith %}

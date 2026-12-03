@@ -20,6 +20,7 @@
   {% else %}
   {% if inv.to_pay > 0 and inv.kind != 'proforma' %}<form method="post" action="/faktury/{{ inv.id }}/zaplacona"><button class="btn">Oznacz jako zapłaconą</button></form>{% endif %}
   {% if inv.kind in ('vat', 'final') %}<form method="post" action="/faktury/{{ inv.id }}/korekta"><button class="btn">Wystaw korektę</button></form>{% endif %}
+  {% if inv.kind == 'proforma' %}<a class="btn" href="/faktury/{{ inv.id }}/edytuj">Edytuj</a>{% endif %}
   {% if inv.kind == 'proforma' %}<form method="post" action="/faktury/{{ inv.id }}/z-proformy"><button class="btn primary">Wystaw fakturę VAT</button></form>{% endif %}
   {% if inv.kind == 'advance' and not inv.settled_by_id %}<form method="post" action="/faktury/{{ inv.id }}/koncowa"><button class="btn primary">Wystaw fakturę końcową</button></form>{% endif %}
   {% endif %}
