@@ -163,6 +163,42 @@ def contractor_for(db: Session, emails: list[str], company_id: int) -> Contracto
     return None
 
 
+def list_contractors(db: Session, company_id: int, rows) -> dict[int, Contractor]:
+    """Kontrahent kazdego maila na liscie poczty (kolumna "Kontrahent", wlasciciel 3.12.2026): przypisany do maila,
+    a gdy nie ma, rozpoznany po adresie teraz, wg tych samych zasad co przy pobieraniu (contractor_for): odebrany po
+    nadawcy, wyslany po odbiorcach (Do, potem DW). Adres kontrahenta lub jego faktur wygrywa z adresem osoby
+    kontaktowej. Tylko kontrahenci tej samej firmy. Nic nie zapisuje."""
+    out: dict[int, Contractor] = {}
+    todo = []
+    for m in rows:
+        if m.contractor_id and m.contractor is not None and m.contractor.company_id == company_id:
+            out[m.id] = m.contractor
+        else:
+            todo.append(m)
+    if not todo:
+        return out
+    by_addr: dict[str, Contractor] = {}
+    for c in db.scalars(select(Contractor).where(Contractor.company_id == company_id,
+                                                 (Contractor.email != "") | (Contractor.invoice_email != ""))
+                        .order_by(Contractor.id)):
+        for e in _emails_of(c.email) + _emails_of(c.invoice_email):
+            by_addr.setdefault(e, c)
+    people: dict[str, Contractor] = {}
+    for email_, c in db.execute(select(Contact.email, Contractor).join(Contractor, Contact.contractor_id == Contractor.id)
+                                .where(Contact.company_id == company_id, Contractor.company_id == company_id,
+                                       Contact.email != "").order_by(Contact.id)).all():
+        for e in _emails_of(email_):
+            people.setdefault(e, c)
+    for m in todo:
+        wanted = [(m.from_addr or "").lower()] if m.direction == "in" else \
+            [a for _, a in addresses(m.to_addrs) + addresses(m.cc_addrs)]
+        hit = next((by_addr[a] for a in wanted if a in by_addr), None) or \
+            next((people[a] for a in wanted if a in people), None)
+        if hit is not None:
+            out[m.id] = hit
+    return out
+
+
 _FIRMAO_TID = re.compile(r"\(tid (\d+)\)")
 
 

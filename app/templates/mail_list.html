@@ -63,8 +63,9 @@
   {% if bulk %}<span class="mck"><input type="checkbox" name="ids" value="{{ m.id }}" form="mbulk" aria-label="Zaznacz"></span>{% endif %}
   {% if multi and not konto %}<span class="mchip" title="{{ m.account.email }}">{{ meta[m.account_id].label }}</span>{% endif %}
   <span class="mwho">{% if m.direction == 'out' %}<span class="muted">do:</span> {% elif m.direction == 'drf' %}<span class="badge warn">robocza</span> {% elif m.direction == 'sch' %}<span class="muted">do:</span> {% endif %}{{ who or '(brak)' }}</span>
+  {% set k = kontr.get(m.id) %}<span class="mkt"{% if k %} title="{{ k.name }}"{% endif %}>{% if k %}{{ klink(k.id, k.label, inner=True) }}{% endif %}</span>
   <span class="msub"><span class="mt">{{ m.subject or '(bez tematu)' }}</span><span class="ms"> – {{ m.snippet }}</span></span>
-  <span class="mtags">{% if m.files %}📎{% endif %}{% if m.invoice %}<span class="badge">{{ m.invoice.number }}</span>{% endif %}{% if m.contractor %}<span class="badge mk" title="{{ m.contractor.name }}">{{ klink(m.contractor_id, m.contractor.name[:18], inner=True) }}</span>{% endif %}</span>
+  <span class="mtags">{% if m.files %}📎{% endif %}{% if m.invoice %}<span class="badge">{{ m.invoice.number }}</span>{% endif %}</span>
   {% if mst %}<span class="mstat">{{ mstat(mst.get(m.id)) }}</span>{% endif %}
   <span class="mdate">{% if m.direction == 'sch' %}<span class="badge {{ 'due' if m.send_state == 'error' else 'sch' }}" title="{{ m.send_error if m.send_state == 'error' else 'Wyjdzie ' ~ when_label(m.send_at, True) }}">{{ '⚠ nie wysłano' if m.send_state == 'error' else '🕓 ' ~ when_label(m.send_at) }}</span>{% elif m.date %}{{ m.date.strftime('%H:%M') if m.date.date() == today else m.date.strftime('%d.%m') }}{% endif %}</span>
 </a>
