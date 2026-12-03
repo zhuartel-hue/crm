@@ -24,7 +24,7 @@
 <div class="card tpl-preview">
   <div class="muted" style="font-size:calc(12px*var(--fs,1));text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd (przykładowe dane, tak jak zobaczy klient)</div>
   {% if mail_accounts %}<div class="row" id="p_acc_row" style="margin-bottom:8px"><label style="margin:0">Podgląd dla skrzynki</label>
-    <select id="p_acc" data-native style="width:auto">{% for a in mail_accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == mail_default }}>{{ a.display_name ~ ' <' ~ a.email ~ '>' if a.display_name else a.email }}</option>{% endfor %}</select></div>{% endif %}
+    <select id="p_acc" aria-label="Podgląd ze skrzynki" style="min-width:260px;max-width:100%">{% for a in mail_accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == (t.account_id or mail_default) }}>{{ a.display_name ~ ' <' ~ a.email ~ '>' if a.display_name else a.email }}</option>{% endfor %}</select></div>{% endif %}
   <div class="mail-subj" id="p_subject">{{ preview_subject }}</div>
   <div class="muted" id="p_note" style="display:none;margin:6px 0;font-size:calc(12px*var(--fs,1))"></div>
   <iframe class="tpl-prev" id="p_body" sandbox title="Podgląd treści"></iframe>

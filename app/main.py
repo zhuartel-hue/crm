@@ -254,7 +254,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Sygnavo", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
-PUBLIC_PATHS = ("/polityka-prywatnosci", "/regulamin", "/login", "/rejestracja", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/", "/zaplac/")
+PUBLIC_PATHS = ("/logo/", "/polityka-prywatnosci", "/regulamin", "/login", "/rejestracja", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/", "/zaplac/")
 
 
 def _no_transform(response):
@@ -6437,18 +6437,34 @@ def templates_list(request: Request, rodzaj: str = "", skrzynka: str = "", db: S
 
 
 def _logo_uris(db: Session, company: Company) -> dict:
-    """Loga do podgladu w edytorze (data: URI, bo podglad jest w odizolowanej ramce): "" = logo firmy,
-    "<id skrzynki>" = logo marki skrzynki (albo firmy), "b<id marki>" = logo marki. Puste = brak logo."""
-    import base64
-
-    def uri(data, typ):
-        return f"data:{typ or 'image/png'};base64,{base64.b64encode(data).decode()}" if data else ""
-    out = {"": uri(company.logo, company.logo_type)}
-    for b in db.scalars(select(brands_mod.CompanyBrand).where(brands_mod.CompanyBrand.company_id == company.id)):
-        out[f"b{b.id}"] = uri(b.logo, b.logo_type) or out[""]
+    """Loga do podgladu w edytorze jako podpisane adresy /logo/... (dawniej data: URI: to samo logo kilka razy
+    w stronie, ok. 800 KB): "" = logo firmy, "<id skrzynki>" = logo marki skrzynki (albo firmy), "b<id marki>" = logo
+    marki. Puste = brak logo."""
+    def url(kind, obj):
+        return f"/logo/{brands_mod.logo_token(kind, obj.id)}?v={len(obj.logo or b'')}" if obj is not None and obj.logo else ""
+    out = {"": url("c", company)}
+    marks = {b.id: b for b in db.scalars(select(brands_mod.CompanyBrand).where(brands_mod.CompanyBrand.company_id == company.id))}
+    for bid, b in marks.items():
+        out[f"b{bid}"] = url("b", b) or out[""]
     for a in _company_accounts(db, company.id):
-        out[str(a.id)] = uri(*brands_mod.logo(company, a.brand))
+        out[str(a.id)] = (url("b", a.brand) if a.brand is not None and a.brand.logo else "") or out[""]
     return out
+
+
+@app.get("/logo/{token}")
+def logo_public(token: str, db: Session = Depends(get_db)):
+    """Logo firmy albo marki pod podpisanym adresem (podglad szablonu w odizolowanej ramce). Zmniejszone do 600 px."""
+    m = re.fullmatch(r"([cb])(\d+)-[0-9a-f]{20}", token or "")
+    if m is None or not hmac.compare_digest(token, brands_mod.logo_token(m.group(1), int(m.group(2)))):
+        raise HTTPException(404)
+    obj = db.get(Company if m.group(1) == "c" else brands_mod.CompanyBrand, int(m.group(2)))
+    if obj is None or not obj.logo:
+        raise HTTPException(404)
+    data, ctype = brands_mod.mail_logo(obj.logo, obj.logo_type or "image/png")
+    if ctype not in ("image/png", "image/jpeg", "image/gif", "image/webp"):
+        raise HTTPException(404)  # np. SVG: bez skryptow z obcego pliku
+    return Response(data, media_type=ctype, headers={"Cache-Control": "private, max-age=3600",
+                                                      "X-Content-Type-Options": "nosniff"})
 
 
 def _same_account(account_id):

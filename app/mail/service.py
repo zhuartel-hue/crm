@@ -1293,7 +1293,7 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         text = html_to_text(body_html)
     body_html, inline_imgs = embed_images(body_html, acc.email.split("@")[-1])
     has_mark = LOGO_MARK in text or LOGO_MARK in body_html
-    logo_data, logo_type = brands.logo(company, brand) if has_mark else (None, None)
+    logo_data, logo_type = brands.mail_logo(*brands.logo(company, brand)) if has_mark else (None, None)
     plain = re.sub(r"[ \t]*" + re.escape(LOGO_MARK) + r"[ \t]*\n?", "", text) if has_mark else text
     # Odpowiedz: w tekscie cytat "> ", w HTML oryginal w szarym blockquote (jak Gmail).
     if quote and quote.get("fwd"):
