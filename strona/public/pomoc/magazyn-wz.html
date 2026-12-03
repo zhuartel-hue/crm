@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=9">
+<link rel="stylesheet" href="/styl.css?v=10">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Magazyn: WZ i PZ", "item": "https://sygnavo.com/pomoc/magazyn-wz"}]}</script>
 
 </head>
@@ -48,7 +48,7 @@
 <article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>Magazyn: WZ i PZ</h1>
- <p class="sub">Aktualizacja: 2026-11-30</p>
+ <p class="sub">Aktualizacja: 2026-12-03</p>
  <p>WZ to wydanie towaru albo usługi klientowi, PZ to przyjęcie od
 dostawcy (menu <strong>Zakupy i magazyn → Magazyn WZ / PZ</strong>).
 Wystawienie WZ zmniejsza stan produktów, PZ go zwiększa. Usługi (np.
@@ -58,7 +58,14 @@ dojazd, roboczogodziny) stanu nie zmieniają.</p>
 <li>Filtr obok tytułu: <strong>WZ i PZ</strong>, <strong>tylko
 WZ</strong>, <strong>tylko PZ</strong> albo <strong>WZ bez
 faktury</strong> (wystawione WZ, do których nie ma jeszcze faktury).
-Szukanie po numerze albo odbiorcy działa w trakcie pisania.</li>
+Szukanie po numerze, odbiorcy albo opisie działa w trakcie pisania.</li>
+<li>Kolumna <strong>Opis</strong> to krótki opis dokumentu dla Ciebie,
+np. „2026.10.26 Szafy RACK” (tak jak tytuł oferty). Wpisujesz go od razu
+w wierszu listy (zapis po wyjściu z pola), także przy wystawionej WZ,
+albo w polu <strong>Opis</strong> w formularzu nowej WZ / PZ. Opis nie
+drukuje się na PDF i odbiorca go nie widzi. Ta sama kolumna jest w
+sekcji <strong>WZ i PZ</strong> na karcie kontrahenta. Dokumenty
+przeniesione z Firmao mają tu nazwę WZ z Firmao.</li>
 <li>Kolumna <strong>Zapłata</strong> pokazuje stan faktury do tej WZ:
 <ul>
 <li><strong>zapłacono</strong>: faktura jest w całości opłacona,</li>
@@ -71,7 +78,36 @@ wpłaty,</li>
 się na fakturze (ręcznie albo automatycznie z banku), WZ bierze ją z
 faktury.</li>
 </ul></li>
+<li>Ostatnia kolumna <strong>Zapłacone</strong> to ptaszek przy każdej
+wystawionej WZ. Zaznacza się sam, gdy faktura do tej WZ zostanie
+wystawiona (szkic faktury go nie zaznacza). Możesz go też zaznaczyć albo
+odznaczyć sam jednym kliknięciem, np. przy starych WZ rozliczonych poza
+Sygnavo. Wiersz zostaje na miejscu, a na dole pojawia się pasek z
+przyciskiem <strong>Cofnij</strong> (6 sekund). Ptaszek to tylko
+informacja dla Ciebie: nie tworzy faktury ani wpłaty, nie zmienia
+magazynu ani zapłaty faktury, a WZ z ręcznym ptaszkiem nadal można
+zafakturować. Podpowiedź po najechaniu na ptaszek mówi, skąd się wziął
+(z faktury albo ręcznie). Ta sama kolumna jest na karcie
+kontrahenta.</li>
+<li>Kolejność: najnowsze na górze, a dokumenty z tego samego dnia według
+numeru (kolejność wystawienia), tak samo na liście
+<strong>Magazyn</strong> i na karcie kontrahenta. Kliknięcie w nagłówek
+kolumny sortuje jak dotąd.</li>
 </ul>
+<h2 id="zmiana-wystawionej-wz-albo-pz">Zmiana wystawionej WZ albo
+PZ</h2>
+<p>Na wystawionej WZ / PZ jest przycisk <strong>Edytuj</strong>.
+Zmienisz odbiorcę (dostawcę), adres, datę, opis, uwagi, pozycje, ilości
+i ceny, potem <strong>Zapisz zmiany</strong>. - Numer dokumentu zostaje.
+Datę można zmienić tylko w tym samym miesiącu (roku przy numeracji
+rocznej), z którego jest numer, żeby numer pasował do daty. - Stan
+magazynu zmienia się tylko o różnicę: np. WZ na 10 szt. zmieniona na 12
+szt. zdejmuje jeszcze 2 szt. Na karcie produktu ruch ma dopisek „zmiana
+dokumentu”. - Podpis odbiorcy zostaje po każdej zmianie. - Gdy do WZ
+jest już faktura, formularz to pokazuje. Faktura nie zmienia się sama:
+przy wystawionej fakturze ewentualną różnicę robi się korektą faktury,
+szkic faktury poprawiasz ręcznie. - Każda zmiana zapisuje się w
+dzienniku zmian.</p>
 <h2 id="wydruk-wz-z-cenami-albo-bez-cen">Wydruk WZ z cenami albo bez
 cen</h2>
 <p>Na WZ są dwa przyciski: <strong>PDF</strong> (z cenami, VAT i
@@ -129,14 +165,14 @@ faktury”.</p>
 
 </figure>
 
- <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="/kontakt">Napisz do nas</a></div>
 </article>
 <footer>
  <div class="wrap cols">
   <div>
    <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
    <p>Cała firma w jednym miejscu.</p>
-   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031</p>
+   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031 · e-mail: info&#64;sygnavo&#46;com</p>
   </div>
   <div>
    <h4>Program</h4>

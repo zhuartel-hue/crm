@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=9">
+<link rel="stylesheet" href="/styl.css?v=10">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Umowy: statusy, faktury cykliczne i dokumenty", "item": "https://sygnavo.com/pomoc/umowy"}]}</script>
 
 </head>
@@ -48,7 +48,7 @@
 <article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>Umowy: statusy, faktury cykliczne i dokumenty</h1>
- <p class="sub">Aktualizacja: 2026-12-01</p>
+ <p class="sub">Aktualizacja: 2026-12-02</p>
  <p>Umowa w Sygnavo ma trzy niezależne części.</p>
 <h2 id="status-umowy-informacja-dla-zespołu">1. Status umowy (informacja
 dla zespołu)</h2>
@@ -57,6 +57,18 @@ Status zmieniasz prosto z listy umów albo w umowie. Listę statusów
 edytujesz pod przyciskiem <strong>Statusy</strong>.</p>
 <p><strong>Status nie zatrzymuje ani nie włącza faktur.</strong> To
 wyłącznie informacja.</p>
+<p><strong>Po dacie końca status ustawia się sam.</strong> Dzień po
+dacie końca umowy program sam zmienia status na „wygasła” i zapisuje to
+w historii zmian („system (umowy)”). Robi to raz: jeśli potem ręcznie
+przywrócisz inny status, program go nie nadpisze. Umowa z własnym
+statusem z grupy „zakończona” zostaje bez zmian. Faktury nie zmieniają
+się przez to w żaden sposób: kończy je sama data końca albo „Zakończ
+umowę”.</p>
+<p><strong>Po dacie końca nie powstanie żadna faktura.</strong> Jeśli
+najbliższy termin faktury wypada po dacie końca umowy, program nie
+wystawi już faktury, a umowa przechodzi do zakończonych (lista i karta
+pokazują „—” zamiast następnej faktury). Żeby fakturować dalej, przedłuż
+datę końca albo kliknij „Wznów umowę”.</p>
 <h2 id="faktury-cykliczne-osobno">2. Faktury cykliczne (osobno)</h2>
 <p>W umowie, w sekcji <strong>Faktury cykliczne</strong>, włączasz
 przełącznik „Wystawiaj faktury cykliczne z tej umowy”. Sekcja jest
@@ -117,14 +129,14 @@ odrzucona, kreska = nie wysłana albo wystawiona poza Sygnavo; szczegóły
 po najechaniu myszką). Tabelka mieści się w szerokości kolumny; długi
 numer skraca się „…”, pełny widać po najechaniu. Od najnowszej.</p>
 
- <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="/kontakt">Napisz do nas</a></div>
 </article>
 <footer>
  <div class="wrap cols">
   <div>
    <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
    <p>Cała firma w jednym miejscu.</p>
-   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031</p>
+   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031 · e-mail: info&#64;sygnavo&#46;com</p>
   </div>
   <div>
    <h4>Program</h4>

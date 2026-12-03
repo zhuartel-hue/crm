@@ -253,7 +253,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Sygnavo", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
-PUBLIC_PATHS = ("/polityka-prywatnosci", "/regulamin", "/login", "/rejestracja", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/", "/zaplac/")
+PUBLIC_PATHS = ("/polityka-prywatnosci", "/regulamin", "/login", "/rejestracja", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/", "/zaplac/", "/strona/kontakt")
 
 
 @app.middleware("http")
@@ -320,6 +320,9 @@ app.include_router(recovery.router)
 from . import signup  # noqa: E402
 
 app.include_router(signup.router)
+from . import site_contact  # noqa: E402
+
+app.include_router(site_contact.router)
 from . import plan_change  # noqa: E402
 
 app.include_router(plan_change.router)

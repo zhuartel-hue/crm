@@ -209,6 +209,15 @@ def trial_ends(db: Session) -> int:
     return n
 
 
+def reply_to(n: SygnavoNotice) -> str:
+    """Wiadomosc z formularza na sygnavo.com (app/site_contact.py): "Odpowiedz" idzie do nadawcy. Adres jest
+    w tresci w linii "E-mail: ..." (bez osobnej kolumny w tabeli)."""
+    if n.kind != "kontakt":
+        return ""
+    m = re.search(r"^E-mail: (\S+@\S+)$", n.body or "", re.M)
+    return m.group(1) if m else ""
+
+
 def send_pending(db: Session) -> int:
     """Zadanie w tle (account-mail): wysyla zalegle powiadomienia ze skrzynki systemowej."""
     from .mail import service as mail
@@ -229,7 +238,7 @@ def send_pending(db: Session) -> int:
             n.error = f"Brak skrzynki systemowej {config.SYSTEM_MAIL_FROM}."
         else:
             try:
-                mail.send(db, acc, ", ".join(to), n.subject, n.body)
+                mail.send(db, acc, ", ".join(to), n.subject, n.body, reply_to=reply_to(n))
                 n.sent_at = now()
                 sent += 1
             except mail.MailError as e:

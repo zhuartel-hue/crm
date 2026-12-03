@@ -1230,7 +1230,8 @@ def _valid_list(value: str) -> list[str]:
 
 def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: str = "",
          attachments: list[tuple[str, str, bytes]] | None = None, in_reply_to: str = "",
-         invoice_id: int | None = None, brand=None, quote: dict | None = None, body_html: str = "") -> MailMessage:
+         invoice_id: int | None = None, brand=None, quote: dict | None = None, body_html: str = "",
+         reply_to: str = "") -> MailMessage:
     to_list = _valid_list(to)
     cc_list = _valid_list(cc)
     if not to_list:
@@ -1241,6 +1242,9 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
     if cc_list:
         msg["Cc"] = ", ".join(cc_list)
     msg["Subject"] = subject or ""
+    if reply_to and _valid_list(reply_to):
+        # Np. wiadomosc z formularza na sygnavo.com: "Odpowiedz" trafia do nadawcy formularza.
+        msg["Reply-To"] = _valid_list(reply_to)[0]
     msg["Date"] = email.utils.formatdate(localtime=True)
     msg["Message-ID"] = email.utils.make_msgid(domain=acc.email.split("@")[-1])
     if in_reply_to:

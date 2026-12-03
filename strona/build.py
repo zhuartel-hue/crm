@@ -29,7 +29,9 @@ SITE = "https://sygnavo.com"
 META_PIXEL_ID = os.environ.get("SYGNAVO_META_PIXEL_ID", "").strip()  # test: zmienna srodowiskowa
 
 FIRMA = ("ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · "
-         "NIP 5552144076 · KRS 0001179031")
+         "NIP 5552144076 · KRS 0001179031 · e-mail: info&#64;sygnavo&#46;com")
+# Adres e-mail musi byc widoczny (art. 5 ust. 2 pkt 1 ustawy o swiadczeniu uslug droga elektroniczna), ale bez
+# linku mailto i z encjami HTML, zeby trudniej go bylo zebrac automatom. Glowna droga kontaktu: formularz /kontakt.
 
 LAYOUT = """<!doctype html>
 <html lang="pl">
@@ -142,7 +144,7 @@ b.addEventListener("click",function(e){var v=e.target.getAttribute("data-z");if(
 try{localStorage.setItem(K,JSON.stringify({m:v,t:Date.now(),w:1}))}catch(e){}b.hidden=true;
 if(v===1)px();else{usunMeta();if(window.fbq||bylo===1)location.reload()}});
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a");if(!a||!window.fbq)return;var h=a.getAttribute("href")||"";
-if(h.indexOf("mailto:")===0||h.indexOf("/rejestracja")>=0)fbq("track","Lead");else if(h.indexOf("/login")>=0)fbq("trackCustom","Logowanie");});
+if(h.indexOf("/rejestracja")>=0)fbq("track","Lead");else if(h.indexOf("/login")>=0)fbq("trackCustom","Logowanie");});
 window.sygnavoZgoda=function(){b.hidden=false;b.querySelector("button").focus()};})();</script>
 """
 
@@ -175,7 +177,7 @@ APP_LD = {"@context": "https://schema.org", "@type": "SoftwareApplication", "nam
 
 
 def page(path, title, desc, body, index=True, ld=""):
-    ver = "9"
+    ver = "10"
     robots = "" if index else '<meta name="robots" content="noindex">\n'
     if index:
         ZROBIONE.append(path)
@@ -337,7 +339,7 @@ def pomoc():
  <h1>{html.escape(tytul)}</h1>
  <p class="sub">{'Aktualizacja: ' + data if data else ''}</p>
  {frag}
- <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="/kontakt">Napisz do nas</a></div>
 </article>"""
             crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
                 {"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": SITE + "/pomoc"},

@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=9">
+<link rel="stylesheet" href="/styl.css?v=10">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Wystawianie faktury", "item": "https://sygnavo.com/pomoc/faktury-wystawianie"}]}</script>
 
 </head>
@@ -48,10 +48,15 @@
 <article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>Wystawianie faktury</h1>
- <p class="sub">Aktualizacja: 2026-11-30</p>
+ <p class="sub">Aktualizacja: 2026-12-03</p>
  <h2 id="do-czego-służy">Do czego służy</h2>
 <p>Faktura VAT, faktura VAT marża, proforma i zaliczkowa. Korektę i
 fakturę końcową robisz z istniejącej faktury.</p>
+<p>Wystawioną <strong>proformę</strong> można zmienić przyciskiem
+<strong>Edytuj</strong> (numer zostaje, data w tym samym miesiącu), bo
+proforma nie jest fakturą VAT i nie idzie do KSeF. Wystawionej faktury
+VAT, zaliczkowej i końcowej nie zmienia się: różnicę robi się fakturą
+korygującą.</p>
 <h2 id="jak-wystawić-fakturę-krok-po-kroku">Jak wystawić fakturę (krok
 po kroku)</h2>
 <ol type="1">
@@ -132,6 +137,28 @@ VAT w wierszach. - Raport sprzedaży pokazuje marżę osobno („marża 23%”):
 netto = podstawa opodatkowania (marża bez VAT), VAT = podatek od marży,
 brutto = kwota od nabywcy. - Faktury marży nie da się ustawić jako
 cyklicznej.</p>
+<h2 id="odbiorca-inny-niż-nabywca-gmina-powiat-szkoła">Odbiorca inny niż
+nabywca (gmina, powiat, szkoła)</h2>
+<p>Przykład: nabywcą (płaci, jego NIP) jest POWIAT CHOJNICKI, a towar
+lub usługę dostaje szkoła. 1. W sekcji <strong>Nabywca</strong> wybierz
+powiat. 2. Zaznacz <strong>Odbiorca inny niż nabywca</strong> i wybierz
+szkołę z bazy (wpisz fragment nazwy, nazwy skróconej albo NIP) albo
+wpisz jej dane ręcznie. 3. Wybierz <strong>rolę odbiorcy w
+KSeF</strong>: - <strong>JST – odbiorca</strong>: jednostka gminy,
+powiatu lub województwa (szkoła, MOPS, ośrodek kultury), -
+<strong>Członek grupy VAT – odbiorca</strong>: gdy nabywca jest grupą
+VAT, - <strong>Odbiorca</strong>: oddział lub jednostka wewnętrzna
+nabywcy. 4. Wystaw fakturę.</p>
+<p>Na fakturze i PDF odbiorca jest pod nabywcą. W KSeF nabywca dostaje
+znacznik JST (albo GV), a odbiorca idzie w części „Podmiot3” z wybraną
+rolą, więc szkoła też widzi fakturę w swoim KSeF. Jednostka samorządu i
+członek grupy VAT muszą mieć NIP, inaczej program nie wystawi faktury
+(ani nie zapisze umowy cyklicznej) i powie dlaczego; szkic zapiszesz bez
+NIP. Podstawa: broszura Ministerstwa Finansów o strukturze FA(3), lipiec
+2025, s. 17-18 i 27-28.</p>
+<p>Odbiorca przechodzi na korektę, fakturę końcową, kopię („Kopiuj jako
+nową”) i do umowy cyklicznej (ta sama sekcja jest w formularzu
+umowy).</p>
 <h2 id="co-dalej-z-wystawioną-fakturą">Co dalej z wystawioną
 fakturą</h2>
 <p>Na podglądzie faktury: <strong>PDF</strong>, <strong>Wyślij
@@ -158,14 +185,14 @@ href="/pomoc/ustawienia-firmy">Ustawienia firmy</a>.</li>
 href="/pomoc/poczta-skrzynki">Skrzynki pocztowe</a>.</li>
 </ul>
 
- <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="/kontakt">Napisz do nas</a></div>
 </article>
 <footer>
  <div class="wrap cols">
   <div>
    <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
    <p>Cała firma w jednym miejscu.</p>
-   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031</p>
+   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031 · e-mail: info&#64;sygnavo&#46;com</p>
   </div>
   <div>
    <h4>Program</h4>

@@ -291,3 +291,25 @@ background:radial-gradient(60% 80% at 10% 10%,#3b82f6 0%,transparent 60%),radial
 .mm-body{padding:14px 16px 18px}.mm-body p{margin:8px 0;color:#374151}
 .mm-img{height:90px;border:1px dashed #d1d5db;border-radius:6px;background:repeating-linear-gradient(45deg,#f9fafb,#f9fafb 8px,#f3f4f6 8px,#f3f4f6 16px);display:grid;place-items:center;color:#9ca3af;font-size:12px;margin-bottom:10px}
 .mm-line{height:8px;border-radius:4px;background:#eef0f3;margin-top:10px}.mm-line.s{width:60%}
+
+/* formularz kontaktowy */
+.kontakt-uklad{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;align-items:start}
+.kbok{display:grid;gap:12px}.kbok a.f{text-decoration:none;color:var(--text)}.kbok a.f:hover{border-color:var(--violet)}
+.kform h2,.kok h2{font-size:22px;margin-bottom:14px}
+.kpola{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kpola label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+.kpola label i{font-style:normal;font-weight:400;color:var(--muted)}
+.kpola .cala{grid-column:1/-1}
+.kpola input,.kpola select,.kpola textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:var(--r);font:inherit;font-size:16px;font-weight:400;background:var(--card);color:var(--text)}
+.kpola textarea{resize:vertical;min-height:130px}
+.kpola input:focus,.kpola select:focus,.kpola textarea:focus{outline:2px solid color-mix(in srgb,var(--blue) 45%,transparent);border-color:var(--blue)}
+.kpola .zle{border-color:#dc2626}
+.kpulapka{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#kts{margin-top:12px}
+.kblad{margin-top:12px;padding:8px 12px;border-radius:var(--r);background:color-mix(in srgb,#dc2626 10%,var(--card));color:#dc2626;font-size:14px}
+.kform .btn{margin-top:14px}
+.kform .btn:disabled{opacity:.6;cursor:default}
+.kform .krodo{margin-top:14px;font-size:12px;line-height:1.5;color:var(--muted)}
+.kok p{color:var(--muted)}
+.kdane p{margin-top:6px;color:var(--muted);font-size:14px}
+@media (max-width:860px){.kontakt-uklad{grid-template-columns:1fr}.kpola{grid-template-columns:1fr}}
