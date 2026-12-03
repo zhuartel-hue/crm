@@ -16,6 +16,8 @@ najwyższej kwoty.
 
 Program pamięta Twój wybór osobno dla każdej listy. Po powrocie do listy zobaczysz ją ułożoną tak samo.
 Sortowanie działa razem z wyszukiwarką i filtrami (miesiąc, rodzaj, status).
+Faktury, oferty, zamówienia i WZ z tego samego dnia stoją według numeru (kolejność wystawienia), także w zakładkach
+na karcie kontrahenta.
 
 ## Szerokość i kolejność kolumn
 - **Szerokość**: najedź na pionową kreskę między nagłówkami kolumn (kursor zmieni się na ↔) i przeciągnij.

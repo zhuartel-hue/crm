@@ -956,3 +956,8 @@ table.koszty-rows td.cut:not(.cut-title){min-width:calc(140px*var(--fs,1))}
 @media (max-width:1100px){table.koszty-rows .k-sm{display:none}}
 table.koszty-rows .k-late{color:var(--danger);font-weight:600}
 table.koszty-rows td.cut:not(.cut-title){width:40%}
+/* Kolumna "Zaplacone" na listach WZ (templates/_wz_rows.html, static/wzpaid.js) */
+td.c,th.c{text-align:center}
+input.wz-paid{margin:0;width:calc(17px*var(--fs,1));height:calc(17px*var(--fs,1));accent-color:var(--ok);cursor:pointer;vertical-align:middle}
+input.wz-paid[aria-busy=true]{opacity:.5}
+tr.wz-paid-flash td{background:var(--ok-weak);transition:background .2s}

@@ -291,6 +291,23 @@ def payment_state(d: Delivery) -> str:
     return "partial" if (inv.paid or 0) > 0 else "unpaid"
 
 
+def paid_checked(d: Delivery) -> bool:
+    """Ptaszek w kolumnie "Zaplacone": reczny wybor uzytkownika, a bez niego automatycznie, gdy faktura do WZ
+    jest wystawiona (wlasciciel 2026-12-03). Szkic faktury nie zaznacza."""
+    if d.paid_mark is not None:
+        return bool(d.paid_mark)
+    return d.invoice is not None and d.invoice.status == "issued"
+
+
+def paid_hint(d: Delivery) -> str:
+    """Podpowiedz przy ptaszku: skad sie wzial (recznie / z faktury)."""
+    if d.paid_mark is not None:
+        return "Zaznaczone ręcznie" if d.paid_mark else "Odznaczone ręcznie"
+    if d.invoice is not None and d.invoice.status == "issued":
+        return f"Automatycznie: wystawiono fakturę {d.invoice.display_number}"
+    return "Kliknij, aby zaznaczyć jako zapłacone"
+
+
 def sign(d: Delivery, data_url: str, name: str) -> None:
     """Zapisuje podpis z kanwy (data:image/png;base64,...) jako PNG na bialym tle."""
     if d.status != "issued":
