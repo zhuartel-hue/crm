@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Bank{% endblock %}
 {% block content %}
-<div class="row"><h1>Bank · {{ company.short_name }}</h1><span class="spacer"></span>
+<div class="row"><h1>Bank · {{ company.short_name }}</h1>
 <a class="btn {{ '' if conns else 'primary' }}" href="/bank/polaczenie">{{ 'Połączenie z bankiem' if conns else 'Podłącz bank (automatycznie)' }}</a></div>
 {% for w in bank_warnings %}<div class="flash warn"><a href="/bank/polaczenie">{{ w }}</a></div>{% endfor %}
 {% for c in conns if c.state == 'active' %}

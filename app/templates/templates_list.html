@@ -2,13 +2,12 @@
 {% block title %}Szablony{% endblock %}
 {% block content %}
 {% include "_mail_tabs.html" %}
-<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Szablony maili</h1>
+<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Szablony maili</h1><a class="btn primary small" href="/szablony/nowy{{ '?rodzaj=' ~ rodzaj if rodzaj }}">+ Szablon</a>
   <select name="rodzaj" style="max-width:220px" aria-label="Rodzaj" onchange="this.form.submit()"><option value="">wszystkie rodzaje</option>
     {% for k, v in KINDS.items() %}<option value="{{ k }}" {{ 'selected' if rodzaj == k }}>{{ v }}</option>{% endfor %}</select>
   {% if mail_multi %}<select name="skrzynka" style="max-width:260px" aria-label="Skrzynka" onchange="this.form.submit()"><option value="">wszystkie skrzynki</option>
     <option value="wspolne" {{ 'selected' if skrzynka == 'wspolne' }}>wspólne (każda skrzynka)</option>
     {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if skrzynka == a.id|string }}>{{ a.email }}</option>{% endfor %}</select>{% endif %}
-  <span class="spacer"></span><a class="btn primary small" href="/szablony/nowy{{ '?rodzaj=' ~ rodzaj if rodzaj }}">+ Szablon</a>
 </form>
 <p class="muted" style="margin:0 0 8px;font-size:calc(13px*var(--fs,1))">Domyślny szablon podstawia się sam przy wysyłce i w automatycznych fakturach cyklicznych; „☆ ustaw” zmienia domyślny. Szablon „wspólny” działa w każdej skrzynce bez własnego domyślnego. W „Nowej wiadomości” wybierasz szablony rodzaju „Ogólny”; szablony faktury, oferty, WZ i przypomnienia podstawiają się, gdy wysyłasz dokument („Wyślij e-mailem”).
 Znaczniki w nawiasach, np. <code>{numer}</code>, <code>{stopka}</code>, <code>{logo}</code>, program wypełnia sam.</p>

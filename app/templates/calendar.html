@@ -2,13 +2,13 @@
 {% block title %}Kalendarz{% endblock %}
 {% block content %}
 {% macro chip(t) %}<a class="cal-chip {{ 'done' if not t.is_open }} {{ 'late' if t.overdue(now) }} {{ 'hi' if t.priority in ('high', 'urgent') }}" href="/zadania/{{ t.id }}" title="{{ t.title }}">{% if t.when and t.when.strftime('%H:%M') != '00:00' %}<b>{{ t.when.strftime('%H:%M') }}</b> {% endif %}{{ t.title }}</a>{% endmacro %}
-<div class="row"><h1 style="text-transform:capitalize">{{ cal.title }}</h1><span class="spacer"></span>
+<div class="row"><h1 style="text-transform:capitalize">{{ cal.title }}</h1><a class="btn primary" href="/zadania/nowe?data={{ cal.day.isoformat() }}">+ Zadanie</a><a class="btn" href="/zadania">Lista zadań</a><span class="spacer"></span>
   <a class="btn" href="?widok={{ cal.view }}&dzien={{ cal.prev.isoformat() }}" aria-label="Wcześniej">‹</a>
   <a class="btn" href="?widok={{ cal.view }}">Dziś</a>
   <a class="btn" href="?widok={{ cal.view }}&dzien={{ cal.next.isoformat() }}" aria-label="Później">›</a></div>
 <div class="row" style="margin-bottom:12px">
   {% for k, v in [('dzien', 'Dzień'), ('tydzien', 'Tydzień'), ('miesiac', 'Miesiąc')] %}<a class="btn {{ 'primary' if cal.view == k }}" href="?widok={{ k }}&dzien={{ cal.day.isoformat() }}">{{ v }}</a>{% endfor %}
-  <span class="spacer"></span><a class="btn" href="/zadania">Lista zadań</a><a class="btn primary" href="/zadania/nowe?data={{ cal.day.isoformat() }}">+ Zadanie</a></div>
+</div>
 {% if cal.view == 'miesiac' %}
 <div class="card cal-month">
   {% for d in cal.DAYS %}<div class="cal-h">{{ d }}</div>{% endfor %}

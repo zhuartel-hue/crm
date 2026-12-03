@@ -2,10 +2,7 @@
 {% from "_icons.html" import icon %}
 {% block title %}Koszty{% endblock %}
 {% block content %}
-<div class="row" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Koszty · {{ company.short_name }}</h1>
-  <span class="spacer"></span>
-  <a class="btn small" href="/raporty/koszty">Raport kosztów</a>
-  <a class="btn small primary" href="/koszty/nowa">Dodaj koszt</a>
+<div class="row" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Koszty · {{ company.short_name }}</h1><a class="btn primary small" href="/koszty/nowa">Dodaj koszt</a><a class="btn small" href="/raporty/koszty">Raport kosztów</a>
 </div>
 <nav class="folders" aria-label="Foldery kosztów">
   {% for key, label in FOLDERS.items() %}{% if key == 'nieoplacone' %}<span class="sep"></span>{% endif %}

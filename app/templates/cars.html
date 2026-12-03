@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Auta{% endblock %}
 {% block content %}
-<div class="row"><h1>Auta · {{ company.short_name }}</h1><span class="spacer"></span><a class="btn primary" href="/auta/nowe">+ Auto</a></div>
+<div class="row"><h1>Auta · {{ company.short_name }}</h1><a class="btn primary" href="/auta/nowe">+ Auto</a></div>
 <div class="row" style="margin-bottom:12px">
   <a class="btn small {{ 'primary' if not status }}" href="/auta">wszystkie</a>
   {% for k, v in CAR_STATUSES.items() %}<a class="btn small {{ 'primary' if status == k }}" href="/auta?status={{ k }}">{{ v }}</a>{% endfor %}
