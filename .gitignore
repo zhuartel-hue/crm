@@ -6,3 +6,4 @@ data/
 *.db
 .pytest_cache/
 tests/test.db
+tests/test.db-journal
