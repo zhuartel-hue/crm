@@ -974,3 +974,8 @@ tr.wz-paid-flash td{background:var(--ok-weak);transition:background .2s}
 a.kor-k{display:inline-block;margin-left:5px;padding:0 4px;border-radius:3px;font-size:calc(10.5px*var(--fs,1));font-weight:700;line-height:1.3;vertical-align:1px;background:var(--danger);color:var(--card);text-decoration:none}
 a.kor-k:hover{filter:brightness(1.12);text-decoration:none}
 a.kor-k.szkic{background:transparent;color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger);opacity:.8}
+
+/* Pole Od na karcie kontrahenta i wybor domyslnej skrzynki: caly adres z ★ widoczny, na telefonie pole na cala szerokosc. */
+.k-mail-from>.picker{flex:1 1 260px;min-width:0}.k-mail-from>input{flex:2 1 260px;min-width:0}
+.mail-default-box form>.picker{flex:0 1 380px;min-width:0}
+@media (max-width:640px){.k-mail-from>.picker,.k-mail-from>input,.mail-default-box form>.picker{flex:1 1 100%}}

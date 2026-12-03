@@ -92,7 +92,8 @@
     });
     input.addEventListener('focus', () => { if (all) { input.dataset.prev = input.value; input.value = ''; render(); } else if (current()) input.select(); });
     input.addEventListener('blur', () => { list.hidden = true; show(); });
-    window.addEventListener('scroll', () => { if (!list.hidden) input.blur(); }, { passive: true });
+    // Lista zamyka sie tylko na dotkniecie poza nia (nie przy przewijaniu: na telefonie klawiatura przewija strone).
+    document.addEventListener('pointerdown', e => { if (!list.hidden && !wrap.contains(e.target)) input.blur(); }, true);
     input.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown' && list.hidden && all) { render(); }
       if (list.hidden || !items.length) return;
