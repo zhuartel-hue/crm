@@ -215,3 +215,38 @@ def test_firmao_attachment_notice(client, tmp_path):
     page = client.get(f"/poczta/{cv_id}").text
     assert "Ten mail miał załącznik w Firmao" in page and "26.09.2026" in page
     assert "załącznik w Firmao" not in client.get(f"/poczta/{other_id}").text
+
+
+def test_add_files_from_firmao(client, tmp_path):
+    """Zalaczniki pobrane z Firmao trafiaja do wlasciwego maila firmy, bez dubli przy ponownym uruchomieniu."""
+    from app import firmao_mails
+    from app.db import SessionLocal
+    from app.models import Company, MailMessage
+
+    path = _write(tmp_path, MAILS)
+    kat = tmp_path / "zal"
+    (kat / "2").mkdir(parents=True)
+    (kat / "2" / "CV.pdf").write_bytes(b"%PDF-1.5 cv")
+    (kat / "2" / "MailImage1.png").write_bytes(b"png")
+    (kat / "lista.jsonl").write_text(json.dumps({"fid": 2, "box": "INBOX", "files": [
+        {"name": "CV.pdf", "contentType": "application/pdf", "fileSize": 11, "inline": False},
+        {"name": "MailImage1.png", "contentType": "image/png", "fileSize": 3, "inline": True},
+        {"name": "brak.pdf", "contentType": "application/pdf", "fileSize": 5, "inline": False}]}) + "\n"
+        + json.dumps({"fid": 999, "box": "INBOX", "files": []}) + "\n", encoding="utf-8")
+    with SessionLocal() as db:
+        margot, _ = _setup(db)
+        firmao_mails.import_mails(db, path, margot, log=lambda *_: None)
+        db.commit()
+        ari = db.query(Company).filter(Company.nip != "5551859956").first()
+        if ari is not None:  # inna firma (marki osobno): nic jej nie dopinamy
+            assert firmao_mails.add_files(db, str(kat), ari)["dodane"] == 0
+        s = firmao_mails.add_files(db, str(kat), margot)
+        db.commit()
+        assert s["dodane"] == 1 and s["obrazki_pominiete"] == 1 and s["nie_pobrane"] == 1 and s["brak_maila"] == 1
+        m = db.query(MailMessage).filter_by(uid=2, folder="firmao").one()
+        assert [a.filename for a in m.files] == ["CV.pdf"] and m.files[0].data == b"%PDF-1.5 cv"
+        assert m.files[0].content_type == "application/pdf"
+        again = firmao_mails.add_files(db, str(kat), margot)
+        db.commit()
+        assert again["dodane"] == 0 and again["juz_byly"] == 1
+        assert len(db.query(MailMessage).filter_by(uid=2, folder="firmao").one().attachments) == 1
