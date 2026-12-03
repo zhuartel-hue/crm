@@ -33,6 +33,10 @@
   }
 
   var back = document.getElementById('dn-back'), prev = get(KEY);
+  // Karta INNEGO kontrahenta nie jest powrotem z tego dokumentu (sciezka pokazuje jego kontrahenta): wtedy zakladka
+  // kontrahenta dokumentu. Lista, szukanie, Start albo karta tego samego kontrahenta: tam, skad przyszedl.
+  var card = bar.getAttribute('data-card') || '', m = prev && /^\/kontrahenci\/\d+(?=[#?]|$)/.exec(prev.url || '');
+  if (card && m && m[0] !== card) prev = null;
   if (back && prev && /^\/(?!\/)/.test(prev.url || '') && prev.url.split('#')[0] !== location.pathname + location.search) {
     back.href = prev.url;
     back.title = 'Wróć do: ' + (prev.label || prev.url);

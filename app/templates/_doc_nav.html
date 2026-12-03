@@ -16,7 +16,7 @@
 {%- set c = doc_nav_ctr(contractor_id, nip) %}
 {%- set home = '/kontrahenci/%d' % c.id if c else '' %}
 {%- set back = home ~ '#' ~ k[2] if c else lst %}
-<nav class="docnav{{ ' has-c' if c }}" id="docnav" aria-label="Nawigacja dokumentu" data-default="{{ back }}" data-default-label="{{ ((c.short_name or c.name) ~ ' › ' ~ k[3]) if c else k[1] }}">
+<nav class="docnav{{ ' has-c' if c }}" id="docnav" aria-label="Nawigacja dokumentu" data-card="{{ home }}" data-default="{{ back }}" data-default-label="{{ ((c.short_name or c.name) ~ ' › ' ~ k[3]) if c else k[1] }}">
   <div class="dn-l1">
     <a class="btn small primary dn-back" id="dn-back" href="{{ back }}" title="Wróć do: {{ ((c.short_name or c.name) ~ ' › ' ~ k[3]) if c else k[1] }}">← {{ 'Wróć' if c else 'Wróć do listy' }}</a>
     <span class="dn-crumb">

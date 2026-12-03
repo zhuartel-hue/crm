@@ -144,9 +144,10 @@ from app.db import SessionLocal
 from app.models import Company, Contractor
 with SessionLocal() as db:
     co = db.scalar(select(Company).order_by(Company.id))
+    o = Contractor(company_id=co.id, name='Hinz Handel Test', short_name='Hinz', nip='')
     c = Contractor(company_id=co.id, name='Zakład Zremb Test S.A.', short_name='Zremb Test', nip='5550001122')
-    db.add(c); db.commit()
-    print(c.id)
+    db.add(o); db.add(c); db.commit()
+    print(o.id, c.id)
 '''
 
 
@@ -170,7 +171,7 @@ def test_doc_nav_in_browser(tmp_path):
         seed = subprocess.run([sys.executable, "-c", SEED, str(ROOT)], cwd=ROOT, env=env, capture_output=True, text=True,
                               timeout=120)
         assert seed.returncode == 0, seed.stderr
-        cid = seed.stdout.split()[-1]
+        other, cid = seed.stdout.split()[-2:]
         with httpx.Client(base_url=base) as c:
             c.post("/login", data={"login": "admin", "password": "test-haslo"})
             r = c.post("/wz/nowa", data={"kind": "wz", "issue_date": "2027-02-03", "contractor_id": cid,
@@ -179,7 +180,7 @@ def test_doc_nav_in_browser(tmp_path):
                                          "item_product": [""], "item_price": [""], "item_rate": ["23"], "notes": "", "action": "issue"})
             assert r.status_code == 303, r.text
             wid = r.headers["location"].rsplit("/", 1)[1]
-        res = subprocess.run(["node", str(ROOT / "tests" / "js" / "doc_nav.js"), base, "test-haslo", cid, wid],
+        res = subprocess.run(["node", str(ROOT / "tests" / "js" / "doc_nav.js"), base, "test-haslo", cid, wid, other],
                              cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=300)
         assert res.returncode == 0, res.stderr
         out = json.loads(res.stdout)
@@ -195,6 +196,8 @@ def test_doc_nav_in_browser(tmp_path):
         assert r["fromCard"] == f"/kontrahenci/{cid}#wz" and r["afterBack"]["url"] == f"/kontrahenci/{cid}#wz", (name, r)
         assert r["afterBack"]["on"].startswith("WZ/PZ"), name
         assert r["fromList"] == "/wz?q=Zremb", (name, r["fromList"])
+        assert r["fromOtherCard"] == f"/kontrahenci/{cid}#wz", (name, r["fromOtherCard"])  # nie karta innego kontrahenta
+        assert r["fromOtherCardNoCtr"] == f"/kontrahenci/{other}", (name, r["fromOtherCardNoCtr"])  # dokument bez kontrahenta: skad przyszedl
         assert r["tabClick"] == {"url": f"/kontrahenci/{cid}#faktury", "on": "Faktury"}, (name, r["tabClick"])
         assert r["cleanLeave"] == f"/kontrahenci/{cid}", name
         assert r["dlg"]["open"] and r["dlg"]["buttons"] == ["Zapisz zmiany i wyjdź", "Wyjdź bez zapisu", "Zostań"], (name, r["dlg"])

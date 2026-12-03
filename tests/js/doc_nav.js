@@ -1,8 +1,8 @@
 // Pasek nawigacji dokumentu (wlasciciel 3.12.2026, wariant 2): co widac zaraz po kliknieciu.
-// Uzycie: node doc_nav.js <adres> <haslo> <id kontrahenta> <id WZ>. Wynik JSON na stdout.
+// Uzycie: node doc_nav.js <adres> <haslo> <id kontrahenta> <id WZ> <id innego kontrahenta>. Wynik JSON na stdout.
 const { chromium, devices } = require('playwright');
 (async () => {
-  const [base, password, cid, wid] = process.argv.slice(2);
+  const [base, password, cid, wid, other] = process.argv.slice(2);
   const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const out = {};
   async function login(p) {
@@ -46,6 +46,14 @@ const { chromium, devices } = require('playwright');
     await p.goto(`${base}/wz?q=Zremb`);
     await Promise.all([p.waitForNavigation(), p.click(`a[href="/wz/${wid}"]`)]);
     r.fromList = await backHref(p);
+    // 3b. prosto z karty INNEGO kontrahenta: Wroc nie prowadzi do niego, tylko do kontrahenta dokumentu
+    await p.goto(`${base}/kontrahenci/${other}`);
+    await p.goto(`${base}/wz/${wid}`);
+    r.fromOtherCard = await backHref(p);
+    await p.goto(`${base}/kontrahenci/${other}`);
+    await p.goto(`${base}/wz/nowa`);
+    r.fromOtherCardNoCtr = (await backHref(p)).split('#')[0];
+    await p.goto(`${base}/wz/${wid}`);
     // 4. zakladka z paska otwiera karte na tej zakladce
     await Promise.all([p.waitForNavigation(), p.click('#docnav .dn-tabs >> text=Faktury')]);
     r.tabClick = await p.evaluate(() => ({ url: location.pathname + location.hash, on: (document.querySelector('#ktabs a.on') || {}).textContent }));
