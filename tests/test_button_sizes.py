@@ -12,7 +12,8 @@ from tests.test_list_width import ROOT, _node_playwright, live_app  # noqa: F401
 
 PATHS = ["/", "/koszty", "/koszty/3", "/faktury", "/faktury/1", "/faktury/nowa", "/kontrahenci", "/kontrahenci/1",
          "/poczta", "/oferty", "/oferty/nowa", "/ustawienia", "/konto", "/bank", "/naleznosci", "/produkty", "/wz",
-         "/zamowienia", "/umowy", "/zadania", "/raporty", "/kontakty", "/szablony", "/operator"]
+         "/zamowienia", "/umowy", "/zadania", "/raporty", "/kontakty", "/szablony", "/operator", "/polaczenia",
+         "/kontrahenci/1#maile", "/kontrahenci/1#rozmowy"]
 
 
 def _seed(c):
@@ -27,6 +28,18 @@ def _seed(c):
     for n in ("FV 1/2026", "FV 2/2026"):
         c.post("/koszty/nowa", data={"invoice_number": n, "seller_name": "Dostawca", "issue_date": "2026-11-25",
                                      "gross": "123,00", "currency": "PLN"})
+
+
+def _mailbox(db_path):
+    """Skrzynka firmy: dopiero z nia karta kontrahenta ma rozwijany przycisk "Napisz e-mail" (<summary class="btn">)."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.models import Contractor, MailAccount
+
+    with Session(create_engine(f"sqlite:///{db_path}")) as db:
+        db.add(MailAccount(company_id=db.get(Contractor, 1).company_id, email="info@example.com", display_name="Test"))
+        db.commit()
 
 
 def _ksef_cost(db_path):
@@ -55,6 +68,7 @@ def test_every_button_has_one_of_two_sizes(live_app, tmp_path, mode, std, xs):  
     base, c = live_app
     _seed(c)
     _ksef_cost(tmp_path / "w.db")
+    _mailbox(tmp_path / "w.db")
     res = subprocess.run(["node", str(ROOT / "tests" / "js" / "button_sizes.js"), base, "test-haslo", mode, *PATHS],
                          cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=240)
     assert res.returncode == 0, res.stderr
@@ -72,7 +86,14 @@ def test_every_button_has_one_of_two_sizes(live_app, tmp_path, mode, std, xs):  
                     continue
                 if b["h"] != want or b["fs"] != "13px" or b["deco"] not in ("none", ""):
                     bad.append((path, where, b))
+                # 3.12.2026 (wlasciciel: "dziwny ten przycisk, taki nie rowny"): "Napisz e-mail" mial napis przy gornej
+                # krawedzi i trojkat, bo style="display:inline-block" zbijal inline-flex. Napis zawsze na srodku, bez trojkata.
+                if b["disp"] not in ("inline-flex", "flex") or abs(b["gap"]) > 2 or b["marker"] not in ("", "none", '""'):
+                    bad.append((path, where, "nierowny", b))
     assert not bad, bad[:20]
+    summaries = {(path, b["t"]) for path, pg in out["pages"].items() for b in pg["main"] if b["tag"] == "SUMMARY"}
+    assert {("/kontrahenci/1#maile", "Napisz e-mail"), ("/kontrahenci/1#rozmowy", "+ Zapisz rozmowę"),
+            ("/polaczenia", "+ Zapisz rozmowę")} <= summaries, summaries
 
 
 def test_cost_preview_print_and_pdf_are_buttons():
@@ -89,7 +110,7 @@ def test_no_per_button_size_overrides_in_screens():
     for f in sorted((ROOT / "app" / "templates").glob("*.html")):
         if f.name in ("pay_page.html",):
             continue
-        for m in re.finditer(r'<(?:a|button)[^>]*class="btn[^"]*"[^>]*style="([^"]*)"', f.read_text()):
-            if re.search(r"padding|font-size|height", m.group(1)):
+        for m in re.finditer(r'<(?:a|button|summary)[^>]*class="btn[^"]*"[^>]*style="([^"]*)"', f.read_text()):
+            if re.search(r"padding|font-size|height|display:inline-block", m.group(1)):
                 bad.append((f.name, m.group(0)[:120]))
     assert not bad, bad

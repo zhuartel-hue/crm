@@ -8,7 +8,7 @@
 </form>
 <p class="muted" style="font-size:calc(13px*var(--fs,1))">Historia rozmów przy klientach. Historia z Firmao jest bez numerów (Firmao ich nie udostępnia), klient jest przypisany przez zadanie. Nową rozmowę zapisujesz niżej albo na karcie klienta.</p>
 {% set call_contractor = none %}
-<details {{ 'open' if not rows }}><summary class="btn" style="display:inline-block;margin-bottom:8px">+ Zapisz rozmowę</summary>
+<details {{ 'open' if not rows }}><summary class="btn" style="margin-bottom:8px">+ Zapisz rozmowę</summary>
 {% include "_call_form.html" %}</details>
 
 {% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>

@@ -14,7 +14,13 @@ const { chromium, devices } = require('playwright');
   const grab = (f) => f.evaluate(() => [...document.querySelectorAll('.btn')].map((e) => {
     const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
     return { t: e.textContent.trim().slice(0, 30), h: Math.round(r.height), fs: cs.fontSize, inTd: !!e.closest('td'),
-             xs: e.classList.contains('xs'), tag: e.tagName, deco: cs.textDecorationLine, vis: r.width > 0 && r.height > 0 };
+             xs: e.classList.contains('xs'), tag: e.tagName, deco: cs.textDecorationLine, vis: r.width > 0 && r.height > 0,
+             disp: cs.display, gap: (() => {  // napis na srodku: odstep od gory minus odstep od dolu (px)
+               const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n, t = 1e9, bo = -1e9;
+               while ((n = w.nextNode())) { if (!n.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(n);
+                 for (const q of rg.getClientRects()) { t = Math.min(t, q.top); bo = Math.max(bo, q.bottom); } }
+               return t > 1e8 ? 0 : Math.round(((t - r.top) - (r.bottom - bo)) * 10) / 10; })(),
+             marker: e.tagName === 'SUMMARY' ? getComputedStyle(e, '::marker').content : '' };
   }).filter((x) => x.vis));
   const out = { pages: {}, errors };
   for (const path of paths) {

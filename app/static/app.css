@@ -88,6 +88,8 @@ details>summary{cursor:pointer;color:var(--accent);font-size:calc(14px*var(--fs,
 .btn.danger{color:var(--danger)}.btn.danger:hover{background:var(--danger-weak)}
 .btn.small{padding:0 10px;font-size:calc(13px*var(--fs,1))}
 .btn .ico{width:15px;height:15px}
+/* Przycisk rozwijany (<summary class="btn">): ten sam wyglad co kazdy .btn, napis na srodku, bez trojkata przegladarki (3.12.2026). */
+summary.btn{list-style:none;width:max-content}summary.btn::-webkit-details-marker{display:none}summary.btn::marker{content:""}
 td .btn,td .btn.small,.btn.xs{min-height:calc(var(--btn-h-xs)*var(--fs,1));padding:0 8px;gap:4px}
 td .btn .ico,.btn.xs .ico{width:14px;height:14px}
 /* telefon: wezsze odstepy po bokach, zeby naglowek "tytul + 2 przyciski" miescil sie w jednym rzedzie jak dotad */

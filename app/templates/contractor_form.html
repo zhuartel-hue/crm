@@ -175,7 +175,7 @@
 {% with rows=deliveries, in_card=True, back_suffix='#wz' %}{% include "_wz_rows.html" %}{% endwith %}
 {% else %}<p class="muted">Brak WZ i PZ.</p>{% endif %}
 <div class="row"><h2 id="maile">Maile{% if mail_count %} ({{ mail_count }}){% endif %}</h2><span class="spacer"></span><a class="btn small" href="/kontrahenci/{{ c.id }}/maile">Cała historia</a></div>
-{% if accounts %}<details id="napisz" {{ 'open' if request.query_params.get('napisz') }}><summary class="btn small primary" style="display:inline-block;margin-bottom:6px">Napisz e-mail</summary>
+{% if accounts %}<details id="napisz" {{ 'open' if request.query_params.get('napisz') }}><summary class="btn small primary" style="margin-bottom:6px">Napisz e-mail</summary>
 <form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card" data-once>
   <input type="hidden" name="back" value="/kontrahenci/{{ c.id }}#maile">
   <div class="row" style="flex-wrap:nowrap"><select name="account_id" style="max-width:220px" aria-label="Od">{% for a in accounts %}<option value="{{ a.id }}">{{ a.email }}</option>{% endfor %}</select>
@@ -199,7 +199,7 @@
 {% if sms_rows %}<div class="card tbl"><table><tr><th>Wysłano</th><th>Telefon</th><th>Treść</th><th>Status</th><th class="hide-sm">Kto</th></tr>{% for x in sms_rows %}<tr><td style="white-space:nowrap">{{ x.created_at.strftime('%d.%m.%Y %H:%M') if x.created_at }}</td><td style="white-space:nowrap">{{ x.phone }}</td><td>{{ x.body }}</td>
 <td><span class="badge {{ 'ok' if x.status == 'sent' else ('due' if x.status == 'error' else 'warn') }}">{{ x.status_label }}</span></td><td class="hide-sm muted">{{ x.created_by }}</td></tr>{% endfor %}</table></div>{% endif %}
 <div class="row"><h2 id="rozmowy">Rozmowy telefoniczne</h2><span class="spacer"></span><a class="btn small" href="/polaczenia?q={{ c.name|urlencode }}">Wszystkie</a></div>
-{% set call_contractor = c %}<details><summary class="btn small" style="display:inline-block;margin-bottom:6px">+ Zapisz rozmowę</summary>{% include "_call_form.html" %}</details>
+{% set call_contractor = c %}<details><summary class="btn small" style="margin-bottom:6px">+ Zapisz rozmowę</summary>{% include "_call_form.html" %}</details>
 {% if calls %}<div class="card tbl"><table><tr><th>Kiedy</th><th>Kierunek</th><th class="n">Czas</th><th>Notatka</th></tr>{% for cl in calls %}<tr><td style="white-space:nowrap">{{ cl.started_at.strftime('%d.%m.%Y %H:%M') }}</td>
 <td style="white-space:nowrap">{{ '↙' if cl.direction == 'in' else '↗' }} {{ cl.status_label if cl.status != 'answered' else '' }}</td><td class="n">{{ cl.duration if cl.seconds else '' }}</td><td>{{ cl.note }}{% if cl.task %} <a class="muted" href="/zadania/{{ cl.task_id }}">{{ cl.task.title }}</a>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
 <div class="row"><h2 id="oferty">Oferty</h2><span class="spacer"></span><a class="btn small" href="/oferty/nowa?kontrahent={{ c.id }}">+ Oferta</a></div>
