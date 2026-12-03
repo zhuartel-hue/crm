@@ -1,13 +1,15 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% from "_address.html" import address_fields %}
 {% from "_doc_items.html" import items_table with context %}
 {% from "_recipient.html" import recipient_fields with context %}
 {% block title %}{{ 'Edycja' if inv.id else 'Nowa faktura' }}{% endblock %}
 {% block content %}
+{{ doc_nav('invoice', inv.contractor_id, inv.kind_label ~ (' · ' ~ inv.display_number if inv.id else ' · nowa')) }}
 <style>#invoice-form:not(.is-margin) .margin-only{display:none}#invoice-form.is-margin .no-margin{display:none}</style>
 <h1>{{ inv.kind_label }}{% if inv.id %} · {{ inv.display_number }}{% else %} · nowa{% endif %}</h1>
 {% if inv.status == 'issued' %}<div class="flash warn" style="font-weight:400">Zmieniasz wystawioną proformę. Numer {{ inv.number }} zostaje. Proforma nie idzie do KSeF, więc można ją poprawić.{% if proforma_vat %}<br><b>Z tej proformy jest już faktura VAT {{ proforma_vat.display_number }}{% if proforma_vat.status != 'issued' %} (szkic){% endif %}.</b> Faktura nie zmieni się sama.{% endif %}</div>{% endif %}
-<form method="post" id="invoice-form" class="{{ 'is-margin' if inv.margin_procedure }}">
+<form method="post" id="invoice-form" data-dn-form class="{{ 'is-margin' if inv.margin_procedure }}">
 <input type="hidden" name="kind" value="{{ inv.kind }}">
 {% if inv.kind in ('vat', 'proforma') %}
 <div class="card">
@@ -106,10 +108,10 @@
 </div>
 
 {% if inv.status == 'issued' %}<div class="row">
-  <button class="btn primary" name="action" value="save">Zapisz zmiany</button>
+  <button class="btn primary" name="action" value="save" data-dn-save>Zapisz zmiany</button>
   <a class="btn" href="/faktury/{{ inv.id }}">Anuluj</a>
 </div>{% else %}<div class="row">
-  <button class="btn" name="action" value="draft">Zapisz szkic</button>
+  <button class="btn" name="action" value="draft" data-dn-save>Zapisz szkic</button>
   <button class="btn primary" name="action" value="issue">Wystaw {{ 'proformę' if inv.kind == 'proforma' else ('korektę' if inv.kind == 'correction' else 'fakturę') }}</button>
   <a class="btn" href="{{ '/faktury/%d' % inv.id if inv.id else '/faktury' }}">Anuluj</a>
 </div>{% endif %}

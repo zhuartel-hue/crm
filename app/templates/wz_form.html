@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% from "_doc_items.html" import items_table with context %}
 {% from "_address.html" import address_fields %}
 {% block title %}{{ 'Edycja ' ~ d.display_number if d.id else ('Nowa PZ' if d.kind == 'pz' else 'Nowa WZ') }}{% endblock %}
 {% block content %}
 {% set is_pz = d.kind == 'pz' %}
+{{ doc_nav('wz', d.contractor_id, ('Edycja ' ~ d.display_number) if d.id else ('Nowa PZ' if is_pz else 'Nowa WZ')) }}
 <h1>{{ 'Edycja ' ~ d.display_number if d.id else ('Nowa PZ (przyjęcie towaru)' if is_pz else 'Nowa WZ') }}</h1>
-<form method="post" class="card" action="{{ '/wz/%d/edytuj' % d.id if d.id else '/wz/nowa' }}">
+<form method="post" class="card" data-dn-form action="{{ '/wz/%d/edytuj' % d.id if d.id else '/wz/nowa' }}">
 {% set issued = d.status == 'issued' %}
 {% if issued %}<div class="flash warn wz-edit-note" style="font-weight:400">Zmieniasz wystawiony dokument. Numer {{ d.number }} zostaje.
   Zmiana ilości poprawi stan magazynu o różnicę.
@@ -30,9 +32,9 @@
 <span class="muted"> · cena jest opcjonalna; z cenami można od razu wystawić fakturę z dokumentu</span></p>
 {{ items_table(d.items, d.prices_gross, products, quick=not is_pz) }}
 <div><label>Uwagi</label><textarea name="notes" rows="2">{{ d.notes }}</textarea></div>
-{% if issued %}<p class="row"><button class="btn primary" name="action" value="save">Zapisz zmiany</button>
+{% if issued %}<p class="row"><button class="btn primary" name="action" value="save" data-dn-save>Zapisz zmiany</button>
 <a class="btn" href="/wz/{{ d.id }}">Anuluj</a></p>
-{% else %}<p class="row"><button class="btn" name="action" value="save">Zapisz szkic</button>
+{% else %}<p class="row"><button class="btn" name="action" value="save" data-dn-save>Zapisz szkic</button>
 <button class="btn primary" name="action" value="issue">Wystaw {{ 'PZ' if is_pz else 'WZ' }}</button></p>
 <p class="muted">Wystawienie {{ 'zwiększa' if is_pz else 'zmniejsza' }} stan magazynowy produktów z katalogu (usług nie liczy).</p>{% endif %}
 </form>

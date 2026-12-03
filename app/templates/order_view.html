@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% from "_doc_items.html" import inline_items with context %}
 {% block title %}Zamówienie {{ z.display_number }}{% endblock %}
 {% block content %}
+{{ doc_nav('order', z.contractor_id, z.display_number) }}
 <div class="row"><h1>Zamówienie {{ z.display_number }}</h1>
 <span class="badge {{ z.status_class }}">{{ z.status_label }}</span>
 {% if z.direction != 'sale' %}<span class="badge">do dostawcy</span>{% endif %}
