@@ -38,12 +38,9 @@
       b.addEventListener('mousedown', (e) => { e.preventDefault(); choose(o); });
       list.append(b);
     });
-    if (!found.length) {
-      const d = document.createElement('div');
-      d.className = 'muted';
-      d.textContent = 'Brak takiego produktu. Zostanie wpisana sama nazwa.';
-      list.append(d);
-    }
+    // Brak produktu: nic nie pokazujemy. Podpowiedz „Brak takiego produktu” zaslaniala na telefonie cene i brutto,
+    // a tapniecie w nia zostawialo kursor w nazwie (iPhone), wiec wpisana cena dopisywala sie do nazwy.
+    if (!found.length) { list.hidden = true; return; }
     const holder = input.parentNode;
     if (list.parentNode !== holder) { holder.style.position = 'relative'; holder.append(list); }
     list.hidden = false;
@@ -70,6 +67,11 @@
   items.addEventListener('focusout', (e) => {
     if (e.target === input) list.hidden = true;
   });
+  // Tapniecie albo klikniecie poza lista i polem nazwy zamyka liste od razu (iPhone nie zawsze zdejmuje fokus).
+  document.addEventListener('pointerdown', (e) => {
+    if (list.hidden || list.contains(e.target) || e.target === input) return;
+    list.hidden = true;
+  }, true);
   // Na dokumencie (faza przechwytywania), zeby Enter z listy nie wyslal formularza i nie trafil do skanera.
   document.addEventListener('keydown', (e) => {
     if (e.target !== input || list.hidden || !found.length) return;
