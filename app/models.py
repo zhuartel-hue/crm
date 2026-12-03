@@ -952,6 +952,8 @@ class MailMessage(Base):
     send_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     send_state: Mapped[str] = mapped_column(String(10), default="", server_default="")
     send_error: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    # Mail z historii Firmao mial tam zalacznik (Firmao nie oddaje plikow przez API); migracja 0134.
+    firmao_attachment: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
     send_meta: Mapped[str] = mapped_column(Text, default="", server_default="")  # JSON: marka, oferta, zamowienie
     contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL"), nullable=True)
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)

@@ -307,6 +307,7 @@ class Importer:
             m.body_html = html_body
         m.body_text = m.body_text or ""
         m.body_html = m.body_html or ""
+        m.firmao_attachment = bool(r.get("attachment"))  # plikow Firmao nie oddaje; widok maila mowi, ze zostaly w Firmao
         m.seen = bool(r.get("read", True)) or direction == "out"
         if _is_spam(r):
             m.box = "spam"
@@ -345,6 +346,21 @@ def import_mails(db: Session, path: str, company: Company, mapping: dict[int, st
     return imp.stats
 
 
+def mark_attachments(db: Session, path: str, company: Company) -> int:
+    """Tylko znacznik "mial zalacznik w Firmao" dla juz zaimportowanych maili firmy (nic innego nie zmienia:
+    przeczytane, kontrahent, tresc zostaja). Zwraca liczbe maili ze znacznikiem."""
+    ids = {fid for r in read_rows(path) if r.get("attachment") and (fid := _ref_id(r.get("id"))) is not None}
+    accs = [a.id for a in db.scalars(select(MailAccount).where(MailAccount.company_id == company.id))]
+    n = 0
+    for m in db.scalars(select(MailMessage).where(MailMessage.account_id.in_(accs), MailMessage.folder == FOLDER,
+                                                  MailMessage.uid.is_not(None))):
+        want = m.uid in ids
+        if m.firmao_attachment != want:
+            m.firmao_attachment = want
+        n += want
+    return n
+
+
 def main(argv=None) -> int:
     from .db import SessionLocal
 
@@ -354,6 +370,8 @@ def main(argv=None) -> int:
     ap.add_argument("--skrzynka", action="append", default=[], metavar="ID=ADRES",
                     help="adres skrzynki Firmao, gdy nie da sie go odczytac, np. 2=info@ipkam.pl")
     ap.add_argument("--dry-run", action="store_true", help="przelicz i wycofaj (nic nie zapisze)")
+    ap.add_argument("--tylko-zalaczniki", action="store_true",
+                    help="tylko znacznik 'mial zalacznik w Firmao' w juz zaimportowanych mailach (nic innego nie zmienia)")
     a = ap.parse_args(argv)
     mapping = {}
     for s in a.skrzynka:
@@ -369,6 +387,16 @@ def main(argv=None) -> int:
             print(f"Nie ma firmy z NIP {nip}.", file=sys.stderr)
             return 2
         print(f"Firma: {company.short_name} ({company.nip})")
+        if a.tylko_zalaczniki:
+            n = mark_attachments(db, a.plik, company)
+            print(f"Maile z załącznikiem w Firmao: {n}")
+            if a.dry_run:
+                db.rollback()
+                print("PROBA: nic nie zapisano.")
+            else:
+                db.commit()
+                print("Zapisano.")
+            return 0
         stats = import_mails(db, a.plik, company, mapping, commit=not a.dry_run)
         print(f"Wynik: {dict(stats)}")
         if a.dry_run:

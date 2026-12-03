@@ -227,6 +227,12 @@ hasło aplikacji), zły serwer albo port.
 - Program pobiera nowe maile ze wszystkich skrzynek co minutę. Otwarta lista wiadomości sama się odświeża, gdy przyjdzie nowy mail (sprawdza co 30 sekund; nie odświeża, gdy coś zaznaczasz albo wpisujesz).
 - Od razu: przycisk ↻ obok wyszukiwarki pobiera pocztę natychmiast.
 
+## Maile z historii Firmao i ich załączniki
+
+- Maile sprzed przejścia na Sygnavo przyszły z Firmao z treścią, ale bez plików załączników: Firmao nie udostępnia ich na zewnątrz, a serwer poczty trzyma tylko najnowsze wiadomości.
+- Gdy taki mail miał załącznik, w miejscu załączników widać: „Ten mail miał załącznik w Firmao…”. Plik otworzysz w Firmao (Poczta, ten sam nadawca i data).
+- Ważny plik możesz dodać do Sygnavo sam: pobierz go z Firmao i dołącz w karcie kontrahenta albo prześlij sobie mailem.
+
 ## Kolory przycisków
 
 - W Poczcie i przy mailach na kartach kontrahenta i osoby: **Odpowiedz** jest zielony, **Usuń** czerwony, **Archiwizuj** bladoczerwony, **← Wróć do listy** niebieski, **↪ Przekaż dalej** biały (od 3.12.2026). Kolory są te same w jasnym i ciemnym motywie.
