@@ -406,6 +406,7 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("brands", lambda: brands_mod.for_company(db, ctx["company"].id))
     ctx.setdefault("bank_accounts", lambda: bank_acc.for_company(db, ctx["company"].id))
     ctx.setdefault("bank_selected", lambda doc: bank_acc.selected_id(db, doc, ctx["company"].id))
+    ctx.setdefault("corrections_for", lambda invs: services.corrections_by_invoice(db, ctx["company"].id, invs))
     ctx.setdefault("scheduled_mails", lambda kind, did: mail_schedule.for_document(db, ctx["company"].id, kind, did))
     ctx.setdefault("mail_unread", lambda: _mail_unread(db, request, ctx["companies"]) if ctx["can_open"]("/poczta") else {})
     return templates.TemplateResponse(request, name, ctx)
