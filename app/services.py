@@ -464,6 +464,21 @@ def _derived_draft(src: Invoice, kind: str) -> Invoice:
     return inv
 
 
+def corrections_by_invoice(db: Session, company_id: int, invoices) -> dict[int, list[Invoice]]:
+    """Korekty do faktur z listy (znacznik "K" przy numerze): {id faktury: [korekty]}, wystawione przed szkicami,
+    w kazdej grupie od najnowszej. Tylko korekty tej samej firmy (izolacja firm)."""
+    ids = [i.id for i in invoices if i.kind != "correction"]
+    if not ids:
+        return {}
+    rows = db.scalars(select(Invoice).where(Invoice.company_id == company_id, Invoice.kind == "correction",
+                                            Invoice.related_id.in_(ids))
+                      .order_by(Invoice.issue_date.desc(), Invoice.id.desc())).all()
+    out: dict[int, list[Invoice]] = {}
+    for r in sorted(rows, key=lambda r: r.status != "issued"):  # sorted() jest stabilne: kolejnosc dat zostaje
+        out.setdefault(r.related_id, []).append(r)
+    return out
+
+
 def current_items(db: Session, inv: Invoice) -> list[InvoiceItem]:
     """Aktualny stan pozycji faktury: po ostatniej wystawionej korekcie albo z samej faktury."""
     last = db.scalars(

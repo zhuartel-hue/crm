@@ -1,8 +1,9 @@
 {% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table class="one-line">
 <tr>{{ sth('numer', 'Numer') }}{{ sth('data', 'Data') }}{{ sth('nabywca', 'Nabywca') }}{{ sth('termin', 'Termin', 'hide-sm') }}{{ sth('netto', 'Netto', 'n hide-md') }}{{ sth('vat', 'VAT', 'n hide-md') }}{{ sth('brutto', 'Brutto', 'n') }}<th>Status</th>{% if ksef_select %}<th style="white-space:nowrap" title="KSeF: zielony ptaszek = przyjęta, pusty kwadracik = do wysłania">KSeF <input type="checkbox" title="zaznacz wszystkie niezatwierdzone" onclick="document.querySelectorAll('input[name=ids]').forEach(x => x.checked = this.checked)"></th>{% endif %}{% if del_actions is defined %}<th class="del-col" aria-label="Usuń"></th>{% endif %}</tr>
+{% set kor = corrections_for(invoices) if corrections_for is defined else {} %}
 {% for i in invoices %}
 <tr>
-  <td><a href="/faktury/{{ i.id }}">{{ i.display_number }}</a></td>
+  <td><a href="/faktury/{{ i.id }}">{{ i.display_number }}</a>{% set ks = kor.get(i.id) %}{% if ks %}{% set wyst = ks|selectattr('status', 'equalto', 'issued')|list %}{% set szk = ks|rejectattr('status', 'equalto', 'issued')|list %}{% set opis = ((('Korekta: ' if wyst|length == 1 else 'Korekty: ') ~ (wyst|map(attribute='display_number')|join(', '))) if wyst else '') ~ ((' · ' if wyst else '') ~ ('Szkic korekty (niewystawiona): ' if szk|length == 1 else 'Szkice korekt (niewystawione): ') ~ (szk|map(attribute='display_number')|join(', ')) if szk else '') %}<a class="kor-k{{ '' if wyst else ' szkic' }}" href="/faktury/{{ (wyst or szk)[0].id }}" title="{{ opis }}. Kliknij, aby otworzyć{{ ' najnowszą' if (wyst or szk)|length > 1 }}." aria-label="{{ opis }}">K</a>{% endif %}</td>
   <td>{{ i.issue_date|date }}</td>
   <td class="cut" title="{{ i.buyer_name }}">{{ klink(i.contractor_id, i.buyer_name) }}</td>
   <td class="hide-sm">{{ i.due_date|date }}</td>
