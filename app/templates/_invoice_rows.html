@@ -9,7 +9,7 @@
   <td class="n hide-md">{{ i.total_net|money }}</td>
   <td class="n hide-md">{{ i.total_vat|money }}</td>
   <td class="n">{{ i.total_gross|money }}</td>
-  <td>{% if i.status == 'draft' %}<span class="badge warn">szkic</span>{% elif i.to_pay <= 0 %}<span class="badge ok">zapłacona</span>{% else %}<span class="badge due">do zapłaty</span>{% endif %}</td>
+  <td>{% if i.status == 'draft' %}<span class="badge stb warn">szkic</span>{% elif i.to_pay <= 0 %}<span class="badge stb ok">zapłacona</span>{% else %}<span class="badge stb due">do zapłaty</span>{% endif %}</td>
   {% if ksef_select %}<td style="white-space:nowrap">{% if ksef_can_send(i) %}<label title="{{ 'Nie wysłano do KSeF' if not i.ksef_status else 'KSeF: ' ~ ksef_status_label(i) }}. Zaznacz i kliknij „Wyślij zaznaczone do KSeF”" style="display:inline-flex;align-items:center;gap:4px;margin:0"><input type="checkbox" name="ids" value="{{ i.id }}" form="ksef-form" aria-label="zatwierdź {{ i.number }} do KSeF"></label>{% elif i.ksef_status == 'accepted' %}<span title="Zatwierdzona, w KSeF {{ i.ksef_number }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1a9b4b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span>{% elif i.ksef_status == 'sent' %}<span title="{{ ksef_status_label(i) }}: KSeF jeszcze przetwarza" class="muted">…</span>{% elif i.ksef_status == 'external' %}<span title="Wystawiona poza Sygnavo (Firmao)" class="muted">–</span>{% endif %}</td>{% endif %}
   {% if del_actions is defined %}<td class="del-col">{% with inv=i, del_action=del_actions[i.id], del_icon=True, del_back=list_url %}{% include "_invoice_delete_btn.html" %}{% endwith %}</td>{% endif %}
 </tr>
