@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% block title %}{{ inv.display_number }}{% endblock %}
 {% block content %}
+{{ doc_nav('invoice', inv.contractor_id, inv.display_number) }}
 <div class="row"><h1>{{ inv.kind_label }} {{ inv.display_number }}</h1>
 {% if inv.status == 'draft' %}<span class="badge warn">szkic</span>
 {% elif inv.kind == 'proforma' %}<span class="badge">proforma</span>

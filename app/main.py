@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from types import SimpleNamespace
 import email.utils
 import hmac
 import html
@@ -409,7 +410,22 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("corrections_for", lambda invs: services.corrections_by_invoice(db, ctx["company"].id, invs))
     ctx.setdefault("scheduled_mails", lambda kind, did: mail_schedule.for_document(db, ctx["company"].id, kind, did))
     ctx.setdefault("mail_unread", lambda: _mail_unread(db, request, ctx["companies"]) if ctx["can_open"]("/poczta") else {})
+    ctx.setdefault("doc_nav_ctr", lambda cid, nip=None: _doc_nav_contractor(db, request, cid, nip))
     return templates.TemplateResponse(request, name, ctx)
+
+
+def _doc_nav_contractor(db: Session, request: Request, cid, nip=None):
+    """Kontrahent dokumentu do paska nawigacji (_doc_nav.html), tylko z biezacej firmy. Koszt bez powiazania: po NIP."""
+    c = _own(db, request, Contractor, cid) if cid else None
+    digits = "".join(ch for ch in (nip or "") if ch.isdigit())
+    if c is None and len(digits) == 10:
+        c = db.scalar(select(Contractor).where(Contractor.company_id == current_company(request, db).id,
+                                               Contractor.nip.in_((digits, nip))).order_by(Contractor.id).limit(1))
+    if c is None:
+        return None
+    has_mail = db.scalar(select(MailAccount.id).where(MailAccount.company_id == c.company_id,
+                                                      MailAccount.active.is_(True)).limit(1)) is not None
+    return SimpleNamespace(id=c.id, name=c.name, short_name=c.short_name, dn_mail=has_mail)
 
 
 def web_actor(request: Request) -> str:

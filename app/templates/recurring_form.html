@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% from "_address.html" import address_fields %}
 {% from "_recipient.html" import recipient_fields with context %}
 {% block title %}{{ r.name or 'Nowa umowa' }}{% endblock %}
 {% block content %}
+{{ doc_nav('contract', r.contractor_id, r.name if r.id else 'Nowa umowa') }}
 <div class="row"><h1>{{ r.name if r.id else 'Nowa umowa' }}</h1>
 {% if r.id %}<span class="badge {{ 'm' if r.status == 'active' }}">{{ r.status_label }}</span><span class="muted" style="font-size:calc(13px*var(--fs,1))">{{ r.status_hint }}</span>{% endif %}<span class="spacer"></span>
 {% if r.id and r.active and r.invoicing %}<form method="post" action="/umowy/{{ r.id }}/teraz" onsubmit="return confirm('Utworzyć teraz fakturę za {{ r.next_date|date }}?')"><button class="btn">Utwórz teraz</button></form>{% endif %}
@@ -11,7 +13,7 @@
 <a class="btn" href="/umowy">Wróć</a></div>
 {% if r.last_error %}<div class="error">Ostatnia próba się nie udała: {{ r.last_error }}</div>{% endif %}
 <div class="split">
-<form method="post" action="{{ '/umowy/%d' % r.id if r.id else '/umowy/nowa' }}">
+<form method="post" data-dn-form action="{{ '/umowy/%d' % r.id if r.id else '/umowy/nowa' }}">
 <div class="card">
   <div class="grid">
     <div><label>Numer umowy (drukowany na fakturach)</label><input name="number" value="{{ r.number or '' }}" placeholder="np. 12/2026"></div>
@@ -147,7 +149,7 @@
   <p class="muted" style="margin-bottom:4px">Na fakturze program sam dopisze: „Na podstawie umowy nr …{{ ' z dnia …' }}”.</p>
   <div><label>Informacje na fakturze (widoczne na dokumencie)</label><textarea name="notes" rows="2" placeholder="np. Okres rozliczeniowy: {okres}">{{ r.notes }}</textarea></div>
 </div>
-<div class="row" style="margin-bottom:16px"><button class="btn primary">Zapisz</button><a class="btn" href="/umowy">Anuluj</a></div>
+<div class="row" style="margin-bottom:16px"><button class="btn primary" data-dn-save>Zapisz</button><a class="btn" href="/umowy">Anuluj</a></div>
 </form>
 <div>
   <div class="card" id="inv-preview">

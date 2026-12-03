@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% from "_doc_items.html" import items_table with context %}
 {% from "_address.html" import address_fields %}
 {% block title %}{{ 'Edycja ' ~ o.display_number if o.id else 'Nowa oferta' }}{% endblock %}
 {% block content %}
+{{ doc_nav('offer', o.contractor_id, ('Edycja ' ~ o.display_number) if o.id else 'Nowa oferta') }}
 <h1>{{ 'Edycja oferty ' ~ o.display_number if o.id else 'Nowa oferta' }}</h1>
-<form method="post" class="card" action="{{ '/oferty/%d/edytuj' % o.id if o.id else '/oferty/nowa' }}">
+<form method="post" class="card" data-dn-form action="{{ '/oferty/%d/edytuj' % o.id if o.id else '/oferty/nowa' }}">
 <div class="grid">
   <div style="grid-column:1/-1"><label>Tytuł oferty (dla nas, klient go nie widzi)</label><input name="title" value="{{ o.title }}" placeholder="np. Home Kalinowska, kamery modernizacja"></div>
   <div style="grid-column:1/-1"><label>Nagłówek na PDF dla klienta (opcjonalnie)</label><input name="heading" value="{{ o.heading }}" placeholder="Oferta handlowa"></div>
@@ -29,7 +31,7 @@
   <div style="grid-column:1/-1"><label>Uwagi dla klienta (na PDF)</label><textarea name="notes" rows="3" placeholder="np. termin realizacji, warunki płatności, gwarancja">{{ o.notes }}</textarea></div>
   <div style="grid-column:1/-1"><label>Notatka wewnętrzna (tylko w programie)</label><textarea name="internal_notes" rows="2">{{ o.internal_notes }}</textarea></div>
 </div>
-<p class="row"><button class="btn primary">Zapisz ofertę</button>{% if o.id %}<a class="btn" href="/oferty/{{ o.id }}">Anuluj</a>{% endif %}</p>
+<p class="row"><button class="btn primary" data-dn-save>Zapisz ofertę</button>{% if o.id %}<a class="btn" href="/oferty/{{ o.id }}">Anuluj</a>{% endif %}</p>
 </form>
 {% endblock %}
 {% block scripts %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% block title %}Kontrahent{% endblock %}
 {% block content %}
 {% if c.id %}
@@ -68,9 +69,9 @@
 </div>
 {# Akcje pod zakladkami, po lewej, blisko tresci (wlasciciel 3.12.2026: "trzeba przeniesc je") #}
 <div class="row kactions" id="kactions" style="gap:4px;margin-bottom:8px"><a class="btn small primary" href="/faktury/nowa?kontrahent={{ c.id }}">+ Faktura</a><a class="btn small" href="/wz/nowa?kontrahent={{ c.id }}">+ WZ</a><a class="btn small" href="/oferty/nowa?kontrahent={{ c.id }}">+ Oferta</a><a class="btn small" href="{{ '#napisz' if accounts else '#maile' }}">E-mail</a><a class="btn small" href="#sms">SMS</a></div>
-{% else %}<h1>Nowy kontrahent</h1>{% endif %}
+{% else %}{{ back_nav('/kontrahenci', 'Kontrahenci', 'Nowy kontrahent') }}<h1>Nowy kontrahent</h1>{% endif %}
 {% if c.id %}<details id="dane" class="card" style="padding:6px 10px"><summary style="cursor:pointer;font-weight:600">Dane kontrahenta (edycja)</summary>{% endif %}
-<form method="post" {% if not c.id %}class="card"{% else %}style="margin-top:8px"{% endif %}>
+<form method="post" {% if not c.id %}class="card" data-dn-form{% else %}style="margin-top:8px"{% endif %}>
 <p><label><input type="checkbox" name="is_company" id="c_company" value="1" {{ 'checked' if c.is_company }}> firma (odznacz dla osoby prywatnej)</label></p>
 <div class="grid">
   <div style="grid-column:1/-1"><label>Nazwa / imię i nazwisko</label><input name="name" id="c_name" value="{{ c.name or '' }}" required></div>
@@ -97,7 +98,7 @@
     <div class="muted">Bez tego faktura czeka, aż zaznaczysz ją na liście faktur i klikniesz „Wyślij zaznaczone do KSeF”.</div></div>
   <div style="grid-column:1/-1"><label>Notatki</label><textarea name="notes">{{ c.notes or '' }}</textarea></div>
 </div>
-<div class="row"><button class="btn primary">Zapisz</button><a class="btn" href="/kontrahenci">Anuluj</a></div>
+<div class="row"><button class="btn primary"{{ ' data-dn-save' if not c.id }}>Zapisz</button><a class="btn" href="/kontrahenci">Anuluj</a></div>
 </form>
 {% if c.id %}</details>{% endif %}
 {% if c.id and not (invoices|selectattr('status', 'equalto', 'issued')|list) %}
@@ -268,4 +269,4 @@
 {% else %}<p class="muted">Brak wpisów.</p>{% endif %}
 </div>{% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/nip.js?v=4"></script><script src="/static/ktabs.js?v=4"></script><script src="/static/kfields.js?v=1"></script><script src="/static/ksefbtn.js?v=1"></script>{% endblock %}
+{% block scripts %}<script src="/static/nip.js?v=4"></script><script src="/static/ktabs.js?v=5"></script><script src="/static/kfields.js?v=1"></script><script src="/static/ksefbtn.js?v=1"></script>{% endblock %}
