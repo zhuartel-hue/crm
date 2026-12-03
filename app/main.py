@@ -3519,6 +3519,12 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
     fwd_orig = _get_message(db, request, przekaz) if przekaz else None
     fwd_missing: list[str] = []
+    if fwd_orig is not None and mail.needs_inline(fwd_orig):
+        try:
+            mail.ensure_inline(db, fwd_orig)  # stary mail: obrazki z tresci doczytujemy raz, zeby poszly z przekazaniem
+        except (mail.MailError, OSError, ValueError, imaplib.IMAP4.error):
+            db.rollback()
+            fwd_orig = _get_message(db, request, przekaz)
     if fwd_orig is not None:
         # "Przekaz dalej": z zalacznikami (zapisane pliki oryginalu) albo bez; plikow niezapisanych w Sygnavo
         # (za duze, historia z Firmao) nie da sie dolaczyc, formularz pokazuje ich nazwy.
@@ -3533,7 +3539,8 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0,
              "account_id": konto if any(a.id == konto for a in accounts) else
              _mail_default_id(db, request, company.id, accounts),
-             "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0, "reply_id": 0, "fwd": False}
+             "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0, "reply_id": 0, "fwd": False,
+             "back": request.query_params.get("wroc", "")}
     if fwd:
         import os.path as _osp
         draft["subject"] = ", ".join(dict.fromkeys(_osp.splitext(a.filename)[0] for a in fwd))[:200]
@@ -3693,6 +3700,8 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
     draft["fwd"] = bool(draft.get("fwd")) and orig is not None
     draft.setdefault("quote_on", True)
     kw["quote"] = (mail.forward_quote(orig) if draft["fwd"] else mail.reply_quote(orig)) if orig else None
+    # Podglad przekazywanej wiadomosci z wygladem i obrazkami (ta sama ramka co w widoku maila).
+    kw["fwd_frame"] = orig.id if orig is not None and draft["fwd"] and (orig.body_html or "").strip() else 0
     # Odpowiedz: nadawca ustalony (adres, na ktory przyszla wiadomosc), bez zmiany w polu Od.
     racc = _reply_account(orig, list(accounts)) if orig else None
     kw["reply_acc"] = racc
@@ -3720,6 +3729,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     draft["reply_id"] = int(rid) if rid.isdigit() else 0
     draft["quote_on"] = form.get("quote_on") == "1"
     draft["fwd"] = form.get("fwd") == "1" and bool(draft["reply_id"])
+    draft["back"] = form.get("back") or ""  # powrot na karte kontrahenta / osoby zostaje tez po bledzie wysylki
     # Tresc z edytora Grafika / HTML: HTML oczyszczony + wersja tekstowa (czesc text/plain, wyszukiwanie).
     body_html = mail.clean_html(draft["body"]) if form.get("body_fmt") == "html" else ""
     body_text = mail.html_to_text(body_html) if body_html else draft["body"]

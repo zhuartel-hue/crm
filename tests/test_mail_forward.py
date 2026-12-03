@@ -189,3 +189,26 @@ def test_forward_other_company_mail_404(client, fake_mail):  # noqa: F811
         db.add(om); db.commit(); oid = om.id
     r = client.get(f"/poczta/nowa?przekaz={oid}&zal=1")
     assert r.status_code == 404 and "tajne" not in r.text
+
+
+def test_forward_preview_shows_original_look_and_text_fallback(client, fake_mail):  # noqa: F811
+    acc = _account(client)
+    html_mail = _orig(acc, to="biuro@margot.test", files=False, inline=True)
+    page = client.get(f"/poczta/nowa?przekaz={html_mail}&zal=0").text
+    assert f'<iframe id="fwd-frame" class="fwd-frame" title="Przekazywana wiadomość" src="/poczta/{html_mail}/html"' in page
+    frame = client.get(f"/poczta/{html_mail}/html").text
+    assert "<b>Dzień dobry</b>" in frame and f"/poczta/{html_mail}/cid/" in frame  # obrazek z tresci widoczny
+    text_mail = _orig(acc, to="biuro@margot.test", files=False)
+    page = client.get(f"/poczta/nowa?przekaz={text_mail}&zal=0").text
+    assert 'id="fwd-frame"' not in page and "w załączniku zamówienie." in page
+
+
+def test_forward_back_kept_after_send_error(client, fake_mail):  # noqa: F811
+    acc = _account(client)
+    mid = _orig(acc, to="biuro@margot.test")
+    page = client.get(f"/poczta/nowa?przekaz={mid}&zal=0&wroc=/kontakty/5").text
+    assert 'name="back" value="/kontakty/5"' in page
+    r = client.post("/poczta/nowa", data={"account_id": str(acc), "to": "", "subject": "Fwd: Zamówienie 15", "body": "x",
+                                          "reply_id": str(mid), "fwd": "1", "quote_on": "1", "back": "/kontakty/5"})
+    assert r.status_code == 200 and "Podaj adres odbiorcy" in r.text
+    assert 'name="back" value="/kontakty/5"' in r.text and 'name="fwd" value="1"' in r.text
