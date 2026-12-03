@@ -49,3 +49,20 @@ def test_logo_only_for_own_brand():
     assert not mb.has_own_logo(c, N(brand=None, display_name="ipkam.pl"))
     assert mb.has_own_logo(c, N(brand=N(logo=b"y"), display_name="ipkam.pl"))
     assert not mb.has_own_logo(N(name="ARI", logo=None), N(brand=None, display_name="ARI"))
+
+
+def test_brand_data_file(client, fake_mail, tmp_path):  # noqa: F811
+    import json
+    a1 = _account(client, display_name="ipkam.pl")
+    from app import mail_brand_templates as mb
+    from app.db import SessionLocal
+    from app.models import Company, EmailTemplate
+    with SessionLocal() as db:
+        nip = db.query(Company).order_by(Company.id).first().nip
+    f = tmp_path / "marki.json"
+    f.write_text(json.dumps({"biuro@margot.test": {"nazwa": "IPKAM", "haslo": "Monitoring <i sieci>", "telefon": "+48 1",
+                                                   "www": "ipkam.test", "kolor": "#1e88e5"}}))
+    assert mb.main(["--firma", nip, "--dane", str(f)]) == 0
+    with SessionLocal() as db:
+        h = db.query(EmailTemplate).filter_by(account_id=a1, kind="general").one().body_html
+    assert "IPKAM" in h and "Monitoring &lt;i sieci&gt;" in h and "tel:+481" in h and "border-left:3px solid #1e88e5" in h
