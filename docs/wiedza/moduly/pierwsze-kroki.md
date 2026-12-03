@@ -18,7 +18,8 @@ Lista rzeczy do ustawienia na początku, żeby wystawić pierwszą fakturę. Zaj
 
 ## Kilka firm na jednym koncie
 Jeśli prowadzisz dwie firmy (np. działalność i spółkę), obie są w jednym koncie. Przełączasz je przyciskami
-u góry menu. Ustawienia, numeracja, faktury i klienci są osobne dla każdej firmy.
+u góry menu. Ustawienia, numeracja, faktury i klienci są osobne dla każdej firmy. Każda firma (NIP) ma ten sam
+cennik: płacisz za konta osób, które w niej pracują.
 ![Przełącznik firm](../zrzuty/firma-przelacznik.png)
 
 ## Pomoc
