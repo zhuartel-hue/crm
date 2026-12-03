@@ -50,11 +50,11 @@
     <label style="margin:0"><input type="checkbox" name="order_prices" value="1" {{ 'checked' if order.direction != 'purchase' }} style="width:auto"> z cenami</label></div>{% endif %}
   {% if offer %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_offer" value="1" checked style="width:auto"> Załącz PDF: oferta {{ offer.display_number }}</label></div>{% endif %}
   {% if draft.fwd and (fwd or fwd_missing) %}<div style="grid-column:1/-1" class="fwd-att"><div class="muted" style="font-size:calc(12px*var(--fs,1))">Załączniki przekazywanej wiadomości (odznacz, czego nie wysyłać):</div>
-    {% for a in fwd %}<label style="margin:0"><input type="checkbox" name="fwd_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label>{% endfor %}
+    {% for a in fwd %}<label style="margin:0"><input type="checkbox" name="fwd_att" value="{{ a.id }}" checked autocomplete="off" style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label>{% endfor %}
     {% for n in fwd_missing %}<div class="muted fwd-miss">📎 {{ n }}: pliku nie ma w Sygnavo (za duży albo mail z historii Firmao), nie zostanie dołączony.</div>{% endfor %}</div>
   {% elif draft.fwd %}{# bez zalacznikow: nic #}
   {% elif fwd %}<div style="grid-column:1/-1" class="fwd-att"><div class="muted" style="font-size:calc(12px*var(--fs,1))">Wysyłasz tylko pliki: bez treści i bez cytatu oryginalnego maila.</div>
-    {% for a in fwd %}<label style="margin:0"><input type="checkbox" name="fwd_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label>{% endfor %}</div>{% endif %}
+    {% for a in fwd %}<label style="margin:0"><input type="checkbox" name="fwd_att" value="{{ a.id }}" checked autocomplete="off" style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label>{% endfor %}</div>{% endif %}
   {% for a in kept %}<div style="grid-column:1/-1"><label style="margin:0"><input type="checkbox" name="keep_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label></div>{% endfor %}
 </div>
 <div class="compose-bar">
@@ -70,24 +70,8 @@
 {% endblock %}
 {% block scripts %}
 <script src="/static/htmledit.js?v=2"></script>
-{% if fwd_frame %}<script>
-// Podglad przekazywanej wiadomosci: ramka ma wysokosc tresci (do 480 px, dalej przewijanie), szeroki mail zmniejszony.
-(function () {
-  var f = document.getElementById('fwd-frame'); if (!f) return;
-  function fit() {
-    var d = f.contentDocument; if (!d || !d.documentElement) return;
-    var de = d.documentElement; de.style.zoom = ''; f.style.height = '40px';
-    var w = f.clientWidth, sw = Math.max(de.scrollWidth, d.body ? d.body.scrollWidth : 0);
-    if (sw > w + 2) de.style.zoom = (w / sw).toFixed(3);
-    f.style.height = Math.max(de.scrollHeight, 40) + 'px';
-  }
-  f.addEventListener('load', function () {
-    fit(); var d = f.contentDocument;
-    if (d) Array.prototype.forEach.call(d.images, function (i) { if (!i.complete) i.addEventListener('load', fit); });
-    setTimeout(fit, 400);
-  });
-})();
-</script>{% endif %}
+{% if fwd_frame %}<script src="/static/mailframe.js?v=1"></script>
+<script>mailFrame(document.getElementById('fwd-frame'));</script>{% endif %}
 {% if ai_left is not none %}<script src="/static/aifix.js?v=1"></script>{% endif %}
 <script>
 (function () {

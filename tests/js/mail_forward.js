@@ -2,6 +2,9 @@
 // node mail_forward.js <adres> <haslo> <id maila z zalacznikiem> <id kontrahenta> <katalog zrzutow lub "">.
 // Wynik JSON: kroki z kolorami przyciskow, widocznoscia menu, formularzem, podpowiedziami i ekranem po wyslaniu.
 const { chromium, devices } = require('playwright');
+const imgs = (frameSel) => (sel) => { const f = document.querySelector(sel); const d = f && f.contentDocument; const o = {};
+  ['wide', 'spacer'].forEach((id) => { const i = d && d.getElementById(id); const b = i ? i.getBoundingClientRect() : { width: 0, height: 0 };
+    o[id] = { w: Math.round(b.width), h: Math.round(b.height * 10) / 10 }; }); return o; };
 (async () => {
   const [base, password, mid, cid, shots] = process.argv.slice(2);
   const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
@@ -18,15 +21,24 @@ const { chromium, devices } = require('playwright');
              page: document.documentElement.scrollWidth, vw: window.innerWidth };
   });
   const shot = async (p, name) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }); };
+  let r_early = null;
   for (const [name, opt, theme] of [['komputer', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 }, ''],
                                      ['ciemny', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: 'dark' }, 'ciemny'],
                                      ['iphone', { ...devices['iPhone 14'] }, '']]) {
     const ctx = await b.newContext(opt), p = await ctx.newPage();
     const errors = []; p.on('pageerror', (e) => errors.push(String(e)));
     await login(p);
+    // Obrazki pobieraja sie wolno (jak 2,3 MB): ramka ma miec wysokosc tresci od razu, nie 150 px.
+    await p.route('**/cid/**', async (route) => { await new Promise((res) => setTimeout(res, 2500)); await route.continue().catch(() => {}); });
+    await p.goto(`${base}/poczta/${mid}`, { waitUntil: 'domcontentloaded' });
+    await p.waitForTimeout(700);
+    r_early = await p.evaluate(() => ({ h: Math.round(document.getElementById('mail-frame').getBoundingClientRect().height) }));
+    await p.unroute('**/cid/**');
     await p.goto(`${base}/poczta/${mid}`);
+    await p.waitForTimeout(500);
     if (theme) { await p.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme); }
-    const r = { errors, before: await colors(p) };
+    const r = { errors, before: await colors(p), early: r_early, viewImgs: await p.evaluate(imgs(), '#mail-frame') };
+    if (name === 'iphone') await shot(p, '0-mail-obrazki-iphone');
     await shot(p, `1-mail-${name}`);
     await p.click('summary.btn.fwd');
     await p.waitForTimeout(150);
@@ -47,7 +59,9 @@ const { chromium, devices } = require('playwright');
       const i = d && d.getElementById('logo-jan'); return i && i.complete && i.naturalWidth > 0 && parseInt(f.style.height || '0') > 40; }, null, { timeout: 8000 }).catch(() => {});
     r.compose = await p.evaluate(() => ({ frame: (() => { const f = document.getElementById('fwd-frame'); const d = f && f.contentDocument;
         if (!d) return {}; const i = d.getElementById('logo-jan');
-        return { text: d.body.innerText.slice(0, 80), img: i ? i.naturalWidth : 0, h: Math.round(f.getBoundingClientRect().height) }; })(), h1: document.querySelector('h1').textContent.trim(), subject: document.querySelector('[name=subject]').value,
+        return { text: d.body.innerText.slice(0, 80), img: i ? i.naturalWidth : 0, h: Math.round(f.getBoundingClientRect().height),
+                 imgs: (() => { const o = {}; ['wide', 'spacer'].forEach((id) => { const x = d.getElementById(id); const b = x ? x.getBoundingClientRect() : { width: 0, height: 0 };
+                   o[id] = { w: Math.round(b.width), h: Math.round(b.height * 10) / 10 }; }); return o; })() }; })(), h1: document.querySelector('h1').textContent.trim(), subject: document.querySelector('[name=subject]').value,
       to: document.querySelector('#c-to').value, focus: document.activeElement && document.activeElement.id,
       from: (document.querySelector('.c-from-fixed') || {}).value || '', atts: [...document.querySelectorAll('[name=fwd_att]')].map((x) => x.checked),
       quote: !!document.querySelector('.fwd-h') && document.querySelector('.fwd-h').offsetParent !== null,
@@ -60,6 +74,11 @@ const { chromium, devices } = require('playwright');
       .filter((e) => e.offsetParent && e.children.length === 0).map((e) => e.textContent.trim()).filter(Boolean).slice(0, 6));
     await shot(p, `4-podpowiedzi-${name}`);
     if (name === 'komputer') {
+      // Najpierw blad (brak odbiorcy): zaznaczony zalacznik ma zostac zaznaczony.
+      await p.fill('#c-to', '');
+      await p.evaluate(() => { document.querySelector('form.compose').noValidate = true; });
+      await Promise.all([p.waitForNavigation(), p.click('button[name=action][value=send]')]);
+      r.errorAtts = await p.evaluate(() => [...document.querySelectorAll('[name=fwd_att]')].map((x) => x.checked));
       await p.fill('#c-to', 'szef@firma.test');
       await Promise.all([p.waitForNavigation(), p.click('button[name=action][value=send]')]);
       r.after = await p.evaluate(() => ({ url: location.pathname + location.search, text: document.body.innerText.slice(0, 600) }));

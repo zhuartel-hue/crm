@@ -39,7 +39,7 @@ PX = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(px)?\s*$", re.I)
 EXTRA_CSS = (":root{color-scheme:light only!important}"
              "html,body{background-color:#fff;margin:0;padding:0;overflow-wrap:break-word}"
              "body{padding:8px!important;box-sizing:border-box}"
-             "img{max-width:100%!important;height:auto}"
+             "img{max-width:100%!important}"  # wysokosc zwezonego obrazka liczy static/mailframe.js (proporcje)
              "table{max-width:100%!important}"
              "pre{white-space:pre-wrap}")
 

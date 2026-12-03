@@ -51,10 +51,21 @@ with SessionLocal() as db:
                     date=dt.datetime(2026, 12, 1, 9, 30), contractor_id=c.id,
                     body_text="Dzień dobry,\nw załączniku zamówienie na grudzień.\n\nPozdrawiam\nJan",
                     body_html='<p><b>Dzień dobry</b>,<br>w załączniku zamówienie na grudzień.</p><p>Pozdrawiam<br>Jan</p>'
-                              '<img id="logo-jan" src="cid:logo-jan@dostawca" width="20" height="20">')
+                              '<img id="logo-jan" src="cid:logo-jan@dostawca" width="20" height="20">'
+                              '<p><img id="wide" src="cid:wide@dostawca" width="600" height="352" style="height:352px"></p>'
+                              '<p><img id="spacer" src="cid:wide@dostawca" width="600" height="2"></p>')
     m.attachments.append(MailAttachment(filename="zamowienie-15.pdf", content_type="application/pdf", size=4, data=b"%PDF"))
     m.attachments.append(MailAttachment(filename="logo.png", content_type="image/png", inline=True, content_id="logo-jan@dostawca",
                                         data=base64.b64decode(PNG), size=70))
+    def png(w, h):
+        import struct, zlib
+        raw = b"".join(b"\x00" + b"\x25\x63\xeb" * w for _ in range(h))
+        ch = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+        return (b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + ch(b"IDAT", zlib.compress(raw)) + ch(b"IEND", b""))
+    big = png(600, 352)
+    m.attachments.append(MailAttachment(filename="zdjecie.png", content_type="image/png", inline=True, content_id="wide@dostawca",
+                                        data=big, size=len(big)))
     db.add(m); db.commit()
     print(m.id, c.id)
 '''
@@ -112,7 +123,15 @@ def test_forward_in_browser(tmp_path):
         assert any("Dostawa" in s or "dostawca" in s for s in r["suggest"]), (name, r["suggest"])  # podpowiedzi odbiorcy
         assert cp["frame"]["text"] and "Dzień dobry" in cp["frame"]["text"], (name, cp)  # podglad z wygladem oryginalu
         assert cp["frame"]["img"] == 20 and cp["frame"]["h"] > 60, (name, cp)            # obrazek z tresci widoczny
+        for where in (r["viewImgs"], cp["frame"]["imgs"]):   # obrazek zwezony do ekranu zachowuje proporcje (600x352)
+            wd, sp = where["wide"], where["spacer"]
+            assert wd["w"] > 0 and abs(wd["h"] / wd["w"] - 352 / 600) < 0.03, (name, where)
+            assert sp["h"] <= 3, (name, where)                                         # odstep zostaje maly
+            if name == "iphone":
+                assert wd["w"] < 400, (name, where)
+        assert r["early"]["h"] > 150, (name, r["early"])  # ramka ma wysokosc tresci zanim pobiora sie obrazki
     k = out["komputer"]
+    assert k["errorAtts"] == [True], k["errorAtts"]                        # po bledzie zalacznik dalej zaznaczony
     assert "Przekazano do szef@firma.test" in k["after"]["text"], k["after"]
     assert sent.read_text().strip().split("\n")[0] == "szef@firma.test|zamowienie-15.pdf"
     assert k["card"]["fwd"]["bg"] == white and k["card"]["fwd"]["h"] == k["card"]["reply"]["h"], k["card"]

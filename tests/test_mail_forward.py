@@ -212,3 +212,27 @@ def test_forward_back_kept_after_send_error(client, fake_mail):  # noqa: F811
                                           "reply_id": str(mid), "fwd": "1", "quote_on": "1", "back": "/kontakty/5"})
     assert r.status_code == 200 and "Podaj adres odbiorcy" in r.text
     assert 'name="back" value="/kontakty/5"' in r.text and 'name="fwd" value="1"' in r.text
+
+
+def test_forward_attachment_stays_checked_after_send_error(client, fake_mail):  # noqa: F811
+    acc = _account(client)
+    mid = _orig(acc, to="biuro@margot.test")
+    page = client.get(f"/poczta/nowa?przekaz={mid}&zal=1").text
+    att = re.search(r'name="fwd_att" value="(\d+)"', page).group(1)
+    r = client.post("/poczta/nowa", data={"account_id": str(acc), "to": "", "subject": "Fwd: Zamówienie 15", "body": "x",
+                                          "reply_id": str(mid), "fwd": "1", "quote_on": "1", "fwd_att": [att]})
+    assert "Podaj adres odbiorcy" in r.text
+    assert re.search(rf'name="fwd_att" value="{att}" checked', r.text), r.text[r.text.find("fwd-att"):][:600]
+
+
+def test_forward_attachment_checked_after_blocked_send_on_test_panel(client, fake_mail, monkeypatch):  # noqa: F811
+    acc = _account(client)
+    mid = _orig(acc, to="biuro@margot.test")
+    page = client.get(f"/poczta/nowa?przekaz={mid}&zal=1").text
+    att = re.search(r'name="fwd_att" value="(\d+)"', page).group(1)
+    from app import config
+    monkeypatch.setattr(config, "TEST_PANEL", True)
+    r = client.post("/poczta/nowa", data={"account_id": str(acc), "to": "a@b.test", "subject": "Fwd: Zamówienie 15",
+                                          "body": "x", "reply_id": str(mid), "fwd": "1", "quote_on": "1", "fwd_att": [att]})
+    assert r.status_code == 200 and FakeSmtp.sent == []
+    assert re.search(rf'name="fwd_att" value="{att}" checked', r.text), r.text[r.text.find("fwd-att"):][:600]
