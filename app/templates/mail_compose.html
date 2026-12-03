@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Nowa wiadomość{% endblock %}
 {% block content %}
-<div class="row" style="margin-bottom:8px"><h1 style="margin-bottom:0">{{ 'Zaplanowana wiadomość' if draft.scheduled else 'Wersja robocza' if draft.draft_id else 'Nowa wiadomość' }}</h1><span class="spacer"></span>
+<div class="row" style="margin-bottom:8px"><h1 style="margin-bottom:0">{{ 'Zaplanowana wiadomość' if draft.scheduled else 'Wersja robocza' if draft.draft_id else 'Przekaż dalej' if draft.fwd else 'Nowa wiadomość' }}</h1><span class="spacer"></span>
 {% if draft.draft_id and not draft.scheduled %}<form method="post" action="/poczta/robocze/{{ draft.draft_id }}/usun" style="margin:0" onsubmit="return confirm('Usunąć tę wersję roboczą? Tego nie da się cofnąć.')"><button class="btn small del">Usuń roboczą</button></form>{% endif %}</div>
 {% if draft.scheduled %}<div class="sched-note">🕓 Zaplanowana na <b>{{ draft.scheduled }}</b> (czas polski). Po zmianach kliknij „Zaplanuj”, żeby zapisać, albo „Wyślij”, żeby wysłać od razu.</div>{% endif %}
 {% if not accounts %}
@@ -15,11 +15,12 @@
 <input type="hidden" name="reminder" value="{{ draft.reminder or '' }}">
 <input type="hidden" name="draft_id" value="{{ draft.draft_id or '' }}">
 <input type="hidden" name="order_id" value="{{ draft.order_id or '' }}">
+{% if draft.fwd %}<input type="hidden" name="fwd" value="1">{% endif %}
 <div class="grid">
   {% if tpls %}<div style="grid-column:1/-1"><label>Szablon (<a href="/szablony">zarządzaj</a>)</label>
     <select id="tpl-pick">{% if not tpl %}<option value="" selected>— wybierz szablon —</option>{% endif %}{% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" {{ 'selected' if tpl and t.id == tpl.id }}>{{ t.name if t.name == t.kind_label else t.kind_label ~ ' · ' ~ t.name }}</option>{% endfor %}</select>
     {% if not (inv or offer or order) %}<small class="muted">Tu są szablony rodzaju „Ogólny” (dla wybranej skrzynki i wspólne). Szablony faktury, oferty czy WZ pojawiają się, gdy wysyłasz dokument przyciskiem „Wyślij e-mailem” na fakturze albo ofercie.</small>{% endif %}</div>{% endif %}
-  {% if reply_acc %}<div style="grid-column:1/-1"><label>Od (odpowiedź idzie z adresu, na który przyszła wiadomość)</label>
+  {% if reply_acc %}<div style="grid-column:1/-1"><label>Od ({{ 'przekazujesz ze skrzynki, do której należy wiadomość' if draft.fwd else 'odpowiedź idzie z adresu, na który przyszła wiadomość' }})</label>
     <input type="hidden" name="account_id" value="{{ reply_acc.id }}"><input value="{{ reply_acc.label }}" readonly tabindex="-1" class="c-from-fixed"></div>
   {% else %}<div style="grid-column:1/-1"><label>Od</label><select name="account_id">
     {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == draft.account_id }}>{{ a.label }}</option>{% endfor %}</select></div>{% endif %}
@@ -34,15 +35,23 @@
     <div class="aifix-note" id="aifix-note" hidden><span id="aifix-msg"></span> <button type="button" class="btn small" id="aifix-undo" hidden>Cofnij poprawkę</button></div>
     {% else %}<label>Treść</label>{% endif %}<textarea name="body" rows="14" id="c-body" data-html-editor data-logo="[logo firmy]">{{ draft.body }}</textarea></div>
   {% if quote %}<div style="grid-column:1/-1"><input type="hidden" name="reply_id" value="{{ draft.reply_id }}">
-    <details class="mquote"><summary>… pokaż cytowaną wiadomość</summary>
+    {% if draft.fwd %}<details class="mquote" open><summary>Przekazywana wiadomość</summary>
+      <div class="mquote-h fwd-h">{{ quote.header }}</div><div class="mquote-b">{{ quote.preview or '(bez treści)' }}</div>
+      <input type="hidden" name="quote_on" value="1">
+    </details>
+    {% else %}<details class="mquote"><summary>… pokaż cytowaną wiadomość</summary>
       <div class="mquote-h">{{ quote.header }}</div><div class="mquote-b">{{ quote.preview }}</div>
       <label class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px"><input type="checkbox" name="quote_on" value="1" {{ 'checked' if draft.quote_on }}> Dołącz cytowaną wiadomość (odbiorca zobaczy ją pod Twoją odpowiedzią, z oryginalnym formatowaniem)</label>
-    </details></div>{% endif %}
+    </details>{% endif %}</div>{% endif %}
   {% if inv %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_invoice" value="1" checked style="width:auto"> Załącz PDF: {{ inv.kind_label }} {{ inv.display_number }}</label></div>{% endif %}
   {% if order is defined and order %}<div style="grid-column:1/-1" class="row"><label style="margin:0"><input type="checkbox" name="attach_order" value="1" checked style="width:auto"> Załącz PDF: zamówienie {{ order.display_number }}</label>
     <label style="margin:0"><input type="checkbox" name="order_prices" value="1" {{ 'checked' if order.direction != 'purchase' }} style="width:auto"> z cenami</label></div>{% endif %}
   {% if offer %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_offer" value="1" checked style="width:auto"> Załącz PDF: oferta {{ offer.display_number }}</label></div>{% endif %}
-  {% if fwd %}<div style="grid-column:1/-1" class="fwd-att"><div class="muted" style="font-size:calc(12px*var(--fs,1))">Wysyłasz tylko pliki: bez treści i bez cytatu oryginalnego maila.</div>
+  {% if draft.fwd and (fwd or fwd_missing) %}<div style="grid-column:1/-1" class="fwd-att"><div class="muted" style="font-size:calc(12px*var(--fs,1))">Załączniki przekazywanej wiadomości (odznacz, czego nie wysyłać):</div>
+    {% for a in fwd %}<label style="margin:0"><input type="checkbox" name="fwd_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label>{% endfor %}
+    {% for n in fwd_missing %}<div class="muted fwd-miss">📎 {{ n }}: pliku nie ma w Sygnavo (za duży albo mail z historii Firmao), nie zostanie dołączony.</div>{% endfor %}</div>
+  {% elif draft.fwd %}{# bez zalacznikow: nic #}
+  {% elif fwd %}<div style="grid-column:1/-1" class="fwd-att"><div class="muted" style="font-size:calc(12px*var(--fs,1))">Wysyłasz tylko pliki: bez treści i bez cytatu oryginalnego maila.</div>
     {% for a in fwd %}<label style="margin:0"><input type="checkbox" name="fwd_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label>{% endfor %}</div>{% endif %}
   {% for a in kept %}<div style="grid-column:1/-1"><label style="margin:0"><input type="checkbox" name="keep_att" value="{{ a.id }}" checked style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label></div>{% endfor %}
 </div>
@@ -75,7 +84,7 @@
   // Nowa wiadomosc bez odbiorcy: kursor od razu w polu "Do" (wpisujesz kontrahenta albo osobe). Odpowiedz,
   // wiadomosc z dokumentu z adresem albo robocza z odbiorca: bez zmian.
   const to = document.getElementById('c-to');
-  if (to && !to.value.trim() && !{{ 'true' if draft.reply_id or draft.in_reply_to else 'false' }}) {
+  if (to && !to.value.trim() && !{{ 'true' if (draft.reply_id and not draft.fwd) or draft.in_reply_to else 'false' }}) {
     try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); }
   }
 })();

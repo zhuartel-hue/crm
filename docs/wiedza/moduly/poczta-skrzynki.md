@@ -225,7 +225,7 @@ hasło aplikacji), zły serwer albo port.
 
 ## Kolory przycisków
 
-- W Poczcie i przy mailach na kartach kontrahenta i osoby: **Odpowiedz** jest zielony, **Usuń** czerwony, **Archiwizuj** bladoczerwony, **← Wróć do listy** niebieski. Kolory są te same w jasnym i ciemnym motywie.
+- W Poczcie i przy mailach na kartach kontrahenta i osoby: **Odpowiedz** jest zielony, **Usuń** czerwony, **Archiwizuj** bladoczerwony, **← Wróć do listy** niebieski, **↪ Przekaż dalej** biały (od 3.12.2026). Kolory są te same w jasnym i ciemnym motywie.
 
 ## Stopka i podpis są w treści szablonu
 
@@ -258,3 +258,13 @@ hasło aplikacji), zły serwer albo port.
 - Otwiera się nowa wiadomość z samymi plikami: bez treści i bez cytatu oryginalnego maila, więc odbiorca nie widzi, od kogo i po co przyszły pliki. Temat podpowiada się z nazwy pliku, kursor stoi w polu „Do”.
 - Mail wychodzi ze skrzynki, na którą przyszedł oryginał (można zmienić), z domyślnym szablonem tej skrzynki. Trafia do historii kontrahenta, do którego go wysłano. Można go też zaplanować albo zapisać jako roboczy (pliki zostają).
 
+## Przekaż dalej
+
+- Przy mailu (w Poczcie oraz na kartach kontrahenta i osoby) jest biały przycisk **↪ Przekaż dalej**. Gdy mail ma załączniki, po kliknięciu wybierasz **Z załącznikami** albo **Bez załączników**. Mail bez załączników od razu otwiera formularz.
+- Formularz „Przekaż dalej”: temat „Fwd: …”, kursor w polu „Do” (wpisz fragment nazwy kontrahenta, osoby, adresu albo NIP, lista podpowie adresy), na górze piszesz swój tekst. Pod spodem widać przekazywaną wiadomość (od kogo, kiedy, do kogo, treść) i listę załączników do odznaczenia.
+- Odbiorca dostaje Twój tekst, pod nim „Przekazana wiadomość” z nagłówkiem (Od, Data, Temat, Do, DW) i pełną treścią oryginału z jego wyglądem i obrazkami, oraz zaznaczone załączniki.
+- Mail wychodzi ze skrzynki, do której należy przekazywana wiadomość, z domyślnym szablonem tej skrzynki. Można go zaplanować albo zapisać jako roboczy.
+- Pliki, których nie ma w Sygnavo (za duże, albo maile przeniesione z Firmao, które nie oddało załączników), formularz wymienia z nazwy z informacją, że nie zostaną dołączone.
+
+### FAQ
+- **Czym różni się „Przekaż dalej” od „Wyślij załączniki do…”?** „Przekaż dalej” wysyła cały mail z treścią i nadawcą. „Wyślij załączniki do…” wysyła same pliki, bez treści oryginału.

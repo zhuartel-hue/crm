@@ -715,14 +715,16 @@ def clean_html(raw: str) -> str:
     return _Q_JS.sub(r"\1=\2#", _Q_ON.sub("", raw)).strip()
 
 
-def _quote_html_body(m: MailMessage) -> str:
+def _quote_html_body(m: MailMessage, keep_cid: bool = False) -> str:
     """Tresc oryginalu do <blockquote> w czesci HTML odpowiedzi (jak Gmail): formatowanie zostaje,
-    bez <head>, stylow globalnych, skryptow i obrazkow cid: (ich zalacznikow nie wysylamy ponownie)."""
+    bez <head>, stylow globalnych, skryptow i obrazkow cid: (ich zalacznikow nie wysylamy ponownie).
+    keep_cid=True (przekazanie dalej): obrazki cid: zostaja, ich pliki ida razem z mailem (forward_quote)."""
     raw = m.body_html or ""
     if raw.strip():
         b = _Q_BODY.search(raw)
         raw = b.group(1) if b else raw
-        raw = _Q_WRAP.sub("", _Q_CIDIMG.sub("", _Q_DROP.sub("", raw)))
+        raw = _Q_DROP.sub("", raw) if keep_cid else _Q_CIDIMG.sub("", _Q_DROP.sub("", raw))
+        raw = _Q_WRAP.sub("", raw)
         raw = _Q_JS.sub(r"\1=\2#", _Q_ON.sub("", raw))
         if raw.strip():
             return raw.strip()
@@ -736,6 +738,28 @@ def reply_quote(m: MailMessage) -> dict:
     plain = m.body_text or html_to_text(m.body_html or "")
     return {"header": f"W dniu {when} {who} napisał(a):", "text": quote_text(plain), "html": _quote_html_body(m),
             "preview": "\n".join(x[2:] if x.startswith("> ") else x[1:] for x in quote_text(plain, limit=60).split("\n"))}
+
+
+FWD_LINE = "---------- Przekazana wiadomość ----------"
+
+
+def forward_quote(m: MailMessage) -> dict:
+    """Przekazanie dalej (jak w Gmailu): naglowek z Od / Data / Temat / Do / DW i cala tresc oryginalu bez "> ".
+    W HTML formatowanie oryginalu zostaje, razem z obrazkami osadzonymi w tresci (cid:), ktore ida jako czesci maila."""
+    when = m.date.strftime("%d.%m.%Y %H:%M") if m.date else ""
+    who = f"{m.from_name} <{m.from_addr}>" if m.from_name and m.from_addr else (m.from_addr or m.from_name or "")
+    lines = [FWD_LINE, f"Od: {who}", f"Data: {when}", f"Temat: {m.subject or ''}", f"Do: {m.to_addrs or ''}"]
+    if m.cc_addrs:
+        lines.append(f"DW: {m.cc_addrs}")
+    plain = (m.body_text or html_to_text(m.body_html or "")).replace("\r\n", "\n").replace("\r", "\n").strip()
+    html_body = _quote_html_body(m, keep_cid=True)
+    inline = []
+    for a in m.attachments:
+        if a.inline and a.content_id and a.stored and f"cid:{a.content_id}".lower() in html_body.lower():
+            inline.append((a.content_id, a.content_type or "image/png", a.data))
+    preview = "\n".join(plain.split("\n")[:60])
+    return {"fwd": True, "header": "\n".join(lines), "text": plain, "html": html_body, "inline": inline,
+            "preview": preview}
 
 
 QUOTE_STYLE = "margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex"
@@ -1236,7 +1260,10 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
     logo_data, logo_type = brands.logo(company, brand) if has_mark else (None, None)
     plain = re.sub(r"[ \t]*" + re.escape(LOGO_MARK) + r"[ \t]*\n?", "", text) if has_mark else text
     # Odpowiedz: w tekscie cytat "> ", w HTML oryginal w szarym blockquote (jak Gmail).
-    if quote:
+    if quote and quote.get("fwd"):
+        # Przekazanie dalej: naglowek "Przekazana wiadomosc" i tresc oryginalu bez "> ".
+        plain = (plain.rstrip() + "\n\n" if plain.strip() else "") + quote["header"] + "\n\n" + quote["text"] + "\n"
+    elif quote:
         plain = plain.rstrip() + "\n\n" + quote["header"] + "\n" + quote["text"] + "\n"
     msg.set_content(plain)
     if body_html or (has_mark and logo_data) or quote:
@@ -1250,7 +1277,10 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
             body_html = body_html.replace(html.escape(LOGO_MARK), img)
         else:
             body_html = re.sub(r"[ \t]*" + re.escape(html.escape(LOGO_MARK)) + r"[ \t]*(<br>\n)?", "", body_html)
-        if quote:
+        if quote and quote.get("fwd"):
+            body_html += ('<br>\n<div class="gmail_quote"><div>' + html.escape(quote["header"]).replace("\n", "<br>\n")
+                          + '</div><br>\n<div>' + quote["html"] + '</div></div>')
+        elif quote:
             body_html += ('<br>\n<div class="gmail_quote"><div>' + html.escape(quote["header"]) + '</div>'
                           f'<blockquote class="gmail_quote" style="{QUOTE_STYLE}">' + quote["html"] + '</blockquote></div>')
         msg.add_alternative(
@@ -1259,6 +1289,11 @@ def send(db: Session, acc: MailAccount, to: str, subject: str, body: str, cc: st
         if cid:
             main, _, sub = (logo_type or "image/png").partition("/")
             msg.get_payload()[1].add_related(logo_data, maintype=main, subtype=sub or "png", cid=cid)
+        for icid, ictype, idata in (quote or {}).get("inline") or []:
+            # Przekazanie dalej: obrazki z tresci oryginalu (logo w stopce, zrzuty) jako czesci HTML.
+            if idata:
+                main, _, sub = (ictype or "image/png").partition("/")
+                msg.get_payload()[1].add_related(idata, maintype=main, subtype=sub or "png", cid=f"<{icid}>")
     for name, ctype, data in attachments or []:
         main, _, sub = (ctype or "application/octet-stream").partition("/")
         msg.add_attachment(data, maintype=main, subtype=sub or "octet-stream", filename=name)

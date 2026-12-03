@@ -101,6 +101,16 @@ td .btn .ico,.btn.xs .ico{width:14px;height:14px}
 .btn.arch{background:var(--danger-weak);border-color:var(--danger-weak);color:var(--danger)}.btn.arch:hover{border-color:var(--danger)}
 /* Odpowiedz na mail: zielone tlo (wlasciciel 2.12.2026), wszedzie gdzie jest (Poczta, karta kontrahenta i osoby) */
 .btn.reply{background:#16a34a;border-color:#16a34a;color:#fff}.btn.reply:hover{background:#15803d;border-color:#15803d;color:#fff}
+/* Przekaz dalej: biale tlo (wlasciciel 3.12.2026), takze w ciemnym motywie (ciemny tekst na bialym), wszedzie przy mailu */
+.btn.fwd{background:#fff;border-color:#c9ced6;color:#111827}.btn.fwd:hover{background:#f1f3f6;border-color:#9aa3af;color:#111827}
+.fwd-dd{position:relative;display:inline-block}.fwd-dd>summary.btn{justify-content:center}
+.fwd-dd>summary.btn::after{content:"▾";margin-left:6px;font-size:calc(11px*var(--fs,1))}
+.fwd-menu{position:absolute;left:0;top:calc(100% + 4px);z-index:30;min-width:100%;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(16,24,40,.14);padding:4px;display:flex;flex-direction:column;gap:2px}
+.fwd-menu a{display:block;padding:6px 10px;border-radius:4px;color:var(--text);font-size:calc(13px*var(--fs,1));white-space:nowrap}
+.fwd-menu a:hover{background:var(--accent-weak);color:var(--text)}
+.fwd-menu .muted{font-size:calc(12px*var(--fs,1))}
+.mquote-h.fwd-h{white-space:pre-line}
+.fwd-att label{display:block}.fwd-miss{font-size:calc(12px*var(--fs,1))}
 /* Przyciski jednej szerokosci jeden pod drugim (podglad maila: "Wroc do listy" i "Odpowiedz"). */
 .btn.eqw{min-width:136px;justify-content:center}
 /* tabele */

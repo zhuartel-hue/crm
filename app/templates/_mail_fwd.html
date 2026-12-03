@@ -1,0 +1,15 @@
+{# Przycisk "Przekaz dalej" (biale tlo, wlasciciel 3.12.2026): przy mailu z zapisanymi zalacznikami wybor
+   "z zalacznikami" / "bez zalacznikow", bez zalacznikow od razu formularz. Uzycie: fwd_btn(m, cls, wroc). #}
+{% macro fwd_btn(m, cls='', wroc='') -%}
+{%- set q = ('&amp;wroc=' ~ (wroc|urlencode)) if wroc else '' -%}
+{%- set n = m.files|length -%}
+{%- if n -%}
+<details class="fwd-dd"><summary class="btn fwd{{ ' ' ~ cls if cls }}" title="Przekaż tę wiadomość innej osobie">↪ Przekaż dalej</summary>
+<div class="fwd-menu" role="menu">
+<a role="menuitem" href="/poczta/nowa?przekaz={{ m.id }}&amp;zal=1{{ q|safe }}">📎 Z załącznikami ({{ n }})</a>
+<a role="menuitem" href="/poczta/nowa?przekaz={{ m.id }}&amp;zal=0{{ q|safe }}">Bez załączników</a>
+</div></details>
+{%- else -%}
+<a class="btn fwd{{ ' ' ~ cls if cls }}" href="/poczta/nowa?przekaz={{ m.id }}&amp;zal=0{{ q|safe }}" title="Przekaż tę wiadomość innej osobie (mail nie ma załączników)">↪ Przekaż dalej</a>
+{%- endif -%}
+{%- endmacro %}

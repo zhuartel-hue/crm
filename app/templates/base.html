@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=88">
+<link rel="stylesheet" href="/static/app.css?v=89">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -161,6 +161,27 @@ document.addEventListener('submit', function (e) {
     if (b) { b.dataset.label = b.textContent; b.textContent = 'Chwileczkę…'; }
   }, 0);
 });
+// "Przekaz dalej" (lista: z zalacznikami / bez): klik poza menu albo Esc je zamyka.
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.fwd-dd[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.fwd-dd[open]').forEach(function (d) { d.open = false; });
+});
+// Menu nad wszystkim (lista maili na karcie kontrahenta ucina to, co wystaje): pozycja liczona od przycisku,
+// zawsze w oknie; przewiniecie strony zamyka menu.
+document.addEventListener('toggle', function (e) {
+  const d = e.target;
+  if (!d.matches || !d.matches('details.fwd-dd') || !d.open) return;
+  const m = d.querySelector('.fwd-menu'), r = d.querySelector('summary').getBoundingClientRect();
+  m.style.position = 'fixed'; m.style.minWidth = Math.round(r.width) + 'px';
+  m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + 'px';
+  const below = r.bottom + 4, h = m.offsetHeight;
+  m.style.top = (below + h > window.innerHeight - 8 && r.top - h - 4 > 8 ? r.top - h - 4 : below) + 'px';
+}, true);
+window.addEventListener('scroll', function () {
+  document.querySelectorAll('details.fwd-dd[open]').forEach(function (d) { d.open = false; });
+}, { passive: true });
 window.addEventListener('pageshow', function () {  // powrot Wstecz: formularz znow aktywny
   document.querySelectorAll('form[data-once][data-busy]').forEach(function (f) {
     delete f.dataset.busy;

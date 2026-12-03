@@ -3514,9 +3514,16 @@ def _fwd_attachments(db: Session, request: Request, ids) -> list[MailAttachment]
 def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrahent: int = 0, do: str = "",
                  przypomnienie: int = 0, szablon: int = 0, oferta: int = 0, kontakt: int = 0, robocza: int = 0,
                  zamowienie: int = 0, konto: int = 0, zalaczniki: list[str] = Query([]),
-                 db: Session = Depends(get_db)):
+                 przekaz: int = 0, zal: int = 1, db: Session = Depends(get_db)):
     company = current_company(request, db)
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
+    fwd_orig = _get_message(db, request, przekaz) if przekaz else None
+    fwd_missing: list[str] = []
+    if fwd_orig is not None:
+        # "Przekaz dalej": z zalacznikami (zapisane pliki oryginalu) albo bez; plikow niezapisanych w Sygnavo
+        # (za duze, historia z Firmao) nie da sie dolaczyc, formularz pokazuje ich nazwy.
+        zalaczniki = [",".join(str(a.id) for a in fwd_orig.files if a.stored)] if zal else []
+        fwd_missing = [a.filename or "załącznik" for a in fwd_orig.files if not a.stored] if zal else []
     fwd = _fwd_attachments(db, request, [x for v in zalaczniki for x in str(v).split(",")])
     if fwd and not konto:
         # "Wyslij zalaczniki": z tej skrzynki, na ktora przyszedl oryginal (jak odpowiedz), bez jego tresci.
@@ -3526,7 +3533,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     draft = {"to": do, "cc": "", "subject": "", "body": "", "in_reply_to": "", "invoice_id": 0,
              "account_id": konto if any(a.id == konto for a in accounts) else
              _mail_default_id(db, request, company.id, accounts),
-             "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0, "reply_id": 0}
+             "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0, "reply_id": 0, "fwd": False}
     if fwd:
         import os.path as _osp
         draft["subject"] = ", ".join(dict.fromkeys(_osp.splitext(a.filename)[0] for a in fwd))[:200]
@@ -3540,7 +3547,8 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             info = mail_schedule.meta(d)
             draft.update(brand_id=info.get("brand_id") or "", offer_id=int(info.get("offer_id") or 0),
                          order_id=int(info.get("order_id") or 0), reminder=info.get("reminder") or "",
-                         reply_id=int(info.get("reply_id") or 0), quote_on=info.get("quote", "1") != "0")
+                         reply_id=int(info.get("reply_id") or 0), quote_on=info.get("quote", "1") != "0",
+                         fwd=info.get("fwd") == "1")
             if d.direction == "sch" and d.send_at:
                 draft.update(send_date=d.send_at.strftime("%Y-%m-%d"), send_time=d.send_at.strftime("%H:%M"),
                              scheduled=mail_schedule.label(d.send_at, True))
@@ -3573,6 +3581,10 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         orig = _get_message(db, request, odpowiedz)
         racc = _reply_account(orig, accounts)
         draft["account_id"] = racc.id if racc else 0
+    if fwd_orig is not None:
+        # Przekazanie idzie ze skrzynki, do ktorej nalezy wiadomosc (tak samo jak odpowiedz).
+        racc = _reply_account(fwd_orig, accounts)
+        draft["account_id"] = racc.id if racc else draft["account_id"]
     if True:
         # Lista szablonow w nowej wiadomosci i w odpowiedzi; domyslny szablon skrzynki wstawia sie od razu.
         mail_templates.ensure_defaults(db, company)
@@ -3603,7 +3615,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             mail_templates.with_footer(ctx, tpl.footer)
             pay_url = online_pay.link_for_mail(db, company, auth.base_url(request), invoice=inv) if inv else ""
             ctx["link_platnosci"] = pay_url
-            if not odpowiedz:
+            if not (odpowiedz or fwd_orig is not None):
                 draft["subject"] = mail_templates.render_subject(tpl.subject, ctx)
             if tpl.body_html:
                 draft["body"] = mail_templates.render_html(tpl.body_html, ctx)
@@ -3633,8 +3645,13 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         draft["reply_id"] = orig.id
         if orig.invoice_id:
             draft["invoice_id"] = orig.invoice_id
+    if fwd_orig is not None:
+        # Odbiorce wpisujesz sam; temat "Fwd: ...", tresc oryginalu dolacza sie pod Twoim tekstem przy wysylce.
+        subj = fwd_orig.subject or ""
+        draft["subject"] = subj if subj.lower().startswith(("fwd:", "fw:", "pd:")) else f"Fwd: {subj}".strip()
+        draft["reply_id"], draft["fwd"] = fwd_orig.id, True
     return _compose(request, db, accounts, draft, inv=inv, offer=offer, tpls=tpls, tpl=tpl,
-                    query=dict(request.query_params), order=order, kept=kept, fwd=fwd)
+                    query=dict(request.query_params), order=order, kept=kept, fwd=fwd, fwd_missing=fwd_missing)
 
 
 def _reply_account(orig: MailMessage, accounts: list[MailAccount]) -> MailAccount | None:
@@ -3670,10 +3687,12 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
         draft["send_date"], draft["send_time"] = when.strftime("%Y-%m-%d"), when.strftime("%H:%M")
     kw.setdefault("kept", [])
     kw.setdefault("fwd", [])
+    kw.setdefault("fwd_missing", [])
     orig = _reply_original(db, request, draft.get("reply_id"))
     draft["reply_id"] = orig.id if orig else 0
+    draft["fwd"] = bool(draft.get("fwd")) and orig is not None
     draft.setdefault("quote_on", True)
-    kw["quote"] = mail.reply_quote(orig) if orig else None
+    kw["quote"] = (mail.forward_quote(orig) if draft["fwd"] else mail.reply_quote(orig)) if orig else None
     # Odpowiedz: nadawca ustalony (adres, na ktory przyszla wiadomosc), bez zmiany w polu Od.
     racc = _reply_account(orig, list(accounts)) if orig else None
     kw["reply_acc"] = racc
@@ -3700,6 +3719,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     rid = form.get("reply_id") or ""
     draft["reply_id"] = int(rid) if rid.isdigit() else 0
     draft["quote_on"] = form.get("quote_on") == "1"
+    draft["fwd"] = form.get("fwd") == "1" and bool(draft["reply_id"])
     # Tresc z edytora Grafika / HTML: HTML oczyszczony + wersja tekstowa (czesc text/plain, wyszukiwanie).
     body_html = mail.clean_html(draft["body"]) if form.get("body_fmt") == "html" else ""
     body_text = mail.html_to_text(body_html) if body_html else draft["body"]
@@ -3734,7 +3754,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         kept = [a for a in kept if a.id in keep_ids]
     meta = json.dumps({k: v for k, v in {"brand_id": draft["brand_id"], "offer_id": draft["offer_id"],
                                          "order_id": draft["order_id"], "reminder": draft["reminder"],
-                                         "reply_id": draft["reply_id"],
+                                         "reply_id": draft["reply_id"], "fwd": "1" if draft["fwd"] else "",
                                          "quote": "" if draft["quote_on"] or not draft["reply_id"] else "0"}.items() if v})
     fwd = _fwd_attachments(db, request, form.getlist("fwd_att"))
     if form.get("action") == "draft":
@@ -3826,7 +3846,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         if acc is None:
             raise MailError("Wybierz skrzynkę, z której wysłać.")
         files += [(a.filename, a.content_type, a.data) for a in kept]
-        quote = mail.reply_quote(reply_orig) if reply_orig is not None and draft["quote_on"] else None
+        quote = ((mail.forward_quote(reply_orig) if draft["fwd"] else mail.reply_quote(reply_orig))
+                 if reply_orig is not None and draft["quote_on"] else None)
         msg = mail.send(db, acc, draft["to"], draft["subject"], body_text, cc=draft["cc"], attachments=files,
                         in_reply_to=draft["in_reply_to"], invoice_id=inv.id if inv else None,
                         brand=brands_mod.own(db, company.id, draft["brand_id"]), quote=quote, body_html=body_html)
@@ -3845,7 +3866,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     except MailError as e:
         db.rollback()
         return _compose(request, db, list(accounts.values()), draft, error=str(e), **ctx)
-    flash(request, f"Wysłano {'przypomnienie ' if inv is not None and draft['reminder'] == '1' else ''}do {draft['to']}.")
+    flash(request, f"Przekazano do {draft['to']}." if draft["fwd"] else
+          f"Wysłano {'przypomnienie ' if inv is not None and draft['reminder'] == '1' else ''}do {draft['to']}.")
     back = form.get("back") or ""
     if back.startswith("/kontrahenci/"):
         return redirect(back)
