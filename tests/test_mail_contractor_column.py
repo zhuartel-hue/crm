@@ -117,3 +117,12 @@ def test_list_contractors_query_count(client):
             event.remove(engine, "before_cursor_execute", listener)
         assert len(found) >= 200
         assert len(n) <= 30, len(n)
+
+
+def test_row_without_contractor_marked(client):
+    """Wiersz bez kontrahenta ma klase nk: na komputerze nadawca/odbiorca zajmuje miejsce pustej kolumny."""
+    _seed()
+    html = client.get("/poczta?f=odebrane").text
+    rows = {re.search(r'<span class="mt">([^<]*)</span>', r).group(1): r.split(">", 1)[0]
+            for r in re.findall(r'<a class="mrow.*?</a>', html, re.S)}
+    assert " nk" in rows["Mail 3"] and " nk" not in rows["Mail 1"]

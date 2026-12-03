@@ -59,11 +59,11 @@
 <div class="card mlist{{ ' st' if mst }}{{ ' sch' if folder == 'zaplanowane' }}{{ ' sel' if bulk }}{{ ' chips' if multi and not konto }}">
 {% for m in rows %}
 {% set who = (m.to_addrs.split(',')[0] if m.direction != 'in' else (m.from_name or m.from_addr)) %}
-<a class="mrow {{ 'unread' if not m.seen and m.direction == 'in' }}{{ ' has-st' if mst.get(m.id) }}" href="/poczta/{{ m.id }}"{% if multi and not konto %} style="--c:{{ meta[m.account_id].color }}"{% endif %}>
+{% set k = kontr.get(m.id) %}<a class="mrow {{ 'unread' if not m.seen and m.direction == 'in' }}{{ ' has-st' if mst.get(m.id) }}{{ ' nk' if not k }}" href="/poczta/{{ m.id }}"{% if multi and not konto %} style="--c:{{ meta[m.account_id].color }}"{% endif %}>
   {% if bulk %}<span class="mck"><input type="checkbox" name="ids" value="{{ m.id }}" form="mbulk" aria-label="Zaznacz"></span>{% endif %}
   {% if multi and not konto %}<span class="mchip" title="{{ m.account.email }}">{{ meta[m.account_id].label }}</span>{% endif %}
   <span class="mwho">{% if m.direction == 'out' %}<span class="muted">do:</span> {% elif m.direction == 'drf' %}<span class="badge warn">robocza</span> {% elif m.direction == 'sch' %}<span class="muted">do:</span> {% endif %}{{ who or '(brak)' }}</span>
-  {% set k = kontr.get(m.id) %}<span class="mkt"{% if k %} title="{{ k.name }}"{% endif %}>{% if k %}{{ klink(k.id, k.label, inner=True) }}{% endif %}</span>
+  <span class="mkt"{% if k %} title="{{ k.name }}"{% endif %}>{% if k %}{{ klink(k.id, k.label, inner=True) }}{% endif %}</span>
   <span class="msub"><span class="mt">{{ m.subject or '(bez tematu)' }}</span><span class="ms"> – {{ m.snippet }}</span></span>
   <span class="mtags">{% if m.files %}📎{% endif %}{% if m.invoice %}<span class="badge">{{ m.invoice.number }}</span>{% endif %}</span>
   {% if mst %}<span class="mstat">{{ mstat(mst.get(m.id)) }}</span>{% endif %}

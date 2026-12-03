@@ -918,6 +918,8 @@ tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
    (wyslane), link do karty; pusta, gdy adres nie pasuje. Na telefonie w pierwszej linii miedzy nadawca a godzina. */
 .mrow .mkt{color:var(--text)}
 .mrow .mkt .klink{color:inherit}
+/* Bez kontrahenta (wiekszosc maili): nadawca/odbiorca zajmuje tez miejsce kolumny Kontrahent, bez pustej dziury */
+@media (min-width:701px){.mrow.nk .mkt{display:none}.mrow.nk .mwho{grid-column:span 2}}
 @media (max-width:700px){
   /* !important: jeden uklad dla wszystkich wariantow listy (ptaszki, skrzynki, statusy, zaplanowane) */
   .mlist .mrow{grid-template-columns:minmax(0,1fr) auto auto!important;grid-template-areas:"who kt date" "sub sub sub"!important}

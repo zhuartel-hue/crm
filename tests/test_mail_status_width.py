@@ -78,6 +78,10 @@ def test_mail_list_with_status_fits_window(live_app, tmp_path):
             # obok nadawcy/odbiorcy, nie na nim; przy nieprzypisanym pusta.
             if "Pytanie o fakturę 2 " in row["subj"]:
                 assert not row["kt"] or (row["kt"]["text"] == "" and not row["kt"]["full"]), (m["w"], row)
+                if m["w"] > 700:
+                    # bez kontrahenta nadawca zajmuje tez miejsce kolumny: bez pustej dziury przed tematem
+                    assert row["kt"] is None, (m["w"], row)
+                    assert row["sub"]["l"] - row["who"]["r"] <= 12, (m["w"], m["path"], row)
             elif row["kt"] and row["kt"]["text"]:
                 assert row["kt"]["full"].startswith("PRZEDSIĘBIORSTWO"), (m["w"], row)
                 assert row["kt"]["w"] >= 60 and row["kt"]["r"] <= m["card"], (m["w"], m["path"], row)
