@@ -162,6 +162,8 @@ def _mail_statuses(rows) -> dict:
 templates.env.globals["mail_statuses"] = _mail_statuses
 templates.env.globals["ksef_can_send"] = ksef.can_send
 templates.env.globals["wz_payment"] = wz.payment_state
+templates.env.globals["wz_paid"] = wz.paid_checked
+templates.env.globals["wz_paid_hint"] = wz.paid_hint
 templates.env.globals["wz_summary_name"] = wz.SUMMARY_NAME
 templates.env.globals["CUSTOMER_TYPES"] = CUSTOMER_TYPES
 templates.env.globals["RECIPIENT_ROLES"] = recipient_mod.ROLES
@@ -581,7 +583,7 @@ def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_d
     recent = db.scalars(select(Invoice).where(Invoice.company_id == company.id)
                         .order_by(Invoice.issue_date.desc(), Invoice.id.desc()).limit(8)).all()
     deliveries = db.scalars(select(Delivery).where(Delivery.company_id == company.id)
-                            .order_by(Delivery.issue_date.desc(), Delivery.id.desc()).limit(8)).all()
+                            .order_by(*_issue_order(Delivery)).limit(8)).all()
     mails = db.scalars(select(MailMessage).join(MailAccount, MailMessage.account_id == MailAccount.id)
                        .where(MailAccount.company_id == company.id, MailMessage.direction == "in", MailMessage.box == "")
                        .order_by(MailMessage.date.desc()).limit(8)).all()
@@ -760,7 +762,7 @@ LIST_LIMIT = 200
 
 INVOICE_SORT = {
     "numer": scol("Numer", Invoice.issue_date, Invoice.seq, desc=True),
-    "data": scol("Data", Invoice.issue_date, desc=True),
+    "data": scol("Data", Invoice.issue_date, Invoice.seq, desc=True),
     "nabywca": scol("Nabywca", stext(Invoice.buyer_name)),
     "termin": scol("Termin", Invoice.due_date, desc=True),
     "netto": scol("Netto", Invoice.total_net, desc=True),
@@ -1612,13 +1614,20 @@ def search_everything(request: Request, q: str = "", db: Session = Depends(get_d
                         headers={"Cache-Control": "no-store"})
 
 
+def _issue_order(model) -> tuple:
+    """Kolejnosc dokumentow jak na listach z kolumna Data: najnowsze na gorze, a w tym samym dniu wg numeru
+    (kolejnosc wystawienia), szkice bez numeru na koncu dnia, na koniec id. Wlasciciel 2026-12-03: na karcie
+    kontrahenta WZ z jednego dnia staly w przypadkowej kolejnosci (003, 005, 004)."""
+    return (model.issue_date.desc(), model.seq.desc().nulls_last(), model.id.desc())
+
+
 @app.get("/kontrahenci/{cid}", response_class=HTMLResponse)
 def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
     c = _own(db, request, Contractor, cid)
     if c is None:
         raise HTTPException(404)
     invoices = db.scalars(select(Invoice).where(Invoice.contractor_id == cid)
-                          .order_by(Invoice.issue_date.desc()).limit(100)).all()
+                          .order_by(*_issue_order(Invoice)).limit(100)).all()
     mail_stmt = _contractor_mail_stmt(db, c, current_company(request, db).id)
     mails = db.scalars(mail_stmt.options(selectinload(MailMessage.attachments).defer(MailAttachment.blob))
                        .order_by(MailMessage.date.desc().nulls_last()).limit(25)).all() \
@@ -1626,10 +1635,10 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
     mail_count = db.scalar(select(func.count()).select_from(mail_stmt.subquery())) if mail_stmt is not None else 0
     offer_rows = db.scalars(select(Offer).where(Offer.contractor_id == cid,
                                                 Offer.company_id == current_company(request, db).id)
-                            .order_by(Offer.issue_date.desc()).limit(50)).all()
+                            .order_by(*_issue_order(Offer)).limit(50)).all()
     deliveries = db.scalars(select(Delivery).where(Delivery.contractor_id == cid,
                                                    Delivery.company_id == current_company(request, db).id)
-                            .order_by(Delivery.issue_date.desc()).limit(30)).all()
+                            .order_by(*_issue_order(Delivery)).limit(30)).all()
     equipment = db.scalars(select(Equipment).where(Equipment.contractor_id == cid,
                                                    Equipment.company_id == current_company(request, db).id)
                            .order_by(Equipment.active.desc(), Equipment.name)).all()
@@ -1638,7 +1647,7 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
                            .order_by(RecurringInvoice.active.desc(), RecurringInvoice.id.desc())).all()
     order_rows = db.scalars(select(Order).where(Order.contractor_id == cid,
                                                 Order.company_id == current_company(request, db).id)
-                            .order_by(Order.issue_date.desc()).limit(30)).all()
+                            .order_by(*_issue_order(Order)).limit(30)).all()
     call_rows = db.scalars(select(PhoneCall).where(PhoneCall.contractor_id == cid,
                                                    PhoneCall.company_id == current_company(request, db).id)
                            .order_by(PhoneCall.started_at.desc()).limit(15)).all()
@@ -4289,7 +4298,7 @@ def _wz_form(request: Request, db: Session, d: Delivery, error: str | None = Non
 WZ_SORT = {
     "numer": scol("Numer", Delivery.issue_date, Delivery.seq, desc=True),
     "opis": scol("Opis", stext(Delivery.title)),
-    "data": scol("Data", Delivery.issue_date, desc=True),
+    "data": scol("Data", Delivery.issue_date, Delivery.seq, desc=True),
     "odbiorca": scol("Odbiorca", stext(Delivery.recipient_name)),
     "netto": scol("Netto", Delivery.total_net, desc=True),
     "vat": scol("VAT", Delivery.total_vat, desc=True),
@@ -4431,6 +4440,33 @@ async def wz_title(wid: int, request: Request, db: Session = Depends(get_db)):
         audit(db, web_actor(request), "wz.title", f"{d.display_number}: opis „{title}”",
               company_id=d.company_id, entity="wz", entity_id=d.id)
         db.commit()
+    back = form.get("back") or "/wz"
+    return redirect(back if _row_back_ok(back, "/wz") else "/wz")
+
+
+@app.post("/wz/{wid}/zaplacone")
+async def wz_paid_mark(wid: int, request: Request, db: Session = Depends(get_db)):
+    """Kolumna "Zaplacone" na listach WZ (wlasciciel 2026-12-03): reczne zaznaczenie ptaszka. "set" = stan docelowy
+    (tak / nie / auto), wiec podwojne klikniecie ani "Cofnij" nie przelaczaja dwa razy. Tylko informacja: nie tworzy
+    faktur ani wplat, nie zmienia magazynu ani statusu zaplaty faktury."""
+    d = _get_wz(db, request, wid)
+    if d.kind != "wz" or d.status != "issued":
+        raise HTTPException(409, "Zapłacone można zaznaczyć tylko przy wystawionej WZ.")
+    form = await request.form()
+    raw = str(form.get("set") or "")
+    want = {"tak": True, "nie": False, "auto": None}.get(raw, not wz.paid_checked(d))
+    if want != d.paid_mark:
+        before = wz.paid_checked(d)
+        d.paid_mark = want
+        db.flush()
+        label = "automatycznie" if want is None else ("zaznaczone ręcznie" if want else "odznaczone ręcznie")
+        audit(db, web_actor(request), "wz.paid_mark",
+              f"{d.display_number}: Zapłacone {label} ({'tak' if before else 'nie'} → {'tak' if wz.paid_checked(d) else 'nie'})",
+              company_id=d.company_id, entity="wz", entity_id=d.id)
+        db.commit()
+    if "application/json" in (request.headers.get("accept") or ""):
+        return JSONResponse({"checked": wz.paid_checked(d), "mark": "auto" if d.paid_mark is None else
+                             ("tak" if d.paid_mark else "nie"), "hint": wz.paid_hint(d), "number": d.display_number})
     back = form.get("back") or "/wz"
     return redirect(back if _row_back_ok(back, "/wz") else "/wz")
 
@@ -4725,7 +4761,7 @@ def _equipment_form(request: Request, db: Session, e: Equipment, error: str | No
     products = prod.search(db, current_company(request, db).id, "", active_only=True)
     deliveries = db.scalars(select(Delivery).where(Delivery.company_id == company.id,
                                                    Delivery.contractor_id == e.contractor_id)
-                            .order_by(Delivery.issue_date.desc()).limit(30)).all() if e.contractor_id else []
+                            .order_by(*_issue_order(Delivery)).limit(30)).all() if e.contractor_id else []
     task_rows = db.scalars(select(Task).where(Task.equipment_id == e.id).order_by(Task.due_at.desc())
                            .limit(30)).all() if e.id else []
     return render(request, db, "equipment_form.html", e=e, task_rows=task_rows, now=dt.datetime.now(), contractors=contractors, contacts=contacts,
@@ -5130,7 +5166,7 @@ async def offer_statuses_save(what: str, request: Request, db: Session = Depends
 OFFER_SORT = {
     "numer": scol("Numer", Offer.issue_date, Offer.seq, desc=True),
     "tytul": scol("Tytuł", stext(Offer.title)),
-    "data": scol("Data", Offer.issue_date, desc=True),
+    "data": scol("Data", Offer.issue_date, Offer.seq, desc=True),
     "klient": scol("Klient", stext(Offer.recipient_name)),
     "wazna": scol("Ważna do", Offer.valid_until, desc=True),
     "netto": scol("Netto", Offer.total_net, desc=True),
@@ -5404,7 +5440,7 @@ def _order_form(request: Request, db: Session, z: Order, error: str | None = Non
 ORDER_SORT = {
     "numer": scol("Numer", Order.issue_date, Order.seq, desc=True),
     "tytul": scol("Tytuł", stext(Order.title)),
-    "data": scol("Data", Order.issue_date, desc=True),
+    "data": scol("Data", Order.issue_date, Order.seq, desc=True),
     "klient": scol("Klient", stext(Order.recipient_name)),
     "termin": scol("Termin", Order.due_date, desc=True),
     "netto": scol("Netto", Order.total_net, desc=True),

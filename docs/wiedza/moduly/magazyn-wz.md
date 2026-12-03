@@ -1,5 +1,5 @@
 # Magazyn: WZ i PZ
-Aktualizacja: 2026-12-02
+Aktualizacja: 2026-12-03
 
 WZ to wydanie towaru albo usługi klientowi, PZ to przyjęcie od dostawcy (menu **Zakupy i magazyn → Magazyn WZ / PZ**).
 Wystawienie WZ zmniejsza stan produktów, PZ go zwiększa. Usługi (np. dojazd, roboczogodziny) stanu nie zmieniają.
@@ -18,6 +18,14 @@ Wystawienie WZ zmniejsza stan produktów, PZ go zwiększa. Usługi (np. dojazd, 
   - **szkic faktury**: faktura jest jeszcze szkicem,
   - **bez faktury**: do WZ nie ma faktury.
   Zapłatę zaznacza się na fakturze (ręcznie albo automatycznie z banku), WZ bierze ją z faktury.
+- Ostatnia kolumna **Zapłacone** to ptaszek przy każdej wystawionej WZ. Zaznacza się sam, gdy faktura do tej WZ
+  zostanie wystawiona (szkic faktury go nie zaznacza). Możesz go też zaznaczyć albo odznaczyć sam jednym kliknięciem,
+  np. przy starych WZ rozliczonych poza Sygnavo. Wiersz zostaje na miejscu, a na dole pojawia się pasek z przyciskiem
+  **Cofnij** (6 sekund). Ptaszek to tylko informacja dla Ciebie: nie tworzy faktury ani wpłaty, nie zmienia magazynu
+  ani zapłaty faktury, a WZ z ręcznym ptaszkiem nadal można zafakturować. Podpowiedź po najechaniu na ptaszek mówi,
+  skąd się wziął (z faktury albo ręcznie). Ta sama kolumna jest na karcie kontrahenta.
+- Kolejność: najnowsze na górze, a dokumenty z tego samego dnia według numeru (kolejność wystawienia), tak samo na
+  liście **Magazyn** i na karcie kontrahenta. Kliknięcie w nagłówek kolumny sortuje jak dotąd.
 
 ## Wydruk WZ z cenami albo bez cen
 Na WZ są dwa przyciski: **PDF** (z cenami, VAT i wartościami) oraz **PDF bez cen** (sam towar, ilości i jednostki,
