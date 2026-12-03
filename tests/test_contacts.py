@@ -337,3 +337,17 @@ def test_contact_firm_field_next_to_last_name(live_app, tmp_path):
     t = out["w390"]  # telefon: jedna kolumna, bez przewijania w bok
     assert t["imie"]["top"] < t["nazwisko"]["top"] < t["firma"]["top"] < t["stanowisko"]["top"], t
     assert t["firma"]["w"] == t["nazwisko"]["w"] and t["pageW"] <= t["viewW"], t
+
+
+def test_contractor_actions_under_tabs_on_left(client):
+    """Wlasciciel 3.12.2026 ("trzeba przeniesc je"): +Faktura, +WZ, +Oferta, E-mail, SMS nie stoja w prawym
+    gornym rogu przy nazwie, tylko w wierszu pod zakladkami, po lewej."""
+    cid = _contractor(client)
+    card = client.get(f"/kontrahenci/{cid}").text
+    head = card[:card.index('id="ktabs"')]
+    assert f'href="/faktury/nowa?kontrahent={cid}"' not in head and f'href="/wz/nowa?kontrahent={cid}"' not in head
+    acts = card[card.index('id="kactions"'):]
+    acts = acts[:acts.index("</div>")]
+    order = [f'/faktury/nowa?kontrahent={cid}', f'/wz/nowa?kontrahent={cid}', f'/oferty/nowa?kontrahent={cid}', "napisz=1", 'href="#sms"']
+    pos = [acts.index(x) for x in order]
+    assert pos == sorted(pos) and "spacer" not in acts

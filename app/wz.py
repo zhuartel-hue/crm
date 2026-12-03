@@ -110,6 +110,62 @@ def issue(db: Session, d: Delivery) -> None:
                              note=number[:200]))
 
 
+def snapshot(d: Delivery) -> dict:
+    """Stan wystawionego dokumentu przed edycja: data i wplyw na magazyn wg produktu."""
+    return {"date": d.issue_date, "stock": _stock_effect(None, d)}
+
+
+def _stock_effect(db: Session | None, d: Delivery) -> dict[int, Decimal]:
+    """Ile dokument zmienia stan kazdego produktu (WZ minus, PZ plus; uslug nie liczy)."""
+    sign_ = -1 if d.kind == "wz" else 1
+    out: dict[int, Decimal] = {}
+    for it in d.items:
+        if not it.product_id:
+            continue
+        product = it.product if it.product is not None and it.product.id == it.product_id else \
+            (db.get(Product, it.product_id) if db is not None else None)
+        if product is None or product.is_service:
+            continue
+        out[product.id] = out.get(product.id, Decimal("0")) + sign_ * Decimal(it.quantity)
+    return out
+
+
+def apply_issued_edit(db: Session, d: Delivery, before: dict) -> list[str]:
+    """Po zmianie wystawionej WZ/PZ: numer zostaje, stan magazynu dostaje roznice, podpis odbiorcy zostaje.
+
+    Zwraca liste zmian do dziennika zmian i komunikatu. Bledy (ValueError) = nic sie nie zapisuje.
+    """
+    from . import numbering
+
+    if not d.items:
+        raise ValueError(f"{d.kind_short} nie ma pozycji.")
+    if not d.recipient_name.strip():
+        raise ValueError("Podaj odbiorcę." if d.kind == "wz" else "Podaj dostawcę.")
+    old_date = before["date"]
+    if numbering.period_for(d.company, d.issue_date) != numbering.period_for(d.company, old_date):
+        okres = "miesiącu" if d.company.numbering_reset == "month" else "roku"
+        raise ValueError(f"Datę można zmienić tylko w tym samym {okres}, z którego jest numer {d.number} "
+                         f"(inaczej numer nie pasowałby do daty).")
+    notes = []
+    db.flush()
+    new_effect = _stock_effect(db, d)
+    old_effect = before["stock"]
+    for pid in sorted(set(old_effect) | set(new_effect)):
+        diff = new_effect.get(pid, Decimal("0")) - old_effect.get(pid, Decimal("0"))
+        if diff == 0:
+            continue
+        product = db.get(Product, pid)
+        if product is None:
+            continue
+        product.stock = (product.stock or Decimal("0")) + diff
+        db.add(StockMovement(product_id=pid, delivery=d, date=d.issue_date, quantity=diff,
+                             note=f"Zmiana {d.number}"[:200]))
+    if any(old_effect.get(p, 0) != new_effect.get(p, 0) for p in set(old_effect) | set(new_effect)):
+        notes.append("stan magazynu poprawiony o różnicę")
+    # Podpis odbiorcy zostaje takze po zmianie towaru lub ilosci (wlasciciel 2026-12-03 11:27, karta decyzji).
+    return notes
+
+
 def adjust_stock(db: Session, product: Product, new_stock: Decimal, note: str = "") -> None:
     """Reczna korekta stanu (inwentaryzacja): zapisuje roznice jako ruch."""
     diff = new_stock - (product.stock or Decimal("0"))

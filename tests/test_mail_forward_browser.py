@@ -30,12 +30,15 @@ service.imap_factory = FakeImap
 uvicorn.run("app.main:app", port=int(sys.argv[2]), log_level="warning")
 '''
 
+PNG = "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAGklEQVR4nGO4o6ZGNmIY1TyqeVTzqOaB1QwAbsXOkJeAgPAAAAAASUVORK5CYII="
+
 SEED = r'''
-import datetime as dt, sys
+import base64, datetime as dt, sys
 sys.path.insert(0, sys.argv[1])
 from sqlalchemy import select
 from app.db import SessionLocal
 from app.models import Company, Contact, Contractor, MailAccount, MailAttachment, MailMessage
+PNG = sys.argv[2]
 with SessionLocal() as db:
     co = db.scalar(select(Company).order_by(Company.id))
     acc = MailAccount(company_id=co.id, email="info@ipkam.pl", display_name="ipkam.pl", imap_host="imap.test", smtp_host="smtp.test")
@@ -46,8 +49,12 @@ with SessionLocal() as db:
     m = MailMessage(account_id=acc.id, direction="in", folder="INBOX", subject="Zamówienie 15 – kable i złączki",
                     from_addr="jan@dostawca.test", from_name="Jan Dostawca", to_addrs="info@ipkam.pl", seen=True,
                     date=dt.datetime(2026, 12, 1, 9, 30), contractor_id=c.id,
-                    body_text="Dzień dobry,\nw załączniku zamówienie na grudzień.\n\nPozdrawiam\nJan")
+                    body_text="Dzień dobry,\nw załączniku zamówienie na grudzień.\n\nPozdrawiam\nJan",
+                    body_html='<p><b>Dzień dobry</b>,<br>w załączniku zamówienie na grudzień.</p><p>Pozdrawiam<br>Jan</p>'
+                              '<img id="logo-jan" src="cid:logo-jan@dostawca" width="20" height="20">')
     m.attachments.append(MailAttachment(filename="zamowienie-15.pdf", content_type="application/pdf", size=4, data=b"%PDF"))
+    m.attachments.append(MailAttachment(filename="logo.png", content_type="image/png", inline=True, content_id="logo-jan@dostawca",
+                                        data=base64.b64decode(PNG), size=70))
     db.add(m); db.commit()
     print(m.id, c.id)
 '''
@@ -72,7 +79,7 @@ def test_forward_in_browser(tmp_path):
                 break
             except httpx.HTTPError:
                 time.sleep(0.2)
-        seed = subprocess.run([sys.executable, "-c", SEED, str(ROOT)], cwd=ROOT, env=env, capture_output=True,
+        seed = subprocess.run([sys.executable, "-c", SEED, str(ROOT), PNG], cwd=ROOT, env=env, capture_output=True,
                               text=True, timeout=120)
         assert seed.returncode == 0, seed.stderr
         mid, cid = seed.stdout.split()
@@ -103,10 +110,16 @@ def test_forward_in_browser(tmp_path):
         assert cp["to"] == "" and cp["from"].endswith("info@ipkam.pl") or "info@ipkam.pl" in cp["from"], (name, cp)
         assert cp["atts"] == [True] and cp["quote"] and cp["page"] <= cp["vw"], (name, cp)
         assert any("Dostawa" in s or "dostawca" in s for s in r["suggest"]), (name, r["suggest"])  # podpowiedzi odbiorcy
+        assert cp["frame"]["text"] and "Dzień dobry" in cp["frame"]["text"], (name, cp)  # podglad z wygladem oryginalu
+        assert cp["frame"]["img"] == 20 and cp["frame"]["h"] > 60, (name, cp)            # obrazek z tresci widoczny
     k = out["komputer"]
     assert "Przekazano do szef@firma.test" in k["after"]["text"], k["after"]
-    assert sent.read_text().strip() == "szef@firma.test|zamowienie-15.pdf"
+    assert sent.read_text().strip().split("\n")[0] == "szef@firma.test|zamowienie-15.pdf"
     assert k["card"]["fwd"]["bg"] == white and k["card"]["fwd"]["h"] == k["card"]["reply"]["h"], k["card"]
     assert [x["hit"] for x in k["cardMenu"]] == [True, True], k["cardMenu"]  # menu na karcie nie jest uciete
     assert k["cardCompose"]["h1"] == "Przekaż dalej" and k["cardCompose"]["atts"] == 0, k["cardCompose"]
     assert "zal=0" in k["cardCompose"]["url"] and "wroc=/kontrahenci/" in k["cardCompose"]["url"], k["cardCompose"]
+    # blad wysylki (brak odbiorcy): formularz zostaje z danymi i z powrotem na karte; potem wysylka wraca na karte
+    assert "Podaj adres odbiorcy" in k["cardError"]["text"] and k["cardError"]["back"] == f"/kontrahenci/{cid}", k["cardError"]
+    assert k["cardSent"]["url"] == f"/kontrahenci/{cid}" and "Przekazano do anna@firma.test" in k["cardSent"]["text"], k["cardSent"]
+    assert sent.read_text().strip().split("\n")[-1] == "anna@firma.test|"

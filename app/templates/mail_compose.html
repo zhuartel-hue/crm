@@ -9,7 +9,7 @@
 {% else %}
 <form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card compose" data-once>
 <input type="hidden" name="in_reply_to" value="{{ draft.in_reply_to }}">
-<input type="hidden" name="back" value="{{ (query or {}).get('wroc', '') }}">
+<input type="hidden" name="back" value="{{ draft.back or (query or {}).get('wroc', '') }}">
 <input type="hidden" name="invoice_id" value="{{ draft.invoice_id or '' }}">
 <input type="hidden" name="offer_id" value="{{ draft.offer_id or '' }}">
 <input type="hidden" name="reminder" value="{{ draft.reminder or '' }}">
@@ -36,7 +36,9 @@
     {% else %}<label>Treść</label>{% endif %}<textarea name="body" rows="14" id="c-body" data-html-editor data-logo="[logo firmy]">{{ draft.body }}</textarea></div>
   {% if quote %}<div style="grid-column:1/-1"><input type="hidden" name="reply_id" value="{{ draft.reply_id }}">
     {% if draft.fwd %}<details class="mquote" open><summary>Przekazywana wiadomość</summary>
-      <div class="mquote-h fwd-h">{{ quote.header }}</div><div class="mquote-b">{{ quote.preview or '(bez treści)' }}</div>
+      <div class="mquote-h fwd-h">{{ quote.header }}</div>{% if fwd_frame %}<div class="fwd-frame-wrap"><iframe id="fwd-frame" class="fwd-frame" title="Przekazywana wiadomość" src="/poczta/{{ fwd_frame }}/html"
+        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" scrolling="no"></iframe></div>
+      {% else %}<div class="mquote-b">{{ quote.preview or '(bez treści)' }}</div>{% endif %}
       <input type="hidden" name="quote_on" value="1">
     </details>
     {% else %}<details class="mquote"><summary>… pokaż cytowaną wiadomość</summary>
@@ -68,6 +70,24 @@
 {% endblock %}
 {% block scripts %}
 <script src="/static/htmledit.js?v=2"></script>
+{% if fwd_frame %}<script>
+// Podglad przekazywanej wiadomosci: ramka ma wysokosc tresci (do 480 px, dalej przewijanie), szeroki mail zmniejszony.
+(function () {
+  var f = document.getElementById('fwd-frame'); if (!f) return;
+  function fit() {
+    var d = f.contentDocument; if (!d || !d.documentElement) return;
+    var de = d.documentElement; de.style.zoom = ''; f.style.height = '40px';
+    var w = f.clientWidth, sw = Math.max(de.scrollWidth, d.body ? d.body.scrollWidth : 0);
+    if (sw > w + 2) de.style.zoom = (w / sw).toFixed(3);
+    f.style.height = Math.max(de.scrollHeight, 40) + 'px';
+  }
+  f.addEventListener('load', function () {
+    fit(); var d = f.contentDocument;
+    if (d) Array.prototype.forEach.call(d.images, function (i) { if (!i.complete) i.addEventListener('load', fit); });
+    setTimeout(fit, 400);
+  });
+})();
+</script>{% endif %}
 {% if ai_left is not none %}<script src="/static/aifix.js?v=1"></script>{% endif %}
 <script>
 (function () {

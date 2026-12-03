@@ -43,7 +43,11 @@ const { chromium, devices } = require('playwright');
     await p.click('summary.btn.fwd');
     await Promise.all([p.waitForNavigation(), p.click('.fwd-menu a:first-child')]);
     if (theme) { await p.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme); }
-    r.compose = await p.evaluate(() => ({ h1: document.querySelector('h1').textContent.trim(), subject: document.querySelector('[name=subject]').value,
+    await p.waitForFunction(() => { const f = document.getElementById('fwd-frame'); const d = f && f.contentDocument;
+      const i = d && d.getElementById('logo-jan'); return i && i.complete && i.naturalWidth > 0 && parseInt(f.style.height || '0') > 40; }, null, { timeout: 8000 }).catch(() => {});
+    r.compose = await p.evaluate(() => ({ frame: (() => { const f = document.getElementById('fwd-frame'); const d = f && f.contentDocument;
+        if (!d) return {}; const i = d.getElementById('logo-jan');
+        return { text: d.body.innerText.slice(0, 80), img: i ? i.naturalWidth : 0, h: Math.round(f.getBoundingClientRect().height) }; })(), h1: document.querySelector('h1').textContent.trim(), subject: document.querySelector('[name=subject]').value,
       to: document.querySelector('#c-to').value, focus: document.activeElement && document.activeElement.id,
       from: (document.querySelector('.c-from-fixed') || {}).value || '', atts: [...document.querySelectorAll('[name=fwd_att]')].map((x) => x.checked),
       quote: !!document.querySelector('.fwd-h') && document.querySelector('.fwd-h').offsetParent !== null,
@@ -77,6 +81,15 @@ const { chromium, devices } = require('playwright');
       await Promise.all([p.waitForNavigation(), p.click('details.fwd-dd[open] .fwd-menu a:last-child')]);
       r.cardCompose = await p.evaluate(() => ({ url: location.pathname + location.search, h1: document.querySelector('h1').textContent.trim(),
         atts: document.querySelectorAll('[name=fwd_att]').length }));
+      // Wyslij bez odbiorcy (pole "Do" puste, omijamy podpowiedz przegladarki): blad, dane i powrot zostaja.
+      await p.evaluate(() => { document.querySelector('form.compose').noValidate = true; });
+      await Promise.all([p.waitForNavigation(), p.click('button[name=action][value=send]')]);
+      r.cardError = await p.evaluate(() => ({ text: document.body.innerText.slice(0, 1500), back: document.querySelector('[name=back]').value }));
+      await shot(p, '7-blad-wysylki-komputer');
+      await p.fill('#c-to', 'anna@firma.test');
+      await Promise.all([p.waitForNavigation(), p.click('button[name=action][value=send]')]);
+      r.cardSent = await p.evaluate(() => ({ url: location.pathname, text: document.body.innerText.slice(0, 800) }));
+      await shot(p, '8-po-wyslaniu-karta-komputer');
     }
     out[name] = r;
     await ctx.close();

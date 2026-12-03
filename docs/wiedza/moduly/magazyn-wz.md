@@ -27,6 +27,18 @@ Wystawienie WZ zmniejsza stan produktów, PZ go zwiększa. Usługi (np. dojazd, 
 - Kolejność: najnowsze na górze, a dokumenty z tego samego dnia według numeru (kolejność wystawienia), tak samo na
   liście **Magazyn** i na karcie kontrahenta. Kliknięcie w nagłówek kolumny sortuje jak dotąd.
 
+## Zmiana wystawionej WZ albo PZ
+Na wystawionej WZ / PZ jest przycisk **Edytuj**. Zmienisz odbiorcę (dostawcę), adres, datę, opis, uwagi, pozycje,
+ilości i ceny, potem **Zapisz zmiany**.
+- Numer dokumentu zostaje. Datę można zmienić tylko w tym samym miesiącu (roku przy numeracji rocznej), z którego jest
+  numer, żeby numer pasował do daty.
+- Stan magazynu zmienia się tylko o różnicę: np. WZ na 10 szt. zmieniona na 12 szt. zdejmuje jeszcze 2 szt. Na karcie
+  produktu ruch ma dopisek „zmiana dokumentu”.
+- Podpis odbiorcy zostaje po każdej zmianie.
+- Gdy do WZ jest już faktura, formularz to pokazuje. Faktura nie zmienia się sama: przy wystawionej fakturze
+  ewentualną różnicę robi się korektą faktury, szkic faktury poprawiasz ręcznie.
+- Każda zmiana zapisuje się w dzienniku zmian.
+
 ## Wydruk WZ z cenami albo bez cen
 Na WZ są dwa przyciski: **PDF** (z cenami, VAT i wartościami) oraz **PDF bez cen** (sam towar, ilości i jednostki,
 np. dla kierowcy albo odbiorcy, który nie powinien widzieć cen). Przycisk **PDF bez cen** pojawia się, gdy WZ ma ceny.

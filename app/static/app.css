@@ -110,6 +110,8 @@ td .btn .ico,.btn.xs .ico{width:14px;height:14px}
 .fwd-menu a:hover{background:var(--accent-weak);color:var(--text)}
 .fwd-menu .muted{font-size:calc(12px*var(--fs,1))}
 .mquote-h.fwd-h{white-space:pre-line}
+.fwd-frame-wrap{max-height:480px;overflow:auto;border:1px solid var(--line);border-radius:4px;background:#fff}
+.fwd-frame{display:block;width:100%;border:0;background:#fff}
 .fwd-att label{display:block}.fwd-miss{font-size:calc(12px*var(--fs,1))}
 /* Przyciski jednej szerokosci jeden pod drugim (podglad maila: "Wroc do listy" i "Odpowiedz"). */
 .btn.eqw{min-width:136px;justify-content:center}

@@ -43,9 +43,9 @@ def test_wz_from_invoice_sign_pdf(client):
     r = client.post(f"/wz/{wid}/podpis", data={"signature": "data:image/png;base64," + base64.b64encode(out.getvalue()).decode(),
                                               "signed_by": "X"})
     assert "Podpis jest pusty" in r.text
-    # wystawionej nie mozna usunac ani edytowac
+    # wystawionej nie mozna usunac; edytowac mozna (wlasciciel 2026-12-03, tests/test_wz_edit.py)
     assert "nie można usunąć" in client.post(f"/wz/{wid}/usun").text
-    assert client.get(f"/wz/{wid}/edytuj").status_code == 409
+    assert "Zapisz zmiany" in client.get(f"/wz/{wid}/edytuj").text
 
 
 def test_wz_draft_validation_and_company_scope(client):
