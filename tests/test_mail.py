@@ -489,7 +489,7 @@ def test_read_state_list_counter_and_server(client, fake_mail, monkeypatch):
         ids = {m.subject: m.id for m in db.query(MailMessage)}
     page = client.get("/poczta")
     assert page.headers["cache-control"] == "no-store" and "pageshow" in page.text
-    assert page.text.count('class="mrow unread"') == 3 and "Odebrane<b>3</b>" in page.text
+    assert page.text.count('class="mrow unread') == 3 and "Odebrane<b>3</b>" in page.text
 
     view = client.get(f"/poczta/{ids['Pierwszy']}", headers={"referer": "http://testserver/poczta?f=odebrane&q=Pierw"}).text
     assert 'href="/poczta?f=odebrane&amp;q=Pierw">← Wróć do listy' in view
@@ -501,7 +501,7 @@ def test_read_state_list_counter_and_server(client, fake_mail, monkeypatch):
     row = view[view.index(back):view.index("/poczta/nowa?odpowiedz=")]
     assert "</div>" not in row and view.index("<h1>") < view.index(back)
     page = client.get("/poczta").text
-    assert page.count('class="mrow unread"') == 2 and "Odebrane<b>2</b>" in page
+    assert page.count('class="mrow unread') == 2 and "Odebrane<b>2</b>" in page
     with SessionLocal() as db:
         m = db.get(MailMessage, ids["Pierwszy"])
         assert m.seen and m.seen_push
