@@ -206,6 +206,12 @@ Skrzynka główna pomija maile, które trafiły tylko na alias, więc każdy mai
 Przy skrzynce na liście widać ostatni błąd. Najczęściej: złe hasło (w Gmailu zwykłe hasło nie działa, potrzebne
 hasło aplikacji), zły serwer albo port.
 
+## Duplikuj szablon
+
+- Na liście szablonów (Poczta → Szablony) przy każdym szablonie jest „Duplikuj”, a w edycji szablonu „Duplikuj szablon”. Powstaje kopia „Kopia – nazwa” z tą samą treścią, tematem, rodzajem i skrzynką; od razu otwiera się jej edycja.
+- Kopia nie jest domyślna. Żeby jej używać zamiast oryginału, kliknij „☆ ustaw”.
+- Niezapisane zmiany w otwartym szablonie nie trafiają do kopii: najpierw Zapisz, potem Duplikuj.
+
 ## Szablony z grafiką (Grafika / HTML) i domyślny szablon skrzynki
 
 - Treść szablonu i nowej wiadomości piszesz w edytorze z przełącznikiem **Grafika** (pogrubienie, kursywa, lista, link, kolor, obraz z adresu https, logo) albo **HTML** (kod). Podgląd jest pod formularzem, na całą szerokość strony, i pokazuje maila tak, jak zobaczy go klient: z przykładowymi danymi, stopką i logo wybranej skrzynki oraz linkiem „zapłać online”, gdy firma ma włączone płatności online (program dopisuje go sam do maili z fakturą). Gdy szablon nie ma stopki ani logo, nad podglądem pojawia się czerwone ostrzeżenie.

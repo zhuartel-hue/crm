@@ -6531,6 +6531,23 @@ def template_make_default(tid: int, request: Request, db: Session = Depends(get_
     return redirect("/szablony")
 
 
+@app.post("/szablony/{tid}/duplikuj")
+def template_duplicate(tid: int, request: Request, db: Session = Depends(get_db)):
+    """Kopia szablonu (wlasciciel 3.12.2026: "fajna bedzie dostepna funkcja duplikuj szablon"): ta sama tresc, temat,
+    rodzaj, skrzynka i marka; nie jest domyslna. Od razu otwiera edycje kopii."""
+    t = _get_template(db, request, tid)
+    c = EmailTemplate(company_id=t.company_id, kind=t.kind, name=f"Kopia – {t.name}"[:120], subject=t.subject,
+                      body=t.body, body_html=t.body_html, is_default=False, brand_id=t.brand_id,
+                      account_id=t.account_id, footer_id=t.footer_id)
+    db.add(c)
+    db.flush()
+    audit(db, web_actor(request), "template.save", f"Kopia szablonu „{t.name}” ({t.kind_label})",
+          company_id=c.company_id, entity="template", entity_id=c.id)
+    db.commit()
+    flash(request, f"Utworzono kopię „{t.name}”. Zmień nazwę i treść, potem Zapisz.")
+    return redirect(f"/szablony/{c.id}")
+
+
 @app.post("/szablony/{tid}/usun")
 def template_delete(tid: int, request: Request, db: Session = Depends(get_db)):
     t = _get_template(db, request, tid)

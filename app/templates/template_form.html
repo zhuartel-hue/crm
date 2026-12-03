@@ -29,7 +29,8 @@
   <div class="muted" id="p_note" style="display:none;margin:6px 0;font-size:calc(12px*var(--fs,1))"></div>
   <iframe class="tpl-prev" id="p_body" sandbox title="Podgląd treści"></iframe>
 </div>
-{% if t.id %}<form method="post" action="/szablony/{{ t.id }}/usun" onsubmit="return confirm('Usunąć szablon?')"><button class="btn danger small">Usuń szablon</button></form>{% endif %}
+{% if t.id %}<div class="row"><form method="post" action="/szablony/{{ t.id }}/duplikuj"><button class="btn small" title="Utwórz kopię tego szablonu (bez niezapisanych zmian)">Duplikuj szablon</button></form>
+<form method="post" action="/szablony/{{ t.id }}/usun" onsubmit="return confirm('Usunąć szablon?')"><button class="btn danger small">Usuń szablon</button></form></div>{% endif %}
 {% endblock %}
 {% block scripts %}
 <script src="/static/htmledit.js?v=3"></script>

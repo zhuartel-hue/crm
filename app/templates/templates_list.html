@@ -19,7 +19,7 @@ Znaczniki w nawiasach, np. <code>{numer}</code>, <code>{stopka}</code>, <code>{l
 {% if mail_multi %}<td>{% if t.account %}<span class="badge" title="{{ t.account.email }}">✉ {{ t.account.display_name or t.account.email }}</span>{% else %}<span class="muted">wspólny</span>{% endif %}</td>{% endif %}
 <td>{% if t.is_default %}<span class="badge ok">★ domyślny</span>{% else %}<form method="post" action="/szablony/{{ t.id }}/domyslny" style="margin:0"><button class="btn small" title="Ustaw jako domyślny{{ ' w tej skrzynce' if t.account }}">☆ ustaw</button></form>{% endif %}</td>
 <td class="cut muted hide-sm" title="{{ t.subject }}">{{ t.subject }}</td>
-<td class="n"><a class="btn small" href="/szablony/{{ t.id }}">Edytuj</a></td></tr>
+<td class="n" style="white-space:nowrap"><a class="btn small" href="/szablony/{{ t.id }}">Edytuj</a> <form method="post" action="/szablony/{{ t.id }}/duplikuj" style="display:inline;margin:0"><button class="btn small" title="Utwórz kopię tego szablonu">Duplikuj</button></form></td></tr>
 {% else %}<tr><td class="muted" colspan="6">Brak szablonów. <a href="/szablony/nowy{{ '?rodzaj=' ~ rodzaj if rodzaj }}">Dodaj szablon</a></td></tr>{% endfor %}
 </table></div>
 {% endblock %}
