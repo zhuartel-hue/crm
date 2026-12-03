@@ -224,5 +224,6 @@ def test_template_form_preview_below_with_footer_warning(client, fake_mail):  # 
     _second(email="info@druga.test", name="Druga")
     html = client.get("/szablony/nowy?rodzaj=recurring").text
     assert 'class="card tpl-preview"' in html and 'class="split"' not in html
-    assert 'id="p_warn"' in html and "const PAY_ON = false" in html
+    # Bez ostrzezenia o stopce (2.12.2026: stopki osobno nie ma); tylko szara informacja o przycisku Zaplac.
+    assert 'id="p_warn"' not in html and 'id="p_note"' in html and "nie ma logo" not in html and "const PAY_ON = false" in html
     assert "Własny domyślny skrzynki ma pierwszeństwo" in html
