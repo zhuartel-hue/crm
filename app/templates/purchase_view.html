@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% from "_icons.html" import icon %}
 {% block title %}{{ pi.invoice_number }}{% endblock %}
 {% block content %}
-<div class="row" style="margin-bottom:6px"><a class="btn small" href="/koszty?status={{ pi.status }}">← {{ {'new': 'Do weryfikacji', 'accepted': 'Zweryfikowane', 'rejected': 'Odrzucone'}.get(pi.status, 'Koszty') }}</a>
+{{ doc_nav('purchase', pi.contractor_id, pi.invoice_number or pi.ksef_number, list_url='/koszty?status=' ~ pi.status, nip=pi.seller_nip) }}
+<div class="row" style="margin-bottom:6px">
 <h1 style="margin:0">Koszt {{ pi.invoice_number or pi.ksef_number }}</h1>
 <span class="badge {{ 'warn' if pi.status == 'new' else ('ok' if pi.status == 'accepted' else '') }}">{{ pi.status_label }}</span>
 {% if pi.paid_at %}<span class="badge ok">zapłacona {{ pi.paid_at|date }}</span>{% endif %}

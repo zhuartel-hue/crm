@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=94">
+<link rel="stylesheet" href="/static/app.css?v=96">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -121,6 +121,7 @@
   <a href="#" id="tab-menu">{{ icon('menu') }}<span>Więcej</span></a>
 </nav>
 <script src="/static/itemrows.js?v=2"></script>
+<script src="/static/docnav.js?v=2" defer></script>
 {% block scripts %}{% endblock %}
 <script src="/static/productpicker.js?v=2" defer></script>
 {% if feature is defined and feature('czytnik_kodow') %}<script src="/static/scanner.js?v=3" defer></script>{% endif %}
@@ -139,7 +140,7 @@
 </div>
 <script src="/static/pomoc.js?v=2" defer></script>
 {% endif %}
-<script src="/static/picker.js?v=5"></script>
+<script src="/static/picker.js?v=6"></script>
 <script src="/static/filepick.js?v=1" defer></script>
 <script src="/static/address.js?v=2"></script>
 <script src="/static/clientname.js?v=3" defer></script>

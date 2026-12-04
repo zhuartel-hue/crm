@@ -5,7 +5,7 @@
 <h1>Skrzynki pocztowe · {{ company.short_name }}</h1>
 {% if accounts %}<div class="card mail-default-box"><b>Domyślna skrzynka</b> <span class="muted">(z niej startuje każda nowa wiadomość, także „Napisz e-mail” na karcie kontrahenta i osoby; odpowiedź zawsze idzie z adresu, na który przyszedł mail)</span>
 <form method="post" action="/poczta/skrzynki/domyslna" class="row" style="margin-top:6px;flex-wrap:wrap"><input type="hidden" name="wroc" value="/ustawienia/poczta">
-<select name="konto" aria-label="Domyślna skrzynka" style="max-width:320px">{% for a in accounts if a.active %}<option value="{{ a.id }}" {{ 'selected' if a.id == mail_default }}>{{ a.email }}{{ '  ★ domyślna' if a.id == mail_default }}</option>{% endfor %}</select>
+<select name="konto" aria-label="Domyślna skrzynka" class="mail-default-pick">{% for a in accounts if a.active %}<option value="{{ a.id }}" {{ 'selected' if a.id == mail_default }}>{{ a.email }}{{ '  ★ domyślna' if a.id == mail_default }}</option>{% endfor %}</select>
 <button class="btn small primary">Ustaw jako domyślną</button></form></div>
 {% endif %}
 <p class="muted">Każda skrzynka należy do jednej firmy (przełącznik u góry). Sygnavo pobiera pocztę co kilka minut i niczego nie usuwa ani nie zmienia na serwerze poczty.

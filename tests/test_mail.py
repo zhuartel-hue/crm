@@ -488,7 +488,7 @@ def test_read_state_list_counter_and_server(client, fake_mail, monkeypatch):
     with SessionLocal() as db:
         ids = {m.subject: m.id for m in db.query(MailMessage)}
     page = client.get("/poczta")
-    assert page.headers["cache-control"] == "no-store" and "pageshow" in page.text
+    assert page.headers["cache-control"] == "no-store, no-transform" and "pageshow" in page.text
     assert page.text.count('class="mrow unread') == 3 and "Odebrane<b>3</b>" in page.text
 
     view = client.get(f"/poczta/{ids['Pierwszy']}", headers={"referer": "http://testserver/poczta?f=odebrane&q=Pierw"}).text

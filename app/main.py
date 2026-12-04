@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from types import SimpleNamespace
 import email.utils
 import hmac
 import html
@@ -256,6 +257,17 @@ app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 PUBLIC_PATHS = ("/polityka-prywatnosci", "/regulamin", "/login", "/rejestracja", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/", "/zaplac/", "/strona/kontakt")
 
 
+def _no_transform(response):
+    """Strony HTML z naglowkiem Cache-Control: no-transform. Cloudflare (proxy app.sygnavo.com) wtedy nie podmienia
+    adresow e-mail na "[email protected]" (Email Address Obfuscation). Podmiana psula adresy w tresci maili: ramka
+    z trescia maila nie uruchamia skryptow, wiec skrypt Cloudflare nie mogl ich odtworzyc (wlasciciel 3.12.2026)."""
+    if (response.headers.get("content-type") or "").startswith("text/html"):
+        cc = response.headers.get("cache-control") or ""
+        if "no-transform" not in cc.lower():
+            response.headers["Cache-Control"] = (cc + ", " if cc else "") + "no-transform"
+    return response
+
+
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     if not request.url.path.startswith(PUBLIC_PATHS) and not request.session.get("user"):
@@ -290,12 +302,12 @@ async def require_login(request: Request, call_next):
             tenancy.reset_scope(token)
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        return response
+        return _no_transform(response)
     response = await call_next(request)
     # Strona zgody OAuth i formularze nie moga byc osadzone w cudzej ramce (clickjacking).
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    return response
+    return _no_transform(response)
 
 
 def _check_session(request: Request) -> tuple[list[int], tuple[str, ...], tuple[str, ...]] | None:
@@ -412,7 +424,22 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("corrections_for", lambda invs: services.corrections_by_invoice(db, ctx["company"].id, invs))
     ctx.setdefault("scheduled_mails", lambda kind, did: mail_schedule.for_document(db, ctx["company"].id, kind, did))
     ctx.setdefault("mail_unread", lambda: _mail_unread(db, request, ctx["companies"]) if ctx["can_open"]("/poczta") else {})
+    ctx.setdefault("doc_nav_ctr", lambda cid, nip=None: _doc_nav_contractor(db, request, cid, nip))
     return templates.TemplateResponse(request, name, ctx)
+
+
+def _doc_nav_contractor(db: Session, request: Request, cid, nip=None):
+    """Kontrahent dokumentu do paska nawigacji (_doc_nav.html), tylko z biezacej firmy. Koszt bez powiazania: po NIP."""
+    c = _own(db, request, Contractor, cid) if cid else None
+    digits = "".join(ch for ch in (nip or "") if ch.isdigit())
+    if c is None and len(digits) == 10:
+        c = db.scalar(select(Contractor).where(Contractor.company_id == current_company(request, db).id,
+                                               Contractor.nip.in_((digits, nip))).order_by(Contractor.id).limit(1))
+    if c is None:
+        return None
+    has_mail = db.scalar(select(MailAccount.id).where(MailAccount.company_id == c.company_id,
+                                                      MailAccount.active.is_(True)).limit(1)) is not None
+    return SimpleNamespace(id=c.id, name=c.name, short_name=c.short_name, dn_mail=has_mail)
 
 
 def web_actor(request: Request) -> str:
@@ -3782,7 +3809,8 @@ def _compose(request: Request, db: Session, accounts, draft: dict, **kw):
 @app.post("/poczta/nowa")
 async def mail_send(request: Request, db: Session = Depends(get_db)):
     company = current_company(request, db)
-    form = await request.form()
+    # Tresc moze miec wklejone obrazki (zrzuty ekranu jako data:), wiec pole tresci bywa wieksze niz domyslny 1 MB.
+    form = await request.form(max_part_size=30 * 1024 * 1024)
     accounts = {a.id: a for a in _company_accounts(db, company.id) if a.active}
     draft = {k: (form.get(k) or "") for k in ("to", "cc", "subject", "body", "in_reply_to", "reminder", "brand_id",
                                               "send_date", "send_time")}
@@ -6531,6 +6559,23 @@ def template_make_default(tid: int, request: Request, db: Session = Depends(get_
     flash(request, f"„{t.name}” jest teraz domyślny dla: {t.kind_label}"
                    + (f" w skrzynce {t.account.email}." if t.account else "."))
     return redirect("/szablony")
+
+
+@app.post("/szablony/{tid}/duplikuj")
+def template_duplicate(tid: int, request: Request, db: Session = Depends(get_db)):
+    """Kopia szablonu (wlasciciel 3.12.2026: "fajna bedzie dostepna funkcja duplikuj szablon"): ta sama tresc, temat,
+    rodzaj, skrzynka i marka; nie jest domyslna. Od razu otwiera edycje kopii."""
+    t = _get_template(db, request, tid)
+    c = EmailTemplate(company_id=t.company_id, kind=t.kind, name=f"Kopia – {t.name}"[:120], subject=t.subject,
+                      body=t.body, body_html=t.body_html, is_default=False, brand_id=t.brand_id,
+                      account_id=t.account_id, footer_id=t.footer_id)
+    db.add(c)
+    db.flush()
+    audit(db, web_actor(request), "template.save", f"Kopia szablonu „{t.name}” ({t.kind_label})",
+          company_id=c.company_id, entity="template", entity_id=c.id)
+    db.commit()
+    flash(request, f"Utworzono kopię „{t.name}”. Zmień nazwę i treść, potem Zapisz.")
+    return redirect(f"/szablony/{c.id}")
 
 
 @app.post("/szablony/{tid}/usun")

@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% from "_doc_items.html" import inline_items with context %}
 {% block title %}Oferta {{ o.display_number }}{% endblock %}
 {% block content %}
+{{ doc_nav('offer', o.contractor_id, o.display_number) }}
 <div class="row"><h1>Oferta {{ o.display_number }}</h1>
 <span class="badge {{ o.status_class }}">{{ o.status_label }}</span>
 {% if o.expired %}<span class="badge warn">ważność minęła</span>{% endif %}</div>

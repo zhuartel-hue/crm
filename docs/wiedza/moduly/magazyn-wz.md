@@ -27,6 +27,10 @@ Wystawienie WZ zmniejsza stan produktów, PZ go zwiększa. Usługi (np. dojazd, 
 - Kolejność: najnowsze na górze, a dokumenty z tego samego dnia według numeru (kolejność wystawienia), tak samo na
   liście **Magazyn** i na karcie kontrahenta. Kliknięcie w nagłówek kolumny sortuje jak dotąd.
 
+## Pasek na górze dokumentu
+Na podglądzie, nowej WZ / PZ i edycji jest pasek z niebieskim **← Wróć**, ścieżką, przyciskami kontrahenta i
+zakładkami jego karty. Szczegóły: [Jak wrócić z dokumentu](../faq/jak-wrocic-z-dokumentu.md).
+
 ## Zmiana wystawionej WZ albo PZ
 Na wystawionej WZ / PZ jest przycisk **Edytuj**. Zmienisz odbiorcę (dostawcę), adres, datę, opis, uwagi, pozycje,
 ilości i ceny, potem **Zapisz zmiany**.

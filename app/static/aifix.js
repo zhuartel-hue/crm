@@ -32,6 +32,10 @@
     if (gap) main = main.slice(0, main.length - gap.length);
     return [main, gap + tail.innerHTML];
   }
+  // Obrazki wklejone w tresc (data:, nawet kilka MB) nie ida do AI: w ich miejscu krotki znacznik, potem wracaja.
+  let imgs = [];
+  const hide = (h) => { imgs = []; return h.replace(/src="(data:image\/[^"]+)"/g, (m, d) => { imgs.push(d); return 'src="sg-img:' + (imgs.length - 1) + '"'; }); };
+  const unhide = (h) => h.replace(/src="sg-img:(\d+)"/g, (m, i) => 'src="' + (imgs[+i] || '') + '"');
   function show(text, ok) {
     note.hidden = false; note.classList.toggle('err', !ok); msg.textContent = text; undo.hidden = !ok;
   }
@@ -40,12 +44,12 @@
     btn.disabled = true; const label = btn.textContent; btn.textContent = 'Poprawiam…';
     try {
       const r = await fetch('/poczta/popraw-tekst', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ html: parts[0] }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ html: hide(parts[0]) }),
       });
       const j = r.ok ? await r.json() : { ok: false, error: 'Nie udało się poprawić tekstu (błąd ' + r.status + ').' };
       if (j.ok) {
         before = all;
-        put(j.html + parts[1]);
+        put(unhide(j.html) + parts[1]);
         show('Tekst poprawiony przez AI. Przeczytaj go przed wysłaniem.', true);
       } else {
         show(j.error || 'Nie udało się poprawić tekstu.', false);

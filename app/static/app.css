@@ -974,3 +974,29 @@ tr.wz-paid-flash td{background:var(--ok-weak);transition:background .2s}
 a.kor-k{display:inline-block;margin-left:5px;padding:0 4px;border-radius:3px;font-size:calc(10.5px*var(--fs,1));font-weight:700;line-height:1.3;vertical-align:1px;background:var(--danger);color:var(--card);text-decoration:none}
 a.kor-k:hover{filter:brightness(1.12);text-decoration:none}
 a.kor-k.szkic{background:transparent;color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger);opacity:.8}
+
+/* Pole Od na karcie kontrahenta i wybor domyslnej skrzynki: caly adres z ★ widoczny, na telefonie pole na cala szerokosc. */
+.k-mail-from>.picker{flex:1 1 260px;min-width:0}.k-mail-from>input{flex:2 1 260px;min-width:0}
+.mail-default-box form>.picker{flex:0 1 380px;min-width:0}
+@media (max-width:640px){.k-mail-from>.picker,.k-mail-from>input,.mail-default-box form>.picker{flex:1 1 100%}}
+/* Pasek nawigacji dokumentu (_doc_nav.html, wlasciciel 3.12.2026 wariant 2): Wroc + sciezka + akcje, pod spodem zakladki kontrahenta */
+.docnav{position:sticky;top:0;z-index:30;background:var(--bg);margin:0 0 10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.docnav .dn-l1{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.docnav.has-c .dn-l1{margin-bottom:6px}
+.docnav .dn-back{font-weight:600;flex:none}
+.dn-crumb{display:flex;align-items:center;gap:6px;min-width:0;font-size:calc(13px*var(--fs,1));color:var(--muted);white-space:nowrap}
+.dn-crumb a{color:var(--text);text-decoration:none}.dn-crumb a:hover{text-decoration:underline}
+.dn-crumb b{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis}.dn-crumb .sep{opacity:.6}
+.dn-crumb .nm{overflow:hidden;text-overflow:ellipsis;max-width:260px;font-weight:600}
+.docnav .dn-vsep{width:1px;align-self:stretch;background:var(--line);margin:4px}
+.docnav .dn-acts{display:flex;gap:4px;flex-wrap:wrap}
+.docnav .dn-tabs{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 94%,transparent);mask-image:linear-gradient(90deg,#000 94%,transparent)}
+.docnav .dn-tabs::-webkit-scrollbar{display:none}
+.docnav .dn-tabs .btn{flex:none}
+@media (max-width:700px){.docnav{position:static}.docnav .dn-vsep{display:none}.dn-crumb .nm{max-width:150px}.dn-crumb{flex:1 1 0}
+  .docnav .dn-acts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%}.docnav .dn-acts::-webkit-scrollbar{display:none}.docnav .dn-acts .btn{flex:none}}
+dialog.dn-dlg{border:1px solid var(--line);border-radius:6px;padding:14px 16px;width:min(470px,calc(100vw - 32px));background:var(--card);color:var(--text);box-shadow:0 12px 32px rgba(0,0,0,.25)}
+dialog.dn-dlg::backdrop{background:rgba(0,0,0,.35)}
+dialog.dn-dlg h3{margin:0 0 6px;font-size:calc(15px*var(--fs,1))}
+dialog.dn-dlg p{margin:0 0 12px;color:var(--muted);font-size:calc(13px*var(--fs,1))}
+dialog.dn-dlg .row{gap:6px}

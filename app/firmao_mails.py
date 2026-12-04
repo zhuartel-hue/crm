@@ -361,6 +361,71 @@ def mark_attachments(db: Session, path: str, company: Company) -> int:
     return n
 
 
+# Obrazki z tresci/stopki: Firmao nie zawsze oznacza je jako DESCRIPTION, ale nazywa je MailImage1.png itd.
+MAIL_IMAGE_RE = re.compile(r"^MailImage\d+\.(png|jpe?g|gif|bmp|webp)$", re.I)
+
+
+def _safe_name(name: str) -> str:
+    """Nazwa pliku na dysku: tak samo jak tools/firmao_mail_files.py bezpieczna_nazwa."""
+    n = name.replace("/", "_").replace("\\", "_").strip() or "plik"
+    return "_" + n if n.startswith(".") else n
+
+
+def add_files(db: Session, folder: str, company: Company, only: int | None = None,
+              with_images: bool = False) -> Counter:
+    """Pliki zalacznikow pobrane z Firmao (tools/firmao_mail_files.py pobierz) dopina do maili firmy.
+
+    Katalog: lista.jsonl (nazwy i rozmiary z Firmao) + <id Firmao>/<nazwa>. Mail szukamy po folder="firmao"
+    i uid=<id Firmao> w skrzynkach TEJ firmy (marki osobno). Ponowne uruchomienie niczego nie dubluje:
+    plik o tej samej nazwie w mailu (np. juz z IMAP) jest pomijany.
+    Obrazki osadzone w tresci (stopki, logo) domyslnie pomijamy. Pliki > 15 MB zostaja w Firmao (jak w IMAP).
+    """
+    import os
+    from .mail.service import MAX_ATTACHMENT
+    from .models import MailAttachment
+
+    stats: Counter = Counter()
+    accs = [a.id for a in db.scalars(select(MailAccount).where(MailAccount.company_id == company.id))]
+    with open(os.path.join(folder, "lista.jsonl"), encoding="utf-8") as fh:
+        rows = [json.loads(line) for line in fh if line.strip()]
+    for r in rows:
+        fid = int(r["fid"])
+        if only is not None and fid != only:
+            continue
+        m = db.scalar(select(MailMessage).where(MailMessage.account_id.in_(accs), MailMessage.folder == FOLDER,
+                                                MailMessage.uid == fid))
+        if m is None:
+            stats["brak_maila"] += 1
+            continue
+        have = {a.filename for a in m.attachments}
+        for f in r["files"]:
+            if (f.get("inline") or MAIL_IMAGE_RE.match(str(f["name"]))) and not with_images:
+                stats["obrazki_pominiete"] += 1
+                continue
+            name = str(f["name"])[:300]
+            if name in have:
+                stats["juz_byly"] += 1
+                continue
+            size = int(f.get("fileSize") or 0)
+            if size > MAX_ATTACHMENT:
+                stats["za_duze"] += 1
+                continue
+            path = os.path.join(folder, str(fid), _safe_name(f["name"]))
+            if not os.path.exists(path) or os.path.getsize(path) != size:
+                stats["nie_pobrane"] += 1
+                continue
+            with open(path, "rb") as pf:
+                data = pf.read()
+            att = MailAttachment(filename=name, content_type=(f.get("contentType") or "application/octet-stream")[:100],
+                                 size=len(data), inline=False)
+            att.data = data
+            m.attachments.append(att)
+            have.add(name)
+            stats["dodane"] += 1
+        db.flush()
+    return stats
+
+
 def main(argv=None) -> int:
     from .db import SessionLocal
 
@@ -372,6 +437,10 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="przelicz i wycofaj (nic nie zapisze)")
     ap.add_argument("--tylko-zalaczniki", action="store_true",
                     help="tylko znacznik 'mial zalacznik w Firmao' w juz zaimportowanych mailach (nic innego nie zmienia)")
+    ap.add_argument("--zalaczniki", metavar="KATALOG",
+                    help="dopnij pliki pobrane z Firmao (tools/firmao_mail_files.py pobierz); plik = pierwszy argument ignorowany")
+    ap.add_argument("--id", type=int, help="z --zalaczniki: tylko ten mail Firmao")
+    ap.add_argument("--z-obrazkami", action="store_true", help="z --zalaczniki: tez obrazki osadzone w tresci")
     a = ap.parse_args(argv)
     mapping = {}
     for s in a.skrzynka:
@@ -387,6 +456,16 @@ def main(argv=None) -> int:
             print(f"Nie ma firmy z NIP {nip}.", file=sys.stderr)
             return 2
         print(f"Firma: {company.short_name} ({company.nip})")
+        if a.zalaczniki:
+            stats = add_files(db, a.zalaczniki, company, a.id, a.z_obrazkami)
+            print(f"Pliki z Firmao: {dict(stats)}")
+            if a.dry_run:
+                db.rollback()
+                print("PROBA: nic nie zapisano.")
+            else:
+                db.commit()
+                print("Zapisano.")
+            return 0
         if a.tylko_zalaczniki:
             n = mark_attachments(db, a.plik, company)
             print(f"Maile z załącznikiem w Firmao: {n}")
