@@ -32,7 +32,7 @@ def contractor_cond(q: str):
     """Warunek listy /kontrahenci: nazwa, miasto, e-mail, telefon, NIP albo osoba kontaktowa kontrahenta."""
     return or_(
         search.match(q, Contractor.name, Contractor.short_name, Contractor.city, Contractor.email, Contractor.phone,
-                     nip_cols=(Contractor.nip,)),
+                     Contractor.phone2, nip_cols=(Contractor.nip, Contractor.phone, Contractor.phone2)),
         Contractor.id.in_(select(Contact.contractor_id).where(search.match(
             q, Contact.last_name, Contact.first_name, Contact.email, Contact.phone))))
 

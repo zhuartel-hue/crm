@@ -112,6 +112,8 @@ class Contractor(Base):
     # Osobny adres na faktury (np. ksiegowosc@...). Pusty = faktury ida na e-mail kontaktowy.
     invoice_email: Mapped[str] = mapped_column(String(300), default="", server_default="")
     phone: Mapped[str] = mapped_column(String(40), default="")
+    # Drugi numer (wlasciciel 4.12.2026: klientki salonow czesto maja dwa telefony; szukamy po obu).
+    phone2: Mapped[str] = mapped_column(String(40), default="", server_default="")
     notes: Mapped[str] = mapped_column(Text, default="")
     website: Mapped[str] = mapped_column(String(200), default="")
     customer_type: Mapped[str] = mapped_column(String(20), default="", server_default="")  # CUSTOMER_TYPES

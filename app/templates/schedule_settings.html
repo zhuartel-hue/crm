@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
 {% block title %}Grafik{% endblock %}
 {% block content %}
+{{ back_nav('/wizyty', 'Wizyty', 'Grafik') }}
 <div class="row"><h1>Grafik</h1><span class="spacer"></span><a class="btn" href="/wizyty">Wizyty</a></div>
 <p class="muted appt-help">Osoby przyjmujące klientów i ich godziny pracy, gabinety i urządzenia oraz czas usług. Godziny wpisz jak <b>9:00-17:00</b>; puste pole = dzień wolny.</p>
-<form method="post" action="/ustawienia/grafik">
+<form method="post" action="/ustawienia/grafik" data-dn-form>
 <div class="card"><h2 class="appt-h2">Osoby</h2>
   <div class="tbl-scroll"><table class="appt-staff">
   <thead><tr><th>Imię i nazwisko</th><th>Kolor</th>{% for d in DAYS %}<th>{{ d }}</th>{% endfor %}<th>Aktywna</th></tr></thead>

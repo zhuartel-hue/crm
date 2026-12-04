@@ -1061,3 +1061,32 @@ input.ocr-filled,textarea.ocr-filled{background:var(--ok-weak)}
 .appt-tl:first-child{transform:none;padding-top:2px}
 .appt-times,.appt-head.appt-timeh{position:sticky;left:0;z-index:3;background:var(--card)}
 .appt-head.appt-timeh{z-index:4}
+/* Wizyty 4.12: tydzien, wolne terminy, panel klientki */
+.appt-grid{grid-template-columns:52px repeat(var(--cols),minmax(var(--colw,150px),1fr));min-width:calc(52px + var(--cols)*var(--colw,150px))}
+.appt-top{flex-wrap:wrap;gap:6px}
+.appt-week a.appt-head{color:var(--text);text-decoration:none}.appt-week a.appt-head:hover{background:var(--line2)}
+.appt-week .appt-head.appt-today{color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
+.appt-week .appt-box{padding:2px 4px}
+.appt-who .picker{min-width:180px}
+.appt-free-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 12px;align-items:end}
+.appt-free-nav{margin:0 0 8px;align-items:center;gap:8px}
+.appt-free-day{padding:8px 12px;margin-bottom:8px}
+.appt-free-h{font-weight:650;font-size:calc(14px*var(--fs,1));text-transform:capitalize;margin-bottom:4px}
+.appt-free-h a{color:var(--text);text-decoration:none}.appt-free-h a:hover{color:var(--accent)}
+.appt-free-r{display:grid;grid-template-columns:180px 1fr;gap:8px;align-items:start;padding:4px 0;border-top:1px solid var(--line2)}
+.appt-free-r:first-of-type{border-top:0}
+.appt-free-who{font-size:calc(13px*var(--fs,1));padding-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appt-free-t{display:flex;flex-wrap:wrap;gap:4px}
+.appt-free-t .btn{font-variant-numeric:tabular-nums}
+@media (max-width:700px){.appt-free-r{grid-template-columns:1fr}}
+.appt-client-n{font-weight:650}
+.appt-stats{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.appt-stat{font-size:calc(12px*var(--fs,1));padding:2px 8px;border-radius:4px;background:var(--line2);color:var(--muted)}
+.appt-stat b{color:var(--text);font-weight:650}
+.appt-stat.warn{background:var(--warn-weak);color:var(--warn)}.appt-stat.warn b{color:inherit}
+.appt-stat.bad{background:var(--danger-weak);color:var(--danger)}.appt-stat.bad b{color:inherit}
+.appt-pin{font-size:calc(13px*var(--fs,1));padding:6px 8px;border-radius:4px;background:var(--accent-weak);margin-bottom:6px;white-space:pre-line}
+.appt-notes{font-size:calc(13px*var(--fs,1));margin-bottom:6px}
+.appt-note{padding:3px 0;border-top:1px solid var(--line2);white-space:pre-line}.appt-note:first-child{border-top:0}
+.appt-addnote{margin:4px 0 0}.appt-addnote textarea{margin:2px 0 4px}
+.appt-addnote label.err{color:var(--danger)}

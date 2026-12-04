@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
 {% block title %}{{ 'Wizyta ' ~ a.start_at.strftime('%d.%m %H:%M') if a.id else 'Nowa wizyta' }}{% endblock %}
 {% block content %}
 {% set back = '/wizyty?dzien=' ~ a.start_at.date().isoformat() %}
+{{ back_nav(back, 'Wizyty', ('Wizyta ' ~ a.start_at.strftime('%d.%m %H:%M')) if a.id else 'Nowa wizyta') }}
 <div class="row"><h1>{{ 'Wizyta ' ~ a.start_at.strftime('%d.%m.%Y, %H:%M') if a.id else 'Nowa wizyta' }}</h1>
 {% if a.id %}<span class="badge appt-badge st-{{ a.status }}">{{ a.status_label }}</span>{% endif %}
 <span class="spacer"></span>
@@ -13,14 +15,14 @@
   {% if a.invoice_id %}<a class="btn" href="/faktury/{{ a.invoice_id }}">Faktura</a>
   {% elif a.status != 'cancelled' %}<form method="post" action="/wizyty/{{ a.id }}/faktura"><button class="btn primary">Wystaw fakturę</button></form>{% endif %}
 {% endif %}
-<a class="btn" href="{{ back }}">Wróć</a></div>
+</div>
 {% if warning %}<div class="flash warn">{{ warning }}</div>{% endif %}
 <div class="split">
-<form method="post" action="{{ '/wizyty/%d' % a.id if a.id else '/wizyty/nowa' }}" id="appt-form">
+<form method="post" action="{{ '/wizyty/%d' % a.id if a.id else '/wizyty/nowa' }}" id="appt-form" data-dn-form>
 <input type="hidden" name="back" value="{{ back if not a.id else '' }}">
 <div class="card"><div class="grid">
-  <div style="grid-column:1/-1"><label for="appt-client">Klient</label><select name="contractor_id" id="appt-client"><option value="">—</option>
-    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == a.contractor_id }}>{{ c.name }}</option>{% endfor %}</select>
+  <div style="grid-column:1/-1"><label for="appt-client">Klient</label><select name="contractor_id" id="appt-client" data-placeholder="wpisz imię, nazwisko, telefon albo NIP"><option value=""></option>
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }} {{ c.phone2 }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == a.contractor_id }}>{{ c.name }}</option>{% endfor %}</select>
     <div class="muted appt-help">Nowy klient? <a href="/kontrahenci/nowy">Dodaj go</a> i wróć do wizyty.</div></div>
   <div><label for="appt-day">Dzień</label><input type="date" id="appt-day" name="day" value="{{ a.start_at.date().isoformat() }}" required></div>
   <div><label for="appt-time">Godzina</label><input type="time" id="appt-time" name="time" step="300" value="{{ a.start_at.strftime('%H:%M') }}" required></div>
@@ -53,14 +55,7 @@
 <div class="row" style="margin-bottom:16px"><button class="btn primary">Zapisz</button></div>
 </form>
 <div>
-{% if a.contractor %}
-  <div class="card"><div>{{ klink(a.contractor_id, a.contractor.name) }}</div>
-    {% if a.contractor.phone %}<div><a href="tel:{{ a.contractor.phone }}">{{ a.contractor.phone }}</a></div>{% endif %}
-    {% if a.contractor.email %}<div class="muted">{{ a.contractor.email }}</div>{% endif %}
-    {% if history %}<div class="appt-hist"><div class="muted appt-help">Ostatnie wizyty</div>
-      {% for h in history %}<div><a href="/wizyty/{{ h.id }}">{{ h.start_at.strftime('%d.%m.%Y') }}</a> · {{ h.title }} <span class="muted">· {{ h.status_label }}</span></div>{% endfor %}</div>{% endif %}
-  </div>
-{% endif %}
+{% set c = a.contractor %}{% set skip = a.id %}{% include "_appt_client.html" %}
 {% if a.id %}
   <div class="card row">
     {% if a.status != 'cancelled' %}<form method="post" action="/wizyty/{{ a.id }}/status"><input type="hidden" name="status" value="cancelled"><button class="btn">Odwołaj</button></form>
@@ -99,6 +94,29 @@
     });
   };
   rows.querySelectorAll('.appt-row').forEach(wire);
+  // Panel klientki: liczniki wizyt i notatki od razu po wyborze klientki, notatka bez przeladowania formularza.
+  const pick = document.getElementById('appt-client'), skip = {{ a.id or 0 }};
+  const load = (cid, html) => {
+    const old = document.getElementById('appt-client-panel');
+    const set = h => { const t = document.createElement('div'); t.innerHTML = h; const n = t.firstElementChild; old.replaceWith(n); wireNote(); };
+    if (html !== undefined) return set(html);
+    if (!cid) return set('<div id="appt-client-panel"></div>');
+    fetch('/wizyty/klient/' + cid + '?pomin=' + skip, {credentials: 'same-origin'}).then(r => r.ok ? r.text() : '').then(h => h && set(h));
+  };
+  const wireNote = () => {
+    const f = document.getElementById('appt-addnote');
+    if (!f) return;
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const ta = f.querySelector('textarea');
+      if (!ta.value.trim()) { ta.focus(); return; }
+      const b = f.querySelector('button'); b.disabled = true;
+      fetch(f.action, {method: 'POST', body: new FormData(f), credentials: 'same-origin', headers: {'X-Appt-Panel': '1'}})
+        .then(r => r.ok ? r.text() : Promise.reject()).then(h => load(null, h)).catch(() => { b.disabled = false; f.querySelector('label').textContent = 'Nie udało się zapisać notatki. Spróbuj jeszcze raz.'; f.querySelector('label').classList.add('err'); });
+    });
+  };
+  wireNote();
+  pick.addEventListener('change', () => load(pick.value));
   document.getElementById('appt-add').addEventListener('click', () => {
     const src = rows.querySelector('.appt-row'), r = src.cloneNode(true);
     r.querySelectorAll('input').forEach(i => i.value = i.classList.contains('appt-qty') ? 1 : '');

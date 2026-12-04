@@ -290,3 +290,135 @@ def invoice_data(a: Appointment, company_id: int) -> dict:
     return dict(company=company_id, kind="vat", prices_gross=True, payment_method="card",
                 sale_date=a.start_at.date().isoformat(), buyer={"contractor_id": a.contractor_id}, items=items, due_days=0,
                 internal_notes=f"Wizyta {a.start_at:%d.%m.%Y %H:%M}")
+
+
+# ---------------------------------------------------------------- wolne terminy i tydzien (wlasciciel 4.12.2026)
+
+FREE_STEP = 30  # co ile minut proponujemy godziny (plus godzina tuz po kazdej wizycie)
+
+
+def _busy(rows: list[Appointment], staff_id: int | None = None, room_id: int | None = None):
+    return [(a.start_at, a.end_at) for a in rows if a.status in ACTIVE
+            and ((staff_id and a.staff_id == staff_id) or (room_id and a.room_id == room_id))]
+
+
+def free_slots(db: Session, company_id: int, people: list[Resource], room: Resource | None, minutes: int,
+               start: dt.date, days: int = 7, now: dt.datetime | None = None) -> list[dict]:
+    """Wolne godziny dla recepcji: dla kazdego dnia i kazdej osoby godziny startu, w ktorych wizyta o dlugosci
+    `minutes` miesci sie w godzinach pracy i nie zderza sie z wizytami tej osoby (ani gabinetu, gdy wybrany).
+    Proponujemy pelne i polowki godzin oraz godzine konca kazdej wizyty (zeby nie bylo dziur w grafiku)."""
+    now = now or dt.datetime.now()
+    rows = in_range(db, company_id, start, start + dt.timedelta(days=days))
+    length = dt.timedelta(minutes=minutes)
+    out = []
+    for i in range(days):
+        day = start + dt.timedelta(days=i)
+        per = []
+        for p in people:
+            h = day_hours(p, day)
+            if not h:
+                continue
+            w0, w1 = dt.datetime.combine(day, h[0]), dt.datetime.combine(day, h[1])
+            busy = _busy(rows, p.id) + (_busy(rows, None, room.id) if room else [])
+            cand = set()
+            t = w0
+            while t < w1:
+                cand.add(t)
+                t += dt.timedelta(minutes=FREE_STEP)
+            cand.update(e for _, e in busy if w0 <= e < w1)
+            times = [t for t in sorted(cand) if t >= now and t + length <= w1
+                     and not any(s < t + length and e > t for s, e in busy)]
+            if times:
+                per.append(dict(r=p, times=[t.time() for t in times]))
+        out.append(dict(day=day, title=f"{DAYS_FULL[day.weekday()]} {day:%d.%m}", rows=per))
+    return out
+
+
+def _lanes(items: list[dict]) -> None:
+    """Wizyty nachodzace na siebie w jednej kolumnie (rozne osoby w tym samym czasie) ida obok siebie."""
+    items.sort(key=lambda x: (x["a"].start_at, x["a"].end_at))
+    group: list[dict] = []
+    lanes: list[dt.datetime] = []
+    group_end = None
+
+    def close():
+        for x in group:
+            x["n"] = len(lanes)
+    for x in items:
+        a = x["a"]
+        if group_end is not None and a.start_at >= group_end:
+            close()
+            group, lanes, group_end = [], [], None
+        lane = next((i for i, e in enumerate(lanes) if e <= a.start_at), None)
+        if lane is None:
+            lanes.append(a.end_at)
+            lane = len(lanes) - 1
+        else:
+            lanes[lane] = a.end_at
+        x["lane"] = lane
+        group.append(x)
+        group_end = a.end_at if group_end is None else max(group_end, a.end_at)
+    close()
+    for x in items:
+        x["left"] = round(100 * x["lane"] / x["n"], 3)
+        x["width"] = round(100 / x["n"], 3)
+
+
+def week_view(db: Session, company_id: int, day: dt.date, staff: Resource | None = None) -> dict:
+    """Tydzien (pon-nd) w kolumnach; wszystkie osoby (kolory osob) albo jedna wybrana osoba."""
+    mon = day - dt.timedelta(days=day.weekday())
+    people = [staff] if staff else resources(db, company_id, "person")
+    rows = [a for a in in_range(db, company_id, mon, mon + dt.timedelta(days=7))
+            if staff is None or a.staff_id == staff.id]
+    days = [mon + dt.timedelta(days=i) for i in range(7)]
+    start_h, end_h = 8, 18
+    for d in days:
+        for p in people:
+            h = day_hours(p, d)
+            if h:
+                start_h, end_h = min(start_h, h[0].hour), max(end_h, h[1].hour + (1 if h[1].minute else 0))
+    for a in rows:
+        start_h = min(start_h, a.start_at.hour)
+        end_h = max(end_h, 24 if a.end_at.date() != a.start_at.date() else a.end_at.hour + (1 if a.end_at.minute else 0))
+    end_h = min(end_h, 24)
+    total = (end_h - start_h) * 60
+    slots = []
+    for i in range(total // SLOT):
+        t = (dt.datetime.combine(mon, dt.time(start_h)) + dt.timedelta(minutes=i * SLOT)).time()
+        slots.append(dict(t=t, label=t.strftime("%H:%M") if t.minute == 0 else "", full=t.minute == 0))
+    cols = []
+    today = dt.date.today()
+    for d in days:
+        t0 = dt.datetime.combine(d, dt.time(start_h))
+        t1 = t0 + dt.timedelta(minutes=total)
+        items = []
+        for a in rows:
+            s, e = max(a.start_at, t0), min(a.end_at, t1)
+            if e <= s:
+                continue
+            items.append(dict(a=a, top=round((s - t0).total_seconds() / 60 / SLOT * SLOT_PX),
+                              height=round(max(SLOT_PX, (e - s).total_seconds() / 60 / SLOT * SLOT_PX - 2))))
+        _lanes(items)
+        hours = [h for h in (day_hours(p, d) for p in people) if h]
+        cols.append(dict(day=d, title=f"{DAYS[d.weekday()]} {d:%d.%m}", today=d == today, items=items,
+                         count=sum(1 for x in items if x["a"].status != "cancelled"),
+                         work=[any(h[0] <= s["t"] < h[1] for h in hours) for s in slots]))
+    sun = mon + dt.timedelta(days=6)
+    return dict(day=day, mon=mon, prev=mon - dt.timedelta(days=7), next=mon + dt.timedelta(days=7), cols=cols,
+                slots=slots, height=len(slots) * SLOT_PX, slot_px=SLOT_PX, staff=staff,
+                title=f"Tydzień {mon:%d.%m} – {sun:%d.%m.%Y}",
+                count=sum(1 for a in rows if a.status != "cancelled" and mon <= a.start_at.date() <= sun),
+                total=sum((a.total_gross for a in rows if a.status in ("done", "confirmed", "planned")
+                           and mon <= a.start_at.date() <= sun), Decimal("0")))
+
+
+def client_stats(db: Session, company_id: int, contractor_id: int, skip_id: int | None = None) -> dict:
+    """Dla recepcji (wlasciciel 4.12.2026): ile wizyt klientka miala, ile odwolala, ile razy nie przyszla."""
+    cond = [Appointment.company_id == company_id, Appointment.contractor_id == contractor_id]
+    if skip_id:
+        cond.append(Appointment.id != skip_id)
+    out = {k: 0 for k in APPOINTMENT_STATUSES}
+    for st in db.scalars(select(Appointment.status).where(*cond)):
+        out[st] = out.get(st, 0) + 1
+    out["upcoming"] = out["planned"] + out["confirmed"]
+    return out

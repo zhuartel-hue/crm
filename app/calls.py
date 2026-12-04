@@ -34,8 +34,9 @@ def match(db: Session, company_id: int, phone: str) -> tuple[int | None, int | N
     if len(people) == 1:
         return people[0].contractor_id, people[0].id
     firms = [c for c in db.scalars(select(Contractor).where(Contractor.company_id == company_id,
-                                                            Contractor.phone.like(like)))
-             if key == digits(c.phone)]
+                                                            or_(Contractor.phone.like(like),
+                                                                Contractor.phone2.like(like))))
+             if key in (digits(c.phone), digits(c.phone2))]
     if len(firms) == 1:
         return firms[0].id, None
     return None, None
