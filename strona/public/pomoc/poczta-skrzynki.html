@@ -368,6 +368,17 @@ serwerze zostaje.</li>
 <p>Przy skrzynce na liście widać ostatni błąd. Najczęściej: złe hasło (w
 Gmailu zwykłe hasło nie działa, potrzebne hasło aplikacji), zły serwer
 albo port.</p>
+<h2 id="duplikuj-szablon">Duplikuj szablon</h2>
+<ul>
+<li>Na liście szablonów (Poczta → Szablony) przy każdym szablonie jest
+„Duplikuj”, a w edycji szablonu „Duplikuj szablon”. Powstaje kopia
+„Kopia – nazwa” z tą samą treścią, tematem, rodzajem i skrzynką; od razu
+otwiera się jej edycja.</li>
+<li>Kopia nie jest domyślna. Żeby jej używać zamiast oryginału, kliknij
+„☆ ustaw”.</li>
+<li>Niezapisane zmiany w otwartym szablonie nie trafiają do kopii:
+najpierw Zapisz, potem Duplikuj.</li>
+</ul>
 <h2
 id="szablony-z-grafiką-grafika-html-i-domyślny-szablon-skrzynki">Szablony
 z grafiką (Grafika / HTML) i domyślny szablon skrzynki</h2>
@@ -490,11 +501,34 @@ kontrahenta, „Napisz e-mail” na karcie osoby. W polu „Od” jest oznaczona
 <li>Ustawienie jest osobne dla każdej osoby i firmy (np. właściciel
 pisze z ipkam.pl, pracownik z innej skrzynki). Bez wyboru domyślna jest
 pierwsza skrzynka w kolejności.</li>
+<li><strong>Zamiast adresu e-mail widzę „[email protected]”. Co to
+znaczy?</strong> To była ochrona adresów przed robotami po stronie
+pośrednika sieciowego (Cloudflare), która w treści maila w programie
+zostawała zamiast adresu. Mail u odbiorcy miał prawdziwe adresy. Sygnavo
+wyłącza tę podmianę dla swoich stron, więc adresy widać normalnie.</li>
 <li><strong>Gdzie ustawić domyślną skrzynkę?</strong> Poczta →
 Ustawienia → „Domyślna skrzynka” albo ☆ przy skrzynce w Poczcie.</li>
 <li>Nowa wiadomość otwarta z konkretnej skrzynki wychodzi z tej
 skrzynki. Odpowiedź zawsze idzie z adresu, na który przyszła
 wiadomość.</li>
+</ul>
+<h2 id="obrazek-w-treści-maila-np.-zrzut-ekranu">Obrazek w treści maila
+(np. zrzut ekranu)</h2>
+<ul>
+<li>W „Nowej wiadomości” i w odpowiedzi obrazek wstawisz w miejscu
+kursora na trzy sposoby: wklej zrzut ekranu (Ctrl+V, na Macu ⌘V),
+przeciągnij plik w treść albo kliknij „🖼 Obraz” i wybierz plik (PNG,
+JPEG, GIF, WEBP, do 10 MB).</li>
+<li>Odbiorca widzi obrazek w treści, w tym samym miejscu (jak w Gmailu),
+a nie jako załącznik. Tak samo w folderze Wysłane.</li>
+<li>Duży zrzut (np. z ekranu Retina) jest zmniejszany do 1600 px
+szerokości, a w mailu wyświetla się najwyżej na 640 px; na telefonie
+odbiorcy dopasowuje się do ekranu.</li>
+<li>„🌐 Obraz z adresu” wstawia obrazek z adresu https (jak dotąd).</li>
+<li>Wersja robocza i mail zaplanowany zachowują obrazki.</li>
+<li><strong>Dlaczego obrazek nie jest załącznikiem?</strong> Bo jest
+częścią treści. Jeśli klient ma dostać plik do pobrania, dodaj go przez
+„Wybierz pliki”.</li>
 </ul>
 <h2 id="dlaczego-w-nowej-wiadomości-jest-mało-szablonów">Dlaczego w
 nowej wiadomości jest mało szablonów</h2>

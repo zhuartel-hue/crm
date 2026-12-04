@@ -1,6 +1,6 @@
 ---
 title: "Polityka prywatności Sygnavo"
-subtitle: "Obowiązuje od 30 listopada 2026 r."
+subtitle: "Wersja 2, obowiązuje od 4 grudnia 2026 r. (zmiana: pliki przechowywane w Hetzner Object Storage)"
 ---
 
 
@@ -37,7 +37,7 @@ Podanie danych jest dobrowolne, ale bez adresu e‑mail, nazwy firmy i NIP nie d
 
 Przekazujemy dane tylko tym podmiotom, które pomagają nam świadczyć usługę, na podstawie umów i tylko w potrzebnym zakresie:
 
-- **Hetzner Online GmbH** (Niemcy): serwery i kopie zapasowe (Storage Box), dane przechowywane w Niemczech, w UE,
+- **Hetzner Online GmbH** (Niemcy): serwery, przechowywanie plików (Object Storage) i kopie zapasowe (Storage Box), dane przechowywane w Niemczech, w UE,
 - **Google** (Google Ireland Ltd.): poczta e‑mail, za pomocą której wysyłamy wiadomości systemowe i odpowiadamy na pytania,
 - **PayU S.A.** (Poznań): obsługa płatności kartą, BLIK i szybkim przelewem za abonament; PayU jest odrębnym administratorem danych płatności, które podajesz na jego stronie (dane karty nie trafiają do nas),
 - **Meta Platforms Ireland Ltd.** (Dublin): tylko po Twojej zgodzie na cookies marketingowe: pomiar skuteczności reklam (Meta Pixel, Conversions API) oraz obsługa formularzy kontaktowych w reklamach na Facebooku i Instagramie (Lead Ads); w zakresie pikselu jesteśmy z Meta współadministratorami (art. 26 RODO) dla zbierania i przekazania danych,
@@ -68,4 +68,4 @@ Zasady korzystania z plików cookies, w tym Meta Pixel, opisuje odrębna **Polit
 
 Możemy zmienić politykę, np. gdy zmienią się przepisy lub dostawcy. O istotnych zmianach poinformujemy w programie lub e‑mailem. Aktualna wersja jest zawsze na sygnavo.com.
 
-Wersja z dnia 30 listopada 2026 r..
+Wersja 2 z dnia 4 grudnia 2026 r.. Wersja 1 obowiązywała od 30 listopada 2026 r.
