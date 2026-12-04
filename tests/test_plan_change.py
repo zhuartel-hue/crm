@@ -133,7 +133,7 @@ def test_second_firm_same_price_list(anon, client, seller, monkeypatch):  # noqa
                        postal_code="00-002", city="Warszawa"))
         db.commit()
     page = anon.get("/ustawienia/plan").text
-    assert "1 osoba × 2 firmy = 2 kont" in page and "każdej osoby w każdej firmie" in page
+    assert "1 osoba × 2 firmy = 2 konta" in page and "278,00 zł netto" in page and "każdej osoby w każdej firmie" in page
     anon.post("/ustawienia/plan", data={"plan": "handel"})
     with SessionLocal() as db:
         inv = db.scalar(sa.select(Invoice).where(Invoice.source_ref == f"sygnavo-org:{oid}"))
