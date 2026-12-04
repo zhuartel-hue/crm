@@ -45,7 +45,10 @@
     // Pole nisko na ekranie (telefon, klawiatura): przewijamy strone tak, zeby lista pod polem byla widoczna,
     // ale pole zostaje na ekranie (nie wyjezdza pod gorny pasek).
     function reveal() {
-      const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      let vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      // dolny pasek na telefonie zaslania dol ekranu
+      const bar = [...document.querySelectorAll('.tabs')].find((t) => getComputedStyle(t).position === 'fixed');
+      if (bar && bar.getBoundingClientRect().top < vh) vh = bar.getBoundingClientRect().top;
       const over = list.getBoundingClientRect().bottom - (vh - 8);
       const room = inp.getBoundingClientRect().top - 72;
       const by = Math.min(over, room);
@@ -55,6 +58,8 @@
     function choose(o) {
       if (o.disabled) return;
       hide();
+      // "Dodaj osobe" przy kontrahencie bez adresow: nowa karta, zeby nie stracic pisanego maila.
+      if (o.go) { window.open(o.go, '_blank'); return; }
       if (pick === 'karta') { location.href = o.url; return; }
       if (pick === 'maile') { location.href = o.url + '/maile'; return; }
       if (pick === 'email') {
@@ -91,7 +96,7 @@
       items.forEach((o, i) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = (i === active ? 'on' : '') + (o.disabled ? ' off' : '');
+        b.className = (i === active ? 'on' : '') + (o.disabled ? ' off' : '') + (o.add ? ' ls-add' : '');
         b.setAttribute('role', 'option');
         if (o.disabled) b.setAttribute('aria-disabled', 'true');
         const t = document.createElement('span');
@@ -146,7 +151,7 @@
         let i = active;
         do { i = i < 0 ? (step === 1 ? 0 : items.length - 1) : (i + step) % items.length; } while (items[i].disabled);
         active = i;
-        [...list.querySelectorAll('button')].forEach((b, i) => { b.className = (i === active ? 'on' : '') + (items[i].disabled ? ' off' : ''); });
+        [...list.querySelectorAll('button')].forEach((b, i) => { b.className = (i === active ? 'on' : '') + (items[i].disabled ? ' off' : '') + (items[i].add ? ' ls-add' : ''); });
       } else if (e.key === 'Enter' && active >= 0) {
         e.preventDefault();
         choose(items[active]);

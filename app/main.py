@@ -1648,6 +1648,12 @@ def _contractor_email_options(db: Session, company_id: int, contractor_id: int, 
         if a and a.lower() not in seen and hit(c.name, c.short_name, a):
             seen.add(a.lower())
             out.append({"label": f"{c.short_name or c.name} <{a}>", "email": a, "url": "", "sub": what})
+    has_mail = any((p.email or "").strip() for p in c.contacts) or (c.email or "").strip() or (c.invoice_email or "").strip()
+    if not has_mail:
+        # Kontrahent bez zadnego adresu: lista mowi to wprost zamiast nie pokazywac nic (wygladalo jak blad).
+        out.append({"label": "+ Dodaj osobę z adresem e-mail", "email": "", "go": f"/kontakty/nowy?kontrahent={c.id}",
+                    "url": "", "add": True,
+                    "sub": "Ten kontrahent nie ma jeszcze osób z adresem e-mail (zakładka Osoby). Otworzy się w nowej karcie."})
     return out
 
 

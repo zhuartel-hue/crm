@@ -3,7 +3,7 @@
 // Uzycie: node contractor_mail_people.js <adres> <haslo> <id kontrahenta> <katalog zrzutow lub "">.
 const { chromium, devices } = require('playwright');
 (async () => {
-  const [base, password, cid, shots] = process.argv.slice(2);
+  const [base, password, cid, shots, eid] = process.argv.slice(2);
   const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const out = {};
   const shot = async (p, n) => { if (shots) await p.screenshot({ path: `${shots}/${n}.png` }); };
@@ -17,7 +17,8 @@ const { chromium, devices } = require('playwright');
     return { visible: true, items: btns.map((x) => x.querySelector('span').textContent + (x.querySelector('small') ? ' | ' + x.querySelector('small').textContent : '')),
              off: btns.map((x) => x.classList.contains('off')),
              below: Math.round(r.top - ir.bottom), inputTop: Math.round(ir.top),
-             shown: btns.filter((x) => x.getBoundingClientRect().bottom <= window.innerHeight).length, l: Math.round(r.left), r: Math.round(r.right), vw: window.innerWidth,
+             shown: btns.filter((x) => x.getBoundingClientRect().bottom <= (() => { const t = [...document.querySelectorAll('.tabs')].find((x) => getComputedStyle(x).position === 'fixed');
+               return t ? t.getBoundingClientRect().top : window.innerHeight; })()).length, l: Math.round(r.left), r: Math.round(r.right), vw: window.innerWidth,
              hit: btns.every((x) => { const q = x.getBoundingClientRect(); if (q.bottom > window.innerHeight) return true;
                const h = document.elementFromPoint(q.left + 10, q.top + q.height / 2); return h === x || x.contains(h); }) };
   }, sel);
@@ -75,6 +76,17 @@ const { chromium, devices } = require('playwright');
     await p.type('#c-to', 'kwia', { delay: 40 });
     await p.waitForTimeout(600);
     r.plainTyped = await list(p, '#c-to');
+    // 7) kontrahent bez osob i bez e-maila: zamiast pustki podpowiedz "Dodaj osobe" (nowa karta, mail zostaje)
+    await p.goto(`${base}/kontrahenci/${eid}`);
+    await p.click('#ktabs a[href="#maile"]');
+    await p.click('#napisz > summary');
+    await p.click(TO);
+    await p.waitForTimeout(500);
+    r.empty = await list(p, TO);
+    await shot(p, `4-bez-osob-${name}`);
+    const [pop] = await Promise.all([ctx.waitForEvent('page'), p.click('.ls-list:not([hidden]) button.ls-add')]);
+    r.emptyPopup = pop.url();
+    r.emptyValue = await p.inputValue(TO);
     out[name] = r;
     await ctx.close();
   }

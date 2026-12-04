@@ -117,5 +117,14 @@ def test_email_suggestions_people_of_contractor(client):
     assert [(i["label"], i["email"]) for i in get("j")] == [("Jan Bez", "")]            # 1 litera: tylko jego osoby
     # bez kontrahenta jak dotad: od 2 liter, bez osob bez e-maila
     assert client.get("/szukaj/podpowiedzi", params={"q": "", "typ": "email"}).json()["items"] == []
+    # kontrahent bez osob i bez adresu: jedna pozycja "Dodaj osobe" (zamiast pustki, ktora wygladala jak blad)
+    with SessionLocal() as db:
+        kw = db.scalar(select(Contractor).where(Contractor.name == "Kwiaciarnia"))
+        kw.email = ""
+        db.commit()
+        kid = kw.id
+    r = client.get("/szukaj/podpowiedzi", params={"q": "", "typ": "email", "kontrahent": kid}).json()["items"]
+    assert [(i["label"], i["go"]) for i in r] == [("+ Dodaj osobę z adresem e-mail", f"/kontakty/nowy?kontrahent={kid}")]
+    assert not any(i.get("add") for i in get(""))   # kontrahent z adresami: bez tej pozycji
     client.post("/firma/2")
     assert get("") == []   # kontrahent innej firmy: nic
