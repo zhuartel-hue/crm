@@ -25,7 +25,8 @@ with SessionLocal() as db:
     db.add(MailAccount(company_id=co.id, email="info@ipkam.pl", display_name="ipkam.pl", imap_host="imap.test", smtp_host="smtp.test"))
     c = Contractor(company_id=co.id, name="ŻWIROWNIA TESTOWA SP. Z O.O.", nip="5552109252")
     other = Contractor(company_id=co.id, name="Kwiaciarnia Róża", email="biuro@kwiaty.test")
-    db.add_all([c, other]); db.flush()
+    empty = Contractor(company_id=co.id, name="Pusta Firma Bez Osob")
+    db.add_all([c, other, empty]); db.flush()
     db.add_all([
         Contact(company_id=co.id, contractor_id=c.id, first_name="Anna", last_name="Kwiatkowska", position="Księgowa", email="anna@zwirownia.test"),
         Contact(company_id=co.id, contractor_id=c.id, first_name="Piotr", last_name="Żak", email="piotr@zwirownia.test"),
@@ -33,7 +34,7 @@ with SessionLocal() as db:
         Contact(company_id=co.id, contractor_id=other.id, first_name="Ewa", last_name="Kwiatek", email="ewa@kwiaty.test"),
     ])
     db.commit()
-    print(c.id)
+    print(c.id, empty.id)
 '''
 
 
@@ -57,9 +58,9 @@ def test_contractor_mail_people_in_browser(tmp_path):
                 time.sleep(0.2)
         seed = subprocess.run([sys.executable, "-c", SEED, str(ROOT)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
         assert seed.returncode == 0, seed.stderr
-        cid = seed.stdout.split()[0]
+        cid, eid = seed.stdout.split()
         res = subprocess.run(["node", str(ROOT / "tests" / "js" / "contractor_mail_people.js"), base, "test-haslo", cid,
-                              os.environ.get("PEOPLE_SHOTS", "")],
+                              os.environ.get("PEOPLE_SHOTS", ""), eid],
                              cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=240)
         assert res.returncode == 0, res.stderr
         out = json.loads(res.stdout)
@@ -93,3 +94,9 @@ def test_contractor_mail_people_in_browser(tmp_path):
         assert pt["visible"] and any("anna@zwirownia.test" in x for x in pt["items"]) and \
             any("ewa@kwiaty.test" in x for x in pt["items"]), (name, pt)
         assert not any(x.startswith("Jan Bezmaila") for x in pt["items"]), (name, pt)
+        # kontrahent bez zadnej osoby i bez e-maila (jak ZWIROWNIA CHOJNICE na produkcji): lista mowi to wprost
+        em = r["empty"]
+        assert em["visible"] and em["items"] == [
+            "+ Dodaj osobę z adresem e-mail | Ten kontrahent nie ma jeszcze osób z adresem e-mail (zakładka Osoby). "
+            "Otworzy się w nowej karcie."], (name, em)
+        assert r["emptyPopup"].endswith(f"/kontakty/nowy?kontrahent={eid}") and r["emptyValue"] == "", (name, r)

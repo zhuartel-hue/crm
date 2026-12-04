@@ -27,6 +27,8 @@ pokazuje wszystkie osoby tego kontrahenta (zakładka Osoby) z adresami, bez wpis
 nazwiska, stanowiska albo adresu (np. „kwia”) zawęża listę, a od 2 liter pod osobami kontrahenta są też inne
 pasujące adresy. Osoba bez adresu e-mail jest na końcu listy, szara, z podpowiedzią „uzupełnij w karcie osoby”.
 Wybór wpisuje adres; kolejne kliknięcie pozwala dopisać następną osobę.
+Gdy kontrahent nie ma żadnej osoby z adresem ani własnego e-maila, lista pokazuje „+ Dodaj osobę z adresem
+e-mail” (otwiera nową kartę z formularzem osoby, pisany mail zostaje).
 
 ## Najczęstsze pytania
 **Wpisuję nazwę i nic nie wychodzi.** Każda firma ma swoich kontrahentów i dokumenty. Jeśli pasujący kontrahent
