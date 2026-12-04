@@ -121,6 +121,18 @@ def _by_login(db: Session, login: str) -> User | None:
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$")
 
 
+def _operator_address(email: str) -> bool:
+    """Adres operatora Sygnavo: konto z takim loginem lub e-mailem widzi Panel Sygnavo (dane wszystkich firm)."""
+    return email.strip().lower() in set(config.OPERATORS) | {config.ADMIN_LOGIN.lower()}
+
+
+def _blocked_operator_address(db: Session, request: Request, email: str) -> bool:
+    """Klient (nie operator) nie moze dac adresu operatora zadnemu kontu w swojej organizacji."""
+    from .operator_panel import is_operator  # unikamy importu cyklicznego
+
+    return _operator_address(email) and not is_operator(db, request)
+
+
 def _email_taken(db: Session, email: str, without: int | None = None) -> bool:
     q = select(User.id).where(or_(func.lower(User.email) == email, func.lower(User.login) == email))
     if without is not None:
@@ -270,7 +282,7 @@ def users_add(request: Request, login: str = Form(""), name: str = Form(""), ema
     error = None
     if not EMAIL_RE.match(email) or len(email) > 80:
         error = "Podaj poprawny adres e-mail: to będzie login tej osoby."
-    elif _email_taken(db, email):
+    elif _email_taken(db, email) or _blocked_operator_address(db, request, email):
         error = "Ten adres e-mail ma już konto."
     elif role not in ROLES:
         error = "Wybierz rolę."
@@ -292,7 +304,8 @@ def users_edit(user_id: int, request: Request, name: str = Form(""), email: str 
     owner = _owner(request, db)
     u = _member(db, owner, user_id)
     email = email.strip().lower()
-    if email and (not EMAIL_RE.match(email) or _email_taken(db, email, without=u.id)):
+    if email and (not EMAIL_RE.match(email) or _email_taken(db, email, without=u.id)
+                  or (email != (u.email or "").lower() and _blocked_operator_address(db, request, email))):
         return _page(request, db, owner, error="Ten adres e-mail jest niepoprawny albo ma już inne konto.")
     # Konto pracownika zostaje kontem pracownika (zarzadza nim karta pracownika), innego konta nie da sie nim zrobic.
     new_role = u.role if u.role == EMPLOYEE_ROLE else (role if role in ROLES else u.role)

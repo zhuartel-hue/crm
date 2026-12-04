@@ -1,4 +1,6 @@
 """Panel Sygnavo (/operator): plany i moduly per organizacja, widoczne tylko dla wlasciciela Sygnavo."""
+import re
+
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
@@ -228,3 +230,59 @@ def test_operator_space_levels(monkeypatch):
     assert operator_panel._space(None, firma, 1000)["space_level"] == "over"
     wew = operator_panel._space(None, Organisation(name="w", plan="wewnetrzny", features=""), 10 ** 12)
     assert wew["space_limit"] is None and wew["space_level"] == ""
+
+
+def test_client_cannot_take_operator_address(client, monkeypatch):
+    """Klient nie moze dodac ani przestawic swojego uzytkownika na adres operatora Sygnavo (SYGNAVO_OPERATORZY):
+    inaczej to konto widzialoby Panel Sygnavo z danymi wszystkich firm. Rejestracja blokowala to juz wczesniej."""
+    from fastapi.testclient import TestClient
+
+    from app import config
+    from app.db import SessionLocal
+    from app.main import app
+    from tests.test_users import _login, _second_org
+
+    monkeypatch.setattr(config, "OPERATORS", ["szef@sygnavo.example"])
+    with SessionLocal() as db:
+        _second_org(db)
+    with TestClient(app) as c2:
+        assert _login(c2, "obcy", "obce-haslo-123").status_code == 303
+        r = c2.post("/ustawienia/uzytkownicy", data={"email": "Szef@Sygnavo.example", "role": "wlasciciel",
+                                                     "password": "dlugie-haslo-123"})
+        assert r.status_code == 200 and "ma już konto" in r.text
+        page = c2.get("/ustawienia/uzytkownicy").text
+        uid = re.search(r'/ustawienia/uzytkownicy/(\d+)', page).group(1)
+        r = c2.post(f"/ustawienia/uzytkownicy/{uid}", data={"email": "szef@sygnavo.example", "role": "wlasciciel",
+                                                             "active": "1", "name": "x"})
+        assert r.status_code == 200 and "ma już inne konto" in r.text
+        assert c2.get("/operator").status_code == 404
+    with SessionLocal() as db:
+        from sqlalchemy import func, select
+
+        from app.models import User
+        assert db.scalar(select(func.count()).select_from(User).where(
+            func.lower(User.email) == "szef@sygnavo.example")) == 0
+
+
+def test_operator_can_still_use_own_operator_address(client, monkeypatch):
+    """Operator (konto admin) dalej moze wpisac sobie swoj adres operatora i logowac sie nim (bez zmian)."""
+    from app import config
+    from app.db import SessionLocal
+    from app.main import app
+    from app.models import User
+
+    monkeypatch.setattr(config, "OPERATORS", ["admin", "szef@sygnavo.example"])
+    with SessionLocal() as db:
+        admin = db.scalar(sa.select(User).where(User.login == "admin"))
+    r = client.post(f"/ustawienia/uzytkownicy/{admin.id}", data={"name": "Szef", "email": "szef@sygnavo.example",
+                                                               "role": "wlasciciel", "active": "1"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    c2 = TestClient(app)
+    assert _login(c2, "szef@sygnavo.example", "test-haslo").headers["location"] == "/"
+    assert c2.get("/operator").status_code == 200
+    # ponowny zapis tego samego adresu tez przechodzi
+    r = client.post(f"/ustawienia/uzytkownicy/{admin.id}", data={"name": "Szef", "email": "szef@sygnavo.example",
+                                                               "role": "wlasciciel", "active": "1"},
+                    follow_redirects=False)
+    assert r.status_code == 303

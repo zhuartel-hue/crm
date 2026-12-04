@@ -1,17 +1,20 @@
 """Kazda strona bez parametrow otwiera sie bez bledu serwera (500) dla zalogowanego wlasciciela."""
-from fastapi.routing import APIRoute
 
 SKIP = {"/logout", "/wyloguj"}
 
 
 def _get_routes():
     from app.main import app
-    for r in app.routes:
-        if isinstance(r, APIRoute) and "GET" in r.methods and "{" not in r.path and r.path not in SKIP:
-            yield r.path
+    from tests.trasy import all_routes
+
+    yield from sorted({t.path for t in all_routes(app) if "GET" in t.methods and "{" not in t.path and t.path not in SKIP})
 
 
-def test_every_simple_page_opens(client):
+def test_every_simple_page_opens(client, monkeypatch):
+    from app import config
+
+    # Rejestracja jest w testach zamknieta (503 "chwilowo wylaczona"); otwieramy ja, zeby sprawdzic strone.
+    monkeypatch.setattr(config, "SIGNUP_OPEN", True)
     bad = []
     for path in _get_routes():
         try:
