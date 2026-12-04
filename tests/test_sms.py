@@ -3,7 +3,7 @@ wysylki, status doreczenia w tle, izolacja firm. Zapytania HTTP podmienione: zad
 import httpx
 import pytest
 
-from tests.test_integrations import FakeHttp, _new
+from tests.test_integrations import FakeHttp
 
 
 @pytest.fixture()
@@ -32,10 +32,12 @@ def _contractor(client, name="SMS Klient"):
 
 
 def _sms_setup(client, **data):
-    iid = _new(client, "sms")
-    r = client.post(f"/ustawienia/integracje/{iid}/klucze", data={"mode": "sygnavo", "sender": "Salon Anna", **data})
+    r = client.post("/ustawienia/sms", data={"mode": "sygnavo", "sender": "Salon Anna", **data})
     assert r.status_code == 200
-    return iid, r.text
+    from app import sms
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        return sms.integration(db, 1 if "firma2" not in data else 2).id, r.text
 
 
 def _last_sms():
@@ -61,7 +63,7 @@ def test_parts_and_sender():
 def test_without_setup_sms_waits_as_before(client, fake):
     cid = _contractor(client)
     r = client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "Dzień dobry"})
-    assert "Wyśle się po podłączeniu bramki SMS" in r.text and "Włącz SMS w Integracjach" in r.text
+    assert "Wyśle się po podłączeniu bramki SMS" in r.text and "Włącz SMS w ustawieniach" in r.text
     assert _last_sms().status == "waiting" and fake.calls == []
 
 
@@ -144,14 +146,14 @@ def test_own_key_mode_checks_balance_and_uses_client_key(client, fake, monkeypat
     fake.on("/sender/singlemessage/send", lambda m, u, kw: seen.update(kw) or {"id": "own-1"})
     iid, page = _sms_setup(client, mode="own", app_key="klucz-klienta-999")
     assert "Konto JustSend odpowiada" in page
-    view = client.get(f"/ustawienia/integracje/{iid}").text
+    view = client.get("/ustawienia/sms").text
     assert "klucz-klienta-999" not in view and "(zapisany kluc…999)" in view and "5000 pkt" in view
     cid = _contractor(client)
     client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "x"})
     assert seen["headers"]["App-Key"] == "klucz-klienta-999"
     # zly klucz: komunikat, bez zapisu jako dzialajacy
     fake.on("/payment/account/summary", lambda m, u, kw: (401, {"errorCode": "INVALID_APP_KEY"}))
-    r = client.post(f"/ustawienia/integracje/{iid}/klucze", data={"mode": "own", "sender": "Salon", "app_key": "zly"})
+    r = client.post("/ustawienia/sms", data={"mode": "own", "sender": "Salon", "app_key": "zly"})
     assert "odrzucił klucz App-Key" in r.text
 
 
@@ -159,7 +161,7 @@ def test_test_panel_never_sends(client, fake, monkeypatch):
     from app import config
     monkeypatch.setattr(config, "TEST_PANEL", True)
     iid, _ = _sms_setup(client)
-    r = client.post(f"/ustawienia/integracje/{iid}/sms-test", data={"phone": "600100200"})
+    r = client.post("/ustawienia/sms/test", data={"phone": "600100200"})
     assert "Panel testowy: testowy SMS zapisany, ale naprawdę nie wyszedł." in r.text
     assert "wysłany (test)" in r.text and fake.calls == []
     cid = _contractor(client)
@@ -168,11 +170,21 @@ def test_test_panel_never_sends(client, fake, monkeypatch):
 
 
 def test_one_sms_setting_per_firm_and_isolation(client, fake, sygnavo_key):
+    from app import sms
+    from app.db import SessionLocal
+    from app.models import Integration
     iid, _ = _sms_setup(client)
-    assert _new(client, "sms") == iid  # drugi klik "+ SMS" otwiera te same ustawienia
-    client.post("/firma/2")
+    client.get("/ustawienia/sms")
+    client.post("/ustawienia/sms", data={"mode": "sygnavo", "sender": "Inna"})
+    with SessionLocal() as db:
+        assert db.query(Integration).filter_by(kind="sms", company_id=1).count() == 1  # jedna konfiguracja na firme
+    # stare adresy Integracji nie otwieraja ustawien SMS
     assert client.get(f"/ustawienia/integracje/{iid}").status_code == 404
-    assert client.post(f"/ustawienia/integracje/{iid}/sms-test", data={"phone": "600100200"}).status_code == 404
+    assert client.post(f"/ustawienia/integracje/{iid}/stan", data={"action": "off"}).status_code == 404
+    client.post("/firma/2")
+    assert "Inna" not in client.get("/ustawienia/sms").text  # firma 2 ma wlasne, puste ustawienia
+    with SessionLocal() as db:
+        assert sms.integration(db, 2) is None  # samo otwarcie strony niczego nie zapisuje i nie wlacza
     # firma 2 bez ustawien SMS: jej SMS czeka, nie idzie z konta firmy 1
     cid = _contractor(client, "Klient firmy 2")
     client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "x"})
@@ -181,9 +193,11 @@ def test_one_sms_setting_per_firm_and_isolation(client, fake, sygnavo_key):
 
 
 def test_settings_page_has_back_button_and_guide(client, fake, sygnavo_key):
+    html = client.get("/ustawienia/sms").text  # przed zapisem: bez testu i bez przyciskow wylacz/usun
+    assert "Zapisz" in html and "Testowy SMS" not in html and "Usuń ustawienia SMS" not in html
     iid, _ = _sms_setup(client)
-    html = client.get(f"/ustawienia/integracje/{iid}").text
-    assert "← Integracje" in html and "Testowy SMS na Twój numer" in html and "justsend.pl/register" in html
+    html = client.get("/ustawienia/sms").text
+    assert 'href="/ustawienia">← Ustawienia' in html and "Testowy SMS na Twój numer" in html and "justsend.pl/register" in html
     assert "Jeszcze nie wysłano" in html or "Test SMS" in html
 
 
@@ -274,9 +288,9 @@ def test_visit_reminders_off_by_default_and_settings_visible_only_with_module(cl
     from app.db import SessionLocal
     _wizyty(False)
     iid, _ = _sms_setup(client)
-    assert "Przypomnienia o wizytach" not in client.get(f"/ustawienia/integracje/{iid}").text
+    assert "Przypomnienia o wizytach" not in client.get("/ustawienia/sms").text
     _wizyty()
-    html = client.get(f"/ustawienia/integracje/{iid}").text
+    html = client.get("/ustawienia/sms").text
     assert "Przypomnienia o wizytach" in html and "24 godz. przed wizytą" in html and "to 1 SMS." in html
     _appointment(dt.datetime(2026, 12, 8, 9, 30))
     _at(monkeypatch, dt.datetime(2026, 12, 7, 10, 0))
@@ -284,8 +298,38 @@ def test_visit_reminders_off_by_default_and_settings_visible_only_with_module(cl
         assert sms_reminders.run(db) == 0  # przypomnienia wylaczone, dopoki firma ich nie wlaczy
     assert fake.calls == []
     # zapis wlasnej tresci
-    client.post(f"/ustawienia/integracje/{iid}/klucze", data={"mode": "sygnavo", "sender": "Salon", "remind_form": "1",
+    client.post("/ustawienia/sms", data={"mode": "sygnavo", "sender": "Salon", "remind_form": "1",
                                                               "remind": "1", "remind_hours": "2",
                                                               "remind_text": "Wizyta {data} {godzina}, {usluga}"})
-    html = client.get(f"/ustawienia/integracje/{iid}").text
+    html = client.get("/ustawienia/sms").text
     assert "Wizyta {data} {godzina}, {usluga}" in html and 'value="2" selected' in html
+
+
+def test_sms_page_open_on_plan_firma_but_not_start(client, fake, sygnavo_key):
+    """Luka z panelu testowego 4.12.2026: salon na planie Firma nie mial dostepu do Integracji (plan Handel), wiec
+    nie mogl wlaczyc SMS. SMS ma wlasna strone i modul od planu Firma (decyzja wlasciciela 4.12.2026);
+    plany Start i Faktury go nie maja."""
+    from app.db import SessionLocal
+    from app.models import Organisation
+
+    def plan(p, features=""):
+        with SessionLocal() as db:
+            for o in db.query(Organisation).all():
+                o.plan, o.features, o.trial_ends_at = p, features, None
+            db.commit()
+    plan("firma", "wizyty")
+    assert client.get("/ustawienia/integracje").status_code == 403
+    html = client.get("/ustawienia/sms").text
+    assert "Przypomnienia o wizytach" in html and 'href="/ustawienia/sms"' in html  # pozycja SMS w menu
+    fake.on("/sender/singlemessage/send", lambda m, u, kw: {"id": "f-1"})
+    _sms_setup(client, remind_form="1", remind="1")
+    cid = _contractor(client)
+    assert "Wysłano SMS." in client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "x"}).text
+    plan("faktury")
+    assert client.get("/ustawienia/sms").status_code == 403
+    plan("start")
+    assert client.get("/ustawienia/sms").status_code == 403
+    assert 'href="/ustawienia/sms"' not in client.get("/").text
+    client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "y"})
+    assert _last_sms().status == "waiting"  # bez modulu SMS nic nie wychodzi
+    plan("wewnetrzny")

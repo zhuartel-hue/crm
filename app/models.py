@@ -2162,7 +2162,10 @@ ORDER_CHANNELS = {"": "ręcznie", "shopify": "sklep", "allegro": "Allegro"}
 PAYMENT_STATUSES = {"": "", "paid": "opłacone", "unpaid": "nieopłacone", "partial": "częściowo", "refunded": "zwrot",
                     "cod": "za pobraniem"}
 INTEGRATION_KINDS = {"shopify": "Sklep Shopify", "allegro": "Allegro", "apaczka": "Apaczka (kurierzy)",
-                     "meta_leads": "Formularze z reklam FB/IG", "sms": "SMS"}
+                     "meta_leads": "Formularze z reklam FB/IG"}
+# SMS to tez wiersz tabeli integrations (kind="sms"), ale ma wlasna strone /ustawienia/sms (modul "sms",
+# dostepny w tanszych planach niz Integracje).
+SMS_KIND_LABEL = "SMS"
 # Operatorzy platnosci online (ustawienia w /ustawienia/platnosci, nie na liscie integracji).
 PAYMENT_PROVIDERS = {"payu": "PayU (BLIK, szybki przelew, karta)"}
 INTEGRATION_STATES = {"new": "do konfiguracji", "active": "działa", "error": "błąd", "off": "wyłączona"}
@@ -2206,7 +2209,7 @@ class Integration(Base):
 
     @property
     def kind_label(self) -> str:
-        return INTEGRATION_KINDS.get(self.kind, self.kind)
+        return SMS_KIND_LABEL if self.kind == "sms" else INTEGRATION_KINDS.get(self.kind, self.kind)
 
     @property
     def state_label(self) -> str:

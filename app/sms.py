@@ -224,6 +224,14 @@ def provider_for(integ: Integration | None) -> Provider | None:
     return cls(config.JUSTSEND_APP_KEY)
 
 
+def module_on(db: Session, company_id: int) -> bool:
+    from . import features
+    from .models import Company, Organisation
+    company = db.get(Company, company_id)
+    org = db.get(Organisation, company.organisation_id) if company and company.organisation_id else None
+    return features.enabled(org, "sms")
+
+
 def sygnavo_account_ready() -> bool:
     return config.TEST_PANEL or (config.SMS_PROVIDER in PROVIDERS and bool(config.JUSTSEND_APP_KEY))
 
@@ -232,7 +240,7 @@ def provider_configured(db: Session | None, company_id: int | None = None) -> bo
     if db is None or company_id is None:
         return False
     try:
-        return provider_for(integration(db, company_id)) is not None
+        return module_on(db, company_id) and provider_for(integration(db, company_id)) is not None
     except SmsError:
         return False
 
@@ -248,6 +256,8 @@ def _now() -> dt.datetime:
 def deliver(db: Session, sms: SmsMessage, integ: Integration | None = None) -> SmsMessage:
     """Wysyla zapisany SMS przez dostawce firmy. Bez dostawcy zostaje „czeka na bramkę”."""
     integ = integ if integ is not None else integration(db, sms.company_id)
+    if not module_on(db, sms.company_id):
+        return sms  # modul SMS poza planem firmy: SMS czeka w historii
     try:
         prov = provider_for(integ)
     except SmsError as e:

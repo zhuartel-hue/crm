@@ -78,7 +78,7 @@ def run(db: Session) -> int:
             continue
         company = db.get(Company, integ.company_id)
         org = db.get(Organisation, company.organisation_id) if company and company.organisation_id else None
-        if company is None or not features.enabled(org, "wizyty"):
+        if company is None or not features.enabled(org, "wizyty") or not features.enabled(org, "sms"):
             continue
         if sms_mod.provider_for(integ) is None:
             continue  # konto SMS nie dziala: nie zapisujemy przypomnien, ktore nigdy by nie wyszly

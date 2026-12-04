@@ -85,6 +85,10 @@ MODULES: dict[str, Feature] = {
     "polaczenia": Feature("Połączenia telefoniczne", "all", ("/polaczenia",), "firma"),
     "zamowienia": Feature("Zamówienia", "all", ("/zamowienia",), "firma"),
     "integracje": Feature("Integracje (sklep, Allegro, kurierzy)", "all", ("/ustawienia/integracje",), "handel"),
+    # INTEGRACJA SMS (wlasciciel 4.12.2026 21:32): SMS-y z konta Sygnavo, klient placi za wyslane SMS-y;
+    # modul od planu Firma (decyzja wlasciciela).
+    "sms": Feature("SMS do klientów i przypomnienia o wizytach (płatne za wysłany SMS)", "all", ("/ustawienia/sms",),
+                   "firma"),
     "bank": Feature("Bank (operacje i dopasowanie wpłat)", "all", ("/bank",), ""),
     "api": Feature("API i połączenie z Claude", "all", ("/dostep",), "biznes"),
     "auta": Feature("Auta (komis)", "all", ("/auta",), ""),
