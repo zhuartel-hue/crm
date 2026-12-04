@@ -58,9 +58,10 @@
     const render = () => {
       const q = norm(input.value).trim();
       const words = q.split(' ').filter(Boolean);
-      const qd = input.value.replace(/\D/g, '');
+      // Telefon wpisany z +48 / 0048 znajduje tez numer zapisany bez prefiksu (i odwrotnie dziala samo).
+      const qd0 = input.value.replace(/\D/g, ''), qd = qd0.length > 9 ? qd0.replace(/^(00)?48/, '') : qd0;
       const os = opts();
-      items = !q ? (all ? os : []) : os.filter(o => words.every(w => o.key.includes(w)) || (qd.length >= 3 && o.digits.includes(qd)))
+      items = !q ? (all ? os : []) : os.filter(o => words.every(w => o.key.includes(w)) || (qd.length >= 3 && (o.digits.includes(qd) || o.digits.includes(qd0))))
         .slice(0, all ? 100 : 15);
       list.innerHTML = '';
       items.forEach((o, i) => {

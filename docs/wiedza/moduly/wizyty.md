@@ -48,6 +48,33 @@ przez pomyłkę utworzyć.
 Na karcie klienta jest zakładka **Wizyty**: wszystkie wizyty z datą, usługami, osobą, statusem i kwotą.
 W formularzu wizyty z prawej strony widać telefon klienta i jego ostatnie wizyty.
 
+## Widok tygodnia
+
+Przełącznik **Dzień | Tydzień** u góry. Tydzień pokazuje dni od poniedziałku do niedzieli w kolumnach. Wizyty różnych
+osób o tej samej godzinie stoją obok siebie, kolor paska to kolor osoby. Pole „Wszystkie osoby” zawęża tydzień do grafiku
+jednej osoby. Kliknięcie nazwy dnia otwiera widok tego dnia, kliknięcie pustej godziny dodaje wizytę.
+
+## Wolne terminy
+
+Przycisk **Wolne terminy** pomaga recepcji znaleźć termin: wybierz osobę (albo „każda osoba”), gabinet lub urządzenie
+i usługę (czas usługi podpowiada się sam, można go zmienić). Program pokazuje na 7 dni naprzód godziny, w których wizyta
+mieści się w godzinach pracy i nie zderza się z innymi wizytami tej osoby ani wybranego gabinetu. Proponuje pełne
+i wpół do godziny oraz godzinę tuż po każdej wizycie. Kliknięcie godziny otwiera nową wizytę z osobą, gabinetem
+i usługą (z ceną). „Następne 7 dni” przesuwa okres.
+
+## Klientka przy wizycie
+
+Po wybraniu klientki w formularzu wizyty po prawej widać: telefony, ile wizyt odbyła, ile odwołała, ile razy nie
+przyszła i ile ma zaplanowanych, stałą notatkę i ostatnie notatki z karty oraz ostatnie wizyty. Pole „Notatka o klientce”
+zapisuje notatkę od razu na karcie klientki (zakładka Notatki), bez utraty tego, co wpisano w wizycie.
+Notatka w samej wizycie (np. „alergia na …”) dotyczy tylko tej wizyty.
+
+## Szukanie klientki po telefonie
+
+Pole Klient szuka po imieniu i nazwisku, NIP, mieście oraz po obu numerach telefonu. Spacje, myślniki i +48 nie
+przeszkadzają: „512345678”, „512 345 678” i „+48 512 345 678” znajdą tę samą osobę. Drugi numer dopisujesz na karcie
+klienta (kliknij telefon w nagłówku albo „Dane”).
+
 ## Pytania
 **Czy Margot i ARI widzą Wizyty?** Nie. Moduł jest branżowy i plan wewnętrzny nie dostaje go sam.
 **Czy mogę mieć wizytę bez osoby?** Tak. W widoku dnia trafia do kolumny „Bez osoby”.

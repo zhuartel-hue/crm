@@ -227,3 +227,162 @@ def test_other_company_isolation(client):
         assert mine.staff_id is None
         theirs = db.get(Appointment, aid)
         assert theirs.status == "planned" and theirs.notes == "TAJNE"
+
+
+# ---------------------------------------------------------------- poprawki wlasciciela 4.12.2026
+
+def test_week_view_and_switch(client):
+    """Widok tygodnia: dni w kolumnach, wizyty roznych osob w tym samym czasie obok siebie, filtr osoby."""
+    pid, cid = _setup(client)
+    anna, ewa = _res("Anna Kosmetolog"), _res("Ewa Lekarz")
+    mon = _monday()
+    assert _visit(client, pid, cid, mon, "10:00", anna).status_code == 303
+    assert _visit(client, pid, cid, mon, "10:00", ewa).status_code == 303
+    assert _visit(client, pid, cid, mon + dt.timedelta(days=2), "12:00", anna).status_code == 303
+    page = client.get(f"/wizyty/tydzien?dzien={(mon + dt.timedelta(days=3)).isoformat()}").text
+    assert f"Tydzień {mon:%d.%m}" in page and page.count('class="appt-box') == 3
+    assert "left:calc(0.0% + 2px);width:calc(50.0% - 4px)" in page and "left:calc(50.0% + 2px)" in page
+    assert f'href="/wizyty?dzien={mon.isoformat()}"' in page  # naglowek dnia otwiera dzien
+    only = client.get(f"/wizyty/tydzien?dzien={mon.isoformat()}&osoba={ewa}").text
+    assert only.count('class="appt-box') == 1 and f"&amp;osoba={ewa}" in only
+    # przelacznik Dzien / Tydzien i Wolne terminy w widoku dnia (widok dnia bez zmian poza paskiem)
+    day = client.get(f"/wizyty?dzien={mon.isoformat()}").text
+    assert 'href="/wizyty/tydzien?dzien=' in day and 'href="/wizyty/wolne"' in day
+    assert day.count('class="appt-box') == 2
+
+
+def test_free_slots(client):
+    """Wolne terminy: tylko w godzinach pracy, bez kolizji z wizytami osoby i gabinetu, godzina tuz po wizycie."""
+    pid, cid = _setup(client)
+    from app import appointments as appt
+    from app.db import SessionLocal
+    from app.models import Resource
+    anna, ewa, room = _res("Anna Kosmetolog"), _res("Ewa Lekarz"), _res("Gabinet 1")
+    mon = _monday()
+    assert _visit(client, pid, cid, mon, "10:00", anna).status_code == 303  # 10:00-11:00
+    assert _visit(client, pid, cid, mon, "13:15", ewa, room).status_code == 303  # gabinet zajety 13:15-14:15
+    early = dt.datetime.combine(mon, dt.time(0))
+    with SessionLocal() as db:
+        a = db.get(Resource, anna)
+        days = appt.free_slots(db, 1, [a], None, 60, mon, days=1, now=early)
+        t = [x.strftime("%H:%M") for x in days[0]["rows"][0]["times"]]
+        assert t[0] == "09:00" and "09:30" not in t and "10:00" not in t and "10:30" not in t
+        assert "11:00" in t and t[-1] == "16:00" and "16:30" not in t
+        with_room = appt.free_slots(db, 1, [a], db.get(Resource, room), 60, mon, days=1, now=early)
+        tr = [x.strftime("%H:%M") for x in with_room[0]["rows"][0]["times"]]
+        assert "12:30" not in tr and "13:00" not in tr and "14:00" not in tr and "14:15" in tr and "12:00" in tr
+        sat = appt.free_slots(db, 1, [a], None, 60, mon + dt.timedelta(days=5), days=1, now=early)
+        assert sat[0]["rows"] == []  # sobota wolna wg grafiku
+        late = appt.free_slots(db, 1, [a], None, 60, mon, days=1, now=dt.datetime.combine(mon, dt.time(15, 10)))
+        assert [x.strftime("%H:%M") for x in late[0]["rows"][0]["times"]] == ["15:30", "16:00"]
+    page = client.get(f"/wizyty/wolne?od={mon.isoformat()}&osoba={anna}&usluga={pid}&gabinet={room}").text
+    assert "Wizyta 60 min" in page and 'id="docnav"' in page
+    link = f"/wizyty/nowa?dzien={mon.isoformat()}&godz=11:00&osoba={anna}&amp;gabinet={room}&amp;usluga={pid}"
+    assert link in page
+    assert f"osoba={anna}&amp;gabinet={room}&amp;usluga={pid}&amp;od=" in page  # nastepne 7 dni z tymi samymi filtrami
+    # klikniecie godziny: formularz z osoba, gabinetem, usluga, cena i czasem
+    form = client.get(link.replace("&amp;", "&")).text
+    assert f'value="{room}" selected' in form and f'value="{anna}" selected' in form
+    assert f'value="{pid}" data-price="300,00" data-min="60" data-search="" selected' in form
+    assert 'value="300,00"' in form and 'placeholder="60"' in form
+
+
+def test_client_panel_counts_and_note(client):
+    """Przy klientce: odbyte, odwolane, nieobecnosci; notatka zapisuje sie na karcie klientki."""
+    pid, cid = _setup(client)
+    from app.db import SessionLocal
+    from app.models import Appointment, ContractorNote
+    anna = _res("Anna Kosmetolog")
+    mon = _monday()
+    for i, st in enumerate(["done", "done", "cancelled", "no_show", "planned"]):
+        r = _visit(client, pid, cid, mon + dt.timedelta(days=i % 5), f"{9 + i}:00", anna, extra={"status": st})
+        assert r.status_code == 303
+    panel = client.get(f"/wizyty/klient/{cid}").text
+    assert "<b>2</b> odbyte" in panel and "<b>1</b> odwołane" in panel and "<b>1</b> nieobecność" in panel
+    assert "<b>1</b> zaplanowane" in panel and "600100200" in panel
+    form = client.get(f"/wizyty/nowa?kontrahent={cid}").text
+    assert "<b>2</b> odbyte" in form and 'id="appt-addnote"' in form
+    with SessionLocal() as db:
+        aid = db.query(Appointment).filter_by(status="planned").one().id
+    # w istniejacej wizycie ona sama sie nie liczy
+    assert "zaplanowane" not in client.get(f"/wizyty/{aid}").text.split('id="appt-client-panel"')[1].split("appt-addnote")[0]
+    r = client.post(f"/wizyty/klient/{cid}/notatka", data={"text": "Często odwołuje, potwierdzać dzień wcześniej"},
+                    headers={"X-Appt-Panel": "1"})
+    assert r.status_code == 200 and "Często odwołuje" in r.text and 'id="appt-client-panel"' in r.text
+    with SessionLocal() as db:
+        assert db.query(ContractorNote).filter_by(contractor_id=cid).one().text.startswith("Często")
+    assert "Często odwołuje" in client.get(f"/kontrahenci/{cid}").text  # na karcie, zakladka Notatki
+    # bez JavaScriptu: powrot do wizyty
+    r = client.post(f"/wizyty/klient/{cid}/notatka?pomin={aid}", data={"text": "druga"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/wizyty/{aid}"
+
+
+def test_client_panel_other_company(client):
+    _setup(client)
+    from app.db import SessionLocal
+    from app.models import Company, Contractor, ContractorNote, Organisation
+    with SessionLocal() as db:
+        org = Organisation(name="Obca2", plan="wewnetrzny", status="active", features="wizyty")
+        db.add(org)
+        db.flush()
+        co = Company(name="Obcy Salon 2", short_name="Obcy2", nip="2222222222", organisation_id=org.id)
+        db.add(co)
+        db.flush()
+        c = Contractor(company_id=co.id, name="TAJNA Klientka", is_company=False, phone="777")
+        db.add(c)
+        db.commit()
+        oid = c.id
+    assert client.get(f"/wizyty/klient/{oid}").status_code == 404
+    assert client.post(f"/wizyty/klient/{oid}/notatka", data={"text": "x"}).status_code == 404
+    with SessionLocal() as db:
+        assert db.query(ContractorNote).filter_by(contractor_id=oid).count() == 0
+
+
+def test_second_phone_and_search(client):
+    """Drugi telefon na karcie; wyszukiwanie klientki po obu numerach (tez ze spacjami)."""
+    pid, cid = _setup(client)
+    from app.db import SessionLocal
+    from app.models import Contractor
+    r = client.post(f"/kontrahenci/{cid}/pole", data={"pole": "phone", "phone": "600100200", "phone2": "+48 512 345 678"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    with SessionLocal() as db:
+        c = db.get(Contractor, cid)
+        assert (c.phone, c.phone2) == ("600100200", "+48 512 345 678")
+    card = client.get(f"/kontrahenci/{cid}").text
+    assert 'href="tel:+48 512 345 678"' in card and 'name="phone2"' in card
+    # lista kontrahentow i wyszukiwarka globalna: po drugim numerze, bez spacji
+    assert "Joanna Nowak" in client.get("/kontrahenci?q=512345678").text
+    from app import services
+    with SessionLocal() as db:
+        assert [x["name"] for x in services.search_contractors(db, 1, "512 345")] == ["Joanna Nowak"]
+    # pole Klient w wizycie: oba numery w podpowiedziach, bez „—”
+    form = client.get("/wizyty/nowa").text
+    assert 'data-search=" Chojnice 600100200 +48 512 345 678"' in form
+    assert '<option value=""></option>' in form.split('id="appt-client"')[1][:300]
+    # zapis pelnego formularza bez pola phone2 (np. stary formularz) nie kasuje drugiego numeru
+    client.post(f"/kontrahenci/{cid}/pole", data={"pole": "email", "email": "j@example.com"})
+    with SessionLocal() as db:
+        assert db.get(Contractor, cid).phone2 == "+48 512 345 678"
+
+
+def test_back_button_on_visit_screens(client):
+    """„← Wróć” (wspolny pasek) na kazdym ekranie modulu, ktory nie jest lista."""
+    pid, cid = _setup(client)
+    assert _visit(client, pid, cid, _monday(), "10:00", _res("Anna Kosmetolog")).status_code == 303
+    from app.db import SessionLocal
+    from app.models import Appointment
+    with SessionLocal() as db:
+        aid = db.query(Appointment).one().id
+    for url in ("/wizyty/nowa", f"/wizyty/{aid}", "/ustawienia/grafik", "/wizyty/wolne"):
+        page = client.get(url).text
+        assert 'id="docnav"' in page and "← Wróć" in page, url
+    assert "data-dn-form" in client.get("/wizyty/nowa").text and "data-dn-form" in client.get("/ustawienia/grafik").text
+
+
+def test_empty_filters_do_not_break(client):
+    """Formularz GET z pustym wyborem („Każda osoba”, „Dowolny”) dawal blad 422 (znalezione w przegladarce 4.12)."""
+    pid, cid = _setup(client)
+    for url in (f"/wizyty/wolne?osoba=&gabinet=&usluga={pid}&czas=&od=", "/wizyty/wolne?osoba=&gabinet=&usluga=&czas=x",
+                "/wizyty/tydzien?dzien=&osoba=", "/wizyty/nowa?dzien=&godz=&osoba=&kontrahent=&gabinet=&usluga="):
+        assert client.get(url).status_code == 200, url

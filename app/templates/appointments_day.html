@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% from "_appt_nav.html" import appt_switch %}
 {% block title %}Wizyty{% endblock %}
 {% block content %}
 <div class="row appt-top"><h1 style="text-transform:capitalize;margin:0 6px 0 0">{{ v.title }}</h1>
   <a class="btn primary" href="/wizyty/nowa?dzien={{ v.day.isoformat() }}">+ Wizyta</a>
+  {{ appt_switch('day', v.day) }}
   <span class="spacer"></span>
   <a class="btn" href="?dzien={{ v.prev.isoformat() }}" aria-label="Poprzedni dzień">‹</a>
   <a class="btn {{ 'primary' if v.day == today }}" href="/wizyty">Dziś</a>

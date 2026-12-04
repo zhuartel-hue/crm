@@ -104,7 +104,7 @@ def search_contractors(db: Session, company, query: str = "", limit: int = 20) -
     stmt = select(Contractor).where(Contractor.company_id == resolve_company(db, company).id)
     if query:
         stmt = stmt.where(search.match(query, Contractor.name, Contractor.short_name, Contractor.city, Contractor.phone, Contractor.email,
-                                       nip_cols=(Contractor.nip,)))
+                                       Contractor.phone2, nip_cols=(Contractor.nip, Contractor.phone, Contractor.phone2)))
     return [contractor_dict(c) for c in db.scalars(stmt.order_by(Contractor.name).limit(min(limit, 100)))]
 
 

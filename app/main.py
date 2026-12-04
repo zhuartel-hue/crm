@@ -1913,6 +1913,8 @@ def _apply_contractor_form(c: Contractor, form, only: set[str] | None = None) ->
             setattr(c, f, (form.get(f) or "").strip())
     if want("short_name"):
         c.short_name = (c.short_name or "")[:120]
+    if want("phone2") and "phone2" in form:  # tylko z formularzy, ktore maja to pole
+        c.phone2 = (form.get("phone2") or "").strip()[:40]
     if want("invoice_buyer_id") and "invoice_buyer_id" in form:
         # Wlasciwosc (ta sama firma, nie on sam) sprawdza _check_invoice_buyer.
         v = str(form.get("invoice_buyer_id") or "")
@@ -1938,7 +1940,7 @@ def _apply_contractor_form(c: Contractor, form, only: set[str] | None = None) ->
 # Pola edytowane wprost w naglowku karty kontrahenta: nazwa pola na karcie -> pola w bazie i etykieta do historii.
 CARD_FIELDS = {
     "name": (("name",), "nazwa"), "nip": (("nip",), "NIP"), "regon": (("regon",), "REGON"), "krs": (("krs",), "KRS"),
-    "adres": (("street", "postal_code", "city", "country"), "adres"), "phone": (("phone",), "telefon"),
+    "adres": (("street", "postal_code", "city", "country"), "adres"), "phone": (("phone", "phone2"), "telefon"),
     "email": (("email",), "e-mail"), "invoice_email": (("invoice_email",), "e-mail do faktur"),
     "website": (("website",), "strona www"), "bank_account": (("bank_account",), "numer konta"),
     "corr_address": (("corr_address",), "adres do korespondencji"), "customer_type": (("customer_type",), "typ"),
@@ -5247,6 +5249,46 @@ def appt_day(request: Request, dzien: str = "", db: Session = Depends(get_db)):
                   has_people=bool(appt.resources(db, company.id, "person")))
 
 
+@app.get("/wizyty/tydzien", response_class=HTMLResponse)
+def appt_week(request: Request, dzien: str = "", osoba: str = "", db: Session = Depends(get_db)):
+    # Parametry z formularza GET moga byc puste („Wszystkie osoby”), wiec tekst, nie int (inaczej blad 422).
+    company = current_company(request, db)
+    staff = appt.own_resource(db, company.id, osoba, "person") if osoba else None
+    view = appt.week_view(db, company.id, _appt_day(dzien), staff)
+    return render(request, db, "appointments_week.html", v=view, today=dt.date.today(),
+                  people=appt.resources(db, company.id, "person"))
+
+
+@app.get("/wizyty/wolne", response_class=HTMLResponse)
+def appt_free(request: Request, od: str = "", osoba: str = "", gabinet: str = "", usluga: str = "", czas: str = "",
+              db: Session = Depends(get_db)):
+    """Wolne terminy dla recepcji: osoba (albo kazda), gabinet, usluga -> najblizsze wolne godziny na 7 dni."""
+    company = current_company(request, db)
+    people = appt.resources(db, company.id, "person")
+    staff = appt.own_resource(db, company.id, osoba, "person") if osoba else None
+    room = appt.own_resource(db, company.id, gabinet, "room") if gabinet else None
+    svc = _own(db, request, Product, usluga) if usluga.isdigit() else None
+    if svc is not None and not svc.is_service:
+        svc = None
+    svc_min = (svc.duration_minutes or 0) if svc is not None else 0
+    try:
+        minutes = int(czas) if czas.strip() else (svc_min or appt.DEFAULT_MINUTES)
+    except ValueError:
+        minutes = svc_min or appt.DEFAULT_MINUTES
+    minutes = min(max(minutes, 5), 12 * 60)
+    today = dt.date.today()
+    start = max(_appt_day(od), today)
+    days = appt.free_slots(db, company.id, [staff] if staff else people, room, minutes, start)
+    return render(request, db, "appointments_free.html", days=days, people=people, staff=staff, room=room, svc=svc,
+                  svc_min=svc_min, minutes=minutes, czas=czas.strip(), start=start, today=today,
+                  prev=max(today, start - dt.timedelta(days=7)), next=start + dt.timedelta(days=7),
+                  base_qs="".join(f"{k}={v}&" for k, v in (("osoba", staff.id if staff else ""),
+                                                           ("gabinet", room.id if room else ""),
+                                                           ("usluga", svc.id if svc else ""), ("czas", czas.strip()))
+                                  if str(v).isdigit()),
+                  rooms=appt.resources(db, company.id, "room"), services=appt.services(db, company.id))
+
+
 def _appt_form(request: Request, db: Session, a: Appointment, error: str | None = None, warning: str = ""):
     company = current_company(request, db)
     people = appt.resources(db, company.id, "person")
@@ -5257,12 +5299,48 @@ def _appt_form(request: Request, db: Session, a: Appointment, error: str | None 
     return render(request, db, "appointment_form.html", a=a, contractors=_contractors(db, company.id), people=people,
                   rooms=rooms, products=appt.products_for_sale(db, company.id), STATUSES=APPOINTMENT_STATUSES,
                   error=error, warning=warning or (appt.outside_hours(a) if a.id else ""),
-                  history=appt.for_contractor(db, company.id, a.contractor_id, 6) if a.contractor_id else [])
+                  history=[h for h in appt.for_contractor(db, company.id, a.contractor_id, 7) if h.id != a.id][:6]
+                  if a.contractor_id else [],
+                  stats=appt.client_stats(db, company.id, a.contractor_id, a.id) if a.contractor_id else None)
+
+
+def _appt_client_panel(request: Request, db: Session, cid: int, pomin: int = 0):
+    c = _own(db, request, Contractor, cid)
+    if c is None:
+        raise HTTPException(404)
+    company = current_company(request, db)
+    history = [h for h in appt.for_contractor(db, company.id, c.id, 7) if h.id != pomin][:6]
+    return render(request, db, "_appt_client.html", c=c, history=history, skip=pomin,
+                  stats=appt.client_stats(db, company.id, c.id, pomin or None))
+
+
+@app.get("/wizyty/klient/{cid}", response_class=HTMLResponse)
+def appt_client_panel(cid: int, request: Request, pomin: int = 0, db: Session = Depends(get_db)):
+    """Panel klientki w formularzu wizyty: liczniki wizyt, odwolan, nieobecnosci i notatki."""
+    return _appt_client_panel(request, db, cid, pomin)
+
+
+@app.post("/wizyty/klient/{cid}/notatka", response_class=HTMLResponse)
+async def appt_client_note(cid: int, request: Request, pomin: int = 0, db: Session = Depends(get_db)):
+    """Notatka o klientce z formularza wizyty: zapis na karcie (Notatki), w odpowiedzi odswiezony panel."""
+    c = _own(db, request, Contractor, cid)
+    if c is None:
+        raise HTTPException(404)
+    text = ((await request.form()).get("text") or "").strip()
+    if text:
+        db.add(ContractorNote(contractor_id=c.id, text=text[:20000], author=web_actor(request)[:100],
+                              at=dt.datetime.now().replace(microsecond=0)))
+        db.commit()
+        db.refresh(c)
+    if request.headers.get("x-appt-panel") != "1":  # bez JavaScriptu: z powrotem do wizyty
+        flash(request, "Dodano notatkę." if text else "Notatka była pusta.")
+        return redirect(f"/wizyty/{pomin}" if pomin else f"/wizyty/nowa?kontrahent={c.id}")
+    return _appt_client_panel(request, db, cid, pomin)
 
 
 @app.get("/wizyty/nowa", response_class=HTMLResponse)
-def appt_new(request: Request, dzien: str = "", godz: str = "", osoba: int = 0, kontrahent: int = 0,
-             db: Session = Depends(get_db)):
+def appt_new(request: Request, dzien: str = "", godz: str = "", osoba: str = "", kontrahent: str = "",
+             gabinet: str = "", usluga: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
     day = _appt_day(dzien)
     try:
@@ -5279,6 +5357,15 @@ def appt_new(request: Request, dzien: str = "", godz: str = "", osoba: int = 0, 
     c = _own(db, request, Contractor, kontrahent) if kontrahent else None
     if c is not None:
         a.contractor_id, a.contractor = c.id, c
+    room = appt.own_resource(db, company.id, gabinet, "room") if gabinet else None
+    if room is not None:  # z „Wolnych terminow”
+        a.room_id, a.room = room.id, room
+    p = _own(db, request, Product, usluga) if usluga else None
+    if p is not None:
+        a.items = [AppointmentItem(position=1, product_id=p.id, name=p.name, quantity=1, price_gross=p.price_gross,
+                                   vat_rate=p.vat_rate, minutes=p.duration_minutes or 0)]
+        if p.duration_minutes:
+            a.end_at = start + dt.timedelta(minutes=p.duration_minutes)
     return _appt_form(request, db, a)
 
 

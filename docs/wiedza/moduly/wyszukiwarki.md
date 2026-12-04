@@ -9,6 +9,8 @@ Kontakty, Połączenia, Zadania, Sprzęt, Poczta, Produkty) działa tak samo:
 - wielkość liter i polskie znaki nie mają znaczenia: „muz” znajdzie „Muzeum” i „MUŻYK”, „lodz” znajdzie „Łódź”;
 - wystarczy dowolny fragment nazwy; kilka słów może być w dowolnej kolejności („chojnice muzeum”);
 - cyfry NIP można wpisać z myślnikami albo bez („555-173” i „555173” znajdą to samo).
+- kontrahenta znajdziesz też po telefonie, także po drugim numerze, ze spacjami albo bez („512 345 678”
+  i „512345678” znajdą to samo; aktualizacja 4.12.2026). W polu Klient wizyty działa też numer wpisany z +48.
 
 ## Jak użyć (krok po kroku)
 1. Zacznij pisać nazwę, miasto albo NIP kontrahenta.

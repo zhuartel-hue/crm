@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_appt_nav.html" import appt_switch %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Wolne terminy{% endblock %}
+{% block content %}
+{{ back_nav('/wizyty', 'Wizyty', 'Wolne terminy') }}
+<div class="row appt-top"><h1 style="margin:0 6px 0 0">Wolne terminy</h1>
+  {{ appt_switch('free', start, staff.id if staff else none) }}
+  <span class="spacer"></span><a class="btn" href="/ustawienia/grafik">Grafik</a></div>
+<p class="muted appt-help">Wybierz osobę (albo zostaw „każda osoba”), gabinet i usługę. Kliknij godzinę, a otworzy się nowa wizyta z tymi danymi.</p>
+<form method="get" class="card appt-free-f" id="appt-free-f">
+  <div><label for="ff-osoba">Osoba</label><select name="osoba" id="ff-osoba" onchange="this.form.submit()"><option value="">Każda osoba</option>
+    {% for r in people %}<option value="{{ r.id }}" {{ 'selected' if staff and r.id == staff.id }}>{{ r.name }}</option>{% endfor %}</select></div>
+  <div><label for="ff-gab">Gabinet / urządzenie</label><select name="gabinet" id="ff-gab" onchange="this.form.submit()"><option value="">Dowolny</option>
+    {% for r in rooms %}<option value="{{ r.id }}" {{ 'selected' if room and r.id == room.id }}>{{ r.name }}</option>{% endfor %}</select></div>
+  <div><label for="ff-usl">Usługa</label><select name="usluga" id="ff-usl" onchange="this.form.czas.value='';this.form.submit()"><option value="">—</option>
+    {% for p in services %}<option value="{{ p.id }}" {{ 'selected' if svc and p.id == svc.id }}>{{ p.name }}{{ ' (%d min)' % p.duration_minutes if p.duration_minutes }}</option>{% endfor %}</select></div>
+  <div><label for="ff-czas">Czas (minuty)</label><input type="number" id="ff-czas" name="czas" min="5" max="720" step="5" value="{{ czas }}" placeholder="{{ svc_min or minutes }}" onchange="this.form.submit()"></div>
+  <div><label for="ff-od">Od dnia</label><input type="date" id="ff-od" name="od" value="{{ start.isoformat() }}" min="{{ today.isoformat() }}" onchange="this.form.submit()"></div>
+</form>
+{% if not people %}<div class="card appt-hint">Najpierw dodaj osoby i ich godziny pracy w <a href="/ustawienia/grafik">Grafiku</a>.</div>
+{% else %}
+<div class="row appt-free-nav">
+  {% if start > today %}<a class="btn" href="?{{ base_qs }}od={{ prev.isoformat() }}">‹ Wcześniej</a>{% endif %}
+  <span class="muted appt-help">Wizyta {{ minutes }} min{{ ' · ' ~ room.name if room }} · {{ days[0].day.strftime('%d.%m') }}–{{ days[-1].day.strftime('%d.%m.%Y') }}</span>
+  <span class="spacer"></span>
+  <a class="btn" href="?{{ base_qs }}od={{ next.isoformat() }}">Następne 7 dni ›</a>
+</div>
+{% for d in days %}
+<div class="card appt-free-day">
+  <div class="appt-free-h"><a href="/wizyty?dzien={{ d.day.isoformat() }}">{{ d.title }}</a></div>
+  {% for row in d.rows %}
+  <div class="appt-free-r"><span class="appt-free-who"><span class="appt-dot" style="background:{{ row.r.color }}"></span>{{ row.r.name }}</span>
+    <span class="appt-free-t">{% for t in row.times %}<a class="btn small" href="/wizyty/nowa?dzien={{ d.day.isoformat() }}&godz={{ t.strftime('%H:%M') }}&osoba={{ row.r.id }}{{ '&gabinet=%d' % room.id if room }}{{ '&usluga=%d' % svc.id if svc }}">{{ t.strftime('%H:%M') }}</a>{% endfor %}</span></div>
+  {% else %}<div class="muted appt-help">Brak wolnych terminów.</div>{% endfor %}
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}
