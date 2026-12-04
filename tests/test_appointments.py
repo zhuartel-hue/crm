@@ -386,3 +386,31 @@ def test_empty_filters_do_not_break(client):
     for url in (f"/wizyty/wolne?osoba=&gabinet=&usluga={pid}&czas=&od=", "/wizyty/wolne?osoba=&gabinet=&usluga=&czas=x",
                 "/wizyty/tydzien?dzien=&osoba=", "/wizyty/nowa?dzien=&godz=&osoba=&kontrahent=&gabinet=&usluga="):
         assert client.get(url).status_code == 200, url
+
+
+def test_free_slots_use_polish_time(client):
+    """Blad z 4.12.2026: serwer w UTC, Wolne terminy proponowaly godziny, ktore w Polsce juz minely."""
+    from zoneinfo import ZoneInfo
+    from app import appointments as appt
+    from app.db import SessionLocal
+    from app.models import Resource
+    pl = dt.datetime.now(ZoneInfo("Europe/Warsaw")).replace(tzinfo=None)
+    assert abs((appt.now_local() - pl).total_seconds()) < 5 and appt.today_local() == pl.date()
+    _enable()
+    with SessionLocal() as db:
+        r = Resource(company_id=1, kind="person", name="Całodobowa", color="#000000",
+                     hours='{"0":"00:00-23:55","1":"00:00-23:55","2":"00:00-23:55","3":"00:00-23:55",'
+                           '"4":"00:00-23:55","5":"00:00-23:55","6":"00:00-23:55"}')
+        db.add(r)
+        db.commit()
+        days = appt.free_slots(db, 1, [r], None, 5, appt.today_local(), days=1)
+        times = days[0]["rows"][0]["times"] if days[0]["rows"] else []
+        now = appt.now_local()
+        assert all(dt.datetime.combine(days[0]["day"], t) >= now - dt.timedelta(minutes=1) for t in times)
+    assert f"dzien={appt.today_local().isoformat()}" in client.get("/wizyty/wolne").text or not times
+
+
+def test_note_author_shown_without_prefix(client):
+    pid, cid = _setup(client)
+    r = client.post(f"/wizyty/klient/{cid}/notatka", data={"text": "Uwaga"}, headers={"X-Appt-Panel": "1"})
+    assert "· admin</span>" in r.text and "www (" not in r.text.split('class="appt-notes"')[1].split("</div>")[0]

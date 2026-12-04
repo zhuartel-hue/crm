@@ -8,9 +8,7 @@
   <a class="btn primary" href="/wizyty/nowa?dzien={{ (today if v.mon <= today < v.next else v.mon).isoformat() }}{{ q }}">+ Wizyta</a>
   {{ appt_switch('week', v.day, sid) }}
   <span class="spacer"></span>
-  <a class="btn" href="?dzien={{ v.prev.isoformat() }}{{ q }}" aria-label="Poprzedni tydzień">‹</a>
-  <a class="btn {{ 'primary' if v.mon <= today < v.next }}" href="/wizyty/tydzien{{ '?osoba=%d' % sid if sid }}">Ten tydzień</a>
-  <a class="btn" href="?dzien={{ v.next.isoformat() }}{{ q }}" aria-label="Następny tydzień">›</a>
+  <span class="appt-weeknav"><a class="btn" href="?dzien={{ v.prev.isoformat() }}{{ q }}" aria-label="Poprzedni tydzień">‹</a><a class="btn {{ 'primary' if v.mon <= today < v.next }}" href="/wizyty/tydzien{{ '?osoba=%d' % sid if sid }}">Ten tydzień</a><a class="btn" href="?dzien={{ v.next.isoformat() }}{{ q }}" aria-label="Następny tydzień">›</a></span>
   <form method="get" style="margin:0" class="appt-who"><input type="hidden" name="dzien" value="{{ v.day.isoformat() }}">
     <select name="osoba" aria-label="Czyj grafik" onchange="this.form.submit()"><option value="">Wszystkie osoby</option>
       {% for r in people %}<option value="{{ r.id }}" {{ 'selected' if r.id == sid }}>{{ r.name }}</option>{% endfor %}</select></form>
