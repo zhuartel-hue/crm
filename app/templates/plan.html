@@ -15,6 +15,7 @@
 </div>
 
 <h2>Zmień plan</h2>
+<p class="muted" style="margin:0 0 8px">Cena planu dotyczy każdej osoby w każdej firmie (NIP) Twojego konta. Wszystkie firmy obsługujesz jednym logowaniem.</p>
 {% if not seller_ok %}<p class="muted">Zmiana planu jest chwilowo niedostępna. Napisz do nas: info@sygnavo.com.</p>
 {% elif not options %}<p class="muted">Masz już najwyższy plan. Chcesz zmniejszyć plan? Napisz do nas: info@sygnavo.com.</p>
 {% else %}
@@ -25,7 +26,7 @@
     <b style="font-size:calc(16px*var(--fs,1))">{{ o.name }}</b>
     <span class="muted">{{ o.month }} zł / os. / mies.{% if o.yearly %} · rocznie {{ '%.2f'|format(o.year)|replace('.', ',') }} zł / os.{% endif %}</span>
     <span>Do zapłaty teraz: <b>{{ '%.2f'|format(o.amount) }} zł netto</b> + VAT</span>
-    <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if o.prorated %}Dopłata za {{ o.days }} dni do {{ o.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ o.until.strftime('%d.%m.%Y') }}{% endif %}, {{ o.users }} {{ 'osoba' if o.users == 1 else 'osoby' }}</span>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if o.prorated %}Dopłata za {{ o.days }} dni do {{ o.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ o.until.strftime('%d.%m.%Y') }}{% endif %}, {% if o.firms > 1 %}{{ o.people }} {{ 'osoba' if o.people == 1 else 'osoby' }} × {{ o.firms }} firmy = {{ o.users }} kont{% else %}{{ o.users }} {{ 'osoba' if o.users == 1 else 'osoby' }}{% endif %}</span>
     <button class="btn primary">Przejdź na {{ o.name }}</button>
   </form>
 {% endfor %}

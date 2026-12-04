@@ -39,9 +39,20 @@ def today() -> dt.date:
     return dt.date.today()
 
 
-def users_count(db: Session, org: Organisation) -> int:
+def people_count(db: Session, org: Organisation) -> int:
     return max(1, db.scalar(select(func.count(User.id)).where(User.organisation_id == org.id,
                                                              User.active.is_(True))) or 0)
+
+
+def firms_count(db: Session, org: Organisation) -> int:
+    with tenancy.scope(None):
+        return max(1, db.scalar(select(func.count(Company.id)).where(Company.organisation_id == org.id)) or 0)
+
+
+def users_count(db: Session, org: Organisation) -> int:
+    """Platne konta: osoby x firmy (NIP) organizacji. Wlasciciel 2026-12-04: kazda firma ma ten sam cennik,
+    a osoba pracujaca w dwoch firmach liczy sie dwa razy. Jedno logowanie obsluguje wszystkie firmy konta."""
+    return people_count(db, org) * firms_count(db, org)
 
 
 def _rank(db: Session) -> dict[str, int]:
@@ -75,17 +86,23 @@ def quote(db: Session, org: Organisation, key: str) -> dict:
     new = plans[key]
     yearly = org.billing_period == "rok"
     users = users_count(db, org)
+    extra = {"people": people_count(db, org), "firms": firms_count(db, org)}
     if paid_active(org) and org.plan in plans:
         period = 365 if yearly else 30
         left = min((org.paid_until - today()).days + 1, period)
         diff = (_price(new, yearly) - _price(plans[org.plan], yearly)) * users * left / period
         amount = max(Decimal("0"), diff.quantize(Decimal("0.01"), ROUND_HALF_UP))
-        return {"amount": amount, "users": users, "yearly": yearly, "prorated": True, "days": left,
+        return {**extra, "amount": amount, "users": users, "yearly": yearly, "prorated": True, "days": left,
                 "until": org.paid_until, "unit": (amount / users).quantize(Decimal("0.01"), ROUND_HALF_UP)}
     until = add_months(today(), 12 if yearly else 1, today().day) - dt.timedelta(days=1)
     unit = _price(new, yearly)
-    return {"amount": unit * users, "users": users, "yearly": yearly, "prorated": False, "days": 0,
+    return {**extra, "amount": unit * users, "users": users, "yearly": yearly, "prorated": False, "days": 0,
             "until": until, "unit": unit}
+
+
+def _seat(q: dict) -> str:
+    """Opis jednostki na fakturze: 1 osoba, a przy kilku firmach 1 osoba w 1 firmie."""
+    return "1 osoba w 1 firmie" if q.get("firms", 1) > 1 else "1 osoba"
 
 
 def _contractor(db: Session, seller: Company, org: Organisation, company: Company, owner: User) -> Contractor:
@@ -116,9 +133,9 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
         period = "rok" if q["yearly"] else "miesiąc"
         if q["prorated"]:
             what = (f"Sygnavo – zmiana planu na {q['name']}, dopłata za {q['days']} dni do "
-                    f"{q['until']:%d.%m.%Y} (1 osoba)")
+                    f"{q['until']:%d.%m.%Y} ({_seat(q)})")
         else:
-            what = (f"Sygnavo – plan {q['name']}, {period} {today():%d.%m.%Y}–{q['until']:%d.%m.%Y} (1 osoba)")
+            what = (f"Sygnavo – plan {q['name']}, {period} {today():%d.%m.%Y}–{q['until']:%d.%m.%Y} ({_seat(q)})")
         inv = services.create_invoice_draft(db, f"Sygnavo ({owner.login})", {
             "company": seller.id, "kind": "vat", "payment_method": "transfer", "due_days": DUE_DAYS,
             "prices_gross": False, "buyer": {"contractor_id": k.id},
