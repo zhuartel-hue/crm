@@ -68,7 +68,7 @@
         } else if (cmd === 'pic') {
           file.click(); return;
         } else if (cmd === 'logo') {
-          document.execCommand('insertText', false, ta.dataset.logo);
+          putText(ta.dataset.logo);
         } else {
           document.execCommand(cmd, false, null);
         }
@@ -88,6 +88,15 @@
     const show = (h) => (tok && logoSrc ? h.split(tok).join('<img src="' + esc(logoSrc) + '" data-token="' + esc(tok) + '" alt="logo" style="max-height:56px;max-width:220px">') : h);
     const back = (h) => h.replace(/<img[^>]*\bdata-token="([^"]*)"[^>]*>/g, (m, t) => t.replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
     area.innerHTML = show(clean(ta.value));
+    // Wstawiony znacznik logo od razu jako obrazek (wczesniej zostawal tekstem do przeladowania strony).
+    function putText(text) {
+      if (tok && logoSrc && text.includes(tok)) {
+        const h = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        document.execCommand('insertHTML', false, show(h));
+      } else {
+        document.execCommand('insertText', false, text);
+      }
+    }
     const form = ta.form;
     if (form && !form.querySelector('input[name="body_fmt"]')) {
       const f = document.createElement('input'); f.type = 'hidden'; f.name = 'body_fmt'; f.value = 'html'; form.append(f);
@@ -176,7 +185,7 @@
           const a = ta.selectionStart ?? ta.value.length, z = ta.selectionEnd ?? a;
           ta.value = ta.value.slice(0, a) + text + ta.value.slice(z); ta.focus();
           ta.selectionStart = ta.selectionEnd = a + text.length; ta.dispatchEvent(new Event('input', { bubbles: true }));
-        } else { area.focus(); restore(); document.execCommand('insertText', false, text); sync(); }
+        } else { area.focus(); restore(); putText(text); sync(); }
       },
       set(value) { ta.value = value; area.innerHTML = show(clean(value)); },
       setLogo(src) { logoSrc = src || ''; if (!html) area.innerHTML = show(clean(ta.value)); },
