@@ -87,6 +87,11 @@ def _sync_watch(db):
     sync_watch.scan(db)
 
 
+def _sms_status(db):
+    from . import sms
+    sms.poll_statuses(db)
+
+
 def all_jobs() -> list[Job]:
     return [
         Job("mail-sync", config.MAIL_SYNC_SECONDS, 20, _mail),
@@ -100,6 +105,7 @@ def all_jobs() -> list[Job]:
         Job("files-sweep", config.FILES_SWEEP_HOURS * 3600, 3600, _files_sweep),
         Job("storage-quota", config.QUOTA_CHECK_MINUTES * 60, 600, _quota),
         Job("sync-watch", config.SYNC_WATCH_MINUTES * 60, 900, _sync_watch),
+        Job("sms-status", config.SMS_STATUS_MINUTES * 60, 240, _sms_status),
     ]
 
 

@@ -107,8 +107,43 @@
     <input name="parcel_l" value="{{ pc.l or 30 }}" inputmode="numeric"><input name="parcel_w" value="{{ pc.w or 20 }}" inputmode="numeric"><input name="parcel_h" value="{{ pc.h or 10 }}" inputmode="numeric"><input name="parcel_kg" value="{{ pc.kg or 1 }}" inputmode="decimal"></div></div>
 </div>
 <p><button class="btn primary">Zapisz i sprawdź połączenie</button></p>
+
+{% elif i.kind == 'sms' %}
+<h2 style="margin-top:0">SMS do klientów</h2>
+<p class="muted" style="margin-top:0">SMS-y wysyłasz z karty kontrahenta (zakładka SMS). Nie zakładasz żadnego konta u operatora: SMS-y wychodzą z konta Sygnavo i rozliczasz je w Sygnavo. Twój klient widzi jako nadawcę nazwę wpisaną niżej.</p>
+<div class="grid">
+  {% if s.mode == 'own' %}<div style="grid-column:1/-1"><label>Skąd wysyłać</label>
+    {% for k, label in SMS_MODES.items() %}<label class="row" style="gap:6px;font-weight:normal;margin:2px 0"><input type="radio" name="mode" value="{{ k }}" {{ 'checked' if (s.mode or 'sygnavo') == k }} onchange="document.getElementById('sms-own').hidden=this.value!=='own'"> {{ label }}</label>{% endfor %}
+  </div>{% else %}<input type="hidden" name="mode" value="sygnavo">{% endif %}
+  <div><label>Nazwa nadawcy (do 11 znaków, bez polskich liter)</label><input name="sender" value="{{ s.sender or '' }}" maxlength="11" required placeholder="np. SalonAnna"></div>
+</div>
+<div id="sms-own" {{ 'hidden' if s.mode != 'own' }}>
+<div class="grid">
+  <div><label>Klucz App-Key z JustSend {% if masked.app_key %}<span class="muted">(zapisany {{ masked.app_key }})</span>{% endif %}</label><input name="app_key" type="password" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.app_key }}"></div>
+</div>
+<details><summary><b>Jak zdobyć klucz (konto JustSend, raz)</b></summary>
+<ol style="line-height:1.7">
+  <li>Załóż konto firmowe na <a href="https://justsend.pl/register" target="_blank" rel="noopener">justsend.pl/register</a>: imię i nazwisko osoby reprezentującej firmę, e-mail (login), telefon (kod przy logowaniu), dane do faktury.</li>
+  <li>Podpisz regulamin Profilem Zaufanym albo podpisem kwalifikowanym (wymaga tego JustSend). Weryfikacja trwa do 5 dni roboczych.</li>
+  <li>W panelu JustSend skopiuj klucz <b>App-Key</b> i wklej go tutaj, potem kliknij Zapisz.</li>
+</ol>
+<p class="muted">Za SMS-y płacisz wtedy bezpośrednio JustSend według jego cennika.</p>
+</details>
+</div>
+{% if (s.mode or 'sygnavo') == 'sygnavo' and not sygnavo_ready %}<p class="muted">Konto SMS Sygnavo jest w przygotowaniu. Do jego uruchomienia SMS-y zapisują się w historii i wyjdą później.</p>{% endif %}
+<p><button class="btn primary">Zapisz</button></p>
 {% endif %}
 </form>
+{% if i.kind == 'sms' %}
+<form method="post" action="/ustawienia/integracje/{{ i.id }}/sms-test" class="card row" id="sms-test" style="gap:6px;align-items:flex-end;flex-wrap:wrap">
+  <div><label>Testowy SMS na Twój numer</label><input name="phone" inputmode="tel" placeholder="600 100 200" required></div>
+  <button class="btn">Wyślij test</button>
+</form>
+<div class="card tbl"><table><tr><th>Wysłano</th><th>Telefon</th><th>Treść</th><th>Status</th></tr>
+{% for x in sms_rows %}<tr><td style="white-space:nowrap">{{ (x.created_at|lokalnie).strftime('%d.%m.%Y %H:%M') if x.created_at }}</td><td style="white-space:nowrap">{{ x.phone }}</td><td>{{ x.body }}</td><td><span class="badge {{ 'ok' if x.status in ('sent', 'delivered', 'test') else ('warn' if x.status in ('error', 'undelivered') else '') }}" {% if x.error %}title="{{ x.error }}"{% endif %}>{{ x.status_label }}</span></td></tr>
+{% else %}<tr><td colspan="4" class="muted">Jeszcze nie wysłano żadnego SMS-a.</td></tr>{% endfor %}
+</table></div>
+{% endif %}
 {% if i.kind == 'allegro' and masked.client_id %}
 {% if device %}
 <div class="card" id="allegro-device">

@@ -1797,7 +1797,7 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
                   reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files, CONTRACT_FILE_KINDS=CONTRACT_FILE_KINDS,
                   mail_files=mail_files, timeline=timeline, accounts=accounts, phones=phones,
                   mail_default=_mail_default_id(db, request, company_id, accounts),
-                  emails=emails, CUSTOMER_TYPES=CUSTOMER_TYPES, sms_ready=sms_mod.provider_configured(None),
+                  emails=emails, CUSTOMER_TYPES=CUSTOMER_TYPES, sms_ready=sms_mod.provider_configured(db, c.company_id),
                   orders=order_rows, calls=call_rows, CALL_DIRECTIONS=CALL_DIRECTIONS,
                   deliveries=deliveries, equipment=equipment, contracts=contracts, today=clock.today_local(),
                   task_rows=task_rows, purchases=purchase_rows, owed=owed, sales_total=sales_total,
@@ -2157,8 +2157,9 @@ async def contractor_sms(cid: int, request: Request, db: Session = Depends(get_d
         audit(db, web_actor(request), "sms.create", f"SMS do {c.name} ({x.phone}): {x.body[:120]}",
               company_id=c.company_id, entity="contractor", entity_id=c.id)
         db.commit()
-        flash(request, "SMS zapisany w historii. Wyśle się po podłączeniu bramki SMS." if x.status == "waiting"
-              else "Wysłano SMS.")
+        flash(request, {"waiting": "SMS zapisany w historii. Wyśle się po podłączeniu bramki SMS.",
+                        "test": "Panel testowy: SMS zapisany jako wysłany, ale naprawdę nie wyszedł.",
+                        "error": f"SMS nie został wysłany: {x.error}"}.get(x.status, "Wysłano SMS."))
     except ValueError as e:
         db.rollback()
         flash(request, str(e))

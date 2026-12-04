@@ -197,10 +197,10 @@
   <div class="row" style="flex-wrap:nowrap"><input name="phone" value="{{ phones[0] if phones else '' }}" list="k-phones" placeholder="Numer telefonu" required inputmode="tel" style="max-width:200px" aria-label="Numer">
   <datalist id="k-phones">{% for ph in phones %}<option value="{{ ph }}">{% endfor %}</datalist>
   <input name="body" maxlength="640" placeholder="Treść SMS-a" required aria-label="Treść SMS"><button class="btn small primary">Wyślij SMS</button></div>
-  {% if not sms_ready %}<div class="muted" style="font-size:calc(13px*var(--fs,1));margin-top:4px">Bramka SMS nie jest jeszcze podłączona: SMS zapisze się w historii jako „czeka na bramkę” i wyśle się po podłączeniu.</div>{% endif %}
+  {% if not sms_ready %}<div class="muted" style="font-size:calc(13px*var(--fs,1));margin-top:4px">Bramka SMS nie jest jeszcze podłączona: SMS zapisze się w historii jako „czeka na bramkę” i wyśle się po podłączeniu. <a href="/ustawienia/integracje">Włącz SMS w Integracjach</a>.</div>{% endif %}
 </form>
 {% if sms_rows %}<div class="card tbl"><table><tr><th>Wysłano</th><th>Telefon</th><th>Treść</th><th>Status</th><th class="hide-sm">Kto</th></tr>{% for x in sms_rows %}<tr><td style="white-space:nowrap">{{ (x.created_at|lokalnie).strftime('%d.%m.%Y %H:%M') if x.created_at }}</td><td style="white-space:nowrap">{{ x.phone }}</td><td>{{ x.body }}</td>
-<td><span class="badge {{ 'ok' if x.status == 'sent' else ('due' if x.status == 'error' else 'warn') }}">{{ x.status_label }}</span></td><td class="hide-sm muted">{{ x.created_by }}</td></tr>{% endfor %}</table></div>{% endif %}
+<td><span class="badge {{ 'ok' if x.status in ('sent', 'delivered', 'test') else ('due' if x.status in ('error', 'undelivered') else 'warn') }}" {% if x.error %}title="{{ x.error }}"{% endif %}>{{ x.status_label }}</span></td><td class="hide-sm muted">{{ x.created_by }}</td></tr>{% endfor %}</table></div>{% endif %}
 <div class="row"><h2 id="rozmowy">Rozmowy telefoniczne</h2><span class="spacer"></span><a class="btn small" href="/polaczenia?q={{ c.name|urlencode }}">Wszystkie</a></div>
 {% set call_contractor = c %}<details><summary class="btn small" style="margin-bottom:6px">+ Zapisz rozmowę</summary>{% include "_call_form.html" %}</details>
 {% if calls %}<div class="card tbl"><table><tr><th>Kiedy</th><th>Kierunek</th><th class="n">Czas</th><th>Notatka</th></tr>{% for cl in calls %}<tr><td style="white-space:nowrap">{{ cl.started_at.strftime('%d.%m.%Y %H:%M') }}</td>

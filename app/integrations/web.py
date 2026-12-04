@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import INTEGRATION_KINDS, Contractor, ContractorNote, Integration, Order, Product, ProductLink, Shipment
+from .. import sms as sms_mod
 from ..services import audit
 from . import allegro, apaczka, meta_leads, shopify
 from .common import IntegrationError, secrets_of, store_secrets, update_settings
@@ -73,6 +74,10 @@ async def integration_new(request: Request, db: Session = Depends(get_db)):
     if kind not in INTEGRATION_KINDS:
         return m.redirect(BASE)
     company = m.current_company(request, db)
+    if kind == "sms":  # jedna konfiguracja SMS na firme
+        old = sms_mod.integration(db, company.id)
+        if old is not None:
+            return m.redirect(f"{BASE}/{old.id}")
     integ = Integration(company_id=company.id, kind=kind, name=INTEGRATION_KINDS[kind], state="new",
                         created_by=m.web_actor(request)[:100])
     if kind == "apaczka":
@@ -80,6 +85,12 @@ async def integration_new(request: Request, db: Session = Depends(get_db)):
                                      company.postal_code, "city": company.city, "email": company.email,
                                      "phone": company.phone, "contact_person": ""},
                           "pickup_type": "SELF", "parcel": {"l": 30, "w": 20, "h": 10, "kg": 1}}
+    if kind == "sms":
+        try:
+            sender = sms_mod.normalize_sender(company.short_name or company.name)
+        except ValueError:
+            sender = ""
+        integ.settings = {"mode": "sygnavo", "sender": sender}
     db.add(integ)
     db.flush()
     audit(db, m.web_actor(request), "integration.create", f"Dodano integrację {integ.kind_label}",
@@ -129,7 +140,10 @@ def integration_view(iid: int, request: Request, db: Session = Depends(get_db)):
                                           ContractorNote.source_ref.like(f"meta-lead:{integ.id}:%"))) or 0
     return m.render(request, db, "integration.html", i=integ, s=integ.settings,
                     masked={k: mask(v) for k, v in sec.items() if k in ("client_id", "client_secret", "admin_token",
-                                                                         "app_id", "app_secret", "page_token")},
+                                                                         "app_id", "app_secret", "page_token",
+                                                                         "app_key")},
+                    sms_rows=_sms_rows(db, integ), SMS_MODES=sms_mod.MODES,
+                    sygnavo_ready=sms_mod.sygnavo_account_ready(),
                     connected=bool(sec.get("refresh_token") or sec.get("admin_token") or sec.get("access_token")
                                    or sec.get("page_token")),
                     stats=stats, redirect_url=_redirect_allegro(request), device=_device(integ))
@@ -141,7 +155,7 @@ async def integration_keys(iid: int, request: Request, db: Session = Depends(get
     integ = _get(db, request, iid)
     form = await request.form()
     sec = secrets_of(integ)
-    for k in ("client_id", "client_secret", "admin_token", "app_id", "app_secret", "page_token"):
+    for k in ("client_id", "client_secret", "admin_token", "app_id", "app_secret", "page_token", "app_key"):
         v = (form.get(k) or "").strip()
         if v:
             sec[k] = v
@@ -179,6 +193,24 @@ async def integration_keys(iid: int, request: Request, db: Session = Depends(get
             n = apaczka.test(integ)
             integ.state = "active"
             m.flash(request, f"Apaczka działa: {n} usług kurierskich dostępnych.")
+        elif integ.kind == "sms":
+            mode = "own" if form.get("mode") == "own" else "sygnavo"
+            update_settings(integ, mode=mode, sender=sms_mod.normalize_sender(form.get("sender") or ""))
+            store_secrets(integ, sec)
+            if mode == "own":
+                if not sec.get("app_key"):
+                    raise ValueError("Wklej klucz App-Key z panelu JustSend.")
+                if not sms_mod.config.TEST_PANEL:
+                    integ.name = "JustSend: saldo " + sms_mod.JustSendProvider(sec["app_key"]).balance()
+                integ.state = "active"
+                m.flash(request, "Zapisano. Konto JustSend odpowiada. Wyślij testowy SMS na swój numer.")
+            elif sms_mod.sygnavo_account_ready():
+                integ.name, integ.state = "Konto SMS Sygnavo", "active"
+                m.flash(request, "Zapisano. SMS-y wychodzą z konta Sygnavo. Wyślij testowy SMS na swój numer.")
+            else:
+                integ.name, integ.state = "Konto SMS Sygnavo", "new"
+                m.flash(request, "Zapisano. Konto SMS Sygnavo jest jeszcze w przygotowaniu: do tego czasu SMS-y "
+                                 "zapisują się w historii i wyjdą po uruchomieniu.")
         integ.last_error = ""
         audit(db, m.web_actor(request), "integration.keys", f"Zapisano ustawienia {integ.kind_label}",
               company_id=integ.company_id, entity="integration", entity_id=integ.id)
@@ -187,13 +219,45 @@ async def integration_keys(iid: int, request: Request, db: Session = Depends(get
             m.flash(request, f"Połączono ze sklepem {integ.name}. Kliknij „Pobierz teraz” albo poczekaj kilka minut.")
         elif integ.kind == "allegro":
             m.flash(request, "Zapisano. Teraz kliknij „Połącz z Allegro”.")
-    except (IntegrationError, ValueError) as e:
+    except (IntegrationError, ValueError, sms_mod.SmsError) as e:
         db.rollback()
         integ = _get(db, request, iid)
         integ.last_error = str(e)[:500]
         db.commit()
         m.flash(request, str(e))
     return m.redirect(f"{BASE}/{iid}")
+
+
+def _sms_rows(db: Session, integ: Integration) -> list:
+    if integ.kind != "sms":
+        return []
+    from ..models import SmsMessage
+    return db.scalars(select(SmsMessage).where(SmsMessage.company_id == integ.company_id)
+                      .order_by(SmsMessage.id.desc()).limit(10)).all()
+
+
+@router.post(BASE + "/{iid}/sms-test")
+async def sms_test(iid: int, request: Request, db: Session = Depends(get_db)):
+    m = _m()
+    integ = _get(db, request, iid)
+    if integ.kind != "sms":
+        raise HTTPException(404)
+    form = await request.form()
+    try:
+        x = sms_mod.test_send(db, integ, form.get("phone") or "", m.web_actor(request))
+        db.flush()
+        audit(db, m.web_actor(request), "sms.test", f"Testowy SMS na {x.phone}: {x.status_label}",
+              company_id=integ.company_id, entity="integration", entity_id=integ.id)
+        db.commit()
+        m.flash(request, {"waiting": "SMS zapisany, ale konto SMS jeszcze nie działa: wyjdzie po uruchomieniu.",
+                          "test": "Panel testowy: testowy SMS zapisany, ale naprawdę nie wyszedł.",
+                          "error": f"SMS nie wyszedł: {x.error}"}.get(x.status,
+                                                                    f"Wysłano testowy SMS na {x.phone}. Status "
+                                                                    "doręczenia pojawi się poniżej w ciągu kilku minut."))
+    except ValueError as e:
+        db.rollback()
+        m.flash(request, str(e))
+    return m.redirect(f"{BASE}/{iid}#sms-test")
 
 
 @router.post(BASE + "/{iid}/allegro")
