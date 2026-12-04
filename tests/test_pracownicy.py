@@ -413,3 +413,24 @@ def test_search_suggestions_for_employees(client):
     assert [i["label"] for i in r["items"]] == ["Łucja Żak"]
     assert 'data-suggest="pracownik"' in client.get("/pracownicy").text
     assert "Łucja" in client.get("/pracownicy", params={"q": "lucj"}).text
+
+
+def test_waiting_tile_comes_back_on_start_when_employee_request_waits(client):
+    """Test panel 4.12: zapisany uklad Startu bez kafelka "Czeka na Ciebie" ukrywal wnioski pracownikow."""
+    _enable()
+    client.post("/start/uklad", json={"items": [{"k": "tasks", "w": 2, "h": 3}]})
+    grid = lambda: client.get("/").text.split('id="dash-hidden"')[0]  # noqa: E731
+    assert 'data-k="waiting"' not in grid()  # brak spraw pracownikow: uklad wlasciciela bez zmian
+    eid = _new(client)
+    emp = _login_employee(client, eid)
+    emp.post("/moj/wnioski", data={"kind": "wypoczynkowy", "od": "2026-07-06", "do": "2026-07-07"})
+    g = grid()
+    assert g.index('data-k="waiting"') < g.index('data-k="tasks"') and "Wniosek" in g
+    _enable(False)
+    assert 'data-k="waiting"' not in grid()  # modul wylaczony: kafelek nie wraca
+
+
+def test_holiday_tables_wrap_on_settings(client):
+    _enable()
+    page = client.get("/pracownicy/ustawienia").text
+    assert page.count('class="mini prac-hol"') == 2 and "(sobota: inny dzień wolny)" in page

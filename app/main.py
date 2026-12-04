@@ -669,6 +669,11 @@ def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_d
     waiting = start_panel.queue(db, company.id, today, ksef_on=stats["ksef_todo"] is not None,
                                 employees=features.enabled(org_now, "pracownicy")
                                 and users_mod.can_open(request.session.get("role"), "/pracownicy"))
+    if waiting.get("staff") and "waiting" not in {it["k"] for it in layout}:
+        # Wniosek pracownika nie moze zginac: przy wlaczonym module Pracownicy kafelek "Czeka na Ciebie"
+        # wraca na gore Startu, gdy sa sprawy pracownikow (zapisany uklad sie nie zmienia).
+        layout = [{"k": "waiting", "w": dash.WIDGETS["waiting"][1], "h": dash.WIDGETS["waiting"][2]}] + layout
+        shown.add("waiting")
     return render(request, db, "dashboard.html", company=company, hero=start_panel.hero(db, company.id, okres, today),
                   waiting=waiting, top_alert=start_panel.alert(waiting, bank_warn), PERIODS=start_panel.PERIODS,
                   long_date=start_panel.long_date(today), recent=recent, stats=stats, cars=cars_on_lot,
