@@ -15,6 +15,9 @@
   <div style="grid-column:1/-1"><label>Dodaj zdjęcia (JPG, PNG, WEBP; zmniejszane do 1600 px)</label><input type="file" name="photos" accept="image/*" multiple></div>
   <div><label><input type="checkbox" name="active" value="1" {{ 'checked' if product.active }}> Aktywny (widoczny na fakturze)</label></div>
   <div><label><input type="checkbox" name="is_service" value="1" {{ 'checked' if product.is_service }}> Usługa (bez stanu magazynowego, np. dojazd, robocizna)</label></div>
+  {% if product.is_service and feature is defined and feature('wizyty') %}
+  <div><label>Czas usługi (minuty, do wizyt)</label><input type="number" name="duration_minutes" min="0" max="720" step="5" value="{{ product.duration_minutes or '' }}"></div>
+  {% endif %}
   {% if not product.is_service %}
   <div><label>Stan magazynowy ({{ product.unit or 'szt.' }})</label><input name="stock" inputmode="decimal" value="{{ product.stock|qty if product.stock is not none else '0' }}"></div>
   <div><label>Powód zmiany stanu (opcjonalnie)</label><input name="stock_note" placeholder="np. inwentaryzacja"></div>

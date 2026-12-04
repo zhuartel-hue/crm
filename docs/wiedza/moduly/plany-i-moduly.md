@@ -22,7 +22,7 @@ cennik jest na sygnavo.com.
 | Umowy i faktury cykliczne, Oferty, Zamówienia, Magazyn WZ / PZ, Osoby kontaktowe, Zadania, Kalendarz, Sprzęt i serwis, Połączenia | Firma |
 | Integracje (sklep, Allegro, kurierzy) | Handel |
 | API i połączenie z Claude | Biznes (w Firma i Handel jako dodatek) |
-| Bank, Auta (komis) | dodatek |
+| Bank, Auta (komis), Wizyty i grafik (salony, gabinety) | dodatek |
 
 ## Kto włącza moduły
 Plan i moduły ustawia zespół Sygnavo. Napisz do nas, jeśli chcesz włączyć dodatek albo zmienić plan.

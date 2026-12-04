@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Wizyta ' ~ a.start_at.strftime('%d.%m %H:%M') if a.id else 'Nowa wizyta' }}{% endblock %}
+{% block content %}
+{% set back = '/wizyty?dzien=' ~ a.start_at.date().isoformat() %}
+<div class="row"><h1>{{ 'Wizyta ' ~ a.start_at.strftime('%d.%m.%Y, %H:%M') if a.id else 'Nowa wizyta' }}</h1>
+{% if a.id %}<span class="badge appt-badge st-{{ a.status }}">{{ a.status_label }}</span>{% endif %}
+<span class="spacer"></span>
+{% if a.id %}
+  {% if a.status in ('planned', 'confirmed') %}
+  {% if a.status == 'planned' %}<form method="post" action="/wizyty/{{ a.id }}/status"><input type="hidden" name="status" value="confirmed"><button class="btn">Potwierdzona</button></form>{% endif %}
+  <form method="post" action="/wizyty/{{ a.id }}/status"><input type="hidden" name="status" value="done"><button class="btn">✓ Odbyta</button></form>
+  {% endif %}
+  {% if a.invoice_id %}<a class="btn" href="/faktury/{{ a.invoice_id }}">Faktura</a>
+  {% elif a.status != 'cancelled' %}<form method="post" action="/wizyty/{{ a.id }}/faktura"><button class="btn primary">Wystaw fakturę</button></form>{% endif %}
+{% endif %}
+<a class="btn" href="{{ back }}">Wróć</a></div>
+{% if warning %}<div class="flash warn">{{ warning }}</div>{% endif %}
+<div class="split">
+<form method="post" action="{{ '/wizyty/%d' % a.id if a.id else '/wizyty/nowa' }}" id="appt-form">
+<input type="hidden" name="back" value="{{ back if not a.id else '' }}">
+<div class="card"><div class="grid">
+  <div style="grid-column:1/-1"><label for="appt-client">Klient</label><select name="contractor_id" id="appt-client"><option value="">—</option>
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == a.contractor_id }}>{{ c.name }}</option>{% endfor %}</select>
+    <div class="muted appt-help">Nowy klient? <a href="/kontrahenci/nowy">Dodaj go</a> i wróć do wizyty.</div></div>
+  <div><label for="appt-day">Dzień</label><input type="date" id="appt-day" name="day" value="{{ a.start_at.date().isoformat() }}" required></div>
+  <div><label for="appt-time">Godzina</label><input type="time" id="appt-time" name="time" step="300" value="{{ a.start_at.strftime('%H:%M') }}" required></div>
+  <div><label for="appt-dur">Czas (minuty)</label><input type="number" id="appt-dur" name="duration" min="5" max="720" step="5" value="{{ a.minutes if a.id else '' }}" placeholder="{{ a.minutes }}"></div>
+  <div><label for="appt-status">Status</label><select name="status" id="appt-status">{% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if a.status == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="appt-staff">Osoba</label><select name="staff_id" id="appt-staff"><option value="">—</option>
+    {% for r in people %}<option value="{{ r.id }}" {{ 'selected' if r.id == a.staff_id }}>{{ r.name }}{{ '' if r.active else ' (nieaktywna)' }}</option>{% endfor %}</select></div>
+  <div><label for="appt-room">Gabinet / urządzenie</label><select name="room_id" id="appt-room"><option value="">—</option>
+    {% for r in rooms %}<option value="{{ r.id }}" {{ 'selected' if r.id == a.room_id }}>{{ r.name }}{{ '' if r.active else ' (nieaktywny)' }}</option>{% endfor %}</select></div>
+</div></div>
+
+<div class="card"><div class="row"><b>Usługi i produkty</b><span class="spacer"></span><span class="muted appt-help">Czas wizyty liczy się z czasu usług, jeśli go nie wpiszesz.</span></div>
+  <table class="appt-items"><thead><tr><th>Usługa / produkt</th><th class="n">Cena brutto</th><th class="n">Min.</th><th class="n">Ilość</th><th></th></tr></thead>
+  <tbody id="appt-rows">
+  {% for it in (a['items'] if a['items'] else [none]) %}
+  <tr class="appt-row">
+    <td><select name="item_product" class="appt-prod" aria-label="Usługa albo produkt"><option value="">—</option>
+      {% for p in products %}<option value="{{ p.id }}" data-price="{{ p.price_gross|money if p.price_gross is not none }}" data-min="{{ p.duration_minutes or '' }}" data-search="{{ p.code }}" {{ 'selected' if it and it.product_id == p.id }}>{{ p.name }}{{ '' if p.is_service else ' (produkt)' }}</option>{% endfor %}</select>
+      <input name="item_name" class="appt-name" value="{{ it.name if it and not it.product_id else '' }}" placeholder="albo wpisz nazwę" aria-label="Nazwa pozycji"></td>
+    <td class="n"><input name="item_price" class="appt-price" inputmode="decimal" value="{{ it.price_gross|money if it and it.price_gross is not none else '' }}" aria-label="Cena brutto"></td>
+    <td class="n"><input name="item_minutes" class="appt-min" type="number" min="0" step="5" value="{{ it.minutes if it and it.minutes else '' }}" aria-label="Minuty"></td>
+    <td class="n"><input name="item_qty" class="appt-qty" type="number" min="1" value="{{ it.quantity if it else 1 }}" aria-label="Ilość"></td>
+    <td><button type="button" class="btn xs appt-del" aria-label="Usuń pozycję" title="Usuń pozycję">×</button></td>
+  </tr>{% endfor %}
+  </tbody></table>
+  <button type="button" class="btn small" id="appt-add">+ pozycja</button>
+</div>
+
+<div class="card"><label for="appt-notes">Notatka</label><textarea name="notes" id="appt-notes" rows="3" placeholder="np. alergia, prośby klienta">{{ a.notes or '' }}</textarea></div>
+<div class="row" style="margin-bottom:16px"><button class="btn primary">Zapisz</button></div>
+</form>
+<div>
+{% if a.contractor %}
+  <div class="card"><div>{{ klink(a.contractor_id, a.contractor.name) }}</div>
+    {% if a.contractor.phone %}<div><a href="tel:{{ a.contractor.phone }}">{{ a.contractor.phone }}</a></div>{% endif %}
+    {% if a.contractor.email %}<div class="muted">{{ a.contractor.email }}</div>{% endif %}
+    {% if history %}<div class="appt-hist"><div class="muted appt-help">Ostatnie wizyty</div>
+      {% for h in history %}<div><a href="/wizyty/{{ h.id }}">{{ h.start_at.strftime('%d.%m.%Y') }}</a> · {{ h.title }} <span class="muted">· {{ h.status_label }}</span></div>{% endfor %}</div>{% endif %}
+  </div>
+{% endif %}
+{% if a.id %}
+  <div class="card row">
+    {% if a.status != 'cancelled' %}<form method="post" action="/wizyty/{{ a.id }}/status"><input type="hidden" name="status" value="cancelled"><button class="btn">Odwołaj</button></form>
+    <form method="post" action="/wizyty/{{ a.id }}/status"><input type="hidden" name="status" value="no_show"><button class="btn">Nieobecność</button></form>
+    {% else %}<form method="post" action="/wizyty/{{ a.id }}/status"><input type="hidden" name="status" value="planned"><button class="btn">Przywróć wizytę</button></form>{% endif %}
+    <span class="spacer"></span>
+    <form method="post" action="/wizyty/{{ a.id }}/usun" onsubmit="return confirm('Usunąć wizytę?')"><button class="btn danger small">Usuń</button></form>
+  </div>
+{% endif %}
+</div>
+</div>
+<script>
+(function () {
+  const rows = document.getElementById('appt-rows'), dur = document.getElementById('appt-dur');
+  const sumMin = () => {
+    let m = 0;
+    rows.querySelectorAll('.appt-row').forEach(r => { m += (parseInt(r.querySelector('.appt-min').value) || 0) * (parseInt(r.querySelector('.appt-qty').value) || 1); });
+    dur.placeholder = m || {{ a.minutes }};
+  };
+  const wire = r => {
+    const sel = r.querySelector('.appt-prod');
+    sel.addEventListener('change', () => {
+      const o = sel.selectedOptions[0];
+      if (o && o.value) {
+        r.querySelector('.appt-price').value = o.dataset.price || '';
+        r.querySelector('.appt-min').value = o.dataset.min || '';
+        r.querySelector('.appt-name').value = '';
+      }
+      sumMin();
+    });
+    r.querySelectorAll('.appt-min,.appt-qty').forEach(i => i.addEventListener('input', sumMin));
+    r.querySelector('.appt-del').addEventListener('click', () => {
+      if (rows.querySelectorAll('.appt-row').length > 1) r.remove();
+      else { r.querySelectorAll('input').forEach(i => i.value = i.classList.contains('appt-qty') ? 1 : ''); sel.value = ''; sel.dispatchEvent(new Event('change')); }
+      sumMin();
+    });
+  };
+  rows.querySelectorAll('.appt-row').forEach(wire);
+  document.getElementById('appt-add').addEventListener('click', () => {
+    const src = rows.querySelector('.appt-row'), r = src.cloneNode(true);
+    r.querySelectorAll('input').forEach(i => i.value = i.classList.contains('appt-qty') ? 1 : '');
+    r.querySelector('.appt-prod').value = '';
+    rows.append(r);
+    if (window.sygnavoPickerRefresh) window.sygnavoPickerRefresh(r);
+    wire(r);
+  });
+  sumMin();
+})();
+</script>
+{% endblock %}

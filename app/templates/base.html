@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=96">
+<link rel="stylesheet" href="/static/app.css?v=98">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -36,13 +36,14 @@
                ('/auta', 'Auta', 'car', p.startswith('/auta')),
                ('/sprzet', 'Sprzęt i serwis', 'tool', p.startswith('/sprzet')),
                ('/polaczenia', 'Połączenia', 'phone', p.startswith('/polaczenia'))]),
-  ('Organizacja', [('/zadania', 'Zadania', 'check', p.startswith('/zadania')),
+  ('Organizacja', [('/wizyty', 'Wizyty', 'calendar', p.startswith('/wizyty') or p.startswith('/ustawienia/grafik')),
+               ('/zadania', 'Zadania', 'check', p.startswith('/zadania')),
                ('/kalendarz', 'Kalendarz', 'calendar', p.startswith('/kalendarz')),
                ('', 'Projekty', 'folder', False),
                ('/raporty', 'Raporty', 'chart', p.startswith('/raporty'))]),
   ('Finanse', [('/bank', 'Bank', 'bank', p.startswith('/bank')),
                ('/ustawienia/platnosci', 'Płatności online', 'bank', p.startswith('/ustawienia/platnosci'))]),
-  ('System', [('/ustawienia', 'Ustawienia', 'gear', p.startswith('/ustawienia') and not p.startswith(('/ustawienia/integracje', '/ustawienia/uzytkownicy', '/ustawienia/platnosci'))),
+  ('System', [('/ustawienia', 'Ustawienia', 'gear', p.startswith('/ustawienia') and not p.startswith(('/ustawienia/integracje', '/ustawienia/uzytkownicy', '/ustawienia/platnosci', '/ustawienia/grafik'))),
               ('/ustawienia/integracje', 'Integracje', 'repeat', p.startswith('/ustawienia/integracje')),
               ('/szablony', 'Szablony maili', 'doc', p.startswith('/szablony')),
               ('/import/firmao', 'Import z Firmao', 'repeat', p.startswith('/import')),
@@ -59,7 +60,7 @@
   '/koszty': ('/koszty/nowa', 'Nowy koszt'), '/wz': ('/wz/nowa', 'Nowa WZ'), '/produkty': ('/produkty/nowy', 'Nowy produkt'),
   '/kontrahenci': ('/kontrahenci/nowy', 'Nowy kontrahent'), '/kontakty': ('/kontakty/nowy', 'Nowa osoba kontaktowa'),
   '/auta': ('/auta/nowe', 'Nowe auto'), '/sprzet': ('/sprzet/nowy', 'Nowy sprzęt'), '/poczta': ('/poczta/nowa', 'Nowy mail'),
-  '/zadania': ('/zadania/nowe', 'Nowe zadanie')} %}
+  '/zadania': ('/zadania/nowe', 'Nowe zadanie'), '/wizyty': ('/wizyty/nowa', 'Nowa wizyta')} %}
 {% set gs_on = can_open is not defined or can_open('/kontrahenci') or can_open('/kontakty') or can_open('/poczta') or can_open('/faktury') or can_open('/oferty') or can_open('/produkty') %}
 <div class="app">
 <aside class="side" id="side">

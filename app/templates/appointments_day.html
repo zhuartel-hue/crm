@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Wizyty{% endblock %}
+{% block content %}
+<div class="row appt-top"><h1 style="text-transform:capitalize;margin:0 6px 0 0">{{ v.title }}</h1>
+  <a class="btn primary" href="/wizyty/nowa?dzien={{ v.day.isoformat() }}">+ Wizyta</a>
+  <span class="spacer"></span>
+  <a class="btn" href="?dzien={{ v.prev.isoformat() }}" aria-label="Poprzedni dzień">‹</a>
+  <a class="btn {{ 'primary' if v.day == today }}" href="/wizyty">Dziś</a>
+  <a class="btn" href="?dzien={{ v.next.isoformat() }}" aria-label="Następny dzień">›</a>
+  <form method="get" style="margin:0"><input type="date" name="dzien" value="{{ v.day.isoformat() }}" aria-label="Wybierz dzień" onchange="this.form.submit()" style="width:auto"></form>
+  <a class="btn" href="/ustawienia/grafik">Grafik</a>
+</div>
+<p class="muted appt-sum">{{ v.count }} {{ 'wizyta' if v.count == 1 else ('wizyty' if 2 <= v.count % 10 <= 4 and not 12 <= v.count % 100 <= 14 else 'wizyt') }}{% if v.total %} · razem {{ v.total|money }} zł brutto{% endif %}</p>
+{% if not has_people %}<div class="card appt-hint">Dodaj osoby, które przyjmują klientów (np. kosmetolog, lekarz), i ich godziny pracy w <a href="/ustawienia/grafik">Grafiku</a>. Wtedy każda osoba ma tu swoją kolumnę.</div>{% endif %}
+<div class="card appt-wrap">
+  <div class="appt-grid" style="--cols:{{ v.cols|length }};--slot:{{ v.slot_px }}px">
+    <div class="appt-head appt-timeh"></div>
+    {% for c in v.cols %}<div class="appt-head">{% if c.r %}<span class="appt-dot" style="background:{{ c.r.color }}"></span>{{ c.r.name }}<span class="muted appt-hours">{{ '%s–%s' % (c.hours[0].strftime('%H:%M'), c.hours[1].strftime('%H:%M')) if c.hours else 'wolne' }}</span>{% else %}Bez osoby{% endif %}</div>{% endfor %}
+    <div class="appt-times" style="height:{{ v.height }}px">{% for s in v.slots %}<div class="appt-tl {{ 'full' if s.full }}">{{ s.label }}</div>{% endfor %}</div>
+    {% for c in v.cols %}
+    <div class="appt-col" style="height:{{ v.height }}px">
+      {% for s in v.slots %}<a class="appt-slot {{ 'work' if c.work[loop.index0] }} {{ 'full' if s.full }}" href="/wizyty/nowa?dzien={{ v.day.isoformat() }}&godz={{ s.t.strftime('%H:%M') }}{{ '&osoba=%d' % c.r.id if c.r }}" title="Nowa wizyta {{ s.t.strftime('%H:%M') }}{{ ' · ' ~ c.r.name if c.r }}" aria-label="Nowa wizyta {{ s.t.strftime('%H:%M') }}{{ ' u ' ~ c.r.name if c.r }}"></a>{% endfor %}
+      {% for x in c['items'] %}{% set a = x.a %}
+      <a class="appt-box st-{{ a.status }}" href="/wizyty/{{ a.id }}" style="top:{{ x.top }}px;height:{{ x.height }}px;--c:{{ a.staff.color if a.staff else 'var(--accent)' }}" title="{{ a.start_at.strftime('%H:%M') }}–{{ a.end_at.strftime('%H:%M') }} {{ a.contractor.label if a.contractor else '' }} · {{ a.title }} · {{ a.status_label }}">
+        <b>{{ a.start_at.strftime('%H:%M') }}</b> {{ a.contractor.label if a.contractor else a.title }}
+        <span class="appt-sub">{% if a.contractor %}{{ a.title }}{% endif %}{% if a.room %} · {{ a.room.name }}{% endif %}{% if a.status not in ('planned',) %} · {{ a.status_label }}{% endif %}{% if a.invoice_id %} · faktura{% endif %}</span>
+      </a>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
