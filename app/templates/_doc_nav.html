@@ -10,7 +10,7 @@
   'contract': ('/umowy', 'Umowy', 'umowy', 'Umowy'),
   'purchase': ('/koszty', 'Koszty', 'koszty', 'Koszty'),
 } %}
-{% set DOC_NAV_TABS = [('os', 'Oś czasu'), ('notatki', 'Notatki'), ('maile', 'Maile'), ('faktury', 'Faktury'), ('wz', 'WZ/PZ'), ('oferty', 'Oferty'), ('zamowienia', 'Zamówienia'), ('umowy', 'Umowy'), ('zadania', 'Zadania'), ('sprzet', 'Sprzęt'), ('koszty', 'Koszty'), ('rozmowy', 'Rozmowy'), ('sms', 'SMS'), ('pliki', 'Pliki'), ('osoby', 'Osoby'), ('historia', 'Historia'), ('dane', 'Dane')] %}
+{% set DOC_NAV_TABS = [('os', 'Oś czasu'), ('notatki', 'Notatki'), ('maile', 'Maile'), ('faktury', 'Faktury'), ('wz', 'WZ/PZ'), ('oferty', 'Oferty'), ('zamowienia', 'Zamówienia'), ('umowy', 'Umowy')] + ([('wizyty', 'Wizyty')] if feature is defined and feature('wizyty') else []) + [('zadania', 'Zadania'), ('sprzet', 'Sprzęt'), ('koszty', 'Koszty'), ('rozmowy', 'Rozmowy'), ('sms', 'SMS'), ('pliki', 'Pliki'), ('osoby', 'Osoby'), ('historia', 'Historia'), ('dane', 'Dane')] %}
 {% macro doc_nav(kind, contractor_id, here, list_url=None, nip=None) %}
 {%- set k = DOC_NAV_KINDS[kind] %}{% set lst = list_url or k[0] %}
 {%- set c = doc_nav_ctr(contractor_id, nip) %}

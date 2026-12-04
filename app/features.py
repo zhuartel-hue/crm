@@ -33,6 +33,9 @@ class Feature:
     stage: str  # beta / all / off
     paths: tuple[str, ...] = ()  # strony modulu (prefiksy); puste = zwykla funkcja, nie modul
     plan: str = ""  # najnizszy plan z tym modulem; "" = tylko recznie (dodatek)
+    # Modul branzowy (np. Wizyty dla salonow): plan wewnetrzny nie dostaje go sam, trzeba go wlaczyc recznie
+    # w Panelu Sygnavo albo dopisac do planu. Dzieki temu Margot i ARI nie widza nowych modulow branzowych.
+    optin: bool = False
 
 
 FEATURES: dict[str, Feature] = {
@@ -85,6 +88,7 @@ MODULES: dict[str, Feature] = {
     "bank": Feature("Bank (operacje i dopasowanie wpłat)", "all", ("/bank",), ""),
     "api": Feature("API i połączenie z Claude", "all", ("/dostep",), "biznes"),
     "auta": Feature("Auta (komis)", "all", ("/auta",), ""),
+    "wizyty": Feature("Wizyty i grafik (salony, gabinety)", "all", ("/wizyty", "/ustawienia/grafik"), "", optin=True),
 }
 
 
@@ -210,7 +214,9 @@ def plan_has(plan: str | None, key: str, db: Session | None = None) -> bool:
     if key not in MODULES:
         return False
     mods = plan_modules(db, plan)
-    return mods is None or key in mods
+    if mods is None:  # plan wewnetrzny: wszystkie moduly poza branzowymi (optin)
+        return not MODULES[key].optin
+    return key in mods
 
 
 def org_keys(org: Organisation | None) -> set[str]:
@@ -227,7 +233,9 @@ def enabled(org: Organisation | None, key: str) -> bool:
     if key in keys:
         return True
     if key in MODULES:
-        return org is None or plan_has(effective_plan(org), key, _db_of(org))
+        if org is None:
+            return not f.optin
+        return plan_has(effective_plan(org), key, _db_of(org))
     return f.stage == "all"
 
 

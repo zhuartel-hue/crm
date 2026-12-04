@@ -63,7 +63,7 @@
   <span class="kstat"><span class="l">Sprzedaż razem</span><b>{{ sales_total|money }} zł</b></span>
 </div>
 <div class="row ktabs" id="ktabs" style="gap:4px;margin-bottom:8px">
-  {% for anchor, label, n in [('os', 'Oś czasu', 0), ('notatki', 'Notatki', c.note_rows|length), ('maile', 'Maile', mail_count), ('faktury', 'Faktury', invoices|length), ('wz', 'WZ/PZ', deliveries|length), ('oferty', 'Oferty', offers|length), ('zamowienia', 'Zamówienia', orders|length), ('umowy', 'Umowy', contracts|length), ('zadania', 'Zadania', task_rows|length), ('sprzet', 'Sprzęt', equipment|length), ('koszty', 'Koszty', purchases|length), ('rozmowy', 'Rozmowy', calls|length), ('sms', 'SMS', sms_rows|length), ('pliki', 'Pliki', files|length + contract_files|length + mail_files|length), ('osoby', 'Osoby', c.contacts|length), ('historia', 'Historia', history|length)] %}
+  {% for anchor, label, n in [('os', 'Oś czasu', 0), ('notatki', 'Notatki', c.note_rows|length), ('maile', 'Maile', mail_count), ('faktury', 'Faktury', invoices|length), ('wz', 'WZ/PZ', deliveries|length), ('oferty', 'Oferty', offers|length), ('zamowienia', 'Zamówienia', orders|length), ('umowy', 'Umowy', contracts|length)] + ([('wizyty', 'Wizyty', visits|length)] if visits is not none and visits is defined else []) + [('zadania', 'Zadania', task_rows|length), ('sprzet', 'Sprzęt', equipment|length), ('koszty', 'Koszty', purchases|length), ('rozmowy', 'Rozmowy', calls|length), ('sms', 'SMS', sms_rows|length), ('pliki', 'Pliki', files|length + contract_files|length + mail_files|length), ('osoby', 'Osoby', c.contacts|length), ('historia', 'Historia', history|length)] %}
   <a class="btn small" href="#{{ anchor }}">{{ label }}{% if n %} ({{ n }}{{ '+' if anchor == 'faktury' and n >= 100 }}){% endif %}</a>{% endfor %}
   <a class="btn small" href="#dane">Dane</a>
 </div>
@@ -230,6 +230,13 @@
 </form></details>
 {% if contracts %}{% with rows=contracts, in_card=True, back_suffix='#umowy' %}{% include "_recurring_rows.html" %}{% endwith %}
 {% else %}<p class="muted">Brak umów.</p>{% endif %}
+{% if visits is defined and visits is not none %}
+<div class="row"><h2 id="wizyty">Wizyty</h2><span class="spacer"></span><a class="btn small" href="/wizyty/nowa?kontrahent={{ c.id }}">+ Wizyta</a></div>
+{% if visits %}<div class="card tbl"><table class="one-line"><tr><th>Kiedy</th><th>Usługi</th><th class="hide-sm">Osoba</th><th>Status</th><th class="n">Brutto</th></tr>
+{% for v in visits %}<tr><td><a href="/wizyty/{{ v.id }}">{{ v.start_at.strftime('%d.%m.%Y %H:%M') }}</a></td><td>{{ v.title }}</td><td class="hide-sm">{{ v.staff.name if v.staff }}</td>
+<td><span class="badge appt-badge st-{{ v.status }}">{{ v.status_label }}</span>{% if v.invoice_id %} <a href="/faktury/{{ v.invoice_id }}">faktura</a>{% endif %}</td><td class="n">{{ v.total_gross|money }}</td></tr>{% endfor %}
+</table></div>{% else %}<p class="muted">Brak wizyt.</p>{% endif %}
+{% endif %}
 <div class="row"><h2 id="zadania">Zadania</h2><span class="spacer"></span><a class="btn small" href="/zadania/nowe?kontrahent={{ c.id }}">+ Zadanie</a></div>
 {% set rows = task_rows %}{% set back = '/kontrahenci/%d' % c.id %}{% set empty = 'Brak zadań.' %}{% include "_task_rows.html" %}
 <div class="row"><h2 id="sprzet">Sprzęt</h2><span class="spacer"></span><a class="btn small" href="/sprzet/nowy?kontrahent={{ c.id }}">+ Sprzęt</a></div>

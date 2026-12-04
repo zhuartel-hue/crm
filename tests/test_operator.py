@@ -21,9 +21,10 @@ def test_plan_modules():
     assert not features.enabled(firma, "integracje") and features.enabled(handel, "integracje")
     faktury = Organisation(name="f", plan="faktury", features="")
     assert not features.enabled(faktury, "umowy") and features.enabled(firma, "umowy")  # cykliczne od Firmy
-    assert all(features.enabled(wew, k) for k in features.MODULES)
+    assert all(features.enabled(wew, k) for k in features.MODULES if not features.MODULES[k].optin)
+    assert not features.enabled(wew, "wizyty")  # moduly branzowe (salon) tylko po wlaczeniu dla firmy
     assert not features.enabled(handel, "auta")  # dodatek: tylko recznie
-    assert "/oferty" in features.blocked_paths(start) and features.blocked_paths(wew) == ()
+    assert "/oferty" in features.blocked_paths(start) and features.blocked_paths(wew) == ("/wizyty", "/ustawienia/grafik")
 
 
 def test_manual_switch_and_reset():

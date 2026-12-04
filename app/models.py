@@ -608,6 +608,8 @@ class Product(Base):
     active: Mapped[bool] = mapped_column(default=True)
     # Usluga (dojazd, roboczogodziny...) nie ma stanu magazynowego.
     is_service: Mapped[bool] = mapped_column(default=False)
+    # Modul Wizyty: ile trwa usluga (minuty); 0 = nie podano (wizyta dostaje 30 minut).
+    duration_minutes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     stock: Mapped[Decimal] = mapped_column(Numeric(12, 3), default=Decimal("0"))
     # Skad pochodzi (np. "firmao:123", "shopify:gid"), do ponownego importu bez dubli.
     source_ref: Mapped[str] = mapped_column(String(120), default="", index=True)
@@ -1661,6 +1663,97 @@ class Task(Base):
         if self.timer_started_at:
             extra = int(((now or dt.datetime.now()) - self.timer_started_at).total_seconds() // 60)
         return (self.minutes_spent or 0) + max(0, extra)
+
+
+# ---------------------------------------------------------------- wizyty (modul "wizyty", gabinety i salony)
+
+RESOURCE_KINDS = {"person": "Osoba", "room": "Gabinet / urządzenie"}
+APPOINTMENT_STATUSES = {"planned": "zaplanowana", "confirmed": "potwierdzona", "done": "odbyta",
+                        "no_show": "nieobecność", "cancelled": "odwołana"}
+RESOURCE_COLORS = ["#2563eb", "#0d9488", "#d97706", "#db2777", "#7c3aed", "#16a34a", "#dc2626", "#475569"]
+
+
+class Resource(Base):
+    """Osoba z grafiku (kosmetolog, lekarz) albo gabinet/urzadzenie, na ktore umawia sie wizyty."""
+
+    __tablename__ = "resources"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_resources_company"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="person")
+    name: Mapped[str] = mapped_column(String(120))
+    color: Mapped[str] = mapped_column(String(9), default="#2563eb")
+    # Godziny pracy osoby, JSON {"0": "09:00-17:00", ...} (0 = poniedzialek); brak dnia = wolne.
+    hours: Mapped[str] = mapped_column(Text, default="", server_default="")
+    active: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Appointment(Base):
+    """Wizyta klienta: kiedy, u kogo, w jakim gabinecie, jakie uslugi. Z odbytej wizyty powstaje faktura."""
+
+    __tablename__ = "appointments"
+    __table_args__ = (Index("ix_appointments_company_start", "company_id", "start_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_appointments_company"), index=True)
+    contractor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("contractors.id", ondelete="SET NULL", name="fk_appointments_contractor"), nullable=True, index=True)
+    staff_id: Mapped[int | None] = mapped_column(
+        ForeignKey("resources.id", ondelete="SET NULL", name="fk_appointments_staff"), nullable=True, index=True)
+    room_id: Mapped[int | None] = mapped_column(
+        ForeignKey("resources.id", ondelete="SET NULL", name="fk_appointments_room"), nullable=True, index=True)
+    start_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    end_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    status: Mapped[str] = mapped_column(String(10), default="planned")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    invoice_id: Mapped[int | None] = mapped_column(
+        ForeignKey("invoices.id", ondelete="SET NULL", name="fk_appointments_invoice"), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    contractor: Mapped[Contractor | None] = relationship()
+    staff: Mapped[Resource | None] = relationship(foreign_keys=[staff_id])
+    room: Mapped[Resource | None] = relationship(foreign_keys=[room_id])
+    invoice: Mapped["Invoice | None"] = relationship()
+    items: Mapped[list["AppointmentItem"]] = relationship(back_populates="appointment", cascade="all, delete-orphan",
+                                                          order_by="AppointmentItem.position")
+
+    @property
+    def status_label(self) -> str:
+        return APPOINTMENT_STATUSES.get(self.status, self.status)
+
+    @property
+    def minutes(self) -> int:
+        return int((self.end_at - self.start_at).total_seconds() // 60)
+
+    @property
+    def title(self) -> str:
+        return ", ".join(i.name for i in self.items) or "Wizyta"
+
+    @property
+    def total_gross(self) -> Decimal:
+        return sum((i.price_gross or Decimal("0")) * (i.quantity or 1) for i in self.items) or Decimal("0")
+
+
+class AppointmentItem(Base):
+    """Usluga (albo sprzedany przy wizycie produkt) na wizycie; cena brutto jak w kasie salonu."""
+
+    __tablename__ = "appointment_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    appointment_id: Mapped[int] = mapped_column(ForeignKey("appointments.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=1)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="SET NULL"), nullable=True)
+    name: Mapped[str] = mapped_column(String(300))
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    price_gross: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    vat_rate: Mapped[str] = mapped_column(String(3), default="23")
+    minutes: Mapped[int] = mapped_column(Integer, default=0)
+
+    appointment: Mapped[Appointment] = relationship(back_populates="items")
+    product: Mapped["Product | None"] = relationship()
 
 
 # ---------------------------------------------------------------- zamowienia

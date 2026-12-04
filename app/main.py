@@ -43,6 +43,7 @@ from . import countries
 from . import recipient as recipient_mod
 from . import products as prod
 from . import tasks as tasks_mod
+from . import appointments as appt
 from .bank import service as bank
 from .bank import connect as bank_connect
 from .bank import enablebanking
@@ -62,6 +63,10 @@ from .sorting import col as scol, text as stext
 from .services import ServiceError, audit, car_item_name
 from .db import SessionLocal, get_db
 from .models import (
+    APPOINTMENT_STATUSES,
+    Appointment,
+    AppointmentItem,
+    Resource,
     CALL_DIRECTIONS,
     CALL_STATUSES,
     PhoneCall,
@@ -1781,8 +1786,10 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
     if c.is_company and (reg.row is None or reg.checked_at and dt.datetime.now() - reg.checked_at > nip_lookup.CARD_REFRESH_AGE):
         _contractor_registry(db, c)
         reg = nip_lookup.cached(db, c.nip)
+    org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
+    visits = appt.for_contractor(db, company_id, c.id) if features.enabled(org, "wizyty") else None
     return render(request, db, "contractor_form.html", c=c, invoices=invoices, mails=mails, offers=offer_rows,
-                  OFFER_ST=ost.visible(db, company_id), ORDER_ST=ost.visible(db, company_id, kind="order"),
+                  visits=visits, OFFER_ST=ost.visible(db, company_id), ORDER_ST=ost.visible(db, company_id, kind="order"),
                   CSTATUSES=ost.visible(db, company_id, kind="contract"), totals={r.id: recurring.totals(r) for r in contracts},
                   reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files, CONTRACT_FILE_KINDS=CONTRACT_FILE_KINDS,
                   mail_files=mail_files, timeline=timeline, accounts=accounts, phones=phones,
@@ -2500,6 +2507,11 @@ async def _save_product(request: Request, db: Session, p: Product):
         p.description = (form.get("description") or "").strip()
         p.active = form.get("active") == "1"
         p.is_service = form.get("is_service") == "1"
+        if "duration_minutes" in form:  # modul Wizyty: czas uslugi
+            try:
+                p.duration_minutes = max(0, min(720, int(form.get("duration_minutes") or 0)))
+            except ValueError:
+                raise ValueError("Czas usługi wpisz w minutach.") from None
         net = calc.parse_decimal(form.get("price_net"), None)
         gross = calc.parse_decimal(form.get("price_gross"), None)
         if form.get("price_mode") == "gross" and gross is not None:
@@ -5209,6 +5221,220 @@ def task_calendar(request: Request, widok: str = "miesiac", dzien: str = "", db:
         day = dt.date.today()
     cal = tasks_mod.calendar_view(db, company.id, widok, day)
     return render(request, db, "calendar.html", cal=cal, today=dt.date.today(), now=dt.datetime.now())
+
+
+# ---------------------------------------------------------------- Wizyty i grafik (modul "wizyty")
+
+def _get_appt(db: Session, request: Request, aid: int) -> Appointment:
+    a = db.get(Appointment, aid)
+    if a is None or a.company_id != current_company(request, db).id:
+        raise HTTPException(404)
+    return a
+
+
+def _appt_day(v: str) -> dt.date:
+    try:
+        return dt.date.fromisoformat(v) if v else dt.date.today()
+    except ValueError:
+        return dt.date.today()
+
+
+@app.get("/wizyty", response_class=HTMLResponse)
+def appt_day(request: Request, dzien: str = "", db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    day = _appt_day(dzien)
+    view = appt.day_view(db, company.id, day)
+    return render(request, db, "appointments_day.html", v=view, today=dt.date.today(),
+                  has_people=bool(appt.resources(db, company.id, "person")))
+
+
+def _appt_form(request: Request, db: Session, a: Appointment, error: str | None = None, warning: str = ""):
+    company = current_company(request, db)
+    people = appt.resources(db, company.id, "person")
+    rooms = appt.resources(db, company.id, "room")
+    for r in (a.staff, a.room):  # wizyta z osoba albo gabinetem, ktory juz nie jest aktywny
+        if r is not None and r not in people and r not in rooms:
+            (people if r.kind == "person" else rooms).append(r)
+    return render(request, db, "appointment_form.html", a=a, contractors=_contractors(db, company.id), people=people,
+                  rooms=rooms, products=appt.products_for_sale(db, company.id), STATUSES=APPOINTMENT_STATUSES,
+                  error=error, warning=warning or (appt.outside_hours(a) if a.id else ""),
+                  history=appt.for_contractor(db, company.id, a.contractor_id, 6) if a.contractor_id else [])
+
+
+@app.get("/wizyty/nowa", response_class=HTMLResponse)
+def appt_new(request: Request, dzien: str = "", godz: str = "", osoba: int = 0, kontrahent: int = 0,
+             db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    day = _appt_day(dzien)
+    try:
+        t = dt.time.fromisoformat(godz) if godz else dt.time(9, 0)
+    except ValueError:
+        t = dt.time(9, 0)
+    start = dt.datetime.combine(day, t)
+    a = Appointment(company_id=company.id, status="planned", notes="", start_at=start,
+                    end_at=start + dt.timedelta(minutes=appt.DEFAULT_MINUTES))
+    a.items = []
+    staff = appt.own_resource(db, company.id, osoba, "person") if osoba else None
+    if staff is not None:
+        a.staff_id, a.staff = staff.id, staff
+    c = _own(db, request, Contractor, kontrahent) if kontrahent else None
+    if c is not None:
+        a.contractor_id, a.contractor = c.id, c
+    return _appt_form(request, db, a)
+
+
+async def _appt_save(request: Request, db: Session, a: Appointment):
+    form = await request.form()
+    is_new = a.id is None
+    try:
+        with db.no_autoflush:
+            appt.apply_form(db, a, form)
+            a.staff = db.get(Resource, a.staff_id) if a.staff_id else None
+            a.room = db.get(Resource, a.room_id) if a.room_id else None
+            a.contractor = db.get(Contractor, a.contractor_id) if a.contractor_id else None
+            clash = appt.overlapping(db, a)
+        if clash:
+            raise ValueError(appt.conflict_message(clash, a))
+    except ValueError as e:
+        # Formularz wraca z tym, co wpisano, ale zmiany nie trafiaja do bazy (rollback + kopia poza sesja).
+        keep = {k: getattr(a, k) for k in ("id", "company_id", "contractor_id", "staff_id", "room_id", "start_at",
+                                            "end_at", "status", "notes", "invoice_id")}
+        rows = [AppointmentItem(product_id=i.product_id, name=i.name, quantity=i.quantity, price_gross=i.price_gross,
+                                vat_rate=i.vat_rate, minutes=i.minutes) for i in a.items]
+        db.rollback()
+        if not is_new:
+            _get_appt(db, request, a.id)  # nadal nasza wizyta
+        a = Appointment(**keep)
+        a.items = rows
+        if a.start_at is None or a.end_at is None:  # zly dzien albo godzina: formularz z dzisiejsza data
+            a.start_at = dt.datetime.combine(dt.date.today(), dt.time(9, 0))
+            a.end_at = a.start_at + dt.timedelta(minutes=appt.DEFAULT_MINUTES)
+        a.contractor = db.get(Contractor, a.contractor_id) if a.contractor_id else None
+        a.staff = db.get(Resource, a.staff_id) if a.staff_id else None
+        a.room = db.get(Resource, a.room_id) if a.room_id else None
+        return _appt_form(request, db, a, str(e))
+    db.add(a)
+    db.flush()
+    who = a.contractor.label if a.contractor else a.title
+    audit(db, web_actor(request), "appointment.save",
+          f"{'Nowa' if is_new else 'Zmieniona'} wizyta {a.start_at:%d.%m.%Y %H:%M}: {who}",
+          company_id=a.company_id, entity="appointment", entity_id=a.id)
+    db.commit()
+    warn = appt.outside_hours(a)
+    flash(request, f"Zapisano wizytę: {a.start_at:%d.%m %H:%M}, {who}." + (f" Uwaga: {warn}" if warn else ""))
+    return redirect(_safe_back(form.get("back") or "", f"/wizyty?dzien={a.start_at.date().isoformat()}"))
+
+
+@app.post("/wizyty/nowa")
+async def appt_create(request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    a = Appointment(company_id=company.id, status="planned", notes="",
+                    created_by=(request.session.get("user") or "")[:100])
+    return await _appt_save(request, db, a)
+
+
+@app.get("/wizyty/{aid}", response_class=HTMLResponse)
+def appt_edit(aid: int, request: Request, db: Session = Depends(get_db)):
+    return _appt_form(request, db, _get_appt(db, request, aid))
+
+
+@app.post("/wizyty/{aid}")
+async def appt_update(aid: int, request: Request, db: Session = Depends(get_db)):
+    return await _appt_save(request, db, _get_appt(db, request, aid))
+
+
+@app.post("/wizyty/{aid}/status")
+async def appt_status(aid: int, request: Request, db: Session = Depends(get_db)):
+    a = _get_appt(db, request, aid)
+    form = await request.form()
+    status = form.get("status") or ""
+    if status not in APPOINTMENT_STATUSES:
+        raise HTTPException(400)
+    old = a.status
+    a.status = status
+    if old == "cancelled" and status != "cancelled":
+        clash = appt.overlapping(db, a)
+        if clash:
+            db.rollback()
+            flash(request, appt.conflict_message(clash, a))
+            return redirect(f"/wizyty/{aid}")
+    audit(db, web_actor(request), "appointment.status", f"Wizyta {a.start_at:%d.%m.%Y %H:%M}: {a.status_label}",
+          company_id=a.company_id, entity="appointment", entity_id=a.id)
+    db.commit()
+    flash(request, f"Wizyta {a.start_at:%d.%m %H:%M}: {a.status_label}.")
+    return redirect(_safe_back(form.get("back") or "", f"/wizyty/{aid}"))
+
+
+@app.post("/wizyty/{aid}/faktura")
+def appt_invoice(aid: int, request: Request, db: Session = Depends(get_db)):
+    """Szkic faktury z wizyty (nabywca i uslugi). Wizyta zapamietuje fakture; druga faktura nie powstaje."""
+    a = _get_appt(db, request, aid)
+    if a.invoice_id:
+        return redirect(f"/faktury/{a.invoice_id}")
+    if not a.contractor_id:
+        flash(request, "Wybierz klienta wizyty, zanim wystawisz fakturę.")
+        return redirect(f"/wizyty/{aid}")
+    if not a.items:
+        flash(request, "Dodaj usługę do wizyty, zanim wystawisz fakturę.")
+        return redirect(f"/wizyty/{aid}")
+    from . import services as services_mod
+
+    try:
+        inv = services_mod.create_invoice_draft(db, web_actor(request), appt.invoice_data(a, a.company_id))
+    except ServiceError as e:
+        db.rollback()
+        flash(request, f"Nie udało się przygotować faktury: {e}")
+        return redirect(f"/wizyty/{aid}")
+    a = _get_appt(db, request, aid)
+    a.invoice_id = inv.id
+    if a.status in ("planned", "confirmed"):
+        a.status = "done"
+    db.commit()
+    flash(request, "Przygotowano szkic faktury z wizyty. Sprawdź i wystaw.")
+    return redirect(f"/faktury/{inv.id}/edytuj")
+
+
+@app.post("/wizyty/{aid}/usun")
+def appt_delete(aid: int, request: Request, db: Session = Depends(get_db)):
+    a = _get_appt(db, request, aid)
+    day = a.start_at.date().isoformat()
+    audit(db, web_actor(request), "appointment.delete", f"Usunięto wizytę {a.start_at:%d.%m.%Y %H:%M}",
+          company_id=a.company_id, entity="appointment")
+    db.delete(a)
+    db.commit()
+    flash(request, "Usunięto wizytę.")
+    return redirect(f"/wizyty?dzien={day}")
+
+
+@app.get("/ustawienia/grafik", response_class=HTMLResponse)
+def schedule_settings(request: Request, db: Session = Depends(get_db), error: str | None = None):
+    company = current_company(request, db)
+    return render(request, db, "schedule_settings.html",
+                  people=appt.resources(db, company.id, "person", active_only=False),
+                  rooms=appt.resources(db, company.id, "room", active_only=False), hours_of=appt.hours_of,
+                  DAYS=appt.DAYS, error=error, services=appt.services(db, company.id))
+
+
+@app.post("/ustawienia/grafik")
+async def schedule_settings_save(request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    form = await request.form()
+    try:
+        added = appt.save_resources(db, company.id, form, "person") + appt.save_resources(db, company.id, form, "room")
+        for p in appt.services(db, company.id):  # czas trwania uslug
+            v = (form.get(f"svc_{p.id}") or "").strip()
+            if v != "":
+                p.duration_minutes = max(0, min(720, int(v)))
+    except ValueError as e:
+        db.rollback()
+        msg = str(e) if "invalid literal" not in str(e) else "Czas usługi wpisz w minutach."
+        return schedule_settings(request, db, error=msg)
+    audit(db, web_actor(request), "schedule.save", "Zmieniono grafik (osoby, gabinety, czas usług)"
+          + (f"; dodano: {', '.join(added)}" if added else ""), company_id=company.id, entity="company",
+          entity_id=company.id)
+    db.commit()
+    flash(request, "Zapisano grafik.")
+    return redirect("/ustawienia/grafik")
 
 
 # ---------------------------------------------------------------- Oferty

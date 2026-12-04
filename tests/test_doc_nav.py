@@ -52,7 +52,7 @@ def test_card_tabs_and_bar_tabs_are_the_same():
     card = (TPL / "contractor_form.html").read_text(encoding="utf-8")
     nav = (TPL / "_doc_nav.html").read_text(encoding="utf-8")
     card_tabs = re.findall(r"\('(\w+)', '([^']+)', [^)]*\)", card.split('id="ktabs"')[1].split("</div>")[0])
-    nav_tabs = re.findall(r"\('(\w+)', '([^']+)'\)", nav.split("DOC_NAV_TABS = [")[1].split("]")[0])
+    nav_tabs = re.findall(r"\('(\w+)', '([^']+)'\)", nav.split("DOC_NAV_TABS = ")[1].split("%}")[0])
     assert card_tabs and nav_tabs[:-1] == card_tabs and nav_tabs[-1] == ("dane", "Dane")
 
 
