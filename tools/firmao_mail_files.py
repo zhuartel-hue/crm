@@ -103,8 +103,9 @@ def lista(api: Api, maile: list[tuple[int, str]], plik: Path) -> None:
             except LimitError:
                 print(f"\nDzienny limit zapytań ({api.limit}) osiągnięty. Uruchom ponownie jutro.")
                 return
-            except RuntimeError as e:
-                print(f"\nmail {fid}: {e}", file=sys.stderr)
+            except (RuntimeError, OSError) as e:  # OSError: tez TimeoutError przy czytaniu odpowiedzi Firmao
+                print(f"\nmail {fid}: {e} (pominięty w tym przebiegu, wróci przy następnym)", file=sys.stderr)
+                time.sleep(30)
                 continue
             rows = d.get("date")
             if rows is None:
