@@ -18,7 +18,7 @@
   <p class="row" style="margin:8px 0 0"><button class="btn primary">Zapisz</button></p>
 </form>
 <div class="split">
-<section class="card"><h2 style="margin-top:0">Święta {{ year }}</h2><table class="mini">{% for d, n in holidays %}<tr><td class="t">{{ d.strftime('%d.%m') }} {{ DAYS_SHORT[d.weekday()] }}</td><td>{{ n }}{% if d.weekday() == 5 %} <span class="muted">(sobota: należy się inny dzień wolny)</span>{% endif %}</td></tr>{% endfor %}</table></section>
-<section class="card"><h2 style="margin-top:0">Święta {{ year + 1 }}</h2><table class="mini">{% for d, n in holidays_next %}<tr><td class="t">{{ d.strftime('%d.%m') }} {{ DAYS_SHORT[d.weekday()] }}</td><td>{{ n }}{% if d.weekday() == 5 %} <span class="muted">(sobota: należy się inny dzień wolny)</span>{% endif %}</td></tr>{% endfor %}</table></section>
+<section class="card"><h2 style="margin-top:0">Święta {{ year }}</h2><table class="mini prac-hol">{% for d, n in holidays %}<tr><td class="t">{{ d.strftime('%d.%m') }} {{ DAYS_SHORT[d.weekday()] }}</td><td>{{ n }}{% if d.weekday() == 5 %} <span class="muted">(sobota: inny dzień wolny)</span>{% endif %}</td></tr>{% endfor %}</table></section>
+<section class="card"><h2 style="margin-top:0">Święta {{ year + 1 }}</h2><table class="mini prac-hol">{% for d, n in holidays_next %}<tr><td class="t">{{ d.strftime('%d.%m') }} {{ DAYS_SHORT[d.weekday()] }}</td><td>{{ n }}{% if d.weekday() == 5 %} <span class="muted">(sobota: inny dzień wolny)</span>{% endif %}</td></tr>{% endfor %}</table></section>
 </div>
 {% endblock %}
