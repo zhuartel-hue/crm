@@ -34,5 +34,42 @@ def logo(company: Company | None, brand: CompanyBrand | None) -> tuple[bytes | N
     return None, ""
 
 
+MAIL_LOGO_WIDTH = 600
+
+
+def mail_logo(data: bytes | None, ctype: str) -> tuple[bytes | None, str]:
+    """Logo do maila i podgladu: szersze niz 600 px zmniejszone (w mailu wyswietla sie najwyzej 220 x 56 px, 600 px
+    wystarcza na ekrany Retina). Oryginal w bazie zostaje, np. dla PDF faktury. SVG i GIF bez zmian."""
+    if not data or ctype not in ("image/png", "image/jpeg", "image/webp"):
+        return data, ctype
+    try:
+        import io
+
+        from PIL import Image
+        im = Image.open(io.BytesIO(data))
+        if im.width <= MAIL_LOGO_WIDTH:
+            return data, ctype
+        im = im.resize((MAIL_LOGO_WIDTH, max(1, round(im.height * MAIL_LOGO_WIDTH / im.width))), Image.LANCZOS)
+        out = io.BytesIO()
+        if ctype == "image/jpeg":
+            im.convert("RGB").save(out, "JPEG", quality=90)
+        else:
+            im.save(out, "PNG", optimize=True)
+            ctype = "image/png"
+        return out.getvalue(), ctype
+    except Exception:  # noqa: BLE001  (uszkodzony plik: wysylamy jak jest)
+        return data, ctype
+
+
+def logo_token(kind: str, oid: int) -> str:
+    """Adres logo do podgladu w edytorze (ramka podgladu nie ma ciasteczek): podpisany, nie da sie zgadnac."""
+    import hashlib
+    import hmac
+
+    from .config import SECRET_KEY
+    sig = hmac.new(SECRET_KEY.encode(), f"logo:{kind}{int(oid)}".encode(), hashlib.sha256).hexdigest()[:20]
+    return f"{kind}{int(oid)}-{sig}"
+
+
 def alt(company: Company | None, brand: CompanyBrand | None) -> str:
     return (brand.name if brand is not None else "") or (company.name if company is not None else "")
