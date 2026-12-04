@@ -1,4 +1,4 @@
-"""INTEGRACJA SMS w przegladarce (4.12.2026): Integracje -> + SMS, zapis, przypomnienia o wizytach, test SMS
+"""INTEGRACJA SMS w przegladarce (4.12.2026): System -> SMS, zapis, przypomnienia o wizytach, test SMS
 i SMS z karty kontrahenta; co widac zaraz po kliknieciu (komputer, ciemny, iPhone). Panel testowy: nic nie wychodzi."""
 import json
 import os
@@ -57,7 +57,8 @@ def test_sms_settings_and_card_in_browser(tmp_path):
     for name, r in out.items():
         assert not r["errors"], (name, r["errors"])
         st = r["settings"]
-        assert st["back"] and st["remind"] and st["testForm"] and st["wide"] and st["modeRadios"] == 0, (name, st)
+        assert r["menu"], name
+        assert st["back"] and st["remind"] and st["draftTest"] == (name != "komputer") and st["wide"] and st["modeRadios"] == 0, (name, st)
         assert st["h1"] == "SMS · Konto SMS Sygnavo", (name, st)
         assert "SMS-y wychodzą z konta Sygnavo" in r["afterSave"]["flash"] and r["afterSave"]["sender"] == "SalonDemo"
         assert r["afterSave"]["remindOn"], name

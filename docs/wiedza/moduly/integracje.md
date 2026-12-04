@@ -9,7 +9,7 @@ zamówi kuriera i wydrukuje etykietę.
 Sygnavo tylko **czyta** sklep i Allegro. Niczego tam nie zmienia i nie pisze do klientów bez Twojego kliknięcia
 (jedyny wyjątek, który robisz sam: przycisk „Wyślij stan” do oferty Allegro).
 
-Integracja **SMS** włącza wysyłkę SMS-ów z karty kontrahenta, opis w [SMS do klientów](sms.md).
+SMS-y do klientów mają osobną stronę **System → SMS**, opis w [SMS do klientów](sms.md).
 
 ![Lista integracji](img/integracje.png)
 
