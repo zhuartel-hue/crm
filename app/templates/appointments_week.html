@@ -32,4 +32,11 @@
     {% endfor %}
   </div>
 </div>
+<script>
+// Na waskim ekranie (telefon) siatka przewija sie od razu do dzisiejszego dnia (sugestia z testu 4.12.2026).
+(function () {
+  const w = document.querySelector('.appt-wrap'), t = w && w.querySelector('.appt-head.appt-today');
+  if (w && t && w.scrollWidth > w.clientWidth) w.scrollLeft = Math.max(0, t.offsetLeft - 52);
+})();
+</script>
 {% endblock %}
