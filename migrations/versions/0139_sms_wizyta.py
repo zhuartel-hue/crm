@@ -1,14 +1,14 @@
 """SMS przypomnienie o wizycie (INTEGRACJA SMS, wlasciciel 2026-12-04): SMS pamieta wizyte, o ktorej przypomina,
 zeby nie wyslac drugi raz. Tylko nowa kolumna (pusta); cofniecie usuwa kolumne.
 
-Revision ID: 0138
-Revises: 0137
+Revision ID: 0139
+Revises: 0138
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0138"
-down_revision = "0137"
+revision = "0139"
+down_revision = "0138"
 branch_labels = None
 depends_on = None
 
