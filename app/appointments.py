@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from zoneinfo import ZoneInfo
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import and_, or_, select
@@ -21,6 +22,17 @@ DEFAULT_MINUTES = 30
 SLOT = 15  # minuty jednej kratki w widoku dnia
 SLOT_PX = 22  # wysokosc kratki
 ACTIVE = ("planned", "confirmed", "done", "no_show")  # odwolane nie blokuja terminu
+WARSAW = ZoneInfo("Europe/Warsaw")
+
+
+def now_local() -> dt.datetime:
+    """Teraz w czasie polskim (bez strefy, jak godziny wizyt). Serwer moze dzialac w UTC (blad z 4.12.2026:
+    Wolne terminy proponowaly godziny, ktore juz minely)."""
+    return dt.datetime.now(WARSAW).replace(tzinfo=None, microsecond=0)
+
+
+def today_local() -> dt.date:
+    return now_local().date()
 
 
 # ---------------------------------------------------------------- godziny pracy
@@ -307,7 +319,7 @@ def free_slots(db: Session, company_id: int, people: list[Resource], room: Resou
     """Wolne godziny dla recepcji: dla kazdego dnia i kazdej osoby godziny startu, w ktorych wizyta o dlugosci
     `minutes` miesci sie w godzinach pracy i nie zderza sie z wizytami tej osoby (ani gabinetu, gdy wybrany).
     Proponujemy pelne i polowki godzin oraz godzine konca kazdej wizyty (zeby nie bylo dziur w grafiku)."""
-    now = now or dt.datetime.now()
+    now = now or now_local()
     rows = in_range(db, company_id, start, start + dt.timedelta(days=days))
     length = dt.timedelta(minutes=minutes)
     out = []
@@ -387,7 +399,7 @@ def week_view(db: Session, company_id: int, day: dt.date, staff: Resource | None
         t = (dt.datetime.combine(mon, dt.time(start_h)) + dt.timedelta(minutes=i * SLOT)).time()
         slots.append(dict(t=t, label=t.strftime("%H:%M") if t.minute == 0 else "", full=t.minute == 0))
     cols = []
-    today = dt.date.today()
+    today = today_local()
     for d in days:
         t0 = dt.datetime.combine(d, dt.time(start_h))
         t1 = t0 + dt.timedelta(minutes=total)

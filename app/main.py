@@ -5236,9 +5236,9 @@ def _get_appt(db: Session, request: Request, aid: int) -> Appointment:
 
 def _appt_day(v: str) -> dt.date:
     try:
-        return dt.date.fromisoformat(v) if v else dt.date.today()
+        return dt.date.fromisoformat(v) if v else appt.today_local()
     except ValueError:
-        return dt.date.today()
+        return appt.today_local()
 
 
 @app.get("/wizyty", response_class=HTMLResponse)
@@ -5246,7 +5246,7 @@ def appt_day(request: Request, dzien: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
     day = _appt_day(dzien)
     view = appt.day_view(db, company.id, day)
-    return render(request, db, "appointments_day.html", v=view, today=dt.date.today(),
+    return render(request, db, "appointments_day.html", v=view, today=appt.today_local(),
                   has_people=bool(appt.resources(db, company.id, "person")))
 
 
@@ -5256,7 +5256,7 @@ def appt_week(request: Request, dzien: str = "", osoba: str = "", db: Session = 
     company = current_company(request, db)
     staff = appt.own_resource(db, company.id, osoba, "person") if osoba else None
     view = appt.week_view(db, company.id, _appt_day(dzien), staff)
-    return render(request, db, "appointments_week.html", v=view, today=dt.date.today(),
+    return render(request, db, "appointments_week.html", v=view, today=appt.today_local(),
                   people=appt.resources(db, company.id, "person"))
 
 
@@ -5277,7 +5277,7 @@ def appt_free(request: Request, od: str = "", osoba: str = "", gabinet: str = ""
     except ValueError:
         minutes = svc_min or appt.DEFAULT_MINUTES
     minutes = min(max(minutes, 5), 12 * 60)
-    today = dt.date.today()
+    today = appt.today_local()
     start = max(_appt_day(od), today)
     days = appt.free_slots(db, company.id, [staff] if staff else people, room, minutes, start)
     return render(request, db, "appointments_free.html", days=days, people=people, staff=staff, room=room, svc=svc,
@@ -5330,7 +5330,7 @@ async def appt_client_note(cid: int, request: Request, pomin: int = 0, db: Sessi
     text = ((await request.form()).get("text") or "").strip()
     if text:
         db.add(ContractorNote(contractor_id=c.id, text=text[:20000], author=web_actor(request)[:100],
-                              at=dt.datetime.now().replace(microsecond=0)))
+                              at=appt.now_local().replace(microsecond=0)))
         db.commit()
         db.refresh(c)
     if request.headers.get("x-appt-panel") != "1":  # bez JavaScriptu: z powrotem do wizyty
@@ -5394,7 +5394,7 @@ async def _appt_save(request: Request, db: Session, a: Appointment):
         a = Appointment(**keep)
         a.items = rows
         if a.start_at is None or a.end_at is None:  # zly dzien albo godzina: formularz z dzisiejsza data
-            a.start_at = dt.datetime.combine(dt.date.today(), dt.time(9, 0))
+            a.start_at = dt.datetime.combine(appt.today_local(), dt.time(9, 0))
             a.end_at = a.start_at + dt.timedelta(minutes=appt.DEFAULT_MINUTES)
         a.contractor = db.get(Contractor, a.contractor_id) if a.contractor_id else None
         a.staff = db.get(Resource, a.staff_id) if a.staff_id else None

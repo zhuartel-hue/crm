@@ -1090,3 +1090,4 @@ input.ocr-filled,textarea.ocr-filled{background:var(--ok-weak)}
 .appt-note{padding:3px 0;border-top:1px solid var(--line2);white-space:pre-line}.appt-note:first-child{border-top:0}
 .appt-addnote{margin:4px 0 0}.appt-addnote textarea{margin:2px 0 4px}
 .appt-addnote label.err{color:var(--danger)}
+.appt-weeknav{display:inline-flex;gap:6px;white-space:nowrap}
