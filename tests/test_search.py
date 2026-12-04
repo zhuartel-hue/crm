@@ -88,3 +88,34 @@ def test_regex_prefilter_never_changes_result(client):
             exact = {n for n in names if all(w in search.fold(n) for w in search.words(q))}
             assert got == exact, q
             assert db.scalar(select(func.count()).where(search.match(q, Contractor.name))) == len(exact)
+
+
+def test_email_suggestions_people_of_contractor(client):
+    """Pole "Do" przy kontrahencie (wlasciciel 4.12.2026): wszystkie jego osoby bez wpisywania, zawezane fragmentem
+    (bez polskich znakow), osoba bez e-maila na koncu i nie do wybrania; obcy kontrahent (inna firma) nic nie zwraca."""
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import Contact, Contractor
+
+    client.post("/kontrahenci/nowy", data={"name": "Żwirownia Chojnice", "is_company": "1"})
+    client.post("/kontrahenci/nowy", data={"name": "Kwiaciarnia", "is_company": "1", "email": "biuro@kwiaty.test"})
+    with SessionLocal() as db:
+        c = db.scalar(select(Contractor).where(Contractor.name == "Żwirownia Chojnice"))
+        db.add_all([Contact(company_id=c.company_id, contractor_id=c.id, first_name="Anna", last_name="Kwiatkowska",
+                            email="anna@zw.test"),
+                    Contact(company_id=c.company_id, contractor_id=c.id, first_name="Jan", last_name="Bez", email=""),
+                    Contact(company_id=c.company_id, contractor_id=c.id, first_name="Łukasz", last_name="Żak",
+                            email="lz@zw.test; biuro@zw.test")])
+        db.commit()
+        cid = c.id
+    get = lambda q: client.get("/szukaj/podpowiedzi", params={"q": q, "typ": "email", "kontrahent": cid}).json()["items"]
+    assert [(i["email"], bool(i.get("disabled"))) for i in get("")] == [
+        ("anna@zw.test", False), ("lz@zw.test", False), ("biuro@zw.test", False), ("", True)]
+    assert [i["email"] for i in get("lukasz")] == ["lz@zw.test", "biuro@zw.test"]        # bez polskich znakow
+    assert [i["email"] for i in get("KWIA")] == ["anna@zw.test", "biuro@kwiaty.test"]   # najpierw osoby kontrahenta
+    assert [(i["label"], i["email"]) for i in get("j")] == [("Jan Bez", "")]            # 1 litera: tylko jego osoby
+    # bez kontrahenta jak dotad: od 2 liter, bez osob bez e-maila
+    assert client.get("/szukaj/podpowiedzi", params={"q": "", "typ": "email"}).json()["items"] == []
+    client.post("/firma/2")
+    assert get("") == []   # kontrahent innej firmy: nic

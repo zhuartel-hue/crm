@@ -1,5 +1,5 @@
 # Wyszukiwarki i podpowiedzi kontrahentów
-Aktualizacja: 2026-11-30 · wersja: (ten commit)
+Aktualizacja: 2026-12-04 · wersja: (ten commit)
 
 ## Do czego służy
 Każda wyszukiwarka nad listą (Faktury, Należności, Koszty, WZ/PZ, Oferty, Zamówienia, Umowy, Kontrahenci,
@@ -21,6 +21,13 @@ Kontakty, Połączenia, Zadania, Sprzęt, Poczta, Produkty) działa tak samo:
 Te same podpowiedzi są w polach formularzy: Klient/Nabywca w fakturach, ofertach, zamówieniach, WZ i umowach,
 Sprzedawca w kosztach (uzupełnia też NIP i konto) oraz Do i DW przy nowym mailu (dopisuje adres e-mail).
 
+**Pole „Do” przy kontrahencie** (aktualizacja 4.12.2026): w „Napisz e-mail” na karcie kontrahenta, w pełnym
+edytorze otwartym z karty, z karty osoby oraz w mailu z faktury, oferty i zamówienia samo kliknięcie w pole
+pokazuje wszystkie osoby tego kontrahenta (zakładka Osoby) z adresami, bez wpisywania. Wpisany fragment imienia,
+nazwiska, stanowiska albo adresu (np. „kwia”) zawęża listę, a od 2 liter pod osobami kontrahenta są też inne
+pasujące adresy. Osoba bez adresu e-mail jest na końcu listy, szara, z podpowiedzią „uzupełnij w karcie osoby”.
+Wybór wpisuje adres; kolejne kliknięcie pozwala dopisać następną osobę.
+
 ## Najczęstsze pytania
 **Wpisuję nazwę i nic nie wychodzi.** Każda firma ma swoich kontrahentów i dokumenty. Jeśli pasujący kontrahent
 jest w innej firmie, lista pokaże „Brak w firmie … Pasujące są w innej firmie” i przycisk **Przełącz na …**,
@@ -28,7 +35,7 @@ który zmienia firmę i zostawia wpisaną frazę.
 
 **Od ilu liter pojawia się lista?** Od 2 liter. Same cyfry NIP szukane są od 3 cyfr.
 
-**Dla programistów:** podpowiedzi zwraca `GET /szukaj/podpowiedzi?typ=kontrahent|produkt|email&q=…`
+**Dla programistów:** podpowiedzi zwraca `GET /szukaj/podpowiedzi?typ=kontrahent|produkt|email&q=…` (przy `typ=email` opcjonalnie `&kontrahent=<id>`: osoby kontrahenta, także bez wpisywania; na polu atrybut `data-suggest-kontrahent`)
 (tylko bieżąca firma). Wspólne dopasowanie tekstu jest w `app/search.py`, a lista pod polem w
 `static/livesearch.js` (atrybut `data-suggest` na polu). Każde nowe pole wyszukiwania lub kontrahenta musi z nich korzystać.
 

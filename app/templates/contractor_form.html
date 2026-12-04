@@ -182,8 +182,7 @@
 <form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card" data-once>
   <input type="hidden" name="back" value="/kontrahenci/{{ c.id }}#maile">
   <div class="row k-mail-from"><select name="account_id" aria-label="Od">{% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == mail_default }}>{{ a.email }}{{ ' ★' if a.id == mail_default }}</option>{% endfor %}</select>
-    <input name="to" value="{{ emails[0].split(',')[0].strip() if emails else '' }}" list="k-emails" placeholder="Do" required inputmode="email" aria-label="Do"></div>
-  <datalist id="k-emails">{% for e in emails %}{% for one in e.split(',') %}<option value="{{ one.strip() }}">{% endfor %}{% endfor %}</datalist>
+    <input name="to" value="{{ emails[0].split(',')[0].strip() if emails else '' }}" placeholder="Do – kliknij, aby wybrać osobę" required inputmode="email" aria-label="Do" data-suggest="email" data-suggest-pick="email" data-suggest-kontrahent="{{ c.id }}"></div>
   <input name="subject" placeholder="Temat" style="margin-top:6px" aria-label="Temat">
   <textarea name="body" rows="6" placeholder="Treść" style="margin-top:6px" aria-label="Treść"></textarea>
   <div class="row" style="margin-top:6px"><input type="file" name="files" multiple style="max-width:340px" aria-label="Załączniki"><span class="spacer"></span>
