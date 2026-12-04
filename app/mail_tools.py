@@ -145,6 +145,26 @@ def apply_template(db: Session, acc: MailAccount, body: str, body_html: str) -> 
     return frame[:m.end()] + block + frame[m.end():] if m else block + frame
 
 
+def _preview_logo(db: Session, acc: MailAccount, body_html: str) -> str:
+    """W podgladzie logo marki skrzynki w miejscu [logo firmy], tak jak w wyslanym mailu (tam jako czesc cid:)."""
+    import base64
+    import html as _h
+    from . import brands
+    from .mail_templates import LOGO_MARK
+    from .models import Company
+    mark = _h.escape(LOGO_MARK)
+    if mark not in (body_html or "") and LOGO_MARK not in (body_html or ""):
+        return body_html
+    company = db.get(Company, acc.company_id) if acc.company_id else None
+    data, ctype = brands.logo(company, acc.brand)
+    if data:
+        img = (f'<img src="data:{ctype or "image/png"};base64,{base64.b64encode(data).decode()}" '
+               f'alt="{_h.escape(brands.alt(company, acc.brand))}" style="max-height:56px;max-width:220px;border:0">')
+    else:
+        img = ""  # bez logo wysylka tez usuwa znacznik
+    return body_html.replace(mark, img).replace(LOGO_MARK, img)
+
+
 def send_email(db: Session, actor: str, data: dict) -> dict:
     accounts = _accounts(db, data.get("company"))
     if not accounts:
@@ -171,9 +191,10 @@ def send_email(db: Session, actor: str, data: dict) -> dict:
     body, body_html = inline_images(body, body_html, data.get("images") or [])
     if data.get("dry_run"):
         # Podglad do akceptacji: nic nie wychodzi i nic nie zapisuje sie w historii.
+        preview = _preview_logo(db, acc, body_html)
         db.rollback()
         return {"sent": False, "dry_run": True, "from": acc.email, "to": data.get("to"),
-                "subject": data.get("subject", ""), "body_html": body_html, "body": body}
+                "subject": data.get("subject", ""), "body_html": preview, "body": body}
     try:
         msg = mail.send(db, acc, data.get("to", ""), data.get("subject", ""), body,
                         cc=data.get("cc", ""), attachments=files, in_reply_to=data.get("in_reply_to", ""),

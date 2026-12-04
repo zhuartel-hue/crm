@@ -113,3 +113,31 @@ def test_send_email_template_missing_is_error(client, monkeypatch):
     r = call(client, tok["access_token"], "send_email", company=firm, mailbox="biuro@firma.pl", to="klient@abc.pl",
              subject="X", body="Treść", template=True, dry_run=True)
     assert r["isError"] and "szablonu" in str(r)
+
+
+def test_send_email_company_by_nip_and_preview_logo(client):
+    """Firma po NIP (tez z kreskami / PL) i logo marki w podgladzie dry_run zamiast "[logo firmy]" (4.12.2026)."""
+    from app.db import SessionLocal
+    from app.models import Company, EmailTemplate, MailAccount
+
+    with SessionLocal() as db:
+        _setup(db)
+        acc = db.query(MailAccount).filter_by(email="biuro@firma.pl").one()
+        c = db.get(Company, acc.company_id)
+        c.logo, c.logo_type = b"\x89PNG\r\n\x1a\nLOGO", "image/png"
+        nip = c.nip
+        db.add(EmailTemplate(company_id=acc.company_id, account_id=acc.id, kind="general", name="Biuro",
+                             subject="", body="", is_default=True,
+                             body_html="<p>Dzień dobry,</p><p><br></p><p><br></p><p>Pozdrawiam</p><div>{logo}</div>"))
+        db.commit()
+    assert nip
+    _, tok = connect(client, scopes=("read", "write", "issue"))
+    t = tok["access_token"]
+    pretty = f"PL {nip[:3]}-{nip[3:6]}-{nip[6:8]}-{nip[8:]}"
+    for ref in (nip, pretty):
+        assert call(client, t, "list_mailboxes", company=ref)["structuredContent"]["mailboxes"][0]["email"] == "biuro@firma.pl"
+    r = call(client, t, "send_email", company=nip, mailbox="biuro@firma.pl", to="klient@abc.pl", subject="Re: X",
+             body="Treść.", template=True, dry_run=True)
+    assert not r["isError"], r
+    h = r["structuredContent"]["body_html"]
+    assert "[logo firmy]" not in h and 'src="data:image/png;base64,' in h
