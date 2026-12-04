@@ -17,7 +17,6 @@ import re
 from decimal import Decimal
 
 import sqlalchemy as sa
-from fastapi.routing import APIRoute
 
 OBCY_ID = 900001
 MARK = "TAJNE"
@@ -25,6 +24,10 @@ MARK = "TAJNE"
 GLOBAL_TABLES = {"app_settings", "oauth_clients", "alembic_version", "organisations", "companies", "users"}
 # Adresy, ktore celowo nie dotycza danych po id albo koncza sesje.
 SKIP_PATHS = {"/logout", "/wyloguj"}
+# Panel Sygnavo (operator platformy) z zalozenia widzi wszystkie organizacje. Zalogowany w testach "admin"
+# jest operatorem, wiec tych adresow nie sprawdzamy jego kontem, tylko osobno kontem klienta:
+# kazdy musi mu odpowiedziec 404 i niczego nie zmienic (test_operator_pages_closed_to_clients).
+OPERATOR_PREFIX = "/operator"
 
 
 def _value(col):
@@ -129,22 +132,46 @@ def _snapshot(db) -> dict:
     return out
 
 
-def _routes(method: str):
+def _all():
     from app.main import app
+    from tests.trasy import all_routes
 
-    for r in app.routes:
-        if isinstance(r, APIRoute) and method in r.methods and "{" in r.path and r.path not in SKIP_PATHS:
-            if ":path}" in r.path:
+    return all_routes(app)
+
+
+def _routes(method: str):
+    seen = set()
+    for t in _all():
+        if (method in t.methods and "{" in t.path and t.path not in SKIP_PATHS and t.path not in seen
+                and not t.path.startswith(OPERATOR_PREFIX)):
+            if ":path}" in t.path:
                 continue
-            yield r.path
+            seen.add(t.path)
+            yield t.path
+
+
+def test_route_list_is_complete():
+    """Testy izolacji widza KAZDY adres programu (FastAPI 0.165 schowal include_router w opakowaniu)."""
+    from app.main import app
+    from tests.trasy import all_routes, assert_complete
+
+    assert_complete(app, all_routes(app))
+    paths = {t.path for t in all_routes(app)}
+    # adresy, ktore stary test po cichu pomijal (dodane przez include_router)
+    for p in ("/api/v1/invoices/{invoice_id}", "/ustawienia/integracje/{iid}",
+              "/operator/maile/szablon/{tid}", "/rejestracja/potwierdz/{token}"):
+        assert p in paths, p
 
 
 def _fill(path: str) -> str:
     return re.sub(r"\{[^}]+\}", str(OBCY_ID), path)
 
 
-def test_foreign_ids_are_invisible_on_every_page(client):
+def test_foreign_ids_are_invisible_on_every_page(client, monkeypatch):
+    from app import config
     from app.db import SessionLocal
+
+    monkeypatch.setattr(config, "SIGNUP_OPEN", True)  # w testach rejestracja jest zamknieta (503)
 
     with SessionLocal() as db:
         _seed_foreign_org(db)
@@ -259,26 +286,58 @@ def test_foreign_ids_are_invisible_through_mcp(client):
     assert not errors, "Bledy serwera w MCP:\n" + "\n".join(errors)
 
 
-def test_foreign_data_not_in_lists_search_or_exports(client):
+def test_foreign_data_not_in_lists_search_or_exports(client, monkeypatch):
     """Listy, wyszukiwarki, raporty i eksporty (CSV/PDF) bez obcych danych, takze przy szukaniu."""
+    from app import config
+    from app.db import SessionLocal
+
+    monkeypatch.setattr(config, "SIGNUP_OPEN", True)  # w testach rejestracja jest zamknieta (503)
+
+    with SessionLocal() as db:
+        _seed_foreign_org(db)
+    leaks, errors = [], []
+    simple = sorted({t.path for t in _all() if "GET" in t.methods and "{" not in t.path and t.path not in SKIP_PATHS
+                     and not t.path.startswith(OPERATOR_PREFIX)})
+    for path in simple:
+        for params in ({}, {"q": "TAJ"}, {"szukaj": "TAJ"}, {"rok": "2026"}, {"od": "2025-01-01", "do": "2026-12-31"}):
+            try:
+                resp = client.get(path, params=params, follow_redirects=False)
+            except Exception as e:  # noqa: BLE001
+                errors.append(f"{path} {params}: {type(e).__name__}: {e}")
+                continue
+            if resp.status_code >= 500:
+                errors.append(f"{path} {params}: {resp.status_code}")
+            elif MARK in resp.text or b"TAJNE-BAJTY" in resp.content:
+                leaks.append(f"{path} {params}")
+    assert not leaks, "Obce dane na listach:\n" + "\n".join(leaks)
+    assert not errors, "Bledy serwera:\n" + "\n".join(errors)
+
+
+def test_operator_pages_closed_to_clients(client):
+    """Kazdy adres Panelu Sygnavo (z parametrem i bez, GET i POST) dla wlasciciela firmy klienta = 404, bez zmian."""
+    from fastapi.testclient import TestClient
+
     from app.db import SessionLocal
     from app.main import app
 
     with SessionLocal() as db:
         _seed_foreign_org(db)
-    leaks, errors = [], []
-    for r in app.routes:
-        if not (isinstance(r, APIRoute) and "GET" in r.methods and "{" not in r.path) or r.path in SKIP_PATHS:
-            continue
-        for params in ({}, {"q": "TAJ"}, {"szukaj": "TAJ"}, {"rok": "2026"}, {"od": "2025-01-01", "do": "2026-12-31"}):
-            try:
-                resp = client.get(r.path, params=params, follow_redirects=False)
-            except Exception as e:  # noqa: BLE001
-                errors.append(f"{r.path} {params}: {type(e).__name__}: {e}")
-                continue
-            if resp.status_code >= 500:
-                errors.append(f"{r.path} {params}: {resp.status_code}")
-            elif MARK in resp.text or b"TAJNE-BAJTY" in resp.content:
-                leaks.append(f"{r.path} {params}")
-    assert not leaks, "Obce dane na listach:\n" + "\n".join(leaks)
-    assert not errors, "Bledy serwera:\n" + "\n".join(errors)
+        before = _snapshot(db)
+    ops = sorted({(m, t.path) for t in _all() if t.path.startswith(OPERATOR_PREFIX)
+                  for m in t.methods if m in ("GET", "POST")})
+    assert len(ops) >= 25, f"Tylko {len(ops)} adresow Panelu Sygnavo; zbieranie tras cos gubi"
+    bad = []
+    with TestClient(app) as c:
+        r = c.post("/login", data={"login": "obcy-tajne", "password": "obce-haslo-123"}, follow_redirects=False)
+        assert r.status_code == 303 and "/login" not in r.headers.get("location", ""), r.text[:300]
+        assert c.get("/", follow_redirects=False).status_code == 200, "klient nie jest zalogowany"
+        for method, path in ops:
+            resp = c.request(method, _fill(path), data={} if method == "POST" else None, follow_redirects=False)
+            # 422 = formularz odrzucony przez FastAPI, zanim kod adresu w ogole ruszyl
+            if resp.status_code not in (404, 422):
+                bad.append(f"{method} {path}: {resp.status_code}")
+    with SessionLocal() as db:
+        after = _snapshot(db)
+    changed = [t for t in before if before[t] != after.get(t)]
+    assert not bad, "Panel Sygnavo dostepny dla klienta:\n" + "\n".join(bad)
+    assert not changed, "Klient zmienil dane przez Panel Sygnavo: " + ", ".join(changed)
