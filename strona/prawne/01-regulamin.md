@@ -1,6 +1,6 @@
 ---
 title: "Regulamin świadczenia usług drogą elektroniczną Sygnavo"
-subtitle: "Wersja 3, obowiązuje od 4 grudnia 2026 r. (zmiany: Pakiet Start do 5 faktur, limity miejsca na pliki)"
+subtitle: "Wersja 3, obowiązuje od 4 grudnia 2026 r. (zmiany: Pakiet Start do 5 faktur, limity miejsca na pliki, opłata za Użytkownika w każdej firmie)"
 ---
 
 
@@ -69,7 +69,7 @@ subtitle: "Wersja 3, obowiązuje od 4 grudnia 2026 r. (zmiany: Pakiet Start do 5
 # § 7. Opłaty i płatności
 
 1. Opłaty określa Cennik. Ceny są cenami netto, do których dolicza się podatek VAT według obowiązującej stawki.
-2. Abonament za płatne Pakiety liczy się za każdego aktywnego Użytkownika, według rodzaju konta (pełne, Lekkie, księgowa / biuro rachunkowe), zgodnie z Cennikiem. Moduły są rozliczane za Konto Firmy albo za użycie (np. SMS), zgodnie z Cennikiem.
+2. Abonament za płatne Pakiety liczy się za każdego aktywnego Użytkownika w każdej firmie (NIP) Konta Firmy, według rodzaju konta (pełne, Lekkie, księgowa / biuro rachunkowe), zgodnie z Cennikiem. Użytkownik pracujący w dwóch firmach jest liczony dwa razy. Moduły są rozliczane za Konto Firmy albo za użycie (np. SMS), zgodnie z Cennikiem.
 3. Abonament jest płatny z góry za Okres Rozliczeniowy, kartą płatniczą, BLIK lub szybkim przelewem za pośrednictwem PayU S.A. z siedzibą w Poznaniu, albo przelewem tradycyjnym na podstawie faktury, na zasadach Regulaminu płatności i Okresu Próbnego. Okres Rozliczeniowy odnawia się automatycznie, chyba że Klient wypowie Umowę albo zmieni Pakiet na Start.
 4. Dodanie Użytkownika lub Modułu w trakcie Okresu Rozliczeniowego powoduje naliczenie opłaty proporcjonalnej do końca tego Okresu. Wyłączenie Użytkownika lub Modułu działa od kolejnego Okresu Rozliczeniowego i nie powoduje zwrotu opłaty za bieżący Okres.
 5. Zmiana na wyższy Pakiet działa od razu (z dopłatą proporcjonalną). Zmiana na niższy Pakiet działa od początku kolejnego Okresu Rozliczeniowego.
@@ -153,4 +153,4 @@ subtitle: "Wersja 3, obowiązuje od 4 grudnia 2026 r. (zmiany: Pakiet Start do 5
 2. Do Umowy stosuje się prawo polskie.
 3. Spory rozstrzyga sąd właściwy dla siedziby Usługodawcy.
 4. Integralną częścią Regulaminu są: Załącznik nr 1 Cennik i warunki Pakietów; Załącznik nr 2 Umowa powierzenia przetwarzania danych osobowych; Załącznik nr 3 Regulamin płatności i Okresu Próbnego; Załącznik nr 4 Zasady wsparcia i SLA; Załącznik nr 5 Regulamin programu poleceń i partnerskiego (dotyczy uczestników programu); Załącznik nr 6 Zasady prac na zamówienie (dotyczy zamówionych prac). Polityka prywatności i Polityka plików cookies są dostępne na sygnavo.com.
-5. Regulamin obowiązuje od 30 listopada 2026 r. Wersja 2 z 30 listopada 2026 r. zmieniła Okres Próbny na 14 dni w Pakiecie wybranym przy rejestracji. Wersja 3 z 4 grudnia 2026 r. zmienia limit Pakietu Start na 5 faktur miesięcznie i wprowadza limity przestrzeni na pliki (§ 6 ust. 1, § 7 ust. 10)..
+5. Regulamin obowiązuje od 30 listopada 2026 r. Wersja 2 z 30 listopada 2026 r. zmieniła Okres Próbny na 14 dni w Pakiecie wybranym przy rejestracji. Wersja 3 z 4 grudnia 2026 r. zmienia limit Pakietu Start na 5 faktur miesięcznie i wprowadza limity przestrzeni na pliki oraz doprecyzowuje, że opłata za Użytkownika jest liczona w każdej firmie (§ 6 ust. 1, § 7 ust. 2 i 10)..
