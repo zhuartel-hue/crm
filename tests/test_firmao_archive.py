@@ -97,7 +97,8 @@ def test_archive_import(client):
         assert s["notatki"] == {"added": 1, "updated": 0, "skipped": 1}
         from app.models import ContractorNote
         note = db.query(ContractorNote).one()
-        assert note.text == "❗ Klient prosi o telefon\npo 15\nZadanie: Oddzwonić" and note.author == "Arek"
+        # zadanie 5 nie jest w pliku, wiec nie wiadomo, czyje jest: bez linii „Zadanie:”
+        assert note.text == "❗ Klient prosi o telefon\npo 15" and note.author == "Arek"
         assert note.at.hour == 10 and note.contact is not None and note.contractor.source_ref == "firmao:10"
 
         inv = db.query(Invoice).filter_by(source_ref="firmao:1").one()
@@ -366,3 +367,52 @@ def test_orders_and_calls_import(client):
         assert db.query(PhoneCall).filter_by(source_ref="firmao:985").one().status == "missed"
         again = firmao_archive.import_all(db, data, _margot(db), log=lambda *_: None, only={"polaczenia"})
         assert again["polaczenia"]["added"] == 0 and db.query(PhoneCall).count() == 3
+
+
+def test_notes_task_line_only_for_own_task(client):
+    """Blad 4.12.2026: notatka Żwirowni miala „Zadanie: Sytek Ewa wymiana akumulatora” (zadanie innego klienta).
+    Firmao podpina notatki pod ostatnie zadanie uzytkownika; import pokazuje tylko zadanie tego samego klienta,
+    a naprawa usuwa obce linie z notatek zaimportowanych wczesniej."""
+    from app import firmao_archive
+    from app.db import SessionLocal
+    from app.models import ContractorNote, Task
+    customers = CUSTOMERS + [{"id": 11, "name": "Inny Klient", "nipNumber": "5552109252"}]
+    tasks = [{"id": 700, "name": "Serwis kamer", "status": {"key": "CLOSED"}, "customer": {"id": 10}},
+             {"id": 701, "name": "Wymiana akumulatora", "status": {"key": "CLOSED"}, "customer": {"id": 11}},
+             {"id": 702, "name": "Ustawić aplikację", "status": {"key": "CLOSED"}}]
+    notes = [{"id": 800, "customer": {"id": 10}, "description": "własne", "task": {"id": 700, "name": "Serwis kamer"}},
+             {"id": 801, "customer": {"id": 10}, "description": "NVR\nl: admin",
+              "task": {"id": 701, "name": "Wymiana akumulatora"}},
+             {"id": 802, "customer": {"id": 10}, "description": "bez klienta w zadaniu",
+              "task": {"id": 702, "name": "Ustawić aplikację"}, "offer": {"number": "2020/08/007/O/S"}}]
+    data = dict(bundle(), customers=customers, salesnotes=notes, tasks=tasks)
+    with SessionLocal() as db:
+        firmao_archive.import_all(db, data, _margot(db), log=lambda *_: None, only={"klienci", "notatki", "zadania"})
+        db.commit()
+        text = {n.source_ref: n.text for n in db.query(ContractorNote)}
+        assert text["firmao:800"] == "własne\nZadanie: Serwis kamer"
+        assert text["firmao:801"] == "NVR\nl: admin"
+        assert text["firmao:802"] == "bez klienta w zadaniu\nOferta: 2020/08/007/O/S"
+
+        # stare notatki z dawnego importu (z obcymi zadaniami) + notatka wpisana recznie
+        n = {x.source_ref: x for x in db.query(ContractorNote)}
+        n["firmao:800"].text = "własne\nZadanie: Serwis kamer"
+        n["firmao:801"].text = "NVR\nl: admin\nZadanie: Wymiana akumulatora"
+        n["firmao:802"].text = "bez klienta w zadaniu\nZadanie: Ustawić aplikację\nOferta: 2020/08/007/O/S"
+        own = ContractorNote(contractor_id=n["firmao:800"].contractor_id, at=n["firmao:800"].at,
+                             text="ręczna\nZadanie: Wymiana akumulatora")
+        db.add(own)
+        db.commit()
+        assert db.query(Task).count() >= 3
+        s = firmao_archive.import_all(db, data, _margot(db), log=lambda *_: None, only={"obce_zadania_w_notatkach"})
+        db.commit()
+        r = s["obce_zadania_w_notatkach"]
+        assert (r["checked"], r["removed"], r["kept"]) == (3, 2, 1)
+        text = {x.source_ref or "reczna": x.text for x in db.query(ContractorNote)}
+        assert text["firmao:800"] == "własne\nZadanie: Serwis kamer"
+        assert text["firmao:801"] == "NVR\nl: admin"
+        assert text["firmao:802"] == "bez klienta w zadaniu\nOferta: 2020/08/007/O/S"
+        assert text["reczna"] == "ręczna\nZadanie: Wymiana akumulatora"  # nie z Firmao: bez zmian
+        # druga naprawa nic nie zmienia
+        s = firmao_archive.import_all(db, data, _margot(db), log=lambda *_: None, only={"obce_zadania_w_notatkach"})
+        assert s["obce_zadania_w_notatkach"]["removed"] == 0
