@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Czas pracy: {{ e.name }}{% endblock %}
+{% block content %}
+{{ back_nav('/pracownicy/czas?m=' ~ m, 'Czas pracy', e.name) }}
+<div class="row"><h1 style="margin-right:auto"><a href="/pracownicy/{{ e.id }}">{{ e.name }}</a>: {{ MONTHS[v.month - 1] }} {{ v.year }}</h1>
+  <span class="prac-nav"><a class="btn small" href="?m={{ prev }}" aria-label="Poprzedni miesiąc">←</a><a class="btn small" href="?">Ten miesiąc</a><a class="btn small" href="?m={{ next }}" aria-label="Następny miesiąc">→</a></span>
+  <a class="btn small" href="/pracownicy/{{ e.id }}/karta.pdf?m={{ m }}" target="_blank" rel="noopener">Karta PDF</a></div>
+{% set boss = true %}
+{% include "_prac_month.html" %}
+{% if not v.closed and not e.no_hours %}
+<form method="post" action="/pracownicy/{{ e.id }}/czas" class="card" id="dodaj">
+  <h2 style="margin-top:0">Dodaj wpis</h2>
+  <div class="prac-grid">
+    <div><label for="ad-day">Dzień</label><input type="date" id="ad-day" name="day" min="{{ v.first.isoformat() }}" max="{{ v.last.isoformat() }}" required></div>
+    <div><label for="ad-s">Od</label><input type="time" id="ad-s" name="start" required></div>
+    <div><label for="ad-e">Do</label><input type="time" id="ad-e" name="end" required></div>
+    <div><label for="ad-b">Przerwa (min)</label><input type="number" id="ad-b" name="brk" min="0" step="5" placeholder="0"></div>
+    <div class="wide"><label for="ad-n">Uwagi</label><input id="ad-n" name="note" maxlength="300"></div>
+    <div class="wide"><label for="ad-r">Powód (zostaje w historii)</label><input id="ad-r" name="reason" maxlength="300" required placeholder="np. pracownik zapomniał zaznaczyć"></div>
+  </div>
+  <p class="row" style="margin:8px 0 0"><button class="btn primary">Dodaj wpis</button></p>
+</form>
+{% endif %}
+<section class="card">
+  <h2 style="margin-top:0">Historia zmian w tym miesiącu</h2>
+  {% if changes %}<div class="tbl-scroll"><table class="prac-hist">
+  <tr><th>Kiedy</th><th>Kto</th><th>Dzień</th><th>Było</th><th>Jest</th><th>Powód</th></tr>
+  {% for c in changes %}<tr><td class="t">{{ (c.at|lokalnie).strftime('%d.%m %H:%M') }}</td><td>{{ c.by|replace('www (', '')|replace(')', '') }}</td><td>{{ c.day.strftime('%d.%m') }}</td>
+    <td>{% if c.before %}{{ c.before.od }}–{{ c.before.do }}{% if c.before.przerwa %}, przerwa {{ c.before.przerwa }}{% endif %}{% else %}<span class="muted">(nie było wpisu)</span>{% endif %}</td>
+    <td>{% if c.after and c.after.usuniety %}<span class="muted">usunięty</span>{% elif c.after %}{{ c.after.od }}–{{ c.after.do }}{% if c.after.przerwa %}, przerwa {{ c.after.przerwa }}{% endif %}{% endif %}</td>
+    <td>{{ c.reason }}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="muted" style="margin:0">Bez zmian: wpisy są takie, jak zapisał pracownik.</p>{% endif %}
+</section>
+<script>
+document.querySelectorAll('.prac-addday').forEach(function (b) {
+  b.addEventListener('click', function () {
+    const f = document.getElementById('dodaj');
+    if (!f) return;
+    document.getElementById('ad-day').value = b.dataset.day;
+    f.scrollIntoView({behavior: 'smooth', block: 'center'});
+    document.getElementById('ad-s').focus({preventScroll: true});
+  });
+});
+</script>
+{% endblock %}

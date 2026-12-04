@@ -1091,3 +1091,36 @@ input.ocr-filled,textarea.ocr-filled{background:var(--ok-weak)}
 .appt-addnote{margin:4px 0 0}.appt-addnote textarea{margin:2px 0 4px}
 .appt-addnote label.err{color:var(--danger)}
 .appt-weeknav{display:inline-flex;gap:6px;white-space:nowrap}
+/* Pracownicy 4.12.2026: kartoteka, wnioski, czas pracy, panel pracownika */
+.prac-tabs{margin:0 0 8px;display:flex;flex-wrap:wrap;gap:4px}
+.prac-tabs .cnt{display:inline-block;min-width:16px;padding:0 4px;border-radius:8px;background:var(--danger);color:#fff;font-size:calc(11px*var(--fs,1));line-height:16px;text-align:center}
+.prac-k{display:inline-block;min-width:22px;padding:0 5px;border-radius:3px;font-size:calc(11px*var(--fs,1));font-weight:650;line-height:18px;color:#fff;background:var(--c,#64748b);text-align:center;white-space:nowrap}
+.prac-k.pend{background:transparent;color:var(--c,#64748b);box-shadow:inset 0 0 0 1px var(--c,#64748b)}
+.prac-help{font-size:calc(12px*var(--fs,1));margin-top:3px}
+.prac-sum{font-size:calc(13px*var(--fs,1))}
+.prac-now{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.prac-now .big{font-size:calc(18px*var(--fs,1));font-weight:650;font-variant-numeric:tabular-nums}
+.prac-grid{display:grid;gap:8px 12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-items:end}
+.prac-grid .wide{grid-column:1/-1}
+.prac-m td,.prac-m th{padding:4px 6px}
+.prac-m tr.off td{background:color-mix(in srgb,var(--line2) 70%,transparent)}
+.prac-m tr.today td{box-shadow:inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent)}
+.prac-m td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
+.prac-m .t{white-space:nowrap;font-variant-numeric:tabular-nums}
+.prac-m .src{font-size:calc(11px*var(--fs,1))}
+.prac-edit{margin:4px 0;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:var(--card)}
+.prac-edit .prac-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.prac-cal{overflow-x:auto;padding:0}
+.prac-cal table{border-collapse:collapse;min-width:100%}
+.prac-cal th,.prac-cal td{border:1px solid var(--line2);padding:0;text-align:center;font-size:calc(11px*var(--fs,1));min-width:24px;height:24px}
+.prac-cal th.who,.prac-cal td.who{text-align:left;padding:0 8px;white-space:nowrap;font-size:calc(13px*var(--fs,1));position:sticky;left:0;background:var(--card);z-index:1}
+.prac-cal .off{background:var(--line2)}
+.prac-cal .hol{background:var(--danger-weak)}
+.prac-cal td .prac-k{min-width:0;width:100%;border-radius:0;line-height:24px;padding:0 1px;box-sizing:border-box}
+.prac-cal th.today{color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
+.prac-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:calc(12px*var(--fs,1));margin:6px 0}
+.prac-hist td{font-size:calc(12px*var(--fs,1));vertical-align:top}
+.prac-files a{margin-right:8px}
+@media (max-width:700px){.prac-m .hide-sm{display:none}}
+.prac-day-info{font-size:calc(12px*var(--fs,1));margin-top:2px}
+.prac-nav{display:inline-flex;gap:6px;white-space:nowrap}

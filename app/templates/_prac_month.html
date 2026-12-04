@@ -1,0 +1,50 @@
+{# Miesiac ewidencji dzien po dniu (panel pracownika i szefa). Zmienne: v (month_view), boss, e, edit, today, m. #}
+{% import "_prac.html" as pr with context %}
+{% set t = v.tot %}
+<div class="kstats">
+  <span class="kstat"><span class="l">przepracowano</span><b>{{ hm(t.worked) }}</b> h</span>
+  <span class="kstat" title="Wymiar po odjęciu nieobecności. Pełny wymiar miesiąca: {{ v.norm_month.workdays }} dni, {{ hm(v.norm_month.minutes) }} h"><span class="l">wymiar</span><b>{{ hm(t.norm) }}</b> h</span>
+  <span class="kstat"><span class="l">ponad normę</span><b>{{ hm(t.over) }}</b> h</span>
+  {% if t.night %}<span class="kstat"><span class="l">pora nocna ({{ v.night_from }}–{{ (v.night_from + 8) % 24 }})</span><b>{{ hm(t.night) }}</b> h</span>{% endif %}
+  {% if t.holiday %}<span class="kstat"><span class="l">niedziele i święta</span><b>{{ hm(t.holiday) }}</b> h</span>{% endif %}
+  {% if t.absent_days %}<span class="kstat"><span class="l">nieobecności</span><b>{{ t.absent_days }}</b> dni rob.</span>{% endif %}
+  {% if v.closed %}<span class="kstat" title="Nikt nie zmieni już tego miesiąca">🔒 <b>miesiąc zamknięty</b></span>{% endif %}
+</div>
+{% if t.open %}<div class="flash warn">{{ t.open }} wpis(y) bez godziny zakończenia{{ ': kliknij „Kończę pracę” w Moim panelu.' if not boss else '.' }}</div>{% endif %}
+<div class="card tbl tbl-scroll"><table class="prac-m">
+<thead><tr><th>Dzień</th><th>Czas pracy, nieobecności</th><th class="n">Razem</th><th class="n hide-sm">Norma</th><th class="n hide-sm">Ponad</th><th></th></tr></thead>
+<tbody>
+{% for d in v.days %}
+<tr id="d{{ d.date.strftime('%d') }}" class="{{ 'off' if not d.workday }}{{ ' today' if d.date == today }}">
+  <td class="d"><b>{{ d.date.day }}</b> <span class="muted">{{ DAYS_SHORT[d.date.weekday()] }}</span></td>
+  <td>{% for r in d.rows %}<div class="t">{{ r.start_at.strftime('%H:%M') }}–{{ r.end_at.strftime('%H:%M') if r.end_at else '…' }}{% if r.end_at and r.end_at.date() != r.day %} <span class="muted">(+1)</span>{% endif %}{% if r.break_minutes %} <span class="muted">przerwa {{ r.break_minutes }} min</span>{% endif %}{% if r.source == 'szef' %} <span class="muted src" title="Wpisał szef">szef</span>{% endif %}{% if r.note %} <span class="muted">· {{ r.note }}</span>{% endif %}
+    {% if boss and not v.closed %} <a class="btn xs" href="?m={{ m }}&amp;edit={{ r.id }}#d{{ d.date.strftime('%d') }}">Popraw</a>{% endif %}</div>
+    {% if boss and edit == r.id and not v.closed %}
+    <div class="prac-edit">
+      <form method="post" action="/pracownicy/{{ e.id }}/czas/{{ r.id }}">
+        <div class="prac-grid">
+          <div><label>Od</label><input type="time" name="start" value="{{ r.start_at.strftime('%H:%M') }}" required></div>
+          <div><label>Do</label><input type="time" name="end" value="{{ r.end_at.strftime('%H:%M') if r.end_at else '' }}"></div>
+          <div><label>Przerwa (min)</label><input type="number" name="brk" min="0" step="5" value="{{ r.break_minutes or '' }}"></div>
+          <div class="wide"><label>Uwagi</label><input name="note" maxlength="300" value="{{ r.note }}"></div>
+          <div class="wide"><label>Powód poprawki (zostaje w historii)</label><input name="reason" maxlength="300" required placeholder="np. pracownik zapomniał kliknąć koniec"></div>
+        </div>
+        <p class="row" style="margin:6px 0 0"><button class="btn primary small">Zapisz poprawkę</button><a class="btn small" href="?m={{ m }}#d{{ d.date.strftime('%d') }}">Anuluj</a></p>
+      </form>
+      <form method="post" action="/pracownicy/{{ e.id }}/czas/{{ r.id }}/usun" class="row" style="margin-top:6px" onsubmit="return confirm('Usunąć ten wpis? Zostanie w historii zmian.')">
+        <input name="reason" maxlength="300" required placeholder="powód usunięcia" style="max-width:260px" aria-label="Powód usunięcia"><button class="btn danger small">Usuń wpis</button>
+      </form>
+    </div>{% endif %}
+  {% endfor %}
+  {% if d.holiday or d.absences or d.correction %}<div class="prac-day-info">{% if d.holiday %}<span class="muted">{{ d.holiday }}</span> {% endif %}{% for a in d.absences %}{{ pr.kind(a.kind, a.status == 'pending') }} <span class="prac-sum">{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}{{ ', ' ~ a.hours ~ ' h' if a.hours }}{{ ' (czeka)' if a.status == 'pending' }}</span> {% endfor %}
+    {% if d.correction %}<div class="prac-help {{ 'muted' if d.correction.status == 'done' }}">Prośba o poprawkę: „{{ d.correction.text }}”{% if d.correction.status == 'done' %} · załatwione{% elif boss %} <form method="post" action="/pracownicy/poprawki/{{ d.correction.id }}/zalatwione" style="display:inline"><input type="hidden" name="back" value="/pracownicy/{{ e.id }}/czas?m={{ m }}"><button class="btn xs">Załatwione</button></form>{% endif %}</div>{% endif %}</div>{% endif %}</td>
+  <td class="n">{{ hm(d.worked) if d.rows else '' }}</td>
+  <td class="n hide-sm muted">{{ hm(d.norm) if d.norm else '' }}</td>
+  <td class="n hide-sm">{{ hm(d.over) if d.over else '' }}</td>
+  <td>{% if not v.closed %}{% if boss %}<button type="button" class="btn xs prac-addday" data-day="{{ d.date.isoformat() }}" title="Dodaj wpis w tym dniu">+</button>{% elif d.date <= today %}<button type="button" class="btn xs prac-fixday" data-day="{{ d.date.isoformat() }}" title="Poproś szefa o poprawkę tego dnia" aria-label="Poproś szefa o poprawkę tego dnia">✎</button>{% endif %}{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+<tfoot><tr class="sum"><td>Razem</td><td></td><td class="n">{{ hm(t.worked) }}</td><td class="n hide-sm">{{ hm(t.norm) }}</td><td class="n hide-sm">{{ hm(t.over) }}</td><td></td></tr>
+{% if v.by_kind %}<tr><td colspan="6" class="prac-sum">{% for k, n in v.by_kind.items() %}{{ pr.kind(k) }} {{ KINDS[k].label if k in KINDS else k }}: {{ n }} {{ 'dzień' if n == 1 else 'dni' }}{{ ' · ' if not loop.last }}{% endfor %}</td></tr>{% endif %}</tfoot>
+</table></div>

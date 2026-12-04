@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>Karta ewidencji czasu pracy</title>
+<style>
+@page{size:A4;margin:12mm 10mm}
+body{font-family:"DejaVu Sans",Arial,sans-serif;font-size:9px;color:#111}
+h1{font-size:14px;margin:0 0 2px}
+.sub{color:#555;margin:0 0 8px}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #bbb;padding:2px 4px;text-align:left;vertical-align:top}
+th{background:#f1f3f6;font-weight:bold}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.off td{background:#f5f5f5}
+.sum td{font-weight:bold;background:#f1f3f6}
+.box{display:flex;gap:16px;margin:6px 0}
+.sign{margin-top:28px;display:flex;justify-content:space-between}
+.sign div{width:40%;border-top:1px solid #333;padding-top:3px;text-align:center;color:#555}
+.small{font-size:8px;color:#555}
+</style></head><body>
+<h1>Karta ewidencji czasu pracy: {{ MONTHS[v.month - 1] }} {{ v.year }}</h1>
+<p class="sub">Pracodawca: <b>{{ company.name }}</b>{% if company.nip %}, NIP {{ company.nip }}{% endif %}<br>
+Pracownik: <b>{{ e.name }}</b>{% if e.position %}, {{ e.position }}{% endif %} · {{ CONTRACT_KINDS.get(e.contract_kind, '') }} · etat {{ ('%g'|format(e.fte|float))|replace('.', ',') }}, norma {{ hm(e.daily_minutes) }} h/dzień
+· wymiar miesiąca (pełny etat): {{ v.norm_month.workdays }} dni, {{ hm(v.norm_month.minutes) }} h</p>
+<table>
+<tr><th>Dzień</th><th>Godziny pracy</th><th class="n">Przepracowano</th><th class="n">Norma</th><th class="n">Ponad normę</th><th class="n">Noc</th><th class="n">Niedz./święto</th><th>Nieobecność, uwagi</th></tr>
+{% for d in v.days %}<tr class="{{ 'off' if not d.workday }}"><td>{{ d.date.strftime('%d.%m') }} {{ DAYS_SHORT[d.date.weekday()] }}</td>
+<td>{% for r in d.rows %}{{ r.start_at.strftime('%H:%M') }}–{{ r.end_at.strftime('%H:%M') if r.end_at else '…' }}{% if r.break_minutes %} (przerwa {{ r.break_minutes }} min){% endif %}{{ '; ' if not loop.last }}{% endfor %}</td>
+<td class="n">{{ hm(d.worked) if d.rows else '' }}</td><td class="n">{{ hm(d.norm) if d.norm else '' }}</td><td class="n">{{ hm(d.over) if d.over else '' }}</td>
+<td class="n">{{ hm(d.night) if d.night else '' }}</td><td class="n">{{ hm(d.holiday_minutes) if d.holiday_minutes else '' }}</td>
+<td>{{ d.holiday or '' }}{% for a in d.absences if a.status == 'approved' %}{{ ' ' if d.holiday }}{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}{{ ', ' ~ a.hours ~ ' h' if a.hours }}{% endfor %}</td></tr>{% endfor %}
+<tr class="sum"><td>Razem</td><td></td><td class="n">{{ hm(v.tot.worked) }}</td><td class="n">{{ hm(v.tot.norm) }}</td><td class="n">{{ hm(v.tot.over) }}</td><td class="n">{{ hm(v.tot.night) }}</td><td class="n">{{ hm(v.tot.holiday) }}</td><td>{% for k, n in v.by_kind.items() %}{{ KINDS[k].label if k in KINDS else k }}: {{ n }} dni{{ '; ' if not loop.last }}{% endfor %}</td></tr>
+</table>
+{% if changes %}<p class="small" style="margin-top:8px"><b>Poprawki w tym miesiącu</b> (kto, kiedy, dlaczego):</p>
+<table class="small">{% for c in changes %}<tr><td>{{ c.day.strftime('%d.%m') }}</td><td>{{ (c.at|lokalnie).strftime('%d.%m.%Y %H:%M') if c.at }}</td><td>{{ c.by|replace('www (', '')|replace(')', '') }}</td>
+<td>{% if c.before %}{{ c.before.od }}–{{ c.before.do }}{% else %}nowy wpis{% endif %} → {% if c.after and c.after.usuniety %}usunięty{% elif c.after %}{{ c.after.od }}–{{ c.after.do }}{% endif %}</td><td>{{ c.reason }}</td></tr>{% endfor %}</table>{% endif %}
+<p class="small" style="margin-top:6px">{{ 'Miesiąc zamknięty.' if v.closed else 'Miesiąc otwarty: wpisy mogą się jeszcze zmienić.' }} Wygenerowano w Sygnavo {{ now.strftime('%d.%m.%Y %H:%M') }}.</p>
+<div class="sign"><div>podpis pracownika</div><div>podpis pracodawcy</div></div>
+</body></html>

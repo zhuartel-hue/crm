@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "_prac.html" as pr with context %}
+{% block title %}Pracownicy{% endblock %}
+{% block content %}
+{{ pr.tabs('lista', pending) }}
+<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Pracownicy</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button><a class="btn primary small" href="/pracownicy/nowy">+ Pracownik</a>
+  <input type="search" name="q" data-suggest="pracownik" value="{{ q }}" placeholder="imię, nazwisko, stanowisko, e-mail, telefon" style="max-width:320px" aria-label="Szukaj pracownika">
+  <select name="widok" style="max-width:200px" aria-label="Pokaż" onchange="this.form.submit()">
+    <option value="">pracujący</option>
+    <option value="zakonczeni" {{ 'selected' if widok == 'zakonczeni' }}>zakończona współpraca</option>
+    <option value="wszyscy" {{ 'selected' if widok == 'wszyscy' }}>wszyscy</option></select>
+</form>
+<div class="muted prac-sum" style="margin:0 0 6px">{{ total }} {{ 'pracownik' if total == 1 else 'pracowników' }} w kartotece · {{ price|int }} zł netto miesięcznie za każdego</div>
+<div class="card tbl"><table>
+<tr><th>Pracownik</th><th class="hide-sm">Stanowisko</th><th class="hide-sm">Umowa</th><th>Dziś</th><th class="n">Urlop: zostało</th><th class="hide-sm">Panel</th></tr>
+{% for e in rows %}
+<tr><td><a href="/pracownicy/{{ e.id }}">{{ e.last_name }} {{ e.first_name }}</a>{% if not e.active %} <span class="badge">zakończona {{ e.ended_on.strftime('%d.%m.%Y') if e.ended_on }}</span>{% endif %}</td>
+<td class="hide-sm">{{ e.position }}</td>
+<td class="hide-sm">{{ CONTRACT_KINDS.get(e.contract_kind, '') }}{% if e.contract_to %} <span class="muted">do {{ e.contract_to.strftime('%d.%m.%Y') }}</span>{% endif %}</td>
+<td>{{ status.get(e.id, '') }}</td>
+<td class="n">{% if e.id in bal %}<b>{{ bal[e.id].left }}</b> <span class="muted">z {{ bal[e.id].total }}</span>{% endif %}</td>
+<td class="hide-sm">{% if e.user_id %}<span class="badge ok">konto</span>{% else %}<span class="muted">–</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">{{ 'Nic nie pasuje.' if q or widok else 'Nie ma jeszcze pracowników. Dodaj pierwszego przyciskiem „+ Pracownik”.' }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

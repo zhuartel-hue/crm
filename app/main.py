@@ -363,6 +363,9 @@ from .online_pay import web as online_pay_web  # noqa: E402
 from .online_pay import service as online_pay  # noqa: E402
 
 app.include_router(online_pay_web.router)
+from . import pracownicy_web  # noqa: E402
+
+app.include_router(pracownicy_web.router)
 api.install(app)
 
 # SessionMiddleware musi byc dodany po require_login, zeby dzialal przed nim.
@@ -434,7 +437,17 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("scheduled_mails", lambda kind, did: mail_schedule.for_document(db, ctx["company"].id, kind, did))
     ctx.setdefault("mail_unread", lambda: _mail_unread(db, request, ctx["companies"]) if ctx["can_open"]("/poczta") else {})
     ctx.setdefault("doc_nav_ctr", lambda cid, nip=None: _doc_nav_contractor(db, request, cid, nip))
+    ctx.setdefault("my_employee", lambda: _my_employee(db, request))
     return templates.TemplateResponse(request, name, ctx)
+
+
+def _my_employee(db: Session, request: Request):
+    """Karta pracownika zalogowanej osoby (menu "Mój panel"), raz na strone."""
+    if not hasattr(request.state, "my_employee"):
+        from . import pracownicy
+
+        request.state.my_employee = pracownicy.for_user(db, request.session.get("user_id"))
+    return request.state.my_employee
 
 
 def _doc_nav_contractor(db: Session, request: Request, cid, nip=None):
@@ -608,6 +621,8 @@ def switch_company(company_id: int, request: Request, db: Session = Depends(get_
 
 @app.get("/", response_class=HTMLResponse)
 def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_db)):
+    if request.session.get("role") == users_mod.EMPLOYEE_ROLE:
+        return redirect("/moj")  # konto pracownika: tylko wlasny panel (modul Pracownicy)
     company = current_company(request, db)
     today = clock.today_local()
     month_start = today.replace(day=1)
@@ -650,7 +665,10 @@ def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_d
     bank_warn = bank_connect.warnings(db, company.id)
     from . import sync_watch
     sync_warn = sync_watch.for_company(db, company.id)
-    waiting = start_panel.queue(db, company.id, today, ksef_on=stats["ksef_todo"] is not None)
+    org_now = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
+    waiting = start_panel.queue(db, company.id, today, ksef_on=stats["ksef_todo"] is not None,
+                                employees=features.enabled(org_now, "pracownicy")
+                                and users_mod.can_open(request.session.get("role"), "/pracownicy"))
     return render(request, db, "dashboard.html", company=company, hero=start_panel.hero(db, company.id, okres, today),
                   waiting=waiting, top_alert=start_panel.alert(waiting, bank_warn), PERIODS=start_panel.PERIODS,
                   long_date=start_panel.long_date(today), recent=recent, stats=stats, cars=cars_on_lot,
@@ -1656,6 +1674,21 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", d
         items = [{"id": p.id, "label": p.name, "sub": " · ".join(x for x in (p.code, p.ean) if x),
                   "url": f"/produkty/{p.id}"} for p in rows]
         model, owner = Product, Product.company_id
+    elif typ == "pracownik":
+        # Kartoteka pracownikow (modul Pracownicy): tylko dla rol, ktore moga ja otworzyc.
+        from .models import Employee
+
+        if not _can_open_for(request, db)("/pracownicy"):
+            return JSONResponse({"items": [], "inne": [], "firma": company.short_name})
+        cond = [search.match(q, Employee.first_name, Employee.last_name, Employee.position, Employee.email,
+                             Employee.phone)]
+        rows = db.scalars(select(Employee).where(Employee.company_id == company.id, *cond)
+                          .order_by(Employee.active.desc(), Employee.last_name).limit(60)).all()
+        rows = sorted(rows, key=lambda e: (not e.active, *min(rank(e.name), rank(f"{e.last_name} {e.first_name}"))))[:10]
+        items = [{"id": e.id, "label": e.name, "url": f"/pracownicy/{e.id}", "name": e.name,
+                  "sub": " · ".join(x for x in (e.position, "" if e.active else "zakończona współpraca") if x)}
+                 for e in rows]
+        model, owner = Employee, Employee.company_id
     else:
         cond = [search.match(q, Contractor.name, Contractor.short_name, Contractor.city, nip_cols=(Contractor.nip,))]
         rows = db.scalars(select(Contractor).where(Contractor.company_id == company.id, *cond)

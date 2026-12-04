@@ -29,6 +29,8 @@ log = logging.getLogger(__name__)
 
 GB = 1024 ** 3
 LIGHT_ROLES = ("magazyn",)
+# Konto pracownika (modul Pracownicy, 9 zl za osobe) nie powieksza puli miejsca organizacji.
+NO_GB_ROLES = ("pracownik",)
 LIGHT_GB = 2
 # Pakiety dodatkowego miejsca: klucz -> (GB, cena netto zl / mies.)
 PACKS: dict[str, tuple[int, int]] = {"10": (10, 9), "100": (100, 49), "1000": (1000, 299)}
@@ -64,7 +66,8 @@ def limit_bytes(db: Session, org: Organisation) -> int | None:
     per_user = int(info.get("gb", 0)) if info else 0
     if per_user <= 0:
         return None  # plan bez ustawionego limitu miejsca
-    roles = db.scalars(select(User.role).where(User.organisation_id == org.id, User.active.is_(True))).all() or ["wlasciciel"]
+    roles = [r for r in db.scalars(select(User.role).where(User.organisation_id == org.id, User.active.is_(True))).all()
+             if r not in NO_GB_ROLES] or ["wlasciciel"]
     total_gb = sum(min(LIGHT_GB, per_user) if r in LIGHT_ROLES else per_user for r in roles)
     return (total_gb + extra_gb(org)) * GB
 

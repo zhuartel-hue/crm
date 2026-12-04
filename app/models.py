@@ -2409,3 +2409,182 @@ class OnlinePayment(Base):
     @property
     def state_label(self) -> str:
         return ONLINE_PAY_STATES.get(self.state, self.state)
+
+
+# ---------------------------------------------------------------- Pracownicy (modul "pracownicy", app/pracownicy.py)
+
+
+class Employee(Base):
+    """Pracownik firmy (kartoteka). Konto do panelu pracownika (rola "pracownik") jest opcjonalne: user_id."""
+
+    __tablename__ = "employees"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_employees_company"), index=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_employees_user"), nullable=True, index=True)
+    first_name: Mapped[str] = mapped_column(String(100), default="")
+    last_name: Mapped[str] = mapped_column(String(100), default="")
+    email: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    phone: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    address: Mapped[str] = mapped_column(Text, default="", server_default="")
+    position: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    contract_kind: Mapped[str] = mapped_column(String(20), default="praca", server_default="praca")
+    contract_from: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    contract_to: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    fte: Mapped[Decimal] = mapped_column(Numeric(4, 2), default=Decimal("1.00"), server_default="1.00")
+    # Norma dobowa w minutach (pelny etat 480 = 8 h; przy niepelnym etacie np. 240).
+    daily_minutes: Mapped[int] = mapped_column(Integer, default=480, server_default="480")
+    # Wczesniejszy staz wliczany do urlopu (inni pracodawcy, szkola, okresy z zaswiadczenia ZUS), w miesiacach.
+    prior_months: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Art. 149 par. 2 KP (zadaniowy czas pracy, kadra zarzadzajaca, ryczalt): bez ewidencji godzin.
+    no_hours: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")  # tylko dla szefa
+    active: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
+    ended_on: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    user: Mapped["User | None"] = relationship(foreign_keys=[user_id])
+
+    @property
+    def name(self) -> str:
+        return f"{self.first_name} {self.last_name}".strip() or "Pracownik"
+
+
+class LeaveYear(Base):
+    """Wymiar urlopu wypoczynkowego pracownika w roku: dni nalezne w tym roku i zalegle z poprzedniego."""
+
+    __tablename__ = "employee_leave_years"
+    __table_args__ = (UniqueConstraint("employee_id", "year", name="uq_employee_leave_year"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_leave_years_company"), index=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE", name="fk_leave_years_employee"), index=True)
+    year: Mapped[int] = mapped_column(Integer)
+    days: Mapped[int] = mapped_column(Integer, default=0)
+    carryover: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    auto: Mapped[bool] = mapped_column(default=True, server_default=sa_true())  # False = poprawione recznie
+
+
+class Absence(Base):
+    """Wniosek albo wpis nieobecnosci (urlop, L4, krwiodawstwo...). Status: pending/approved/rejected/cancelled."""
+
+    __tablename__ = "absences"
+    __table_args__ = (Index("ix_absences_company_from", "company_id", "date_from"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_absences_company"), index=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE", name="fk_absences_employee"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    date_from: Mapped[dt.date] = mapped_column(Date)
+    date_to: Mapped[dt.date] = mapped_column(Date)
+    hours: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # >0: czesc dnia (w godzinach)
+    days: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # dni robocze w okresie
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    comment: Mapped[str] = mapped_column(Text, default="", server_default="")
+    answer: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    decided_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    decided_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+
+    employee: Mapped[Employee] = relationship()
+    files: Mapped[list["AbsenceFile"]] = relationship(cascade="all, delete-orphan", order_by="AbsenceFile.id")
+
+
+class AbsenceFile(StoredFile, Base):
+    """Zalacznik wniosku (zaswiadczenie krwiodawcy, L4, skierowanie). Plik w bazie albo w magazynie plikow."""
+
+    __tablename__ = "absence_files"
+    STORAGE_KIND = "pracownicy"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_absence_files_company"), index=True)
+    absence_id: Mapped[int] = mapped_column(
+        ForeignKey("absences.id", ondelete="CASCADE", name="fk_absence_files_absence"), index=True)
+    filename: Mapped[str] = mapped_column(String(200), default="")
+    content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    added_by: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class TimeEntry(Base):
+    """Wpis ewidencji czasu pracy: od-do w jednym dniu. Pracownik nie zmienia wpisu po zapisaniu;
+    poprawia szef, a kazda zmiana trafia do TimeEntryChange. Usuniecie = deleted (wpis zostaje w historii)."""
+
+    __tablename__ = "time_entries"
+    __table_args__ = (Index("ix_time_entries_employee_day", "employee_id", "day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_time_entries_company"), index=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE", name="fk_time_entries_employee"), index=True)
+    day: Mapped[dt.date] = mapped_column(Date)
+    start_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    end_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    break_minutes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    note: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    source: Mapped[str] = mapped_column(String(10), default="pracownik")  # pracownik / szef
+    created_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    deleted: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+
+    @property
+    def minutes(self) -> int:
+        if self.end_at is None:
+            return 0
+        return max(0, int((self.end_at - self.start_at).total_seconds() // 60) - (self.break_minutes or 0))
+
+
+class TimeEntryChange(Base):
+    """Historia poprawek ewidencji: kto, kiedy, dlaczego, co bylo, co jest (JSON)."""
+
+    __tablename__ = "time_entry_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_time_changes_company"), index=True)
+    entry_id: Mapped[int] = mapped_column(
+        ForeignKey("time_entries.id", ondelete="CASCADE", name="fk_time_changes_entry"), index=True)
+    at: Mapped[dt.datetime] = mapped_column(DateTime)
+    by: Mapped[str] = mapped_column(String(100), default="")
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    before: Mapped[str] = mapped_column(Text, default="")
+    after: Mapped[str] = mapped_column(Text, default="")
+
+
+class TimeCorrection(Base):
+    """Prosba pracownika o poprawke czasu pracy (sam nie moze zmienic wpisu). Status: open/done."""
+
+    __tablename__ = "time_corrections"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_time_corrections_company"), index=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE", name="fk_time_corrections_employee"), index=True)
+    day: Mapped[dt.date] = mapped_column(Date)
+    text: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    done_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    done_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+
+    employee: Mapped[Employee] = relationship()
+
+
+class WorkMonth(Base):
+    """Zamkniety miesiac ewidencji: po zamknieciu nikt nie zmienia czasu pracy ani nieobecnosci w tym miesiacu."""
+
+    __tablename__ = "work_months"
+    __table_args__ = (UniqueConstraint("company_id", "year", "month", name="uq_work_month"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_work_months_company"), index=True)
+    year: Mapped[int] = mapped_column(Integer)
+    month: Mapped[int] = mapped_column(Integer)
+    closed_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    closed_by: Mapped[str] = mapped_column(String(100), default="", server_default="")

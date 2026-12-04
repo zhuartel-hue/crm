@@ -59,6 +59,11 @@ EVENTS: dict[str, Event] = {
     "umowa_konczy": Event("Umowa się kończy", "30 dni i 7 dni przed końcem umowy z kontrahentem.", "/umowy"),
     "blad_pobierania": Event("Pobieranie danych nie działa",
                              "KSeF, bank, poczta albo sklep: dane nie pobierają się dłużej niż zwykle.", "/"),
+    "wniosek": Event("Wniosek pracownika", "Wniosek o urlop albo prośba o poprawkę czasu pracy (moduł Pracownicy).",
+                     "/pracownicy"),
+    "wniosek_decyzja": Event("Decyzja w sprawie mojego wniosku",
+                             "Szef zaakceptował albo odrzucił Twój wniosek, wpisał nieobecność lub poprawił czas.",
+                             "/moj"),
 }
 CONTRACT_WARN_DAYS = (30, 7)
 
@@ -68,7 +73,9 @@ def now() -> dt.datetime:
 
 
 def _user_can(user: User, path: str) -> bool:
-    from .users import can_open
+    from .users import EMPLOYEE_ROLE, can_open
+    if user.role == EMPLOYEE_ROLE:
+        return path.startswith("/moj")  # konto pracownika: tylko sprawy z jego panelu
     return can_open(user.role, path)
 
 

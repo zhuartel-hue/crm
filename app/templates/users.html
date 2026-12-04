@@ -14,7 +14,7 @@
   <td><b>{{ u.login }}</b>{% if u.id == me.id %} <span class="muted">(Ty)</span>{% endif %}{% if u.locked_until %}<br><span class="muted">zablokowany po błędnych hasłach</span>{% endif %}</td>
   <td><input name="name" value="{{ u.name }}"></td>
   <td><input name="email" value="{{ u.email }}"></td>
-  <td><select name="role">{% for k, v in roles.items() %}<option value="{{ k }}" {{ 'selected' if u.role == k }}>{{ v }}</option>{% endfor %}</select></td>
+  <td>{% if u.role == 'pracownik' %}<input type="hidden" name="role" value="pracownik"><span title="Konto z karty pracownika (moduł Pracownicy): widzi tylko swój panel">{{ role_labels['pracownik'] }}</span>{% else %}<select name="role">{% for k, v in roles.items() %}<option value="{{ k }}" {{ 'selected' if u.role == k }}>{{ v }}</option>{% endfor %}</select>{% endif %}</td>
   <td><select name="active"><option value="1" {{ 'selected' if u.active }}>tak</option><option value="0" {{ 'selected' if not u.active }}>nie</option></select></td>
   <td class="muted">{{ (u.last_login_at|lokalnie).strftime('%Y-%m-%d %H:%M') if u.last_login_at else '–' }}</td>
   <td><button class="btn">Zapisz</button></td>
@@ -49,6 +49,7 @@
 </form>
 <div class="card">
 <h2 style="margin-top:0">Co widzi każda rola</h2>
-<ul>{% for k, v in roles.items() %}<li><b>{{ v }}</b>: {{ role_hints[k] }}</li>{% endfor %}</ul>
+<ul>{% for k, v in roles.items() %}<li><b>{{ v }}</b>: {{ role_hints[k] }}</li>{% endfor %}
+{% if people|selectattr('role', 'equalto', 'pracownik')|list %}<li><b>Pracownik</b>: tylko własny panel (czas pracy, wnioski o urlop). Konto zakłada się i wyłącza na karcie pracownika w module Pracownicy.</li>{% endif %}</ul>
 </div>
 {% endblock %}

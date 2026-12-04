@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Mój czas pracy{% endblock %}
+{% block content %}
+{{ back_nav('/moj', 'Mój panel', 'Czas pracy') }}
+<div class="row"><h1 style="margin-right:auto">Czas pracy: {{ MONTHS[v.month - 1] }} {{ v.year }}</h1>
+  <span class="prac-nav"><a class="btn small" href="?m={{ prev }}" aria-label="Poprzedni miesiąc">←</a><a class="btn small" href="/moj/czas">Ten miesiąc</a><a class="btn small" href="?m={{ next }}" aria-label="Następny miesiąc">→</a></span>
+  <a class="btn small" href="/moj/karta.pdf?m={{ m }}" target="_blank" rel="noopener">Karta PDF</a></div>
+{% set boss = false %}{% set e = me %}{% set edit = 0 %}
+{% include "_prac_month.html" %}
+{% if not v.closed %}
+<form method="post" action="/moj/poprawka" class="card" id="poprawka">
+  <h2 style="margin-top:0">Poproś szefa o poprawkę</h2>
+  <div class="prac-grid">
+    <div><label for="fix-day">Dzień</label><input type="date" id="fix-day" name="day" min="{{ v.first.isoformat() }}" max="{{ [v.last, today]|min }}" required></div>
+    <div class="wide"><label for="fix-text">Co poprawić</label><input id="fix-text" name="text" maxlength="2000" required placeholder="np. skończyłem o 16:30, nie o 15:30"></div>
+  </div>
+  <input type="hidden" name="back" value="/moj/czas?m={{ m }}">
+  <p class="muted prac-help">Sam nie zmienisz zapisanego wpisu. Szef dostanie powiadomienie, a poprawka zostanie w historii.</p>
+  <button class="btn primary">Wyślij prośbę</button>
+</form>
+{% endif %}
+<script>
+document.querySelectorAll('.prac-fixday').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.getElementById('fix-day').value = b.dataset.day;
+    document.getElementById('poprawka').scrollIntoView({behavior: 'smooth', block: 'center'});
+    document.getElementById('fix-text').focus({preventScroll: true});
+  });
+});
+</script>
+{% endblock %}

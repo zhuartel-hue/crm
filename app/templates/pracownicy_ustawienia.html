@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "_prac.html" as pr with context %}
+{% block title %}Pracownicy: ustawienia{% endblock %}
+{% block content %}
+{{ pr.tabs('ustawienia', pending) }}
+<h1>Ustawienia modułu Pracownicy</h1>
+<form method="post" action="/pracownicy/ustawienia" class="card">
+  <div class="grid">
+    <div><label for="st-k">Krwiodawstwo: dni wolne</label><select id="st-k" name="krew_dni">
+      <option value="2" {{ 'selected' if st.krew_dni == 2 }}>dzień oddania krwi i następny dzień</option>
+      <option value="1" {{ 'selected' if st.krew_dni == 1 }}>tylko dzień oddania krwi</option></select>
+      <div class="muted prac-help">Źródła podają różnie (1 albo 2 dni); ustal to z księgową. Każdy wpis można też zmienić ręcznie.</div></div>
+    <div><label for="st-n">Pora nocna</label><select id="st-n" name="noc_od">
+      <option value="22" {{ 'selected' if st.noc_od == 22 }}>22:00–6:00</option>
+      <option value="21" {{ 'selected' if st.noc_od == 21 }}>21:00–5:00</option></select>
+      <div class="muted prac-help">8 godzin między 21:00 a 7:00, tak jak w regulaminie pracy (art. 151⁷ KP).</div></div>
+  </div>
+  <p class="row" style="margin:8px 0 0"><button class="btn primary">Zapisz</button></p>
+</form>
+<div class="split">
+<section class="card"><h2 style="margin-top:0">Święta {{ year }}</h2><table class="mini">{% for d, n in holidays %}<tr><td class="t">{{ d.strftime('%d.%m') }} {{ DAYS_SHORT[d.weekday()] }}</td><td>{{ n }}{% if d.weekday() == 5 %} <span class="muted">(sobota: należy się inny dzień wolny)</span>{% endif %}</td></tr>{% endfor %}</table></section>
+<section class="card"><h2 style="margin-top:0">Święta {{ year + 1 }}</h2><table class="mini">{% for d, n in holidays_next %}<tr><td class="t">{{ d.strftime('%d.%m') }} {{ DAYS_SHORT[d.weekday()] }}</td><td>{{ n }}{% if d.weekday() == 5 %} <span class="muted">(sobota: należy się inny dzień wolny)</span>{% endif %}</td></tr>{% endfor %}</table></section>
+</div>
+{% endblock %}

@@ -57,7 +57,10 @@ def test_limit_is_sum_of_users_and_packs(anon, client, monkeypatch):  # noqa: F8
         assert quota.limit_bytes(db, o) == 10 * quota.GB  # w okresie probnym plan wybrany (Firma 10 GB)
         db.add(User(organisation_id=oid, login="mag", name="Magazyn", email="", role="magazyn", active=True,
                     password_hash="x"))
-        db.add(User(organisation_id=oid, login="biuro", name="Biuro", email="", role="pracownik", active=True,
+        db.add(User(organisation_id=oid, login="biuro", name="Biuro", email="", role="handlowiec", active=True,
+                    password_hash="x"))
+        # Konto z modulu Pracownicy (rola "pracownik", 9 zl za osobe) nie powieksza puli miejsca.
+        db.add(User(organisation_id=oid, login="prac", name="Pracownik", email="", role="pracownik", active=True,
                     password_hash="x"))
         db.flush()
         assert quota.limit_bytes(db, o) == (10 + 2 + 10) * quota.GB

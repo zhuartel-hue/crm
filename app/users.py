@@ -27,6 +27,10 @@ ROLES = {
     "handlowiec": "Handlowiec",
     "magazyn": "Magazyn / serwis",
 }
+# Rola konta zakladanego z karty pracownika (modul Pracownicy). Nie ma jej w ROLES: nie wybiera sie jej na liscie
+# uzytkownikow i nie da sie na nia zmienic innego konta; konto "Pracownik" nie placi ceny planu (app/plan_change.py).
+EMPLOYEE_ROLE = "pracownik"
+ROLE_LABELS = {**ROLES, EMPLOYEE_ROLE: "Pracownik (tylko własny panel)"}
 ROLE_HINTS = {
     "wlasciciel": "Wszystko, także użytkownicy, Claude i ustawienia.",
     "ksiegowosc": "Faktury, koszty, bank, należności i ustawienia firmy. Bez zarządzania użytkownikami.",
@@ -39,11 +43,17 @@ _COMMON = ("/konto", "/logout", "/firma/", "/static", "/zdjecia", "/sw.js", "/po
 # Czego rola NIE moze (prefiksy sciezek). Wlasciciel moze wszystko.
 _DENY = {
     "ksiegowosc": ("/ustawienia/uzytkownicy", "/dostep", "/import"),
-    "handlowiec": ("/ustawienia", "/dostep", "/import", "/bank", "/koszty", "/dziennik", "/naleznosci", "/raporty"),
+    "handlowiec": ("/ustawienia", "/dostep", "/import", "/bank", "/koszty", "/dziennik", "/naleznosci", "/raporty",
+                   "/pracownicy"),
 }
 # Magazyn: tylko to, co jest tu wymienione.
 _ALLOW_ONLY = {
-    "magazyn": ("/start", "/wz", "/produkty", "/sprzet", "/zadania", "/kalendarz", "/zamowienia"),
+    "magazyn": ("/start", "/wz", "/produkty", "/sprzet", "/zadania", "/kalendarz", "/zamowienia", "/moj"),
+}
+# Pracownik: tylko wlasny panel i konto; zadnych wspolnych stron z danymi firmy (wyszukiwarka, zdjecia, zmiana firmy).
+_ONLY = {
+    EMPLOYEE_ROLE: ("/moj", "/konto", "/logout", "/static", "/sw.js", "/pomoc/", "/firma/logo",
+                    "/ustawienia/kolumny"),  # szerokosci kolumn tabel: zapis tylko dla tej osoby
 }
 
 MAX_FAILED = 5
@@ -60,6 +70,8 @@ def now() -> dt.datetime:
 def can_open(role: str | None, path: str) -> bool:
     """Czy rola moze otworzyc te strone programu."""
     role = role or "wlasciciel"
+    if role in _ONLY:
+        return path == "/" or path.startswith(_ONLY[role])
     if role == "wlasciciel" or path == "/" or path.startswith(_COMMON):
         return True
     if role in _ALLOW_ONLY:
@@ -239,7 +251,8 @@ def _page(request: Request, db: Session, owner: User, **ctx):
     from .main import render  # unikamy importu cyklicznego
 
     people = db.scalars(select(User).where(User.organisation_id == owner.organisation_id).order_by(User.login)).all()
-    return render(request, db, "users.html", people=people, roles=ROLES, role_hints=ROLE_HINTS, me=owner, **ctx)
+    return render(request, db, "users.html", people=people, roles=ROLES, role_hints=ROLE_HINTS, me=owner,
+                  role_labels=ROLE_LABELS, **ctx)
 
 
 @router.get("/ustawienia/uzytkownicy")
@@ -281,14 +294,15 @@ def users_edit(user_id: int, request: Request, name: str = Form(""), email: str 
     email = email.strip().lower()
     if email and (not EMAIL_RE.match(email) or _email_taken(db, email, without=u.id)):
         return _page(request, db, owner, error="Ten adres e-mail jest niepoprawny albo ma już inne konto.")
-    new_role = role if role in ROLES else u.role
+    # Konto pracownika zostaje kontem pracownika (zarzadza nim karta pracownika), innego konta nie da sie nim zrobic.
+    new_role = u.role if u.role == EMPLOYEE_ROLE else (role if role in ROLES else u.role)
     new_active = active == "1"
     if (u.role == "wlasciciel" and (new_role != "wlasciciel" or not new_active)
             and _owners_left(db, owner.organisation_id, u.id) == 0):
         return _page(request, db, owner, error="Organizacja musi mieć co najmniej jednego aktywnego właściciela.")
     u.name, u.email, u.role, u.active = name.strip()[:200], email[:200], new_role, new_active
     audit(db, f"www ({owner.login})", "user.edit",
-          f"Użytkownik {u.login}: rola {ROLES[u.role]}, {'aktywny' if u.active else 'wyłączony'}")
+          f"Użytkownik {u.login}: rola {ROLE_LABELS.get(u.role, u.role)}, {'aktywny' if u.active else 'wyłączony'}")
     db.commit()
     request.session["flash"] = f"Zapisano: {u.login}."
     return RedirectResponse("/ustawienia/uzytkownicy", status_code=303)
