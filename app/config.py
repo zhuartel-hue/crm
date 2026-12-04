@@ -45,6 +45,12 @@ SYNC_WATCH_MINUTES = int(os.environ.get("STRAZ_POBIERANIA_MINUTY", "60"))  # 0 =
 # Panel testowy (test.sygnavo.com): kopia danych, ale ZERO kontaktu ze swiatem - bez wysylki maili, bez
 # pobierania poczty, bez KSeF, bez banku i bez zadan w tle. Ustawiane tylko w .env instancji testowej.
 TEST_PANEL = os.environ.get("TRYB_TESTOWY", "").strip().lower() in ("1", "true", "tak")
+# SMS z konta Sygnavo (ARI): dostawca i klucz App-Key (plik na serwerze, nigdy w repo). Bez klucza tryb
+# "z konta Sygnavo" czeka; wlasne konta klientow dzialaja niezaleznie.
+SMS_PROVIDER = os.environ.get("SMS_DOSTAWCA", "justsend").strip().lower()
+JUSTSEND_APP_KEY = os.environ.get("JUSTSEND_APP_KEY", "").strip()
+JUSTSEND_VARIANT = os.environ.get("JUSTSEND_WARIANT", "FULL").strip().upper()  # wlasna nazwa nadawcy (DYNAMIC)
+SMS_STATUS_MINUTES = int(os.environ.get("SMS_STATUS_MINUTY", "5"))
 TEST_PANEL_MSG = "Panel testowy: ta operacja jest wyłączona (bez maili, KSeF i banku)."
 # Wersja kodu (skrot commita), ustawiana przez skrypt wdrozenia; widoczna w /health.
 APP_VERSION = os.environ.get("APP_VERSION", "")

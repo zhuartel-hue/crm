@@ -165,7 +165,8 @@ class Contractor(Base):
 CUSTOMER_TYPES = {"CUSTOMER": "Klient", "SUPPLIER": "Dostawca", "PARTNER": "Partner", "SUBCONTRACTOR": "Podwykonawca",
                   "PRODUCER": "Producent", "INVESTOR": "Inwestor", "COMPETITION": "Konkurencja", "OTHER": "Inny"}
 
-SMS_STATUSES = {"waiting": "czeka na bramkę SMS", "sent": "wysłany", "error": "błąd", "received": "odebrany"}
+SMS_STATUSES = {"waiting": "czeka na bramkę SMS", "sent": "wysłany", "delivered": "doręczony",
+                "undelivered": "niedoręczony", "test": "wysłany (test)", "error": "błąd", "received": "odebrany"}
 
 
 class SmsMessage(Base):
@@ -178,6 +179,10 @@ class SmsMessage(Base):
     contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL"), nullable=True,
                                                       index=True)
     contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True)
+    # przypomnienie o wizycie: ktora wizyta (zeby nie przypomniec dwa razy)
+    appointment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("appointments.id", ondelete="SET NULL", name="fk_sms_messages_appointment"), nullable=True,
+        index=True)
     direction: Mapped[str] = mapped_column(String(3), default="out")
     phone: Mapped[str] = mapped_column(String(40))
     body: Mapped[str] = mapped_column(Text)
@@ -2157,7 +2162,7 @@ ORDER_CHANNELS = {"": "ręcznie", "shopify": "sklep", "allegro": "Allegro"}
 PAYMENT_STATUSES = {"": "", "paid": "opłacone", "unpaid": "nieopłacone", "partial": "częściowo", "refunded": "zwrot",
                     "cod": "za pobraniem"}
 INTEGRATION_KINDS = {"shopify": "Sklep Shopify", "allegro": "Allegro", "apaczka": "Apaczka (kurierzy)",
-                     "meta_leads": "Formularze z reklam FB/IG"}
+                     "meta_leads": "Formularze z reklam FB/IG", "sms": "SMS"}
 # Operatorzy platnosci online (ustawienia w /ustawienia/platnosci, nie na liscie integracji).
 PAYMENT_PROVIDERS = {"payu": "PayU (BLIK, szybki przelew, karta)"}
 INTEGRATION_STATES = {"new": "do konfiguracji", "active": "działa", "error": "błąd", "off": "wyłączona"}
