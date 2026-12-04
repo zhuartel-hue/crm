@@ -33,7 +33,13 @@ const { chromium, devices } = require('playwright');
                tabsOneRow: new Set([...t.querySelectorAll('a')].map((a) => Math.round(a.getBoundingClientRect().top))).size === 1,
                barAboveH1: n.getBoundingClientRect().bottom <= h1.top + 1,
                page: document.documentElement.scrollWidth, vw: window.innerWidth,
-               backBg: getComputedStyle(document.getElementById('dn-back')).backgroundColor };
+               backBg: getComputedStyle(document.getElementById('dn-back')).backgroundColor,
+               back: (() => { const a = document.getElementById('dn-back'), cs = getComputedStyle(a), r = a.getBoundingClientRect(),
+                 c = a.nextElementSibling.getBoundingClientRect(), f = document.querySelector('.dn-acts .btn.primary'), probe = document.createElement('i');
+                 probe.style.cssText = 'color:var(--accent);background:var(--accent-weak)'; document.body.appendChild(probe);
+                 const pc = getComputedStyle(probe), o = { bg: cs.backgroundColor, fg: cs.color, weakBg: pc.backgroundColor, accent: pc.color,
+                   fullBg: getComputedStyle(f).backgroundColor, h: Math.round(r.height), gap: Math.round(c.left - r.right),
+                   midDiff: Math.abs((r.top + r.height / 2) - (c.top + c.height / 2)) }; probe.remove(); return o; })() };
     });
     // 2. z karty kontrahenta, zakladka WZ/PZ -> dokument -> Wroc wraca na te zakladke
     await p.goto(`${base}/kontrahenci/${cid}`);
