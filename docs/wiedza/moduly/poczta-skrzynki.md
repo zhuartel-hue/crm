@@ -297,3 +297,10 @@ hasło aplikacji), zły serwer albo port.
 
 ### FAQ
 - **Czym różni się „Przekaż dalej” od „Wyślij załączniki do…”?** „Przekaż dalej” wysyła cały mail z treścią i nadawcą. „Wyślij załączniki do…” wysyła same pliki, bez treści oryginału.
+
+## Odpowiedzi wysyłane przez asystenta (konektor Claude)
+
+- Asystent podłączony do Sygnavo może wysłać maila ze skrzynki firmy (narzędzie `send_email`), tylko po potwierdzeniu użytkownika albo według zasad ustalonych przez właściciela firmy.
+- Z opcją `template` treść trafia w domyślny szablon ogólny skrzynki (Poczta → Szablony): powitanie, logo i stopka marki są z szablonu, a treść odpowiedzi stoi w miejscu pustych linii, tak jak przy „Odpowiedz” w Poczcie.
+- Opcja `dry_run` daje podgląd gotowego maila bez wysyłki, żeby pokazać go do akceptacji.
+- Zrzuty ekranu idą w treści maila (nie jako załącznik), w miejscu znacznika `[obraz: nazwa]`.

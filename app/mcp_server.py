@@ -308,7 +308,12 @@ TOOLS += [
                               "content_type": {"type": "string", "description": "image/png, image/jpeg, image/gif, image/webp"}},
                               "required": ["name", "content_base64"]}},
                "invoice_id": {"type": "integer"}, "attach_pdf": {"type": "boolean", "default": True},
-               "in_reply_to": {"type": "string", "description": "message_id maila, na który odpowiadamy."}},
+               "in_reply_to": {"type": "string", "description": "message_id maila, na który odpowiadamy."},
+               "template": {"type": "boolean", "default": False,
+                            "description": "true: treść w domyślnym szablonie ogólnym skrzynki (powitanie, logo, stopka "
+                            "marki); body / body_html to wtedy sama treść, bez powitania i podpisu."},
+               "dry_run": {"type": "boolean", "default": False,
+                           "description": "true: nic nie wysyła, zwraca gotowy HTML do pokazania użytkownikowi."}},
               ["company", "to", "subject", "body"]), _t_send_email, read_only=False, destructive=True),
 ]
 TOOLS_BY_NAME = {t.name: t for t in TOOLS}
