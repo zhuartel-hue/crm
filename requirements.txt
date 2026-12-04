@@ -1,4 +1,6 @@
 fastapi==0.165.0
+# 1.46.0 (4.12.2026) psuje telemetrie fastapi: get_logger() TypeError przy kazdym zadaniu
+opentelemetry-api==1.45.0
 uvicorn==0.54.0
 sqlalchemy==2.1.9
 jinja2==3.1.6
