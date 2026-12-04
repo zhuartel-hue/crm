@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 from decimal import Decimal
 
 from sqlalchemy import func, or_, select
@@ -85,6 +86,12 @@ def resolve_company(db: Session, ref) -> Company:
         for c in companies:
             if c.id == int(ref):
                 return c
+    # NIP firmy (z kreskami, spacjami albo z przedrostkiem PL)
+    digits = re.sub(r"\D", "", str(ref))
+    if len(digits) == 10:
+        hits = [c for c in companies if re.sub(r"\D", "", c.nip or "") == digits]
+        if len(hits) == 1:
+            return hits[0]
     text = str(ref).strip().lower()
     hits = [c for c in companies if text in c.short_name.lower() or text in c.name.lower()]
     if len(hits) == 1:
