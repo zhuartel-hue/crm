@@ -1000,3 +1000,16 @@ dialog.dn-dlg::backdrop{background:rgba(0,0,0,.35)}
 dialog.dn-dlg h3{margin:0 0 6px;font-size:calc(15px*var(--fs,1))}
 dialog.dn-dlg p{margin:0 0 12px;color:var(--muted);font-size:calc(13px*var(--fs,1))}
 dialog.dn-dlg .row{gap:6px}
+/* Koszt ze zdjecia (app/koszty_ai.py) */
+.ocr-box{border:1px dashed var(--line);border-radius:var(--radius,6px);padding:8px 10px;margin-bottom:10px;background:var(--accent-weak)}
+.ocr-box.drag{border-color:var(--accent)}
+.ocr-head{gap:8px;flex-wrap:wrap;align-items:center}
+.ocr-hint{font-size:calc(12px*var(--fs,1))}
+.ocr-out{display:flex;gap:10px;align-items:flex-start;margin-top:8px}
+.ocr-out img{display:block;max-width:120px;max-height:160px;border:1px solid var(--line);border-radius:4px;background:var(--card)}
+.ocr-msg{flex:1;min-width:0;font-size:calc(13px*var(--fs,1))}
+.ocr-warn{margin:4px 0 0;padding-left:18px;color:var(--warn);font-size:calc(12px*var(--fs,1))}
+.ocr-warn a{color:inherit;font-weight:600}
+.ocr-busy::after{content:"";display:inline-block;width:12px;height:12px;margin-left:6px;vertical-align:-2px;border:2px solid var(--muted);border-top-color:transparent;border-radius:50%;animation:ocrspin .8s linear infinite}
+@keyframes ocrspin{to{transform:rotate(360deg)}}
+input.ocr-filled,textarea.ocr-filled{background:var(--ok-weak)}

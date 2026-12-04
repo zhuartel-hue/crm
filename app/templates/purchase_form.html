@@ -9,6 +9,14 @@
 <p class="muted" style="margin:0 0 8px">Faktura spoza KSeF (papierowa, paragon z NIP, zagraniczna). Dodaj skan albo PDF. Koszt trafi do folderu <b>Do weryfikacji</b>.</p>{% endif %}
 {% if error %}<div class="error">{{ error }}</div>{% endif %}
 <form method="post" action="{{ '/koszty/%d/edytuj' % pi.id if edit else '/koszty/nowa' }}" enctype="multipart/form-data" class="card" data-dn-form>
+{% if not edit and ocr_on %}<div id="zdjecie" class="ocr-box" data-ocr>
+  <div class="row ocr-head"><label class="btn primary" for="ocr_file" data-testid="ocr-pick">Odczytaj ze zdjęcia</label>
+    <span class="muted ocr-hint">Zrób zdjęcie faktury lub paragonu albo wybierz plik (JPG, PNG, PDF). Program wypełni pola, a Ty je sprawdzisz.</span></div>
+  <p class="muted ocr-hint" style="margin:6px 0 0">Zdjęcie służy do szybkiego wpisania danych. Zachowaj oryginał dokumentu (papier albo PDF od sprzedawcy) do końca przedawnienia podatku i zapytaj księgową, czy przyjmuje kopie.</p>
+  <input id="ocr_file" type="file" name="files" accept="image/*,application/pdf" hidden>
+  <div class="ocr-out" id="ocr_out" hidden><a id="ocr_prev_link" target="_blank" rel="noopener"><img id="ocr_prev" alt="Podgląd dokumentu"></a>
+    <div class="ocr-msg"><div id="ocr_status" role="status" aria-live="polite"></div><ul id="ocr_warn" class="ocr-warn" hidden></ul></div></div>
+</div>{% endif %}
 <div class="grid" style="gap:8px">
   <div><label for="p_number">Numer faktury</label><input id="p_number" name="invoice_number" value="{{ v.invoice_number }}" required></div>
   <div><label for="p_nip">NIP sprzedawcy</label><div class="row" style="flex-wrap:nowrap"><input id="p_nip" name="seller_nip" data-client-nip-remote='{"fill":{"name":"p_name","account":"p_acc"}}' value="{{ v.seller_nip }}" inputmode="numeric">
@@ -23,7 +31,7 @@
   <div><label for="p_cur">Waluta</label><input id="p_cur" name="currency" value="{{ v.currency or 'PLN' }}" maxlength="3" style="max-width:90px"></div>
   <div style="grid-column:1/-1"><label for="p_acc">Konto do przelewu</label><input id="p_acc" name="bank_account" value="{{ v.bank_account }}"></div>
   <div style="grid-column:1/-1"><label for="p_notes">Uwagi</label><textarea id="p_notes" name="notes" rows="2">{{ v.notes }}</textarea></div>
-  {% if not edit %}<div style="grid-column:1/-1"><label for="p_files">Skan / PDF faktury</label><input id="p_files" type="file" name="files" multiple accept="application/pdf,image/*"></div>{% endif %}
+  {% if not edit %}<div style="grid-column:1/-1"><label for="p_files">{{ "Inne pliki (opcjonalnie)" if ocr_on else "Skan / PDF faktury" }}</label><input id="p_files" type="file" name="files" multiple accept="application/pdf,image/*"></div>{% endif %}
 </div>
 {% if edit %}<div class="row" style="margin-top:10px"><button class="btn primary" data-dn-save>Zapisz zmiany</button><a class="btn" href="/koszty/{{ pi.id }}">Anuluj</a></div>
 {% else %}<div class="row" style="margin-top:10px"><button class="btn primary">Dodaj do weryfikacji</button><a class="btn" href="/koszty">Anuluj</a></div>{% endif %}
@@ -37,4 +45,4 @@
 })();
 </script>
 {% endblock %}
-{% block scripts %}<script src="/static/nip.js?v=4"></script>{% endblock %}
+{% block scripts %}<script src="/static/nip.js?v=4"></script>{% if ocr_on %}<script src="/static/koszty_ai.js?v=1"></script>{% endif %}{% endblock %}

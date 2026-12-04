@@ -1866,6 +1866,8 @@ class Organisation(Base):
     # (bajty, liczony co godzine i po wgraniu pliku) i ostatnie wyslane ostrzezenie (0 / 80 / 100 %).
     storage_extra_gb: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     storage_extra_until: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    # Dodatkowe odczyty AI kosztow ze zdjecia na miesiac (app/koszty_ai.py), ponad limit planu. Ustawia Panel Sygnavo.
+    ocr_extra_reads: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     storage_used: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     storage_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     storage_alert: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -2025,6 +2027,27 @@ class AiTextFix(Base):
     model: Mapped[str] = mapped_column(String(60), default="")
     chars_in: Mapped[int] = mapped_column(Integer, default=0)
     chars_out: Mapped[int] = mapped_column(Integer, default=0)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 6), default=Decimal("0"))
+    ok: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class AiCostRead(Base):
+    """Jeden odczyt zdjecia/PDF kosztu przez AI (app/koszty_ai.py): do limitu miesiecznego firmy i kosztow.
+    Tresci dokumentu ani pliku NIE zapisujemy, tylko rozmiar, zuzycie i koszt."""
+
+    __tablename__ = "ai_cost_reads"
+    __table_args__ = (Index("ix_ai_cost_reads_org_created", "organisation_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organisation_id: Mapped[int] = mapped_column(ForeignKey("organisations.id"), index=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    model: Mapped[str] = mapped_column(String(60), default="")
+    kind: Mapped[str] = mapped_column(String(20), default="")
+    file_bytes: Mapped[int] = mapped_column(Integer, default=0)
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 6), default=Decimal("0"))

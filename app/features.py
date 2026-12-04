@@ -71,6 +71,7 @@ MODULES: dict[str, Feature] = {
     "koszty": Feature("Koszty z KSeF", "all", ("/koszty",), "start"),
     "poczta": Feature("Poczta i szablony maili", "all", ("/poczta", "/szablony"), "faktury"),
     "poprawki_ai": Feature("Poprawianie tekstu maili przez AI (przycisk „Popraw tekst”)", "all", (), "faktury"),
+    "koszty_ai": Feature("Koszt ze zdjęcia faktury lub paragonu (odczyt AI, płatny dodatek)", "all", (), ""),
     "raporty": Feature("Raporty sprzedaży i kosztów", "all", ("/raporty",), "faktury"),
     "oferty": Feature("Oferty", "all", ("/oferty",), "firma"),
     "magazyn": Feature("Magazyn WZ / PZ", "all", ("/wz",), "firma"),

@@ -60,6 +60,9 @@ def _org_rows(db: Session) -> list[dict]:
 
         per_company = storage_usage.by_company(db, [c.id for cs in companies.values() for c in cs])
         where = {k: [p["name"] for p in plans if k in p["modules"]] for k in features.MODULES}
+        from . import koszty_ai
+
+        ocr = koszty_ai.usage_month(db)
         for o in orgs:
             mods = [{"key": k, "label": f.label, "on": features.enabled(o, k), "source": features.source(o, k),
                      "in_plan": features.plan_has(o.plan, k, db), "where": where[k]} for k, f in features.MODULES.items()]
@@ -69,6 +72,8 @@ def _org_rows(db: Session) -> list[dict]:
                          "users": users.get(o.id, 0), "people": people.get(o.id, []), "last_login": last.get(o.id), "modules": mods, "betas": betas,
                          "on_count": sum(m["on"] for m in mods), "in_trial": features.in_trial(o),
                          "self_signup": o.id in signed_up and o.plan != features.INTERNAL,
+                         "ocr": {**ocr.get(o.id, {"all": 0, "reads": 0, "cost": 0}), "limit": koszty_ai.monthly_limit(o),
+                                 "extra": o.ocr_extra_reads or 0, "on": features.enabled(o, koszty_ai.FEATURE)},
                          **_space(db, o, sum(sum(per_company[c.id].values()) for c in companies.get(o.id, [])))})
     return rows
 
@@ -82,6 +87,15 @@ def _space(db: Session, org: Organisation, used: int) -> dict:
     return {"space": used, "space_limit": limit, "space_pct": pct, "space_extra": quota.extra_gb(org),
             "space_extra_until": org.storage_extra_until if quota.extra_gb(org) else None,
             "space_level": "over" if limit and used >= limit else ("warn" if limit and pct >= quota.WARN_PCT else "")}
+
+
+def _ocr_total(rows: list[dict]) -> dict:
+    """Koszt ze zdjecia (AI) w tym miesiacu, wszystkie organizacje: do paska nad lista w Panelu Sygnavo."""
+    from . import koszty_ai
+
+    cfg = koszty_ai.settings()
+    return {"reads": sum(r["ocr"]["reads"] for r in rows), "cost": sum(r["ocr"]["cost"] for r in rows),
+            "model": cfg["model"], "key": bool(cfg["api_key"]), "alert": koszty_ai._alert_usd()}
 
 
 def _log(db: Session, request: Request, action: str, summary: str) -> None:
@@ -110,7 +124,7 @@ def panel(request: Request, org: int | None = None, db: Session = Depends(get_db
 
     from . import sygnavo_mails
 
-    return render(request, db, "operator.html", rows=rows, plans=features.plan_names(db), open_org=org, human_size=storage_usage.human,
+    return render(request, db, "operator.html", rows=rows, ocr_total=_ocr_total(rows), plans=features.plan_names(db), open_org=org, human_size=storage_usage.human,
                   sygnavo_waiting=len(sygnavo_mails.pending(db)),
                   modules=features.MODULES, me_2fa=has_2fa(db.get(User, request.session.get("user_id") or 0)))
 
@@ -135,6 +149,24 @@ def set_plan(oid: int, request: Request, plan: str = Form(...), status: str = Fo
               f"Organizacja {org.id} {org.name}: plan {old[0]} → {plan}, status {old[1]} → {status}")
         db.commit()
     request.session["flash"] = f"Zapisano plan i status: {org.name}."
+    return _back(oid)
+
+
+@router.post("/operator/{oid}/odczyty")
+def set_ocr_extra(oid: int, request: Request, extra: int = Form(0), db: Session = Depends(get_db)):
+    """Pakiet odczytow AI kosztow ze zdjecia na miesiac (platny dodatek). Pakiet > 0 wlacza modul koszty_ai."""
+    _require(db, request)
+    if extra < 0 or extra > 100000:
+        raise HTTPException(400, "Niepoprawna liczba")
+    with tenancy.scope(None):
+        org = _org(db, oid)
+        old = org.ocr_extra_reads or 0
+        org.ocr_extra_reads = extra
+        if org.plan != features.INTERNAL:  # pakiet = wlaczony dodatek; 0 = jak w planie (plany go nie maja)
+            features.set_enabled(db, org, "koszty_ai", True if extra > 0 else None)
+        _log(db, request, "operator.odczyty_ai", f"Organizacja {org.id} {org.name}: pakiet odczytów AI {old} → {extra}")
+        db.commit()
+    request.session["flash"] = f"Zapisano pakiet odczytów AI: {org.name}."
     return _back(oid)
 
 
@@ -320,7 +352,8 @@ def restore_access(oid: int, uid: int, request: Request, action: str = Form(""),
         db.commit()
     if temp:
         # Haslo pokazujemy tylko w tej odpowiedzi; nie trafia do sesji, dziennika ani logow.
-        return render(request, db, "operator.html", rows=_org_rows(db), plans=features.plan_names(db), open_org=oid,
+        rows = _org_rows(db)
+        return render(request, db, "operator.html", rows=rows, ocr_total=_ocr_total(rows), plans=features.plan_names(db), open_org=oid,
                       modules=features.MODULES, me_2fa=has_2fa(me), temp_password={"login": user.login, "password": temp, "org": oid})
     return back(f"{user.login}: {what}." + (" Link wyjdzie e-mailem w ciągu minuty." if action == "link" else ""))
 
