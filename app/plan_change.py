@@ -12,7 +12,7 @@ Zasady (decyzja wlasciciela 2026-11-30):
 - Umowa "Sygnavo" w firmie sprzedajacej dostaje nowy plan, status "aktywna" i date nastepnej platnosci;
   fakturowanie cykliczne zostaje wylaczone (odnowienia wlacza wlasciciel).
 - Dodatkowe miejsce (decyzja 30.11.2026, app/quota.py): pakiety +10 GB 9 zl, +100 GB 49 zl, +1 TB 299 zl miesiecznie
-  netto, rocznie 10 miesiecy. Pierwszy pakiet: faktura za okres (miesiac albo rok), miejsce do konca okresu. Kolejny
+  netto, rocznie 12 miesiecy z rabatem (features.year_price). Pierwszy pakiet: faktura za okres (miesiac albo rok), miejsce do konca okresu. Kolejny
   pakiet, gdy jakis dziala: doplata za dni do konca tego samego okresu. Pakiet trafia do pozycji umowy "Sygnavo".
 """
 from __future__ import annotations
@@ -39,9 +39,20 @@ def today() -> dt.date:
     return dt.date.today()
 
 
-def users_count(db: Session, org: Organisation) -> int:
+def people_count(db: Session, org: Organisation) -> int:
     return max(1, db.scalar(select(func.count(User.id)).where(User.organisation_id == org.id,
                                                              User.active.is_(True))) or 0)
+
+
+def firms_count(db: Session, org: Organisation) -> int:
+    with tenancy.scope(None):
+        return max(1, db.scalar(select(func.count(Company.id)).where(Company.organisation_id == org.id)) or 0)
+
+
+def users_count(db: Session, org: Organisation) -> int:
+    """Platne konta: osoby x firmy (NIP) organizacji. Wlasciciel 2026-12-04: kazda firma ma ten sam cennik,
+    a osoba pracujaca w dwoch firmach liczy sie dwa razy. Jedno logowanie obsluguje wszystkie firmy konta."""
+    return people_count(db, org) * firms_count(db, org)
 
 
 def _rank(db: Session) -> dict[str, int]:
@@ -75,17 +86,23 @@ def quote(db: Session, org: Organisation, key: str) -> dict:
     new = plans[key]
     yearly = org.billing_period == "rok"
     users = users_count(db, org)
+    extra = {"people": people_count(db, org), "firms": firms_count(db, org)}
     if paid_active(org) and org.plan in plans:
         period = 365 if yearly else 30
         left = min((org.paid_until - today()).days + 1, period)
         diff = (_price(new, yearly) - _price(plans[org.plan], yearly)) * users * left / period
         amount = max(Decimal("0"), diff.quantize(Decimal("0.01"), ROUND_HALF_UP))
-        return {"amount": amount, "users": users, "yearly": yearly, "prorated": True, "days": left,
+        return {**extra, "amount": amount, "users": users, "yearly": yearly, "prorated": True, "days": left,
                 "until": org.paid_until, "unit": (amount / users).quantize(Decimal("0.01"), ROUND_HALF_UP)}
     until = add_months(today(), 12 if yearly else 1, today().day) - dt.timedelta(days=1)
     unit = _price(new, yearly)
-    return {"amount": unit * users, "users": users, "yearly": yearly, "prorated": False, "days": 0,
+    return {**extra, "amount": unit * users, "users": users, "yearly": yearly, "prorated": False, "days": 0,
             "until": until, "unit": unit}
+
+
+def _seat(q: dict) -> str:
+    """Opis jednostki na fakturze: 1 osoba, a przy kilku firmach 1 osoba w 1 firmie."""
+    return "1 osoba w 1 firmie" if q.get("firms", 1) > 1 else "1 osoba"
 
 
 def _contractor(db: Session, seller: Company, org: Organisation, company: Company, owner: User) -> Contractor:
@@ -116,9 +133,9 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
         period = "rok" if q["yearly"] else "miesiąc"
         if q["prorated"]:
             what = (f"Sygnavo – zmiana planu na {q['name']}, dopłata za {q['days']} dni do "
-                    f"{q['until']:%d.%m.%Y} (1 osoba)")
+                    f"{q['until']:%d.%m.%Y} ({_seat(q)})")
         else:
-            what = (f"Sygnavo – plan {q['name']}, {period} {today():%d.%m.%Y}–{q['until']:%d.%m.%Y} (1 osoba)")
+            what = (f"Sygnavo – plan {q['name']}, {period} {today():%d.%m.%Y}–{q['until']:%d.%m.%Y} ({_seat(q)})")
         inv = services.create_invoice_draft(db, f"Sygnavo ({owner.login})", {
             "company": seller.id, "kind": "vat", "payment_method": "transfer", "due_days": DUE_DAYS,
             "prices_gross": False, "buyer": {"contractor_id": k.id},
@@ -138,7 +155,7 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
         if r is not None:
             full = _price({"month": q["month"], "year": q["year"]}, q["yearly"])
             r.items_json = json.dumps([{"name": f"Abonament Sygnavo – plan {q['name']} ({period})", "quantity": str(q["users"]),
-                                        "unit": "os.", "unit_price": f"{full}.00", "vat_rate": "23", "product_id": None}],
+                                        "unit": "os.", "unit_price": f"{full:.2f}", "vat_rate": "23", "product_id": None}],
                                       ensure_ascii=False)
             r.contract_status = "active"
             r.next_date = org.paid_until + dt.timedelta(days=1)
@@ -164,7 +181,7 @@ def pack_quote(db: Session, org: Organisation, key: str) -> dict:
         raise services.ServiceError("Nie ma takiego pakietu miejsca.")
     gb, month = quota.PACKS[key]
     yearly = org.billing_period == "rok"
-    period_price = Decimal(month * (10 if yearly else 1))
+    period_price = features.year_price(month) if yearly else Decimal(month)
     if quota.extra_gb(org) and org.storage_extra_until and org.storage_extra_until >= today():
         period = 365 if yearly else 30
         left = min((org.storage_extra_until - today()).days + 1, period)
@@ -218,9 +235,9 @@ def buy_pack(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
         r = db.scalar(select(RecurringInvoice).where(RecurringInvoice.source_ref == signup.source_ref(org.id)))
         if r is not None:
             items = json.loads(r.items_json or "[]")
-            unit = q["month"] * (10 if q["yearly"] else 1)
+            unit = features.year_price(q["month"]) if q["yearly"] else Decimal(q["month"])
             items.append({"name": f"Dodatkowe miejsce na dane +{label} ({'rok' if q['yearly'] else 'miesiąc'})",
-                          "quantity": "1", "unit": "szt.", "unit_price": f"{unit}.00", "vat_rate": "23",
+                          "quantity": "1", "unit": "szt.", "unit_price": f"{unit:.2f}", "vat_rate": "23",
                           "product_id": None})
             r.items_json = json.dumps(items, ensure_ascii=False)
         org.storage_alert = 0  # nowe progi ostrzezen liczone od nowej puli

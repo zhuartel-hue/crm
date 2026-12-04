@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=9">
+<link rel="stylesheet" href="/styl.css?v=10">
 
 </head>
 <body>
@@ -51,7 +51,7 @@
    <div class="eyebrow">Cennik</div>
    <h1 style="font-size:clamp(30px,5vw,44px);margin-top:10px">Prosty cennik za osobę</h1>
    <p>Cała firma ma jeden plan i płaci za aktywne konta. Każdy wyższy plan zawiera wszystko z niższego.</p>
-   <div class="toggle"><button class="on" data-okres="m">Miesięcznie</button><button data-okres="y">Rocznie <span class="soon" style="color:#166534;background:#dcfce7;border-color:#86efac">−17%, 2 miesiące gratis</span></button></div>
+   <div class="toggle"><button class="on" data-okres="m">Miesięcznie</button><button data-okres="y">Rocznie <span class="soon" style="color:#166534;background:#dcfce7;border-color:#86efac">−10%</span></button></div>
   </div>
   <div class="plans" id="plany">
  <div class="plan k7">
@@ -71,8 +71,8 @@
  <div class="plan k1">
   <div class="nm">Faktury</div>
   <div class="for">Wszystko do faktur i płatności.</div>
-  <div class="pr" data-m="24 zł" data-y="240 zł">24 zł</div>
-  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <div class="pr" data-m="24 zł" data-y="21,60 zł">24 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / miesiąc, płatne rocznie: 259,20 zł">za osobę / miesiąc</div>
   <a class="btn" href="https://app.sygnavo.com/rejestracja?plan=faktury" data-rej>Wypróbuj 14 dni</a>
   <ul>
    <li class="plus">Wszystko ze Start, oraz:</li>
@@ -88,8 +88,8 @@
  <div class="plan hot k3">
   <div class="nm">Firma <span class="pill">Polecany</span></div>
   <div class="for">Klienci, oferty i magazyn w jednym.</div>
-  <div class="pr" data-m="89 zł" data-y="890 zł">89 zł</div>
-  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <div class="pr" data-m="89 zł" data-y="80,10 zł">89 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / miesiąc, płatne rocznie: 961,20 zł">za osobę / miesiąc</div>
   <a class="btn grad" href="https://app.sygnavo.com/rejestracja?plan=firma" data-rej>Wypróbuj 14 dni</a>
   <ul>
    <li class="plus">Wszystko z Faktur, oraz:</li>
@@ -105,8 +105,8 @@
  <div class="plan k2">
   <div class="nm">Handel</div>
   <div class="for">Dla firm, które sprzedają w sieci.</div>
-  <div class="pr" data-m="139 zł" data-y="1 390 zł">139 zł</div>
-  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <div class="pr" data-m="139 zł" data-y="125,10 zł">139 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / miesiąc, płatne rocznie: 1 501,20 zł">za osobę / miesiąc</div>
   <a class="btn" href="https://app.sygnavo.com/rejestracja?plan=handel" data-rej>Wypróbuj 14 dni</a>
   <ul>
    <li class="plus">Wszystko z Firmy, oraz:</li>
@@ -118,13 +118,12 @@
  </div>
  <div class="plan k4">
   <div class="nm">Biznes</div>
-  <div class="for">Kilka firm i własne połączenia.</div>
-  <div class="pr" data-m="199 zł" data-y="1 990 zł">199 zł</div>
-  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / rok">za osobę / miesiąc</div>
+  <div class="for">Większe zespoły i własne połączenia.</div>
+  <div class="pr" data-m="199 zł" data-y="179,10 zł">199 zł</div>
+  <div class="per" data-m="za osobę / miesiąc" data-y="za osobę / miesiąc, płatne rocznie: 2 149,20 zł">za osobę / miesiąc</div>
   <a class="btn" href="https://app.sygnavo.com/rejestracja?plan=biznes" data-rej>Wypróbuj 14 dni</a>
   <ul>
    <li class="plus">Wszystko z Handlu, oraz:</li>
-   <li>do 3 firm (NIP) na jednym koncie</li>
    <li>API w cenie</li>
    <li>asystent AI: 100 pytań / mies.</li>
    <li>historia działań, pierwszeństwo wsparcia</li>
@@ -162,7 +161,7 @@ document.querySelectorAll('#plany a[data-rej]').forEach(function(a){a.href=a.hre
    <tr><th>Moduł</th><th>Cena netto</th></tr>
    <tr><td>SMS do klientów <span class="soon">w trakcie realizacji</span></td><td class="n">0,25 zł za SMS</td></tr>
    <tr><td>Asystent AI, pakiet 200 pytań</td><td class="n">19 zł / mies.</td></tr>
-   <tr><td>Kolejna firma (NIP) ponad limit planu</td><td class="n">19 zł / mies.</td></tr>
+   <tr><td>Kolejna firma (NIP) pod tym samym logowaniem</td><td class="n">ten sam cennik co pierwsza firma</td></tr>
    <tr><td>Moduł Auta dla komisów samochodowych</td><td class="n">29 zł / mies.</td></tr>
    <tr><td>API w planach Firma i Handel (w Biznes w cenie)</td><td class="n">59 zł / mies. za firmę</td></tr>
    <tr><td>Płatności online od klientów: BLIK, przelew, karta (link w mailu z fakturą). W cenie od planu Faktury.</td><td class="n">prowizja operatora płatności według jego cennika</td></tr>
@@ -191,9 +190,8 @@ document.querySelectorAll('#plany a[data-rej]').forEach(function(a){a.href=a.hre
   <div class="head"><h2>Rozbudowa na zamówienie</h2><p>Stale rozwijamy Sygnavo. O kolejności nowych funkcji decydują klienci: im więcej firm zgłasza potrzebę, tym szybciej ją wdrażamy. Potrzebujesz czegoś tylko dla siebie? Rozbudujemy program na zamówienie: 250 zł netto za godzinę albo stała cena projektu, zawsze z wyceną przed startem. Jeśli funkcja trafi do Sygnavo dla wszystkich, płacisz połowę.</p></div>
   <div class="head"><h2>Rabaty</h2></div>
   <div class="grid">
-   <div class="f"><h3>Cena założycielska −30%</h3><p>Dla pierwszych 50 firm, które wybiorą płatny plan, na cały czas płacenia abonamentu.</p></div>
    <div class="f"><h3>Więcej osób, niższa cena</h3><p>Od 11 do 50 kont −10%. Powyżej 50 kont −20% albo wycena indywidualna.</p></div>
-   <div class="f"><h3>Polecenia</h3><p>Miesiąc gratis za każdą poleconą firmę, która opłaci pierwszy okres.</p></div>
+   <div class="f"><h3>Polecenia</h3><p>Polecasz Sygnavo innej firmie i dostajesz rabat na swój abonament, gdy ona opłaci pierwszy okres. Szczegóły podamy w regulaminie programu poleceń.</p></div>
   </div>
   <p class="fine">Rabaty się nie sumują, liczy się korzystniejszy. Płatność z góry kartą, BLIK lub przelewem. Szczegóły w <a href="/regulamin">regulaminie</a>.</p>
  </div>
@@ -215,7 +213,7 @@ document.querySelectorAll('#plany a[data-rej]').forEach(function(a){a.href=a.hre
   <div>
    <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
    <p>Cała firma w jednym miejscu.</p>
-   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031</p>
+   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031 · e-mail: info&#64;sygnavo&#46;com</p>
   </div>
   <div>
    <h4>Program</h4>

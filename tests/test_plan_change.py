@@ -94,3 +94,48 @@ def test_zbp_qr_payload():
     assert pay_qr.payload("", "123", Decimal("1"), "x", "y") == ""
     assert pay_qr.payload("", "71102014910000460201321918", Decimal("10000.00"), "x", "y") == ""
     assert pay_qr.svg(p).startswith("<svg")
+
+
+def test_year_price_is_12_months_minus_10_percent():
+    from app import features
+
+    assert features.YEAR_DISCOUNT_PCT == 10
+    assert [str(features.year_price(m)) for m in (0, 24, 89, 139, 199, 9)] == \
+        ["0.00", "259.20", "961.20", "1501.20", "2149.20", "97.20"]
+
+
+def test_yearly_upgrade_invoice_and_pack(anon, client, seller, monkeypatch):  # noqa: F811
+    from app.db import SessionLocal
+    from app.models import Invoice, RecurringInvoice
+
+    _register(anon, monkeypatch, plan="firma", okres="rok")
+    oid = _new_org_id()
+    page = anon.get("/ustawienia/plan").text
+    assert "rocznie (12 miesięcy −10%)" in page and "rocznie 1501,20 zł / os." in page
+    anon.post("/ustawienia/plan", data={"plan": "handel"})
+    with SessionLocal() as db:
+        inv = db.scalar(sa.select(Invoice).where(Invoice.source_ref == f"sygnavo-org:{oid}"))
+        assert inv.total_net == Decimal("1501.20")
+        r = db.scalar(sa.select(RecurringInvoice).where(RecurringInvoice.source_ref == f"sygnavo-org:{oid}"))
+        assert json.loads(r.items_json)[0]["unit_price"] == "1501.20" and r.interval_months == 12
+    assert "rocznie 97,20 zł" in anon.get("/ustawienia/plan").text  # +10 GB: 9 zl / mies.
+
+
+def test_second_firm_same_price_list(anon, client, seller, monkeypatch):  # noqa: F811
+    """Wlasciciel 2026-12-04: kolejna firma ma ten sam cennik, osoba w dwoch firmach liczy sie dwa razy."""
+    from app.db import SessionLocal
+    from app.models import Company, Invoice
+
+    _register(anon, monkeypatch, plan="firma", okres="miesiac")
+    oid = _new_org_id()
+    with SessionLocal() as db:
+        db.add(Company(organisation_id=oid, short_name="Druga", name="DRUGA FIRMA SP. Z O.O.", nip="1132853869", street="ul. Inna 2",
+                       postal_code="00-002", city="Warszawa"))
+        db.commit()
+    page = anon.get("/ustawienia/plan").text
+    assert "1 osoba × 2 firmy = 2 konta" in page and "278,00 zł netto" in page and "każdej osoby w każdej firmie" in page
+    anon.post("/ustawienia/plan", data={"plan": "handel"})
+    with SessionLocal() as db:
+        inv = db.scalar(sa.select(Invoice).where(Invoice.source_ref == f"sygnavo-org:{oid}"))
+        assert inv.total_net == Decimal("278.00")  # 139 zl x 1 osoba x 2 firmy
+        assert "1 osoba w 1 firmie" in inv.items[0].name

@@ -28,7 +28,7 @@
 <div class="period">{% for k, label in periods.items() %}<label><input type="radio" name="okres" value="{{ k }}" {% if (values.okres or 'miesiac') == k %}checked{% endif %}>{{ label }}</label>{% endfor %}</div>
 <div class="plans">{% for p in plans %}<label class="plan"><input type="radio" name="plan" value="{{ p.key }}" {% if values.plan == p.key or (not values.plan and p.key == 'firma') %}checked{% endif %}>
 <b>{{ p.name }}</b><span class="price" data-m="{{ p.month }}" data-y="{{ p.year }}">{% if p.month %}{{ p.month }} zł / os. / mies.{% else %}0 zł{% endif %}</span></label>{% endfor %}</div>
-<p class="muted small">Ceny netto za osobę. Rocznie płacisz za 10 miesięcy. Plan zmienisz w każdej chwili. <a href="https://sygnavo.com/cennik" target="_blank" rel="noopener">Cennik</a></p>
+<p class="muted small">Ceny netto za osobę. Przy płatności rocznej rabat 10%. Plan zmienisz w każdej chwili. <a href="https://sygnavo.com/cennik" target="_blank" rel="noopener">Cennik</a></p>
 </fieldset>
 {% if turnstile %}<div class="cf-turnstile" data-sitekey="{{ turnstile }}" data-language="pl"></div>
 {% else %}<p><label for="wynik">{{ challenge.question }} (zabezpieczenie przed robotami)</label><input id="wynik" name="wynik" inputmode="numeric" required autocomplete="off" style="max-width:120px"></p>{% endif %}

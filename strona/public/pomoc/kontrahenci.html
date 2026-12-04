@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=9">
+<link rel="stylesheet" href="/styl.css?v=10">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Kontrahenci i karta kontrahenta", "item": "https://sygnavo.com/pomoc/kontrahenci"}]}</script>
 
 </head>
@@ -48,7 +48,7 @@
 <article class="doc pomoc">
  <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
  <h1>Kontrahenci i karta kontrahenta</h1>
- <p class="sub">Aktualizacja: 2026-11-30</p>
+ <p class="sub">Aktualizacja: 2026-12-02</p>
  <h2 id="link-do-kontrahenta-na-każdej-liście">Link do kontrahenta na
 każdej liście</h2>
 <p>Na listach faktur, należności, WZ, ofert, zamówień, umów, kosztów,
@@ -114,10 +114,44 @@ pokazuje, czy faktury dla kontrahenta idą do KSeF same: -
 zaraz po wystawieniu (także cykliczna), - <strong>pusty
 kwadracik</strong>: faktura czeka, wysyłasz ją ręcznie (zaznacz na
 liście faktur i kliknij „Wyślij zaznaczone do KSeF”). Kliknięcie ikony
-przełącza ustawienie. To samo pole jest w edycji danych kontrahenta.
-Nowy kontrahent (dodany ręcznie, z faktury albo przez asystenta) ma
-ptaszek zaznaczony od razu, gdy firma ma włączony KSeF (Ustawienia →
-KSeF). Możesz go odznaczyć.</p>
+przełącza ustawienie. To samo pole jest w edycji danych kontrahenta.</p>
+<p>Na <strong>karcie kontrahenta</strong> obok nazwy jest przycisk
+<strong>KSeF</strong>: - zielony <strong>✓ KSeF auto</strong>: faktury
+tego kontrahenta idą do KSeF automatycznie po wystawieniu, - czerwony
+<strong>KSeF ręcznie</strong>: każda faktura czeka na liście faktur, aż
+zaznaczysz ją w kolumnie KSeF i klikniesz „Wyślij zaznaczone do KSeF”.
+Jedno kliknięcie przełącza. Na dole pojawia się krótki komunikat z
+przyciskiem <strong>Cofnij</strong> (kilka sekund), gdyby kliknięcie
+było przypadkowe. Gdy firma nie ma jeszcze podłączonego KSeF, przycisk
+jest wyszarzony, ale ustawienie i tak się zapisuje i zadziała po
+podłączeniu.</p>
+<h2 id="nazwa-skrócona">Nazwa skrócona</h2>
+<p>Kontrahent może mieć <strong>nazwę skróconą</strong> (np. „Gryf
+Ochrona” zamiast pełnej nazwy spółki), jak w Firmao. - Na karcie i na
+liście kontrahentów widać nazwę skróconą; pełna nazwa jest na karcie pod
+spodem i po najechaniu myszką na liście. Lista sortuje się po nazwie
+skróconej. - Każda wyszukiwarka i każde pole wyboru kontrahenta
+(faktura, oferta, zamówienie, WZ, umowa, zadanie, sprzęt, wyszukiwarka
+całego programu) znajduje kontrahenta także po nazwie skróconej. - Na
+fakturze, PDF i w KSeF zawsze jest <strong>pełna nazwa</strong>. -
+Dodajesz ją przez <strong>+ dodaj → nazwa skrócona</strong> albo
+ołówkiem przy nazwie; jest też w zakładce <strong>Dane</strong>. - Przy
+przenoszeniu danych z Firmao nazwa skrócona przechodzi razem z
+kontrahentem.</p>
+<h2 id="nabywca-na-fakturach-np.-szkoła-za-którą-płaci-powiat">Nabywca
+na fakturach (np. szkoła, za którą płaci powiat)</h2>
+<p>Gdy jednostka (szkoła, MOPS, ośrodek) dostaje faktury, ale nabywcą
+jest gmina lub powiat, wpisz na karcie jednostki <strong>+ dodaj →
+nabywca na fakturach</strong>: wybierz nabywcę (np. POWIAT CHOJNICKI) i
+rolę odbiorcy (zwykle „JST – odbiorca”). Potem <strong>+
+Faktura</strong> z karty szkoły sama wpisuje powiat jako nabywcę, a
+szkołę jako odbiorcę. Gdy na nowej fakturze wybierzesz szkołę jako
+nabywcę, program podpowie jednym przyciskiem, żeby nabywcą był powiat.
+Więcej: <a
+href="/pomoc/faktury-wystawianie#odbiorca-inny-niż-nabywca-gmina-powiat-szkoła">Odbiorca
+na fakturze</a>. Nowy kontrahent (dodany ręcznie, z faktury albo przez
+asystenta) ma ptaszek zaznaczony od razu, gdy firma ma włączony KSeF
+(Ustawienia → KSeF). Możesz go odznaczyć.</p>
 <h2 id="dane-jak-w-firmao">Dane jak w Firmao</h2>
 <p>Przy wpisywaniu NIP-u nowego kontrahenta rozwija się lista „Już w
 bazie: …” z kontrahentami o pasującym NIP-ie; kliknięcie otwiera ich
@@ -237,14 +271,14 @@ rozmowy, sprzęt, koszty, osoby, pliki, historia) też mają nagłówki
 kolumn. Oferta po terminie ważności i zamówienie po terminie mają datę w
 kolorze (bez napisu „minęła”), opis w dymku.</p>
 
- <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="/kontakt">Napisz do nas</a></div>
 </article>
 <footer>
  <div class="wrap cols">
   <div>
    <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
    <p>Cała firma w jednym miejscu.</p>
-   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031</p>
+   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031 · e-mail: info&#64;sygnavo&#46;com</p>
   </div>
   <div>
    <h4>Program</h4>

@@ -1,6 +1,6 @@
 ---
 title: "Regulamin świadczenia usług drogą elektroniczną Sygnavo"
-subtitle: "Obowiązuje od 30 listopada 2026 r. (wersja 2 z 30.11.2026: okres próbny 14 dni)"
+subtitle: "Wersja 3, obowiązuje od 4 grudnia 2026 r. (zmiany: Pakiet Start do 5 faktur, limity miejsca na pliki, opłata za Użytkownika w każdej firmie)"
 ---
 
 
@@ -60,7 +60,7 @@ subtitle: "Obowiązuje od 30 listopada 2026 r. (wersja 2 z 30.11.2026: okres pr�
 
 # § 6. Pakiet Start, Okres Próbny
 
-1. Pakiet Start jest bezpłatny, na czas nieokreślony, z limitami opisanymi w Cenniku (m.in. 1 Użytkownik, do 10 faktur sprzedaży miesięcznie, pomoc tylko w formie artykułów).
+1. Pakiet Start jest bezpłatny, na czas nieokreślony, z limitami opisanymi w Cenniku (m.in. 1 Użytkownik, do 5 faktur sprzedaży miesięcznie z wysyłką do KSeF, pomoc tylko w formie artykułów).
 2. Przy rejestracji Klient wybiera płatny Pakiet i otrzymuje 14‑dniowy Okres Próbny tego Pakietu, bez podawania danych karty płatniczej, na zasadach Regulaminu płatności i Okresu Próbnego. Klient może skorzystać z Okresu Próbnego jeden raz dla danego NIP.
 3. Jeżeli przed końcem Okresu Próbnego Klient nie wybierze płatnego Pakietu, Konto Firmy przechodzi automatycznie na Pakiet Start. Dane Klienta nie są usuwane. Funkcje spoza Pakietu Start stają się niedostępne do edycji, a dane z nich pozostają do odczytu i eksportu. Konta Użytkowników ponad limit Pakietu Start są wyłączane (nie usuwane).
 4. Usługodawca może zmienić limity Pakietu Start albo zakończyć jego udostępnianie z zachowaniem 30 dni wyprzedzenia, informując Klienta e‑mailem.
@@ -69,7 +69,7 @@ subtitle: "Obowiązuje od 30 listopada 2026 r. (wersja 2 z 30.11.2026: okres pr�
 # § 7. Opłaty i płatności
 
 1. Opłaty określa Cennik. Ceny są cenami netto, do których dolicza się podatek VAT według obowiązującej stawki.
-2. Abonament za płatne Pakiety liczy się za każdego aktywnego Użytkownika, według rodzaju konta (pełne, Lekkie, księgowa / biuro rachunkowe), zgodnie z Cennikiem. Moduły są rozliczane za Konto Firmy albo za użycie (np. SMS), zgodnie z Cennikiem.
+2. Abonament za płatne Pakiety liczy się za każdego aktywnego Użytkownika w każdej firmie (NIP) Konta Firmy, według rodzaju konta (pełne, Lekkie, księgowa / biuro rachunkowe), zgodnie z Cennikiem. Użytkownik pracujący w dwóch firmach jest liczony dwa razy. Moduły są rozliczane za Konto Firmy albo za użycie (np. SMS), zgodnie z Cennikiem.
 3. Abonament jest płatny z góry za Okres Rozliczeniowy, kartą płatniczą, BLIK lub szybkim przelewem za pośrednictwem PayU S.A. z siedzibą w Poznaniu, albo przelewem tradycyjnym na podstawie faktury, na zasadach Regulaminu płatności i Okresu Próbnego. Okres Rozliczeniowy odnawia się automatycznie, chyba że Klient wypowie Umowę albo zmieni Pakiet na Start.
 4. Dodanie Użytkownika lub Modułu w trakcie Okresu Rozliczeniowego powoduje naliczenie opłaty proporcjonalnej do końca tego Okresu. Wyłączenie Użytkownika lub Modułu działa od kolejnego Okresu Rozliczeniowego i nie powoduje zwrotu opłaty za bieżący Okres.
 5. Zmiana na wyższy Pakiet działa od razu (z dopłatą proporcjonalną). Zmiana na niższy Pakiet działa od początku kolejnego Okresu Rozliczeniowego.
@@ -77,7 +77,8 @@ subtitle: "Obowiązuje od 30 listopada 2026 r. (wersja 2 z 30.11.2026: okres pr�
 7. W razie opóźnienia w płatności Usługodawca, po bezskutecznym upływie 14 dni od wysłania przypomnienia e‑mailem, może ograniczyć Konto Firmy do funkcji Pakietu Start (dane pozostają do odczytu i eksportu). Usługodawcy przysługują odsetki ustawowe za opóźnienie w transakcjach handlowych oraz rekompensata, o której mowa w ustawie o przeciwdziałaniu nadmiernym opóźnieniom w transakcjach handlowych.
 8. Opłaty za Moduły rozliczane od użycia (np. SMS, pytania do asystenta AI ponad pakiet) mogą być pobierane z góry jako doładowanie albo z dołu za miesiąc, zgodnie z Cennikiem.
 9. Usługodawca może zmienić Cennik. O zmianie cen płatnych Pakietów Usługodawca informuje Klienta e‑mailem co najmniej 30 dni przed jej wejściem w życie. Nowe ceny obowiązują od pierwszego Okresu Rozliczeniowego, który zaczyna się po tej dacie. Klient z opłaconym Okresem rocznym płaci dotychczasową cenę do końca tego Okresu. Klient, który nie akceptuje zmiany, może wypowiedzieć Umowę przed jej wejściem w życie.
-10. Ceny promocyjne (np. cena założycielska) i rabaty za polecenia obowiązują na zasadach Cennika oraz Regulaminu programu poleceń i partnerskiego.
+10. Każdy Pakiet ma limit przestrzeni na pliki (załączniki, zdjęcia, dokumenty, poczta e‑mail), liczony łącznie dla Konta Firmy jako suma limitów kont Użytkowników, zgodnie z Cennikiem. Usługodawca informuje Administratora Konta e‑mailem po wykorzystaniu 80% i 100% limitu. Po przekroczeniu limitu nie można dodawać nowych plików, dopóki Klient nie zwolni miejsca albo nie dokupi dodatkowej przestrzeni; poczta e‑mail jest nadal odbierana, a załączniki ponad limit pozostają na serwerze pocztowym Klienta. Dane nie są usuwane z powodu przekroczenia limitu.
+11. Ceny promocyjne ogłaszane przez Usługodawcę i rabaty za polecenia obowiązują na zasadach Cennika oraz Regulaminu programu poleceń i partnerskiego.
 
 # § 8. Obowiązki Klienta i Użytkowników
 
@@ -152,4 +153,4 @@ subtitle: "Obowiązuje od 30 listopada 2026 r. (wersja 2 z 30.11.2026: okres pr�
 2. Do Umowy stosuje się prawo polskie.
 3. Spory rozstrzyga sąd właściwy dla siedziby Usługodawcy.
 4. Integralną częścią Regulaminu są: Załącznik nr 1 Cennik i warunki Pakietów; Załącznik nr 2 Umowa powierzenia przetwarzania danych osobowych; Załącznik nr 3 Regulamin płatności i Okresu Próbnego; Załącznik nr 4 Zasady wsparcia i SLA; Załącznik nr 5 Regulamin programu poleceń i partnerskiego (dotyczy uczestników programu); Załącznik nr 6 Zasady prac na zamówienie (dotyczy zamówionych prac). Polityka prywatności i Polityka plików cookies są dostępne na sygnavo.com.
-5. Regulamin obowiązuje od 30 listopada 2026 r. Wersja 2 z 30 listopada 2026 r. zmienia Okres Próbny na 14 dni w Pakiecie wybranym przy rejestracji..
+5. Regulamin obowiązuje od 30 listopada 2026 r. Wersja 2 z 30 listopada 2026 r. zmieniła Okres Próbny na 14 dni w Pakiecie wybranym przy rejestracji. Wersja 3 z 4 grudnia 2026 r. zmienia limit Pakietu Start na 5 faktur miesięcznie i wprowadza limity przestrzeni na pliki oraz doprecyzowuje, że opłata za Użytkownika jest liczona w każdej firmie (§ 6 ust. 1, § 7 ust. 2 i 10)..

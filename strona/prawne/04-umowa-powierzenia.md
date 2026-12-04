@@ -1,6 +1,6 @@
 ---
 title: "Umowa powierzenia przetwarzania danych osobowych"
-subtitle: "Załącznik nr 2 do Regulaminu Sygnavo · PROJEKT z 29.11.2026, do sprawdzenia przez prawnika"
+subtitle: "Załącznik nr 2 do Regulaminu Sygnavo · PROJEKT z 1.12.2026, do sprawdzenia przez prawnika"
 ---
 
 > **PROJEKT.** Dokument nie jest jeszcze obowiązujący. Przed publikacją musi go sprawdzić radca prawny lub adwokat.
@@ -62,7 +62,7 @@ Administrator oświadcza, że ma podstawę prawną do przetwarzania danych, któ
 
 | Podmiot | Usługa | Miejsce przetwarzania | Kiedy |
 |--------|-------|-----|----|
-| Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Niemcy | serwery (hosting) i Storage Box (kopie zapasowe) | Niemcy (UE) | zawsze |
+| Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Niemcy | serwery (hosting), Object Storage (pliki i załączniki) i Storage Box (kopie zapasowe) | Niemcy (UE) | zawsze |
 | Google Ireland Ltd., Gordon House, Barrow Street, Dublin 4, Irlandia | poczta e‑mail (wysyłka wiadomości systemowych, faktur z adresu Sygnavo, wsparcie) | UE; możliwy dostęp z USA (DPF / SCC) | zawsze |
 | Anthropic (Anthropic PBC lub Anthropic Ireland, Limited) | model językowy dla asystenta AI | USA / UE (SCC lub DPF) | tylko gdy Administrator włączy Moduł Asystent AI |
 | [Cloudflare, Inc.] | DNS i ochrona przed atakami | globalnie (DPF / SCC) | jeżeli ruch jest przez nią przekierowany |

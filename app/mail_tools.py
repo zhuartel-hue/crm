@@ -5,6 +5,8 @@ Wysylka wymaga uprawnienia "issue" (jak wystawienie faktury) i potwierdzenia uzy
 """
 from __future__ import annotations
 
+import re
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -109,6 +111,40 @@ def inline_images(body: str, body_html: str, images: list) -> tuple[str, str]:
     return body, body_html
 
 
+# Puste linie w tresci szablonu: tu w edytorze wpisuje sie tresc odpowiedzi (np. miedzy "Dzien dobry," a "Pozdrawiam").
+_GAP = re.compile(r"(?:\s*(?:<br\s*/?>|<(div|p)[^>]*>(?:\s|&nbsp;|<br\s*/?>)*</(?:div|p)>)){2,}", re.I)
+
+
+def _default_template(db: Session, acc: MailAccount):
+    """Domyslny szablon ogolny skrzynki (jak przy Odpowiedz w Poczcie): najpierw przypisany do skrzynki, potem wspolny."""
+    from .models import EmailTemplate
+    rows = list(db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == acc.company_id,
+                                                       EmailTemplate.kind == "general",
+                                                       EmailTemplate.is_default.is_(True))))
+    return next((t for t in rows if t.account_id == acc.id), None) or next((t for t in rows if t.account_id is None), None)
+
+
+def apply_template(db: Session, acc: MailAccount, body: str, body_html: str) -> str:
+    """Tresc w domyslnym szablonie skrzynki: powitanie, logo i stopka marki z szablonu, a tresc w miejscu pustych linii
+    (tam, gdzie w edytorze stoi kursor). Bez pustych linii tresc idzie po pierwszym akapicie."""
+    from . import mail_templates
+    from .models import Company
+    tpl = _default_template(db, acc)
+    if tpl is None:
+        raise svc.ServiceError(f"Skrzynka {acc.email} nie ma domyślnego szablonu ogólnego (Poczta → Szablony).")
+    company = db.get(Company, acc.company_id)
+    ctx = mail_templates.with_account(mail_templates.context(company), company, acc)
+    mail_templates.with_footer(ctx, tpl.footer)
+    frame = mail_templates.render_html(mail_templates.body_html(tpl), ctx)
+    content = body_html if (body_html or "").strip() else mail_templates.text_to_html(body or "")
+    block = "<div><br></div><div>" + content + "</div><div><br></div>"
+    m = _GAP.search(frame)
+    if m:
+        return frame[:m.start()] + block + frame[m.end():]
+    m = re.search(r"<br\s*/?>|</(?:div|p)>", frame, re.I)
+    return frame[:m.end()] + block + frame[m.end():] if m else block + frame
+
+
 def send_email(db: Session, actor: str, data: dict) -> dict:
     accounts = _accounts(db, data.get("company"))
     if not accounts:
@@ -129,7 +165,15 @@ def send_email(db: Session, actor: str, data: dict) -> dict:
             from .online_pay import service as online_pay
             online_pay.ensure_pdf_link(db, inv)
             files.append((f"{inv.number.replace('/', '_')}.pdf", "application/pdf", pdf.render_invoice(inv)))
-    body, body_html = inline_images(data.get("body", ""), data.get("body_html", ""), data.get("images") or [])
+    body, body_html = data.get("body", ""), data.get("body_html", "")
+    if data.get("template"):
+        body_html, body = apply_template(db, acc, body, body_html), ""
+    body, body_html = inline_images(body, body_html, data.get("images") or [])
+    if data.get("dry_run"):
+        # Podglad do akceptacji: nic nie wychodzi i nic nie zapisuje sie w historii.
+        db.rollback()
+        return {"sent": False, "dry_run": True, "from": acc.email, "to": data.get("to"),
+                "subject": data.get("subject", ""), "body_html": body_html, "body": body}
     try:
         msg = mail.send(db, acc, data.get("to", ""), data.get("subject", ""), body,
                         cc=data.get("cc", ""), attachments=files, in_reply_to=data.get("in_reply_to", ""),

@@ -21,7 +21,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="stylesheet" href="/styl.css?v=9">
+<link rel="stylesheet" href="/styl.css?v=10">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Koszty (faktury zakupowe)", "item": "https://sygnavo.com/pomoc/koszty"}]}</script>
 
 </head>
@@ -55,11 +55,12 @@ miejscu. Każdą sprawdzasz (weryfikujesz) przed przekazaniem do
 księgowej. Menu <strong>Zakupy i magazyn → Koszty (KSeF)</strong>.</p>
 <h2 id="foldery">Foldery</h2>
 <ul>
+<li><strong>Wszystkie</strong>: wszystkie faktury kosztowe, także już
+zweryfikowane. Otwiera się domyślnie; przy każdej widać status.</li>
 <li><strong>Do weryfikacji</strong>: tu trafia każda nowa faktura
-kosztowa (z KSeF albo dodana ręcznie). Otwiera się domyślnie.</li>
+kosztowa (z KSeF albo dodana ręcznie).</li>
 <li><strong>Zweryfikowane</strong>: faktury sprawdzone. Widać, kto i
 kiedy zweryfikował.</li>
-<li><strong>Wszystkie</strong>: pełna lista.</li>
 <li>Z prawej: <strong>Nieopłacone</strong> i <strong>Odrzucone</strong>
 (np. duplikat, faktura nie dla nas).</li>
 </ul>
@@ -82,6 +83,15 @@ przenosi do Odrzuconych.</li>
 <li>Pomyłka? Na zweryfikowanej fakturze jest <strong>Cofnij do
 weryfikacji</strong>.</li>
 </ol>
+<h3 id="szybka-weryfikacja-z-listy">Szybka weryfikacja z listy</h3>
+<p>Na liście <strong>Do weryfikacji</strong> kliknij pomarańczowy
+znaczek „do weryfikacji” przy fakturze. Otworzy się okno z całą fakturą.
+Kliknij <strong>Zweryfikuj</strong> albo <strong>Zweryfikuj i
+następna</strong> (od razu pokazuje kolejną fakturę). Wiersz zostaje na
+liście z zielonym „zweryfikowana”, liczniki folderów zmieniają się od
+razu, a na dole ekranu pojawia się komunikat z przyciskiem
+<strong>Cofnij</strong>. Po odświeżeniu strony zweryfikowane faktury są
+już tylko w folderze Zweryfikowane.</p>
 <h2 id="załączniki">Załączniki</h2>
 <p>Do każdej faktury kosztowej możesz dodać skan albo PDF (do 25 MB,
 kilka naraz): pole <strong>Dodaj załącznik</strong> pod podglądem. Pliki
@@ -92,7 +102,11 @@ pokazuje, że faktura ma załącznik.</p>
 uzupełni się sama z GUS / białej listy VAT), daty i kwoty (brutto liczy
 się samo z netto i VAT), dodaj skan. Koszt trafia do <strong>Do
 weryfikacji</strong>. W kolumnie KSeF ma czerwony krzyżyk z podpowiedzią
-„Dodana ręcznie, spoza KSeF”.</p>
+„Dodana ręcznie, spoza KSeF”. Pomyłkę w takim koszcie (numer,
+sprzedawca, daty, kwoty, konto) poprawisz przyciskiem
+<strong>Edytuj</strong> na stronie kosztu. Po zmianie NIP albo konta
+białą listę trzeba sprawdzić od nowa. Kosztu z KSeF nie da się zmienić:
+to dokument sprzedawcy, możesz dopisać uwagi.</p>
 <figure>
 <img src="/pomoc/img/koszty-dodaj.webp" loading="lazy" alt="Dodaj koszt" />
 
@@ -101,7 +115,11 @@ weryfikacji</strong>. W kolumnie KSeF ma czerwony krzyżyk z podpowiedzią
 <p>Gdy KSeF jest włączony (certyfikat albo token w Ustawieniach),
 faktury kosztowe pobierają się same co kilka godzin albo przyciskiem
 <strong>Pobierz z KSeF</strong>. Dopóki KSeF jest wyłączony, dodawaj
-koszty ręcznie ze skanem. Na karcie faktury z KSeF są też <strong>PDF z
+koszty ręcznie ze skanem. KSeF przyjmuje najwyżej 8 zapytań na sekundę,
+więc program pyta najwyżej 2 razy na sekundę, a po odmowie KSeF („Too
+Many Requests”) chwilę czeka i próbuje ponownie. Jeśli pobieranie mimo
+to się przerwie, faktury już pobrane zostają, a następna próba zaczyna
+od miejsca przerwania. Na karcie faktury z KSeF są też <strong>PDF z
 KSeF</strong> (czytelna wersja do druku) i <strong>XML</strong>
 (oryginalny plik).</p>
 <h2 id="kolumny-listy">Kolumny listy</h2>
@@ -127,14 +145,14 @@ ostrzeżenie i dowód sprawdzenia: <a
 href="/pomoc/gus-biala-lista#koszty-sprawdzenie-konta-przed-zapłatą">Dane
 firmy po NIP i biała lista</a>.</p>
 
- <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="mailto:info@sygnavo.com">Napisz do nas</a></div>
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="/kontakt">Napisz do nas</a></div>
 </article>
 <footer>
  <div class="wrap cols">
   <div>
    <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
    <p>Cała firma w jednym miejscu.</p>
-   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031</p>
+   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031 · e-mail: info&#64;sygnavo&#46;com</p>
   </div>
   <div>
    <h4>Program</h4>

@@ -11,7 +11,7 @@ Nowa firma dostaje pusty program: bez kontrahentów, faktur i ustawień innych k
    Sprawdź je i popraw, jeśli trzeba.
 2. Podaj imię i nazwisko, **e-mail** (to będzie login) i hasło (co najmniej 10 znaków).
 3. Wybierz plan, który chcesz testować i potem używać (Start, Faktury, Firma, Handel, Biznes) i sposób płatności:
-   miesięcznie albo rocznie (płacisz za 10 miesięcy, 2 miesiące gratis).
+   miesięcznie albo rocznie (12 miesięcy z rabatem 10%).
 4. Odpowiedz na proste pytanie zabezpieczające i zaakceptuj Regulamin oraz Umowę powierzenia
    przetwarzania danych.
 5. Kliknij link z e-maila „Sygnavo: potwierdź rejestrację firmy” (działa 48 godzin), a potem **Aktywuj konto**.
