@@ -228,7 +228,7 @@ def test_owner_alerts(client, key, monkeypatch):
     with SessionLocal() as db:
         subjects = [n.subject for n in db.scalars(sa.select(SygnavoNotice).where(SygnavoNotice.kind == "odczyty_ai"))]
     assert len([s for s in subjects if s.startswith("Dużo odczytów")]) == 1
-    assert len([s for s in subjects if "przekroczył 0.05 USD" in s]) == 1  # 2 x 0,0324 USD: raz, przy przekroczeniu
+    assert len([s for s in subjects if "przekroczył 0,05 USD" in s]) == 1  # 2 x 0,0324 USD: raz, przy przekroczeniu
 
 
 def test_operator_panel_shows_usage(client, key, monkeypatch):
@@ -237,7 +237,7 @@ def test_operator_panel_shows_usage(client, key, monkeypatch):
     monkeypatch.setattr(koszty_ai, "call_model", _fake([]))
     _read(client)
     page = client.get("/operator").text
-    assert "odczyty AI: 1 z" in page and 'data-testid="ocr-total"' in page and "0.03 USD" in page
+    assert "odczyty AI: 1 z" in page and 'data-testid="ocr-total"' in page and "0,03 USD" in page and "0.03 USD" not in page
 
 
 def test_anthropic_spend_limit_tells_client_and_owner_once(client, key, monkeypatch):

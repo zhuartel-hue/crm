@@ -32,7 +32,7 @@
 <a class="btn small" href="/operator/powiadomienia" style="margin-left:4px">Powiadomienia →</a>
 <a class="btn small" href="/operator/maile" style="margin-left:4px">Maile do klientów{% if sygnavo_waiting %} ({{ sygnavo_waiting }} do zatwierdzenia){% endif %} →</a>
 </div>
-<p class="muted" style="margin:0 0 8px;font-size:calc(13px*var(--fs,1))" data-testid="ocr-total">Koszt ze zdjęcia (AI) w tym miesiącu: <b>{{ ocr_total.reads }}</b> odczytów, <b>{{ '%.2f'|format(ocr_total.cost|float) }} USD</b> (≈ {{ '%.2f'|format((ocr_total.cost * 4)|float) }} zł) · model {{ ocr_total.model }}{% if not ocr_total.key %} · <b>brak klucza ANTHROPIC_API_KEY, odczyt wyłączony</b>{% endif %} · alarm od {{ ocr_total.alert }} USD</p>
+<p class="muted" style="margin:0 0 8px;font-size:calc(13px*var(--fs,1))" data-testid="ocr-total">Koszt ze zdjęcia (AI) w tym miesiącu: <b>{{ ocr_total.reads }}</b> odczytów, <b>{{ ocr_total.cost|money }} USD</b> (≈ {{ (ocr_total.cost * 4)|money }} zł) · model {{ ocr_total.model }}{% if not ocr_total.key %} · <b>brak klucza ANTHROPIC_API_KEY, odczyt wyłączony</b>{% endif %} · alarm od {{ ocr_total.alert|money }} USD</p>
 
 {% for r in rows %}{% set o = r.org %}
 <details class="card op-org" id="org-{{ o.id }}" {{ 'open' if open_org == o.id or rows|length == 1 }}>
@@ -41,7 +41,7 @@
   <span class="badge {{ 'ok' if o.plan != 'start' }}">{{ plans[o.plan][0] if o.plan in plans else o.plan }}</span>
   {% if o.trial_ends_at %}{% if r.in_trial %}<span class="badge" title="Okres próbny: pełna wersja">próbny do {{ o.trial_ends_at.strftime('%d.%m') }}</span>{% endif %}{% if o.chosen_plan %}<span class="muted" style="font-size:calc(12px*var(--fs,1))">wybrany: {{ plans[o.chosen_plan][0] if o.chosen_plan in plans else o.chosen_plan }}{{ ', rocznie' if o.billing_period == 'rok' }}</span>{% endif %}{% endif %}
   {% if o.status != 'active' %}<span class="badge" style="background:var(--danger-weak);color:var(--danger)">zablokowana</span>{% endif %}
-  <span class="muted" style="font-size:calc(13px*var(--fs,1))">{{ r.firms|map(attribute=0)|join(', ') or 'bez firmy' }} · użytkownicy: {{ r.users }} · <span class="op-space {{ r.space_level }}" title="{% if r.space_limit %}Zajęte {{ r.space_pct }}% puli{% if r.space_extra %}, w tym dokupione +{{ r.space_extra }} GB do {{ r.space_extra_until.strftime('%d.%m.%Y') if r.space_extra_until else 'odwołania' }}{% endif %}{% else %}Bez limitu miejsca{% endif %}">miejsce: {{ human_size(r.space) }}{% if r.space_limit %} z {{ human_size(r.space_limit) }} ({{ r.space_pct }}%){% if r.space_extra %}, +{{ r.space_extra }} GB dokupione{% endif %}{% else %} (bez limitu){% endif %}</span> · moduły: {{ r.on_count }}/{{ r.modules|length }}{% if r.ocr.on or r.ocr.all %} · <span title="Odczyty zdjęć kosztów przez AI w tym miesiącu (limit planu + dokupione)">odczyty AI: {{ r.ocr.reads }} z {{ r.ocr.limit }}, ≈ {{ '%.2f'|format((r.ocr.cost * 4)|float) }} zł</span>{% endif %}{% if r.last_login %} · ostatnio: {{ r.last_login.strftime('%Y-%m-%d') }}{% endif %}</span>
+  <span class="muted" style="font-size:calc(13px*var(--fs,1))">{{ r.firms|map(attribute=0)|join(', ') or 'bez firmy' }} · użytkownicy: {{ r.users }} · <span class="op-space {{ r.space_level }}" title="{% if r.space_limit %}Zajęte {{ r.space_pct }}% puli{% if r.space_extra %}, w tym dokupione +{{ r.space_extra }} GB do {{ r.space_extra_until.strftime('%d.%m.%Y') if r.space_extra_until else 'odwołania' }}{% endif %}{% else %}Bez limitu miejsca{% endif %}">miejsce: {{ human_size(r.space) }}{% if r.space_limit %} z {{ human_size(r.space_limit) }} ({{ r.space_pct }}%){% if r.space_extra %}, +{{ r.space_extra }} GB dokupione{% endif %}{% else %} (bez limitu){% endif %}</span> · moduły: {{ r.on_count }}/{{ r.modules|length }}{% if r.ocr.on or r.ocr.all %} · <span title="Odczyty zdjęć kosztów przez AI w tym miesiącu (wykorzystane z pakietu)">odczyty AI: {{ r.ocr.reads }} z {{ r.ocr.limit }}, ≈ {{ (r.ocr.cost * 4)|money }} zł</span>{% endif %}{% if r.last_login %} · ostatnio: {{ r.last_login.strftime('%Y-%m-%d') }}{% endif %}</span>
 </summary>
 <div class="op-body">
   <form method="post" action="/operator/{{ o.id }}/plan" class="row" style="gap:8px;align-items:flex-end;margin-bottom:10px">
@@ -52,7 +52,7 @@
   <form method="post" action="/operator/{{ o.id }}/odczyty" class="row" style="gap:8px;align-items:flex-end;margin-bottom:10px">
     <div><label for="ocr-{{ o.id }}">Pakiet odczytów AI / mies.</label><input id="ocr-{{ o.id }}" name="extra" type="number" min="0" max="100000" value="{{ r.ocr.extra }}" style="max-width:110px"></div>
     <button class="btn">Zapisz odczyty</button>
-    <span class="muted" style="font-size:calc(12px*var(--fs,1))">Koszt ze zdjęcia: {{ r.ocr.reads }} z {{ r.ocr.limit }} w tym miesiącu ({{ r.ocr.all }} prób), koszt {{ '%.2f'|format(r.ocr.cost|float) }} USD.</span>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">Koszt ze zdjęcia: {{ r.ocr.reads }} z {{ r.ocr.limit }} w tym miesiącu ({{ r.ocr.all }} prób), koszt {{ r.ocr.cost|money }} USD.</span>
   </form>
   {% if r.firms %}<p class="muted" style="font-size:calc(13px*var(--fs,1));margin:0 0 8px">{% for n, nip in r.firms %}{{ n }}{% if nip %} (NIP {{ nip }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   <h3 style="margin:6px 0">Moduły</h3>
