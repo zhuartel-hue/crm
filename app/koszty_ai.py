@@ -165,9 +165,9 @@ def _alerts(db: Session, org: Organisation | None, org_id: int, cost_now: Decima
     total = Decimal(str(total))
     edge = _alert_usd()
     if total >= edge > total - cost_now:  # ten odczyt przekroczyl prog
-        owner_notify.queue(db, "odczyty_ai", f"Koszt odczytów AI w tym miesiącu przekroczył {edge} USD",
-                           f"Łączny koszt odczytów zdjęć kosztów (wszystkie firmy) w tym miesiącu: {total:.2f} USD. "
-                           f"Próg alarmu: {edge} USD (ustawienie AI_OCR_ALERT_USD). Twardy limit wydatków ustawiasz "
+        owner_notify.queue(db, "odczyty_ai", f"Koszt odczytów AI w tym miesiącu przekroczył {calc.format_money(edge)} USD",
+                           f"Łączny koszt odczytów zdjęć kosztów (wszystkie firmy) w tym miesiącu: {calc.format_money(total)} USD. "
+                           f"Próg alarmu: {calc.format_money(edge)} USD (ustawienie AI_OCR_ALERT_USD). Twardy limit wydatków ustawiasz "
                            f"w konsoli Anthropic." + owner_notify._footer(None))
 
 
