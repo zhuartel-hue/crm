@@ -43,6 +43,22 @@ sprzedawcy, możesz dopisać uwagi.
 
 ![Dodaj koszt](../zrzuty/koszty-dodaj.png)
 
+## Koszt ze zdjęcia (odczyt AI)
+Przycisk **Dodaj ze zdjęcia** na liście kosztów albo **Odczytaj ze zdjęcia** na formularzu **Dodaj koszt**.
+Na telefonie zrób zdjęcie faktury lub paragonu, na komputerze wybierz plik (JPG, PNG, PDF) albo upuść go na ramkę.
+Po kilku sekundach program wypełnia numer, sprzedawcę, NIP, daty, netto, VAT, brutto, walutę, konto i krótki opis.
+Wypełnione pola są podświetlone. Sprawdź je i kliknij **Dodaj do weryfikacji**: nic nie zapisuje się samo,
+a zdjęcie zapisuje się przy koszcie jako załącznik (liczy się do miejsca na dysku firmy).
+
+Program ostrzega pod zdjęciem, gdy: NIP albo numer konta ma złą sumę kontrolną, netto + VAT nie daje brutto,
+dokument jest wystawiony na inny NIP nabywcy, data jest nietypowa albo ten sam dokument już jest w kosztach
+(np. przyszedł z KSeF). Faktury z KSeF przychodzą same, zdjęcie przydaje się przy paragonach, fakturach
+zagranicznych i od sprzedawców spoza KSeF.
+
+Odczyt jest wliczony w plan (od planu Faktury) z miesięcznym limitem odczytów na firmę, który odnawia się
+1. dnia miesiąca. Nie potrzebujesz własnego konta AI. Odczyt robi Claude (Anthropic) jako podmiot przetwarzający;
+zdjęcia nie służą do uczenia modeli.
+
 ## KSeF
 Gdy KSeF jest włączony (certyfikat albo token w Ustawieniach), faktury kosztowe pobierają się same co kilka godzin
 albo przyciskiem **Pobierz z KSeF**. Dopóki KSeF jest wyłączony, dodawaj koszty ręcznie ze skanem.

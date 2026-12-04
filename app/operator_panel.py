@@ -60,6 +60,9 @@ def _org_rows(db: Session) -> list[dict]:
 
         per_company = storage_usage.by_company(db, [c.id for cs in companies.values() for c in cs])
         where = {k: [p["name"] for p in plans if k in p["modules"]] for k in features.MODULES}
+        from . import koszty_ai
+
+        ocr = koszty_ai.usage_month(db)
         for o in orgs:
             mods = [{"key": k, "label": f.label, "on": features.enabled(o, k), "source": features.source(o, k),
                      "in_plan": features.plan_has(o.plan, k, db), "where": where[k]} for k, f in features.MODULES.items()]
@@ -69,6 +72,8 @@ def _org_rows(db: Session) -> list[dict]:
                          "users": users.get(o.id, 0), "people": people.get(o.id, []), "last_login": last.get(o.id), "modules": mods, "betas": betas,
                          "on_count": sum(m["on"] for m in mods), "in_trial": features.in_trial(o),
                          "self_signup": o.id in signed_up and o.plan != features.INTERNAL,
+                         "ocr": {**ocr.get(o.id, {"all": 0, "reads": 0, "cost": 0}), "limit": koszty_ai.monthly_limit(o),
+                                 "extra": o.ocr_extra_reads or 0, "on": features.enabled(o, koszty_ai.FEATURE)},
                          **_space(db, o, sum(sum(per_company[c.id].values()) for c in companies.get(o.id, [])))})
     return rows
 
@@ -110,7 +115,12 @@ def panel(request: Request, org: int | None = None, db: Session = Depends(get_db
 
     from . import sygnavo_mails
 
-    return render(request, db, "operator.html", rows=rows, plans=features.plan_names(db), open_org=org, human_size=storage_usage.human,
+    from . import koszty_ai
+
+    ocr_total = {"reads": sum(r["ocr"]["reads"] for r in rows), "cost": sum(r["ocr"]["cost"] for r in rows),
+                 "model": koszty_ai.settings()["model"], "key": bool(koszty_ai.settings()["api_key"]),
+                 "alert": koszty_ai._alert_usd()}
+    return render(request, db, "operator.html", rows=rows, ocr_total=ocr_total, plans=features.plan_names(db), open_org=org, human_size=storage_usage.human,
                   sygnavo_waiting=len(sygnavo_mails.pending(db)),
                   modules=features.MODULES, me_2fa=has_2fa(db.get(User, request.session.get("user_id") or 0)))
 
@@ -135,6 +145,22 @@ def set_plan(oid: int, request: Request, plan: str = Form(...), status: str = Fo
               f"Organizacja {org.id} {org.name}: plan {old[0]} → {plan}, status {old[1]} → {status}")
         db.commit()
     request.session["flash"] = f"Zapisano plan i status: {org.name}."
+    return _back(oid)
+
+
+@router.post("/operator/{oid}/odczyty")
+def set_ocr_extra(oid: int, request: Request, extra: int = Form(0), db: Session = Depends(get_db)):
+    """Dodatkowe odczyty AI kosztow ze zdjecia na miesiac (ponad limit planu), np. dokupiony pakiet."""
+    _require(db, request)
+    if extra < 0 or extra > 100000:
+        raise HTTPException(400, "Niepoprawna liczba")
+    with tenancy.scope(None):
+        org = _org(db, oid)
+        old = org.ocr_extra_reads or 0
+        org.ocr_extra_reads = extra
+        _log(db, request, "operator.odczyty_ai", f"Organizacja {org.id} {org.name}: dodatkowe odczyty AI {old} → {extra}")
+        db.commit()
+    request.session["flash"] = f"Zapisano dodatkowe odczyty AI: {org.name}."
     return _back(oid)
 
 

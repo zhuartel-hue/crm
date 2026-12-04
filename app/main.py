@@ -29,7 +29,7 @@ from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
 from . import calls, font_size, global_search, orders, reports, search, start_panel, themes
-from . import ai_text, assistant, features, jobs, quota, tenancy
+from . import ai_text, assistant, features, jobs, koszty_ai, quota, tenancy
 from . import storage as storage_mod
 from . import operator_panel as operator_mod
 from . import invoice_delete as invoice_delete_mod
@@ -341,6 +341,7 @@ app.include_router(plan_change.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
 app.include_router(ai_text.router)
+app.include_router(koszty_ai.router)
 app.include_router(operator_mod.router)
 from . import operator_mails  # noqa: E402
 app.include_router(operator_mails.router)
@@ -6036,7 +6037,7 @@ def purchases_list(request: Request, status: str | None = None, q: str = "", ile
     return render(request, db, "purchases.html", sorter=sorter, rows=rows, folder=folder, q=q, FOLDERS=PURCHASE_FOLDERS,
                   total=total, limit=limit,
                   counts=counts, unpaid_sum=sum((p.gross for p in unpaid if p.currency == "PLN"), Decimal("0")),
-                  ksef_on=ksef.enabled(company), today=dt.date.today())
+                  ksef_on=ksef.enabled(company), today=dt.date.today(), ocr_on=koszty_ai.available(db, request))
 
 
 @app.post("/koszty/pobierz")
@@ -6087,7 +6088,8 @@ def _form_date(v) -> dt.date | None:
 
 @app.get("/koszty/nowa", response_class=HTMLResponse)
 def purchase_new_form(request: Request, db: Session = Depends(get_db)):
-    return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v={}, error="")
+    return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v={}, error="",
+                  ocr_on=koszty_ai.available(db, request))
 
 
 @app.post("/koszty/nowa")
@@ -6099,7 +6101,8 @@ async def purchase_new(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     v, net, vat, gross, error = _purchase_form_values(form)
     if error:
-        return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v=v, error=error)
+        return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v=v, error=error,
+                      ocr_on=koszty_ai.available(db, request))
     nip = "".join(ch for ch in v["seller_nip"] if ch.isalnum())[:20]
     contractor = db.scalar(select(Contractor).where(Contractor.company_id == company.id, Contractor.nip == nip)
                            .limit(1)) if nip else None
