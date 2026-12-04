@@ -1121,6 +1121,6 @@ input.ocr-filled,textarea.ocr-filled{background:var(--ok-weak)}
 .prac-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:calc(12px*var(--fs,1));margin:6px 0}
 .prac-hist td{font-size:calc(12px*var(--fs,1));vertical-align:top}
 .prac-files a{margin-right:8px}
-@media (max-width:700px){.prac-m .hide-sm{display:none}}
+@media (max-width:700px){.prac-m .hide-sm{display:none}.prac-m td,.prac-m th{padding:4px 3px}.prac-m td:last-child{padding-right:6px}}
 .prac-day-info{font-size:calc(12px*var(--fs,1));margin-top:2px}
 .prac-nav{display:inline-flex;gap:6px;white-space:nowrap}
