@@ -16,7 +16,7 @@
   <td><input name="email" value="{{ u.email }}"></td>
   <td><select name="role">{% for k, v in roles.items() %}<option value="{{ k }}" {{ 'selected' if u.role == k }}>{{ v }}</option>{% endfor %}</select></td>
   <td><select name="active"><option value="1" {{ 'selected' if u.active }}>tak</option><option value="0" {{ 'selected' if not u.active }}>nie</option></select></td>
-  <td class="muted">{{ u.last_login_at.strftime('%Y-%m-%d %H:%M') if u.last_login_at else '–' }}</td>
+  <td class="muted">{{ (u.last_login_at|lokalnie).strftime('%Y-%m-%d %H:%M') if u.last_login_at else '–' }}</td>
   <td><button class="btn">Zapisz</button></td>
 </form>
 </tr>

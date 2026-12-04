@@ -16,7 +16,7 @@ import math
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import config, features, tenancy
+from . import clock, config, features, tenancy
 from .mail_templates import LOGO_MARK, render, render_html, text_to_html
 from .models import Organisation, Signup, SygnavoMail, SygnavoTemplate, User
 
@@ -166,7 +166,7 @@ def context(db: Session, org: Organisation, person: str = "", email: str = "", *
         u = next(iter(owners(db, org.id)), None)
         if u is not None:
             person, email = person or u.name or "", email or u.email or ""
-    when = org.trial_ends_at
+    when = clock.to_local(org.trial_ends_at)  # zapisane w UTC, w mailu data warszawska
     ctx = {"firma": org.name or "", "osoba": person or "", "email": email or "",
            "plan": _plan_name(db, org.chosen_plan or org.plan or ""),
            "data_konca": f"{when:%d.%m.%Y}" if when else "", "kiedy": "", "dni_proby": str(config.TRIAL_DAYS),
@@ -428,7 +428,7 @@ def sample_context(db: Session, key: str = "") -> dict:
     return context(db, org, person="Jan Kowalski", email="jan.kowalski@example.com",
                    kiedy="jutro" if days == 1 else f"za {days} dni",
                    link_aktywacji=f"{_base()}/rejestracja/potwierdz/przyklad", faktura="FV/12/2026/001",
-                   kwota="170,97", termin=f"{(now() + dt.timedelta(days=7)):%d.%m.%Y}")
+                   kwota="170,97", termin=f"{(clock.today_local() + dt.timedelta(days=7)):%d.%m.%Y}")
 
 
 def trial_left(org: Organisation) -> int:

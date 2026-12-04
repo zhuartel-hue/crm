@@ -24,6 +24,7 @@ import uuid
 from functools import lru_cache
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from . import clock
 
 log = logging.getLogger(__name__)
 
@@ -156,7 +157,7 @@ def active() -> bool:
 
 
 def new_key(kind: str) -> str:
-    return f"{prefix()}/{kind}/{dt.date.today():%Y/%m}/{uuid.uuid4().hex}"
+    return f"{prefix()}/{kind}/{clock.today_local():%Y/%m}/{uuid.uuid4().hex}"
 
 
 def put(kind: str, data: bytes) -> str:

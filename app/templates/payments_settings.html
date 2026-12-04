@@ -46,7 +46,7 @@ prawdziwe na <a href="https://poland.payu.com/smb/" target="_blank" rel="noopene
 
 {% if recent %}<div class="card tbl"><div class="muted">Ostatnie płatności online</div><table>
 <tr><th>Data</th><th>Dokument</th><th class="num">Kwota</th><th>Metoda</th><th>Stan</th></tr>
-{% for p in recent %}<tr><td>{{ p.created_at.strftime('%d.%m.%Y %H:%M') if p.created_at }}</td>
+{% for p in recent %}<tr><td>{{ (p.created_at|lokalnie).strftime('%d.%m.%Y %H:%M') if p.created_at }}</td>
 <td>{% if p.link.invoice %}<a href="/faktury/{{ p.link.invoice_id }}">{{ p.link.invoice.display_number }}</a>{% elif p.link.order %}<a href="/zamowienia/{{ p.link.order_id }}">Zamówienie {{ p.link.order.number or p.link.order_id }}</a>{% endif %}</td>
 <td class="num">{{ p.amount|money }} zł</td><td>{{ 'BLIK' if p.method == 'blik' else 'dowolna' }}</td>
 <td><span class="badge {{ 'ok' if p.state == 'paid' else ('warn' if p.state in ('failed', 'cancelled') else '') }}">{{ p.state_label }}</span>{% if p.sandbox %} <span class="muted">test</span>{% endif %}</td></tr>{% endfor %}

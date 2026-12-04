@@ -14,6 +14,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from . import clock
 from . import calc
 from .ksef import incoming
 from .models import PURCHASE_STATUSES, Invoice, PurchaseInvoice
@@ -47,7 +48,7 @@ def presets(today: dt.date) -> list[tuple[str, dt.date, dt.date]]:
 
 def parse_period(od: str | None, do: str | None, today: dt.date | None = None) -> tuple[dt.date, dt.date]:
     """Domyslnie biezacy miesiac; zamienia kolejnosc, gdy od > do."""
-    today = today or dt.date.today()
+    today = today or clock.today_local()
     try:
         start = dt.date.fromisoformat(od) if od else None
         end = dt.date.fromisoformat(do) if do else None
@@ -136,7 +137,7 @@ def sales(db: Session, company_id: int, start: dt.date, end: dt.date, basis: str
 
 def invoice_statement(rows: list[Invoice], start: dt.date | None, end: dt.date | None, filters: str) -> dict:
     """Zestawienie faktur z biezacego widoku listy (np. niezaplacone do wydruku). Sumy bez szkicow i proform."""
-    today = dt.date.today()
+    today = clock.today_local()
     out, t = [], {"net": ZERO, "vat": ZERO, "gross": ZERO, "paid": ZERO, "to_pay": ZERO, "count": 0}
     skipped = 0
     for inv in rows:

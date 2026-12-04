@@ -26,6 +26,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import features, owner_notify, quota, services, signup, storage_usage, sygnavo_mails, tenancy
 from .db import get_db
 from .models import Company, CompanyBrand, Contractor, Invoice, Organisation, RecurringInvoice, User
@@ -36,7 +37,7 @@ DUE_DAYS = 7
 
 
 def today() -> dt.date:
-    return dt.date.today()
+    return clock.today_local()
 
 
 def people_count(db: Session, org: Organisation) -> int:

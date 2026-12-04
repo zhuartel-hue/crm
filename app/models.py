@@ -9,6 +9,7 @@ from sqlalchemy import true as sa_true
 from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from . import clock
 from . import calc
 from .db import Base
 from .storage import StoredFile
@@ -419,7 +420,7 @@ class Invoice(Base):
     def days_overdue(self) -> int:
         if self.due_date is None or self.to_pay <= 0:
             return 0
-        return max(0, (dt.date.today() - self.due_date).days)
+        return max(0, (clock.today_local() - self.due_date).days)
 
     @property
     def before_items(self) -> list[InvoiceItem]:
@@ -1189,11 +1190,11 @@ class Offer(Base):
 
     @property
     def days_left(self) -> int | None:
-        return (self.valid_until - dt.date.today()).days if self.valid_until else None
+        return (self.valid_until - clock.today_local()).days if self.valid_until else None
 
     @property
     def expired(self) -> bool:
-        return self.is_open and self.valid_until is not None and self.valid_until < dt.date.today()
+        return self.is_open and self.valid_until is not None and self.valid_until < clock.today_local()
 
 
 class OfferItem(Base):
@@ -1447,7 +1448,7 @@ class RecurringInvoice(Base):
     def status(self) -> str:
         if not self.active:
             return "ended"
-        if self.start_date and self.start_date > dt.date.today():
+        if self.start_date and self.start_date > clock.today_local():
             return "future"
         return "active" if self.invoicing else "no_invoices"
 
@@ -1554,7 +1555,7 @@ class Equipment(Base):
         """'' (brak), 'ok', 'soon' (konczy sie w okresie przypomnienia), 'over'."""
         if not self.warranty_until:
             return ""
-        today = today or dt.date.today()
+        today = today or clock.today_local()
         if self.warranty_until < today:
             return "over"
         return "soon" if (self.warranty_until - today).days <= self.warranty_remind_days else "ok"
@@ -1562,7 +1563,7 @@ class Equipment(Base):
     def service_state(self, today: dt.date | None = None) -> str:
         if not self.next_service:
             return ""
-        today = today or dt.date.today()
+        today = today or clock.today_local()
         if self.next_service < today:
             return "over"
         return "soon" if (self.next_service - today).days <= 14 else "ok"
@@ -1648,7 +1649,7 @@ class Task(Base):
     def overdue(self, now: dt.datetime | None = None) -> bool:
         if not self.is_open or not self.due_at:
             return False
-        now = now or dt.datetime.now()
+        now = now or clock.now_local()
         date_only = self.all_day or self.due_at.time() == dt.time(0, 0)
         return self.due_at.date() < now.date() if date_only else self.due_at < now
 
@@ -1663,7 +1664,7 @@ class Task(Base):
     def total_minutes(self, now: dt.datetime | None = None) -> int:
         extra = 0
         if self.timer_started_at:
-            extra = int(((now or dt.datetime.now()) - self.timer_started_at).total_seconds() // 60)
+            extra = int(((now or clock.now_local()) - self.timer_started_at).total_seconds() // 60)
         return (self.minutes_spent or 0) + max(0, extra)
 
 
@@ -1858,7 +1859,7 @@ class Order(Base):
 
     @property
     def overdue(self) -> bool:
-        return self.is_open and self.due_date is not None and self.due_date < dt.date.today()
+        return self.is_open and self.due_date is not None and self.due_date < clock.today_local()
 
     @property
     def direction_label(self) -> str:

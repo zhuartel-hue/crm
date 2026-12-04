@@ -33,6 +33,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from sqlalchemy import Integer, func, or_, select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import calc, features
 from .db import get_db
 from .models import AiCostRead, Organisation, PurchaseInvoice
@@ -286,7 +287,7 @@ def _day(v) -> dt.date | None:
 
 def check(data: dict, company_nip: str, today: dt.date | None = None) -> tuple[dict, list[str]]:
     """Odczyt AI -> pola formularza i lista ostrzezen dla uzytkownika (po polsku, krotko)."""
-    today = today or dt.date.today()
+    today = today or clock.today_local()
     warn: list[str] = []
     kind = data.get("typ") or "inny"
     nip_raw = re.sub(r"[\s\-]", "", str(data.get("nip_sprzedawcy") or "")).upper()

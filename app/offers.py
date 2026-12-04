@@ -12,6 +12,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import numbering, wz
 from .models import OFFER_OPEN, OFFER_PDF_TEMPLATES, OFFER_STATUSES, Delivery, DeliveryItem, Invoice, Offer, OfferItem, OfferTemplate
 
@@ -20,7 +21,7 @@ EXPIRY_WARN_DAYS = 3
 
 
 def new(company_id: int, actor: str = "") -> Offer:
-    today = dt.date.today()
+    today = clock.today_local()
     return Offer(company_id=company_id, status="new", issue_date=today,
                  valid_until=today + dt.timedelta(days=DEFAULT_VALID_DAYS), title="", heading="", recipient_name="",
                  recipient_address="", contact_person="", email="", prices_gross=False, notes="", internal_notes="",
@@ -59,7 +60,7 @@ def set_status(o: Offer, status: str) -> None:
 
 
 def mark_sent(o: Offer) -> None:
-    o.sent_at = dt.datetime.now().replace(microsecond=0)
+    o.sent_at = clock.now_local().replace(microsecond=0)
     if o.status == "new":
         o.status = "sent"
 
@@ -102,7 +103,7 @@ def to_wz(db: Session, o: Offer) -> Delivery:
     """Szkic WZ z pozycji oferty (z cenami, zeby potem z WZ tez dalo sie wystawic fakture)."""
     if o.delivery_id:
         raise ValueError("Z tej oferty jest już WZ.")
-    d = Delivery(company_id=o.company_id, kind="wz", status="draft", issue_date=dt.date.today(),
+    d = Delivery(company_id=o.company_id, kind="wz", status="draft", issue_date=clock.today_local(),
                  contractor_id=o.contractor_id, recipient_name=o.recipient_name,
                  recipient_address=o.recipient_address, recipient_country=o.recipient_country, notes=f"Do oferty {o.number}", signed_by="",
                  prices_gross=o.prices_gross)
@@ -146,7 +147,7 @@ def _open_keys(db: Session, company_id: int) -> list[str]:
 def expiring(db: Session, company_id: int, days: int = EXPIRY_WARN_DAYS, limit: int = 8) -> list[Offer]:
     """Otwarte oferty, ktorym konczy sie waznosc albo minela w ostatnim tygodniu – do przypomnienia na Start
     (starsze, np. z archiwum Firmao, nie zasmiecaja pulpitu)."""
-    today = dt.date.today()
+    today = clock.today_local()
     return list(db.scalars(select(Offer).where(
         Offer.company_id == company_id, Offer.status.in_(_open_keys(db, company_id)), Offer.valid_until.is_not(None),
         Offer.valid_until <= today + dt.timedelta(days=days),

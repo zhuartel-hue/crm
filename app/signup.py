@@ -29,7 +29,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from . import config, features, nip_lookup
+from . import clock, config, features, nip_lookup
 from . import password as pw
 from .db import get_db
 from .models import Company, Organisation, RateHit, Signup, User
@@ -377,7 +377,7 @@ def activate(db: Session, s: Signup) -> User:
                              ensure_ascii=False)
     audit(db, f"www ({s.email})", "org.signup",
           f"Rejestracja firmy {company.name} (NIP {company.nip}), plan {org.chosen_plan or FREE_PLAN} "
-          f"{org.billing_period}, okres próbny do {org.trial_ends_at:%Y-%m-%d}", company_id=company.id)
+          f"{org.billing_period}, okres próbny do {clock.to_local(org.trial_ends_at):%Y-%m-%d}", company_id=company.id)
     create_contract(db, org, company, data.get("person", ""), s.email)
     from . import owner_notify
 
@@ -422,14 +422,14 @@ def create_contract(db: Session, org: Organisation, company: Company, person: st
             k = Contractor(company_id=seller.id, name=company.name, nip=company.nip, street=company.street,
                            postal_code=company.postal_code, city=company.city, email=email,
                            customer_type="CUSTOMER", source_ref=ref,
-                           notes=f"Klient Sygnavo (rejestracja {now():%Y-%m-%d}). Kontakt: {person}, {email}.")
+                           notes=f"Klient Sygnavo (rejestracja {clock.today_local():%Y-%m-%d}). Kontakt: {person}, {email}.")
             db.add(k)
             db.flush()
         plans = {p["key"]: p for p in plan_choices(db)}
         p = plans.get(org.chosen_plan) or {"name": org.chosen_plan or "Start", "month": 0, "year": 0}
         yearly = org.billing_period == "rok"
         price = p["year"] if yearly else p["month"]
-        start = org.trial_ends_at.date() if org.trial_ends_at else now().date()
+        start = clock.to_local(org.trial_ends_at).date() if org.trial_ends_at else clock.today_local()
         brand = db.scalar(select(CompanyBrand).where(CompanyBrand.company_id == seller.id,
                                                      func.lower(CompanyBrand.name).like("%sygnavo%")))
         item = {"name": f"Abonament Sygnavo – plan {p['name']} ({'rok' if yearly else 'miesiąc'}, 1 osoba)",
@@ -441,8 +441,8 @@ def create_contract(db: Session, org: Organisation, company: Company, person: st
             items_json=json.dumps([item], ensure_ascii=False), prices_gross=False, payment_method="transfer",
             due_days=7, interval_months=12 if yearly else 1, day_of_month=min(start.day, 28), next_date=start,
             mode="draft", contract_status="new", email_to=email, active=False, invoicing=False,
-            signed_date=now().date(), start_date=start, brand_id=brand.id if brand else None, source_ref=ref,
-            contract_notes=(f"Rejestracja w Sygnavo {now():%d.%m.%Y}. Okres próbny planu {p['name']} do "
+            signed_date=clock.today_local(), start_date=start, brand_id=brand.id if brand else None, source_ref=ref,
+            contract_notes=(f"Rejestracja w Sygnavo {clock.today_local():%d.%m.%Y}. Okres próbny planu {p['name']} do "
                             f"{start:%d.%m.%Y}, płatność {'rocznie' if yearly else 'miesięcznie'}. Po okresie próbnym "
                             "bez opłaty konto przechodzi na darmowy plan Start. Organizacja nr " + str(org.id) + "."),
         ))

@@ -173,7 +173,7 @@
     <div class="row"><h2 style="margin:0">Dokumenty umowy</h2><span class="spacer"></span><span class="muted" style="font-size:calc(12px*var(--fs,1))">{{ files|length }}</span></div>
     {% for f in files %}<div class="row" style="gap:6px;padding:5px 0;border-bottom:1px solid var(--line)">
       <div style="flex:1;min-width:0"><a href="/umowy/{{ r.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.title }}</a>
-      <br><span class="muted" style="font-size:calc(12px*var(--fs,1))">{{ f.kind_label }}{% if f.doc_date %} z {{ f.doc_date|date }}{% endif %} · {{ (f.size / 1024)|round|int }} KB{% if f.added_by %} · dodał {{ f.added_by }}{% endif %} · {{ f.created_at|date }}</span></div>
+      <br><span class="muted" style="font-size:calc(12px*var(--fs,1))">{{ f.kind_label }}{% if f.doc_date %} z {{ f.doc_date|date }}{% endif %} · {{ (f.size / 1024)|round|int }} KB{% if f.added_by %} · dodał {{ f.added_by }}{% endif %} · {{ f.created_at|lokalnie|date }}</span></div>
       <a class="btn small" href="/umowy/{{ r.id }}/pliki/{{ f.id }}?pobierz=1">Pobierz</a>
       <form method="post" action="/umowy/{{ r.id }}/pliki/{{ f.id }}/usun" style="margin:0" onsubmit="return confirm('Usunąć plik {{ f.title|e }}?')"><button class="btn small danger" aria-label="Usuń plik">×</button></form>
     </div>{% else %}<p class="muted" style="font-size:calc(13px*var(--fs,1))">Brak plików. Dodaj skan podpisanej umowy, aneksy, wypowiedzenie.</p>{% endfor %}

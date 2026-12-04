@@ -11,7 +11,7 @@
 {% elif pay.payable %}
 <p style="margin-bottom:0"><a href="/ustawienia/platnosci">Włącz płatności online</a>, żeby klient mógł zapłacić BLIKIEM lub szybkim przelewem z linku w mailu.</p>
 {% endif %}
-{% for a in pay.attempts %}<div class="muted">{{ a.created_at.strftime('%d.%m.%Y %H:%M') if a.created_at }} · {{ a.amount|money }} zł · {{ 'BLIK' if a.method == 'blik' else 'dowolna metoda' }} ·
+{% for a in pay.attempts %}<div class="muted">{{ (a.created_at|lokalnie).strftime('%d.%m.%Y %H:%M') if a.created_at }} · {{ a.amount|money }} zł · {{ 'BLIK' if a.method == 'blik' else 'dowolna metoda' }} ·
 <span class="badge {{ 'ok' if a.state == 'paid' else ('warn' if a.state in ('failed', 'cancelled') else '') }}">{{ a.state_label }}</span>{% if a.sandbox %} test{% endif %}</div>{% endfor %}
 </div>
 {% endif %}

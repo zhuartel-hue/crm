@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import config, owner_notify, signup
 from .db import get_db
 from .models import Contractor, ContractorNote
@@ -147,9 +148,9 @@ def save_lead(db: Session, d: dict) -> Contractor | None:
         text = "\n".join([f"Wiadomość ze strony sygnavo.com: {TOPICS[d['topic']]}",
                           f"Osoba: {d['name']}" + (f", tel. {d['phone']}" if d["phone"] else ""),
                           f"E-mail: {d['email']}", "", d["text"]])
-        db.add(ContractorNote(contractor_id=c.id, at=signup.now(), author="sygnavo.com", text=text,
+        db.add(ContractorNote(contractor_id=c.id, at=clock.now_local().replace(microsecond=0), author="sygnavo.com", text=text,
                               source_ref="strona-kontakt"))
-        today = dt.date.today()
+        today = clock.today_local()
         if c.next_contact is None or c.next_contact > today:
             c.next_contact = today
         db.flush()

@@ -7,7 +7,7 @@
 {% for c in conns if c.state == 'active' %}
 <div class="card row" style="margin-bottom:10px">
   <div><b>{{ c.aspsp_name }}</b> <span class="badge ok">pobiera automatycznie</span><br>
-  <span class="muted">Ostatnio: {{ c.last_sync|date if c.last_sync else 'jeszcze nie' }} · zgoda do {{ c.valid_until|date if c.valid_until else '—' }}</span></div>
+  <span class="muted">Ostatnio: {{ c.last_sync|lokalnie|date if c.last_sync else 'jeszcze nie' }} · zgoda do {{ c.valid_until|lokalnie|date if c.valid_until else '—' }}</span></div>
   <span class="spacer"></span>
   <form method="post" action="/bank/polaczenie/{{ c.id }}/pobierz"><button class="btn small">Pobierz teraz</button></form>
 </div>

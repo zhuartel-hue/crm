@@ -44,7 +44,7 @@
 <table class="nt-list">
 <tr><th>Kiedy</th><th>Temat</th><th>Stan</th></tr>
 {% for n in recent %}
-<tr><td style="white-space:nowrap">{{ n.created_at.strftime("%d.%m.%Y %H:%M") if n.created_at }}</td><td>{{ n.subject }}</td>
+<tr><td style="white-space:nowrap">{{ (n.created_at|lokalnie).strftime("%d.%m.%Y %H:%M") if n.created_at }}</td><td>{{ n.subject }}</td>
 <td>{% if n.sent_at %}wysłane{% elif n.error %}<span class="nt-err">{{ n.error }}</span> · <form method="post" action="/operator/powiadomienia/{{ n.id }}/ponow" style="display:inline;margin:0"><button class="nt-btn">wyślij ponownie</button></form>{% else %}czeka{% endif %}</td></tr>
 {% endfor %}
 </table>

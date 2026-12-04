@@ -10,6 +10,7 @@ import datetime as dt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import numbering, wz
 from .models import Delivery, DeliveryItem, Invoice, Offer, Order, OrderItem
 
@@ -17,7 +18,7 @@ DEFAULT_DUE_DAYS = 7
 
 
 def new(company_id: int, actor: str = "") -> Order:
-    today = dt.date.today()
+    today = clock.today_local()
     return Order(company_id=company_id, direction="sale", status="new", issue_date=today,
                  due_date=today + dt.timedelta(days=DEFAULT_DUE_DAYS), title="", recipient_name="", recipient_address="",
                  contact_person="", email="", phone="", customer_ref="", prices_gross=False, notes="",
@@ -105,7 +106,7 @@ def to_wz(db: Session, o: Order) -> Delivery:
     if o.delivery_id:
         raise ValueError("Z tego zamówienia jest już WZ.")
     kind = "wz" if o.direction == "sale" else "pz"
-    d = Delivery(company_id=o.company_id, kind=kind, status="draft", issue_date=dt.date.today(),
+    d = Delivery(company_id=o.company_id, kind=kind, status="draft", issue_date=clock.today_local(),
                  contractor_id=o.contractor_id, recipient_name=o.recipient_name,
                  recipient_address=o.recipient_address, recipient_country=o.recipient_country, notes=f"Do zamówienia {o.number}", signed_by="",
                  prices_gross=o.prices_gross)
@@ -140,7 +141,7 @@ def due_soon(db: Session, company_id: int, days: int = 3, limit: int = 8) -> lis
     """Otwarte zamowienia z terminem w ciagu `days` dni albo po terminie (kafelek na Start)."""
     from . import offer_statuses
     open_keys = offer_statuses.keys(db, company_id, "open", "order")
-    limit_date = dt.date.today() + dt.timedelta(days=days)
+    limit_date = clock.today_local() + dt.timedelta(days=days)
     return list(db.scalars(select(Order).where(Order.company_id == company_id, Order.status.in_(open_keys),
                                                Order.due_date.is_not(None), Order.due_date <= limit_date)
                            .order_by(Order.due_date).limit(limit)))

@@ -19,6 +19,7 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import firmao_import, numbering
 from .models import (VAT_RATES, Company, Contact, Contractor, ContractorNote, Delivery, DeliveryItem, Equipment, Invoice,
                      InvoiceItem, NumberSequence, Offer, OfferItem, Order, OrderItem, Product, PurchaseInvoice, RecurringInvoice, Task)
@@ -194,7 +195,7 @@ def import_invoices(ctx: Ctx, transactions: list[dict], entries: dict) -> dict:
             out["updated"] += 1
             inv.items.clear()
         issue = _date(t.get("invoiceDate")) or _date(t.get("documentDate")) or _date(t.get("transactionDate")) \
-            or dt.date.today()
+            or clock.today_local()
         gross, rest = _d(t.get("transactionBruttoPrice")), _d(t.get("restOfPaidValue"))
         inv.kind, inv.status = kind, "issued"
         inv.issue_date, inv.sale_date = issue, _date(t.get("transactionDate")) or issue
@@ -332,7 +333,7 @@ def import_deliveries(ctx: Ctx, docs: list[dict], entries: dict, invoices: dict[
             out["updated"] += 1
             d.items.clear()
         d.kind, d.status = kind, "issued"
-        d.issue_date = _date(s.get("storagedocDate")) or _date(s.get("documentDate")) or dt.date.today()
+        d.issue_date = _date(s.get("storagedocDate")) or _date(s.get("documentDate")) or clock.today_local()
         d.contractor_id = ctx.contractor(s)
         d.recipient_name = (s.get("customerName") or (s.get("customer") or {}).get("label") or "")[:300]
         d.recipient_address = _addr(s.get("customerAddress"))
@@ -389,7 +390,7 @@ def import_offers(ctx: Ctx, offers: list[dict], entries: dict) -> dict:
             of.items.clear()
         status = (o.get("offerStatus") or {}).get("key") if isinstance(o.get("offerStatus"), dict) else o.get("offerStatus")
         of.status = OFFER_STATUS.get(str(status or "").upper(), "new")
-        of.issue_date = _date(o.get("offerDate")) or _date(o.get("documentDate")) or dt.date.today()
+        of.issue_date = _date(o.get("offerDate")) or _date(o.get("documentDate")) or clock.today_local()
         of.valid_until = _date(o.get("paymentDate"))
         if of.valid_until and of.valid_until < of.issue_date:
             of.valid_until = None
@@ -470,7 +471,7 @@ def import_notes(db: Session, company: Company, notes: list[dict]) -> dict:
             out["updated"] += 1
         n.contractor_id = cid
         n.contact_id = people.get(f"firmao:{_id(r.get('contact'))}") if _id(r.get("contact")) else None
-        n.at = _dt(r.get("date")) or _dt(r.get("creationDate")) or dt.datetime.now().replace(microsecond=0)
+        n.at = _dt(r.get("date")) or _dt(r.get("creationDate")) or clock.now_local().replace(microsecond=0)
         n.author = str((r.get("createdBy") or {}).get("label") or "Firmao")[:100]
         extra = [f"Zadanie: {r['task']['name']}" if isinstance(r.get("task"), dict) and r["task"].get("name") else "",
                  f"Oferta: {r['offer']['number']}" if isinstance(r.get("offer"), dict) and r["offer"].get("number") else ""]
@@ -605,7 +606,7 @@ def import_agreements(db: Session, company: Company, agreements: list[dict], ent
     alwaysSendToKsef zaznacza u kontrahenta automatyczna wysylke do KSeF."""
     from . import recurring
 
-    today = today or dt.date.today()
+    today = today or clock.today_local()
     firms = {c.source_ref: c for c in db.scalars(select(Contractor).where(Contractor.company_id == company.id, Contractor.source_ref != ""))}
     products = {p.source_ref: p.id for p in db.scalars(select(Product).where(Product.company_id == company.id, Product.source_ref != ""))}
     have = _existing(db, RecurringInvoice, company.id)
@@ -867,7 +868,7 @@ def import_orders(ctx: Ctx, offers: list[dict], entries: dict) -> dict:
         out["statuses"][z.status] += 1
         z.direction = "purchase" if str(o.get("mode") or "").upper() == "PURCHASE" else "sale"
         out["purchase"] += z.direction == "purchase"
-        z.issue_date = _date(o.get("offerDate")) or _date(o.get("documentDate")) or dt.date.today()
+        z.issue_date = _date(o.get("offerDate")) or _date(o.get("documentDate")) or clock.today_local()
         z.due_date = _date(o.get("paymentDate")) or _date(o.get("validFrom"))
         if z.due_date and z.due_date < z.issue_date:
             z.due_date = None

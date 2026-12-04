@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from PIL import Image
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import calc, numbering
 from .models import DELIVERY_KINDS, VAT_RATES, Delivery, DeliveryItem, Invoice, Product, StockMovement
 
@@ -21,7 +22,7 @@ MAX_SIGNATURE = 2 * 1024 * 1024
 
 
 def from_invoice(inv: Invoice) -> Delivery:
-    d = Delivery(company_id=inv.company_id, kind="wz", status="draft", issue_date=dt.date.today(),
+    d = Delivery(company_id=inv.company_id, kind="wz", status="draft", issue_date=clock.today_local(),
                  contractor_id=inv.contractor_id, recipient_name=inv.buyer_name, recipient_address=inv.buyer_address,
                  recipient_country=inv.buyer_country or "PL",
                  invoice_id=inv.id, notes="", signed_by="", prices_gross=inv.prices_gross)
@@ -172,7 +173,7 @@ def adjust_stock(db: Session, product: Product, new_stock: Decimal, note: str = 
     if diff == 0:
         return
     product.stock = new_stock
-    db.add(StockMovement(product_id=product.id, date=dt.date.today(), quantity=diff,
+    db.add(StockMovement(product_id=product.id, date=clock.today_local(), quantity=diff,
                          note=(note or "Korekta stanu")[:200]))
 
 

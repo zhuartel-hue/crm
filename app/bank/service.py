@@ -25,6 +25,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import clock
 from .. import calc
 from ..models import BankAllocation, BankTransaction, Company, Invoice
 from .. import notify
@@ -392,8 +393,8 @@ def rematch(db: Session, actor: str, company_id: int) -> tuple[int, int]:
     (albo przyjsc z importu), a zasady dopasowania mogly sie poprawic. Automatycznie ksieguje tylko, gdy w tytule jest
     numer faktury; dopasowanie po kwocie lub nazwie zostaje propozycja do potwierdzenia. Propozycja, ktora wedlug
     obecnych zasad nie pasuje, wraca do "bez dopasowania"."""
-    since = dt.date.today() - dt.timedelta(days=REMATCH_DAYS)
-    auto_since = dt.date.today() - dt.timedelta(days=AUTO_DAYS)
+    since = clock.today_local() - dt.timedelta(days=REMATCH_DAYS)
+    auto_since = clock.today_local() - dt.timedelta(days=AUTO_DAYS)
     # Wszystkie wplywy bez faktury (takze starsze): rozpoznanie "faktura juz zaplacona / wlasny / platforma".
     # Ksiegowanie i propozycje tylko z ostatnich REMATCH_DAYS dni.
     txs = list(db.scalars(select(BankTransaction).where(

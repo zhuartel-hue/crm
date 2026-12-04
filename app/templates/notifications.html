@@ -56,7 +56,7 @@
   <h2 style="margin:6px 4px">Ostatnie powiadomienia</h2>
   <table>
     {% for n in history %}
-    <tr><td class="muted" style="white-space:nowrap">{{ n.created_at.strftime('%d.%m %H:%M') if n.created_at }}</td>
+    <tr><td class="muted" style="white-space:nowrap">{{ (n.created_at|lokalnie).strftime('%d.%m %H:%M') if n.created_at }}</td>
       <td><a href="{{ n.url }}">{{ n.title }}</a>{% if n.body %}<br><span class="muted" style="font-size:calc(13px*var(--fs,1))">{{ n.body }}</span>{% endif %}</td></tr>
     {% endfor %}
   </table>

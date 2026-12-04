@@ -7,7 +7,7 @@
 {% else %}
 <div class="card">
   <p style="margin:0 0 4px">Teraz działa: <b>{{ plan_name }}</b>
-  {% if in_trial %}<span class="badge">okres próbny do {{ org.trial_ends_at.strftime('%d.%m.%Y') }}</span>{% endif %}
+  {% if in_trial %}<span class="badge">okres próbny do {{ (org.trial_ends_at|lokalnie).strftime('%d.%m.%Y') }}</span>{% endif %}
   {% if paid %}<span class="badge ok">opłacony do {{ org.paid_until.strftime('%d.%m.%Y') }}</span>{% endif %}</p>
   {% if in_trial %}<p class="muted" style="margin:0">Po okresie próbnym konto przejdzie na darmowy plan Start, chyba że wybierzesz plan poniżej. Dane zostają.</p>
   {% elif not paid %}<p class="muted" style="margin:0">Masz darmowy plan Start. Wybierz plan poniżej, żeby odblokować więcej modułów.</p>{% endif %}

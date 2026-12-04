@@ -7,7 +7,7 @@
 {% for i in rows %}
 <tr><td>{{ i.kind_label }}</td><td><a href="/ustawienia/integracje/{{ i.id }}">{{ i.name }}</a></td>
 <td><span class="badge {{ 'ok' if i.state == 'active' else ('warn' if i.state in ('error', 'new') else '') }}">{{ i.state_label }}</span>{% if i.last_error %} <span class="badge warn" title="{{ i.last_error }}">błąd</span>{% endif %}</td>
-<td class="hide-sm">{{ i.last_sync.strftime('%d.%m.%Y %H:%M') if i.last_sync else '—' }}</td>
+<td class="hide-sm">{{ (i.last_sync|lokalnie).strftime('%d.%m.%Y %H:%M') if i.last_sync else '—' }}</td>
 <td><a class="btn small" href="/ustawienia/integracje/{{ i.id }}">Ustawienia</a></td></tr>
 {% else %}<tr><td colspan="5" class="muted">Brak integracji. Dodaj sklep, Allegro albo kuriera poniżej.</td></tr>{% endfor %}
 </table></div>

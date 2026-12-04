@@ -14,6 +14,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import calc, mail_templates, pdf, recipient
 from .models import (PAYMENT_METHODS, RECURRING_INTERVALS, RECURRING_MODES, VAT_RATES, Contractor, EmailTemplate,
                      Invoice, MailAccount, Product, RecurringInvoice)
@@ -134,7 +135,7 @@ def invoice_notes(r: RecurringInvoice, when: dt.date) -> str:
 
 def end_contract(r: RecurringInvoice, today: dt.date | None = None) -> None:
     """Konczy umowe: bez kolejnych faktur; data konca = dzis, jesli nie byla wczesniejsza."""
-    today = today or dt.date.today()
+    today = today or clock.today_local()
     if r.end_date is None or r.end_date > today:
         r.end_date = today
     r.active = False
@@ -208,7 +209,7 @@ def generate(db: Session, actor: str, r: RecurringInvoice, advance: bool = True)
     acc = bank_accounts.own(db, r.company_id, r.bank_account_id) if r.bank_account_id else None
     inv = create_invoice_draft(db, actor, dict(
         company=r.company_id, kind="vat", buyer=buyer, items=rows, prices_gross=r.prices_gross,
-        payment_method=r.payment_method, due_days=r.due_days, issue_date=max(when, dt.date.today()).isoformat(),
+        payment_method=r.payment_method, due_days=r.due_days, issue_date=max(when, clock.today_local()).isoformat(),
         sale_date=when.isoformat(), notes=invoice_notes(r, when),
         **({"bank_account_id": acc.id} if acc is not None else {})))
     inv.recurring_id = r.id
@@ -285,7 +286,7 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
            or mail_templates.default_for(db, r.company, "invoice", acc.id))
     ctx = mail_templates.with_account(mail_templates.context(r.company, inv), r.company, acc)
     mail_templates.with_footer(ctx, tpl.footer)
-    ctx.update(period_ctx(inv.issue_date or dt.date.today()))
+    ctx.update(period_ctx(inv.issue_date or clock.today_local()))
     from . import config
     from .online_pay import service as online_pay
     pay_url = online_pay.link_for_mail(db, r.company, config.PUBLIC_URL, invoice=inv) if config.PUBLIC_URL else ""
@@ -304,7 +305,7 @@ def _send(db: Session, actor: str, r: RecurringInvoice, inv: Invoice) -> None:
 
 def run_due(db: Session, today: dt.date | None = None, actor: str = "system (faktury cykliczne)") -> int:
     """Tworzy zalegle faktury (za kazdy termin <= dzis). Zwraca liczbe utworzonych."""
-    today = today or dt.date.today()
+    today = today or clock.today_local()
     made = 0
     for r in db.scalars(select(RecurringInvoice).where(RecurringInvoice.active, RecurringInvoice.invoicing,
                                                        RecurringInvoice.next_date <= today)

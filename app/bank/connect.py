@@ -19,6 +19,7 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import clock
 from ..models import BankConnection, Company
 from ..services import audit
 from . import service
@@ -162,7 +163,7 @@ def to_row(account: dict, tx: dict) -> dict | None:
 
 
 def sync(db: Session, actor: str, client: Client, conn: BankConnection, today: dt.date | None = None) -> dict:
-    today = today or dt.date.today()
+    today = today or clock.today_local()
     total = {"added": 0, "skipped": 0, "auto": 0, "suggested": 0}
     if conn.state != "active":
         return total

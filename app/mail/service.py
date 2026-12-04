@@ -36,6 +36,7 @@ from html.parser import HTMLParser
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import clock
 from .. import brands, config, secretbox
 from . import dsn
 from ..mail_templates import LOGO_MARK
@@ -870,7 +871,7 @@ def _sync_folder(db: Session, acc: MailAccount, m, folder: str, direction: str, 
     if last:
         typ, data = m.uid("SEARCH", None, f"UID {last + 1}:*")
     else:
-        since = (dt.date.today() - dt.timedelta(days=FIRST_SYNC_DAYS)).strftime("%d-%b-%Y")
+        since = (clock.today_local() - dt.timedelta(days=FIRST_SYNC_DAYS)).strftime("%d-%b-%Y")
         typ, data = m.uid("SEARCH", None, f"SINCE {since}")
     uids = sorted(int(x) for x in (data[0].split() if typ == "OK" and data and data[0] else []))
     uids = [u for u in uids if u > last]

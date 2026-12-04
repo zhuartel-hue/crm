@@ -6,7 +6,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import calc, countries
+from . import calc, clock, countries
 
 HERE = Path(__file__).parent
 _env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape())
@@ -14,6 +14,7 @@ _env.filters["money"] = calc.format_money
 _env.filters["qty"] = calc.format_qty
 _env.filters["plnwords"] = calc.amount_in_words
 _env.filters["date"] = lambda d: d.strftime("%d.%m.%Y") if d else ""
+_env.filters["lokalnie"] = clock.to_local
 _env.filters["rate"] = calc.rate_label
 _env.globals["country_name"] = countries.name
 

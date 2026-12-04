@@ -13,7 +13,7 @@
 <tbody>
 {% for r in rows %}
 <tr>
-  <td class="muted" style="white-space:nowrap">{{ r.created_at.strftime('%Y-%m-%d %H:%M') if r.created_at }}</td>
+  <td class="muted" style="white-space:nowrap">{{ (r.created_at|lokalnie).strftime('%Y-%m-%d %H:%M') if r.created_at }}</td>
   <td class="muted">{{ r.page }}</td>
   <td>{{ r.question }}</td>
   <td><details><summary class="muted">pokaż</summary><div style="white-space:pre-wrap;max-width:520px">{{ r.answer }}</div></details></td>

@@ -7,6 +7,7 @@ import re
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import calc
 from .models import Company, Delivery, EmailTemplate, Invoice, Offer, Order
 
@@ -137,7 +138,7 @@ def context(company: Company, inv: Invoice | None = None, delivery: Delivery | N
 
 
 def sample_context(company: Company) -> dict:
-    today = dt.date.today()
+    today = clock.today_local()
     return {"firma": company.name, "konto": company.bank_account or "00 0000 0000 0000 0000 0000 0000",
             "nabywca": "Przykładowy Klient Sp. z o.o.", "numer": f"FV/7/{today:%m/%Y}", "rodzaj": "faktura VAT",
             "rodzaj_b": "fakturę VAT",

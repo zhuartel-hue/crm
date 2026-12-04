@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import gus
 from .models import NipRegistry, PurchaseInvoice
 
@@ -90,7 +91,7 @@ def split_address(text: str) -> tuple[str, str, str]:
 
 
 def _today() -> str:
-    return dt.date.today().isoformat()
+    return clock.today_local().isoformat()
 
 
 def _mf(url: str) -> dict:

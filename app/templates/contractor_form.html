@@ -199,7 +199,7 @@
   <input name="body" maxlength="640" placeholder="Treść SMS-a" required aria-label="Treść SMS"><button class="btn small primary">Wyślij SMS</button></div>
   {% if not sms_ready %}<div class="muted" style="font-size:calc(13px*var(--fs,1));margin-top:4px">Bramka SMS nie jest jeszcze podłączona: SMS zapisze się w historii jako „czeka na bramkę” i wyśle się po podłączeniu.</div>{% endif %}
 </form>
-{% if sms_rows %}<div class="card tbl"><table><tr><th>Wysłano</th><th>Telefon</th><th>Treść</th><th>Status</th><th class="hide-sm">Kto</th></tr>{% for x in sms_rows %}<tr><td style="white-space:nowrap">{{ x.created_at.strftime('%d.%m.%Y %H:%M') if x.created_at }}</td><td style="white-space:nowrap">{{ x.phone }}</td><td>{{ x.body }}</td>
+{% if sms_rows %}<div class="card tbl"><table><tr><th>Wysłano</th><th>Telefon</th><th>Treść</th><th>Status</th><th class="hide-sm">Kto</th></tr>{% for x in sms_rows %}<tr><td style="white-space:nowrap">{{ (x.created_at|lokalnie).strftime('%d.%m.%Y %H:%M') if x.created_at }}</td><td style="white-space:nowrap">{{ x.phone }}</td><td>{{ x.body }}</td>
 <td><span class="badge {{ 'ok' if x.status == 'sent' else ('due' if x.status == 'error' else 'warn') }}">{{ x.status_label }}</span></td><td class="hide-sm muted">{{ x.created_by }}</td></tr>{% endfor %}</table></div>{% endif %}
 <div class="row"><h2 id="rozmowy">Rozmowy telefoniczne</h2><span class="spacer"></span><a class="btn small" href="/polaczenia?q={{ c.name|urlencode }}">Wszystkie</a></div>
 {% set call_contractor = c %}<details><summary class="btn small" style="margin-bottom:6px">+ Zapisz rozmowę</summary>{% include "_call_form.html" %}</details>
@@ -260,12 +260,12 @@
   <input name="title" placeholder="Opis (opcjonalnie)" style="max-width:260px" aria-label="Opis"><button class="btn small primary">Dodaj pliki</button>
 </form>
 {% if files or contract_files or mail_files %}<div class="card tbl"><table><tr><th>Data</th><th>Skąd</th><th>Plik</th><th class="n">Rozmiar</th><th></th></tr>
-{% for f in files %}<tr><td style="white-space:nowrap">{{ f.created_at.strftime('%d.%m.%Y') if f.created_at }}</td><td><span class="badge">plik</span></td>
+{% for f in files %}<tr><td style="white-space:nowrap">{{ (f.created_at|lokalnie).strftime('%d.%m.%Y') if f.created_at }}</td><td><span class="badge">plik</span></td>
 <td><a href="/kontrahenci/{{ c.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.title or f.filename }}</a>{% if f.title and f.title != f.filename %} <span class="muted">{{ f.filename }}</span>{% endif %}</td>
 <td class="n muted">{{ (f.size / 1024)|round|int }} kB</td>
 <td style="white-space:nowrap"><a class="btn small" href="/kontrahenci/{{ c.id }}/pliki/{{ f.id }}?pobierz=1">Pobierz</a>
 <form method="post" action="/kontrahenci/{{ c.id }}/pliki/{{ f.id }}/usun" style="display:inline;margin:0" onsubmit="return confirm('Usunąć plik?')"><button class="btn small">Usuń</button></form></td></tr>{% endfor %}
-{% for f in contract_files %}<tr><td style="white-space:nowrap">{{ f.created_at.strftime('%d.%m.%Y') if f.created_at }}</td><td><span class="badge">umowa</span></td>
+{% for f in contract_files %}<tr><td style="white-space:nowrap">{{ (f.created_at|lokalnie).strftime('%d.%m.%Y') if f.created_at }}</td><td><span class="badge">umowa</span></td>
 <td><a href="/umowy/{{ f.recurring_id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.title or f.filename }}</a> <span class="muted">{{ f.kind_label }}</span></td>
 <td class="n muted">{{ (f.size / 1024)|round|int }} kB</td><td><a class="btn small" href="/umowy/{{ f.recurring_id }}/pliki/{{ f.id }}?pobierz=1">Pobierz</a></td></tr>{% endfor %}
 {% for m, a in mail_files %}<tr><td style="white-space:nowrap">{{ m.date.strftime('%d.%m.%Y') if m.date }}</td><td><span class="badge">e-mail</span></td>
@@ -273,7 +273,7 @@
 <td class="n muted">{{ a.size|rozmiar }}</td><td></td></tr>{% endfor %}
 </table></div>{% else %}<p class="muted">Brak plików. Dodaj skan, zdjęcie albo dokument; tu pojawią się też załączniki z maili i skany umów.</p>{% endif %}
 <div class="row"><h2 id="historia">Historia zmian</h2></div>
-{% if history %}<div class="card tbl"><table><tr><th>Kiedy</th><th class="hide-sm">Kto</th><th>Zmiana</th></tr>{% for h in history %}<tr><td style="white-space:nowrap">{{ h.at.strftime('%d.%m.%Y %H:%M') if h.at }}</td><td class="hide-sm muted">{{ h.actor }}</td><td>{{ h.summary }}</td></tr>{% endfor %}</table></div>
+{% if history %}<div class="card tbl"><table><tr><th>Kiedy</th><th class="hide-sm">Kto</th><th>Zmiana</th></tr>{% for h in history %}<tr><td style="white-space:nowrap">{{ (h.at|lokalnie).strftime('%d.%m.%Y %H:%M') if h.at }}</td><td class="hide-sm muted">{{ h.actor }}</td><td>{{ h.summary }}</td></tr>{% endfor %}</table></div>
 {% else %}<p class="muted">Brak wpisów.</p>{% endif %}
 </div>{% endif %}
 {% endblock %}

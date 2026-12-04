@@ -22,6 +22,7 @@ import re
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import clock
 from ..models import Contractor, ContractorNote, Integration
 from . import http
 from .common import IntegrationError, now, parse_time, secrets_of
@@ -164,9 +165,9 @@ def save_lead(db: Session, integ: Integration, lead: dict, form_name: str = "") 
         lines.append(f"Osoba: {person}")
     lines.append("")
     lines += [f"{LABELS.get(k, k.replace('_', ' ').capitalize())}: {v}" for k, v in ans]
-    db.add(ContractorNote(contractor_id=c.id, at=when, author="Facebook/Instagram", text="\n".join(lines),
+    db.add(ContractorNote(contractor_id=c.id, at=clock.to_local(when), author="Facebook/Instagram", text="\n".join(lines),
                           source_ref=ref))
-    today = dt.date.today()
+    today = clock.today_local()
     if c.next_contact is None or c.next_contact > today:
         c.next_contact = today
     db.flush()

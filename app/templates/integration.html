@@ -8,7 +8,7 @@
 
 {% if i.kind in ('shopify', 'allegro') %}
 <div class="card row" style="gap:8px;flex-wrap:wrap;align-items:center">
-  <span class="muted">Ostatnie pobranie: {{ i.last_sync.strftime('%d.%m.%Y %H:%M') if i.last_sync else 'jeszcze nie' }} · zamówień: <a href="/zamowienia?q={{ ('Allegro' if i.kind == 'allegro' else i.kind_label)|urlencode }}">{{ stats.orders }}</a>
+  <span class="muted">Ostatnie pobranie: {{ (i.last_sync|lokalnie).strftime('%d.%m.%Y %H:%M') if i.last_sync else 'jeszcze nie' }} · zamówień: <a href="/zamowienia?q={{ ('Allegro' if i.kind == 'allegro' else i.kind_label)|urlencode }}">{{ stats.orders }}</a>
   · {{ 'ofert' if i.kind == 'allegro' else 'produktów' }}: {{ stats.links }} (powiązanych {{ stats.linked }})</span>
   <span class="spacer"></span>
   {% if i.state in ('active', 'error') %}<form method="post" action="/ustawienia/integracje/{{ i.id }}/pobierz"><button class="btn small primary">Pobierz teraz</button></form>{% endif %}
@@ -18,7 +18,7 @@
 
 {% if i.kind == 'meta_leads' %}
 <div class="card row" style="gap:8px;flex-wrap:wrap;align-items:center">
-  <span class="muted">Ostatnie pobranie: {{ i.last_sync.strftime('%d.%m.%Y %H:%M') if i.last_sync else 'jeszcze nie' }} · formularzy: {{ s.forms or 0 }} · zgłoszeń: {{ stats.leads or 0 }}</span>
+  <span class="muted">Ostatnie pobranie: {{ (i.last_sync|lokalnie).strftime('%d.%m.%Y %H:%M') if i.last_sync else 'jeszcze nie' }} · formularzy: {{ s.forms or 0 }} · zgłoszeń: {{ stats.leads or 0 }}</span>
   <span class="spacer"></span>
   {% if i.state in ('active', 'error') %}<form method="post" action="/ustawienia/integracje/{{ i.id }}/pobierz"><button class="btn small primary">Pobierz teraz</button></form>{% endif %}
 </div>

@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session, defer, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
+from . import clock
 from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
@@ -147,6 +148,8 @@ templates.env.filters["qty"] = calc.format_qty
 templates.env.filters["rate"] = calc.rate_label
 templates.env.filters["plnwords"] = calc.amount_in_words
 templates.env.filters["date"] = lambda d: d.strftime("%d.%m.%Y") if d else ""
+# Godzina zapisana w UTC (created_at, logowanie, synchronizacje) -> czas warszawski do pokazania.
+templates.env.filters["lokalnie"] = clock.to_local
 templates.env.globals.update(
     INVOICE_KINDS=INVOICE_KINDS, NEW_KINDS=NEW_KINDS, MARGIN_PROCEDURES=MARGIN_PROCEDURES, MARGIN_RATES=MARGIN_RATES, PAYMENT_METHODS=PAYMENT_METHODS, VAT_RATES=VAT_RATES, CAR_STATUSES=CAR_STATUSES
 )
@@ -606,7 +609,7 @@ def switch_company(company_id: int, request: Request, db: Session = Depends(get_
 @app.get("/", response_class=HTMLResponse)
 def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_db)):
     company = current_company(request, db)
-    today = dt.date.today()
+    today = clock.today_local()
     month_start = today.replace(day=1)
     issued = [Invoice.company_id == company.id, Invoice.status == "issued", Invoice.kind != "proforma"]
     month_count, month_gross = db.execute(select(func.count(), func.coalesce(func.sum(Invoice.total_gross), 0))
@@ -651,7 +654,7 @@ def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_d
     return render(request, db, "dashboard.html", company=company, hero=start_panel.hero(db, company.id, okres, today),
                   waiting=waiting, top_alert=start_panel.alert(waiting, bank_warn), PERIODS=start_panel.PERIODS,
                   long_date=start_panel.long_date(today), recent=recent, stats=stats, cars=cars_on_lot,
-                  equipment_due=equipment_due, tasks_today=tasks_today, now=dt.datetime.now(),
+                  equipment_due=equipment_due, tasks_today=tasks_today, now=clock.now_local(),
                   bank_warnings=bank_warn, sync_warnings=sync_warn, overdue=overdue, deliveries=deliveries,
                   mails=mails, offers_expiring=offers.expiring(db, company.id), today=today,
                   orders_due=orders.due_soon(db, company.id),
@@ -668,7 +671,7 @@ async def dashboard_cost_decide(pid: int, request: Request, db: Session = Depend
         raise HTTPException(400)
     p.status = action
     if action == "accepted":
-        p.verified_at = dt.datetime.now()
+        p.verified_at = clock.now_local()
         p.verified_by = str(request.session.get("user", ""))[:60]
     audit(db, web_actor(request), "purchase.update", f"Koszt {p.invoice_number} od {p.seller_name[:80]}: "
           f"{p.status_label} (ze Startu)", company_id=p.company_id, entity="purchase", entity_id=p.id)
@@ -856,7 +859,7 @@ def _invoice_filters(request: Request, db: Session, rodzaj: str, od: str, do: st
     # jak w Naleznosciach: wystawione VAT, zaliczkowe i koncowe (bez proform, korekt i szkicow)
     payable = [Invoice.status == "issued", Invoice.kind.in_(payments.PAYABLE_KINDS)]
     pay_cond = {"nieoplacone": payable + [Invoice.paid < Invoice.total_gross],
-                "po-terminie": payable + [Invoice.paid < Invoice.total_gross, Invoice.due_date < dt.date.today()],
+                "po-terminie": payable + [Invoice.paid < Invoice.total_gross, Invoice.due_date < clock.today_local()],
                 "oplacone": payable + [Invoice.paid >= Invoice.total_gross]}
     counts = {k: db.scalar(select(func.count()).select_from(Invoice).where(*cond, *pay_cond.get(k, []))) or 0
               for k in INVOICE_PAY_TABS}
@@ -891,7 +894,7 @@ def invoice_list(request: Request, rodzaj: str = "", od: str = "", do: str = "",
                   total=total, to_pay=to_pay, ksef_f=ksef_f, count=count, limited=len(invoices) < count,
                   ksef_select=True, ksef_on=ksef.enabled(company), sorter=sorter, zaplata=f["zaplata"],
                   PAY_TABS=INVOICE_PAY_TABS, pay_counts=f["counts"], tab_qs=urlencode(base),
-                  statement_qs=urlencode(full), presets=reports.presets(dt.date.today()),
+                  statement_qs=urlencode(full), presets=reports.presets(clock.today_local()),
                   del_actions=del_actions, list_url=str(request.url.path) + ("?" + request.url.query if request.url.query else ""))
 
 
@@ -927,14 +930,14 @@ def invoice_statement(fmt: str, request: Request, rodzaj: str = "", od: str = ""
     if ksef_f == "do-wyslania":
         labels.append("KSeF: do wysłania")
     rep = reports.invoice_statement(rows, f["start"], f["end"], ", ".join(labels))
-    fname = f"zestawienie-faktur-{company.short_name}-{f['start'] or 'od-poczatku'}-{f['end'] or dt.date.today()}"
+    fname = f"zestawienie-faktur-{company.short_name}-{f['start'] or 'od-poczatku'}-{f['end'] or clock.today_local()}"
     fname = "".join(ch if ch.isascii() and (ch.isalnum() or ch in "-_") else "_" for ch in fname)
     if fmt == "csv":
         return Response(reports.statement_csv(rep), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{fname}.csv"'})
     qs = request.url.query
     ctx = dict(rep=rep, title="Zestawienie faktur", subtitle=rep["filters"], partial="_invoice_statement.html",
-               company=company, now=dt.datetime.now(), pdf_url=f"/faktury/zestawienie/pdf?{qs}",
+               company=company, now=clock.now_local(), pdf_url=f"/faktury/zestawienie/pdf?{qs}",
                back_url=f"/faktury?{qs}", link=False)
     html = templates.get_template("report_doc.html").render(**ctx, for_pdf=fmt == "pdf")
     if fmt == "druk":
@@ -989,7 +992,7 @@ def invoice_new(request: Request, rodzaj: str = "vat", auto: int | None = None, 
     company = current_company(request, db)
     kind = rodzaj if rodzaj in NEW_KINDS else "vat"
     margin = marza if marza in MARGIN_PROCEDURES and kind in MARGIN_KINDS else ""
-    today = dt.date.today()
+    today = clock.today_local()
     inv = Invoice(
         company_id=company.id,
         kind=kind,
@@ -1211,7 +1214,7 @@ def invoice_view(invoice_id: int, request: Request, db: Session = Depends(get_db
     mails = db.scalars(select(MailMessage).where(MailMessage.invoice_id == inv.id, mail_visible())
                        .order_by(MailMessage.date.desc()).limit(20)).all()
     return render(request, db, "invoice_view.html", inv=inv, summary=calc.invoice_summary(inv), derived=corrections,
-                  today_iso=dt.date.today().isoformat(),
+                  today_iso=clock.today_local().isoformat(),
                   bank_payments=bank_payments, mails=mails, deliveries=deliveries, has_mail=_company_accounts(db, inv.company_id) != [],
                   ksef_enabled=ksef.enabled(inv.company), ksef_can_send=ksef.can_send(inv),
                   ksef_label=ksef.status_label(inv), ksef_url=url, ksef_qr=ksef_qr.svg(url) if url else "",
@@ -1334,7 +1337,7 @@ async def invoice_add_payment(invoice_id: int, request: Request, db: Session = D
         try:
             date = dt.date.fromisoformat(form.get("date") or "")
         except ValueError:
-            date = dt.date.today()
+            date = clock.today_local()
         p = payments.add_payment(db, inv, amount, date, form.get("method") or "transfer", (form.get("note") or "").strip())
     except ValueError as e:
         db.rollback()
@@ -1382,7 +1385,7 @@ def receivables_view(request: Request, filtr: str = "", q: str = "", db: Session
     # zakladki (po terminie, 7 dni) nie zmieniaja sum, tylko liste.
     everything = rows if not filtr else payments.receivables(db, company, q=q)
     return render(request, db, "receivables.html", rows=rows, filtr=filtr, q=q, FILTERS=payments.FILTERS,
-                  total=payments.summary(everything), shown=payments.summary(rows), today=dt.date.today(),
+                  total=payments.summary(everything), shown=payments.summary(rows), today=clock.today_local(),
                   has_mail=_company_accounts(db, company.id) != [], sorter=sorter)
 
 
@@ -1450,7 +1453,7 @@ def invoice_copy(invoice_id: int, request: Request, db: Session = Depends(get_db
     if src.kind not in NEW_KINDS:
         flash(request, "Tę fakturę można skorygować, ale nie skopiować.")
         return redirect(f"/faktury/{src.id}")
-    today = dt.date.today()
+    today = clock.today_local()
     inv = Invoice(
         company_id=src.company_id, kind=src.kind, advance_gross=src.advance_gross, correction_reason="", issue_date=today, sale_date=today,
         issue_place=src.issue_place, due_date=today + dt.timedelta(days=src.company.default_payment_days),
@@ -1561,14 +1564,14 @@ CONTRACTOR_SORT = {
 def contractor_list(request: Request, q: str = "", widok: str = "", db: Session = Depends(get_db)):
     stmt = select(Contractor).where(Contractor.company_id == current_company(request, db).id)
     if widok == "kontakt":
-        stmt = stmt.where(Contractor.next_contact.is_not(None), Contractor.next_contact <= dt.date.today())
+        stmt = stmt.where(Contractor.next_contact.is_not(None), Contractor.next_contact <= clock.today_local())
     elif widok in CUSTOMER_TYPES:
         stmt = stmt.where(Contractor.customer_type == widok)
     if q:
         stmt = stmt.where(global_search.contractor_cond(q))
     sorter = sorting.resolve(request, db, "kontrahenci", CONTRACTOR_SORT, "nazwa", Contractor.id)
     return render(request, db, "contractors.html", contractors=db.scalars(sorter.apply(stmt)).all(), q=q,
-                  widok=widok, CUSTOMER_TYPES=CUSTOMER_TYPES, today=dt.date.today(), sorter=sorter)
+                  widok=widok, CUSTOMER_TYPES=CUSTOMER_TYPES, today=clock.today_local(), sorter=sorter)
 
 
 CONTRACTOR_FIELDS = ["name", "short_name", "nip", "pesel", "street", "postal_code", "city", "country", "email", "invoice_email", "phone", "website",
@@ -1783,7 +1786,7 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
     phones = [x for x in [c.phone] + [p.phone for p in c.contacts] if x]
     emails = [x for x in [c.email, c.invoice_email] + [p.email for p in c.contacts] if x]
     reg = nip_lookup.cached(db, c.nip)
-    if c.is_company and (reg.row is None or reg.checked_at and dt.datetime.now() - reg.checked_at > nip_lookup.CARD_REFRESH_AGE):
+    if c.is_company and (reg.row is None or reg.checked_at and clock.now_local() - reg.checked_at > nip_lookup.CARD_REFRESH_AGE):
         _contractor_registry(db, c)
         reg = nip_lookup.cached(db, c.nip)
     org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
@@ -1796,9 +1799,9 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
                   mail_default=_mail_default_id(db, request, company_id, accounts),
                   emails=emails, CUSTOMER_TYPES=CUSTOMER_TYPES, sms_ready=sms_mod.provider_configured(None),
                   orders=order_rows, calls=call_rows, CALL_DIRECTIONS=CALL_DIRECTIONS,
-                  deliveries=deliveries, equipment=equipment, contracts=contracts, today=dt.date.today(),
+                  deliveries=deliveries, equipment=equipment, contracts=contracts, today=clock.today_local(),
                   task_rows=task_rows, purchases=purchase_rows, owed=owed, sales_total=sales_total,
-                  history=history, now=dt.datetime.now(), ksef_on=ksef.enabled(db.get(Company, company_id)),
+                  history=history, now=clock.now_local(), ksef_on=ksef.enabled(db.get(Company, company_id)),
                   all_contractors=_contractors(db, company_id))
 
 
@@ -1815,7 +1818,7 @@ def _contractor_timeline(c, invoices, deliveries, offers_, orders_, mails, calls
         ev.append((at(m.date), "e-mail wysłany" if m.direction == "out" else "e-mail odebrany",
                    m.subject or "(bez tematu)", f"/poczta/{m.id}", m.from_name or m.from_addr))
     for x in sms_rows:
-        ev.append((at(x.created_at), "SMS", f"{x.body[:200]} ({x.status_label})", "", x.created_by))
+        ev.append((at(clock.to_local(x.created_at)), "SMS", f"{x.body[:200]} ({x.status_label})", "", x.created_by))
     for x in calls:
         ev.append((at(x.started_at), "rozmowa", (x.note or x.status_label)[:200], "", x.user_label))
     for i in invoices:
@@ -1828,14 +1831,14 @@ def _contractor_timeline(c, invoices, deliveries, offers_, orders_, mails, calls
     for z in orders_:
         ev.append((at(z.issue_date), "zamówienie", f"{z.display_number} {z.title or ''}".strip(), f"/zamowienia/{z.id}", ""))
     for t in tasks:
-        ev.append((at(t.due_at or t.created_at), "zadanie", t.title, f"/zadania/{t.id}", ""))
+        ev.append((at(t.due_at or clock.to_local(t.created_at)), "zadanie", t.title, f"/zadania/{t.id}", ""))
     for p in purchases_:
         ev.append((at(p.issue_date), "koszt", f"{p.invoice_number}, {calc.format_money(p.gross)} {p.currency}",
                    f"/koszty/{p.id}", ""))
     for h in history:
         if h.action.endswith(".issue") or h.action == "mail.send":
             continue  # wystawienie/wysylka sa juz wyzej jako dokument albo mail
-        ev.append((at(h.at), "zmiana", h.summary[:300], "", h.actor))
+        ev.append((at(clock.to_local(h.at)), "zmiana", h.summary[:300], "", h.actor))
     ev.sort(key=lambda e: e[0], reverse=True)
     return [dict(at=e[0], kind=e[1], text=e[2], href=e[3], who=e[4]) for e in ev[:60]]
 
@@ -2111,7 +2114,7 @@ async def contractor_contract_pdf(cid: int, request: Request, db: Session = Depe
             raise HTTPException(404)
         is_new = False
     else:
-        today = dt.date.today()
+        today = clock.today_local()
         r = RecurringInvoice(company_id=c.company_id, contractor_id=c.id, buyer_name=c.name[:300], buyer_nip=c.nip or "",
                              buyer_address="\n".join(c.address_lines), buyer_country=countries.norm(c.country),
                              email_to=(c.invoice_to or "")[:300], name=title or (f"Umowa {number}" if number else
@@ -2205,7 +2208,7 @@ async def contractor_note_add(cid: int, request: Request, db: Session = Depends(
     text = (form.get("text") or "").strip()
     if text:
         db.add(ContractorNote(contractor_id=c.id, text=text[:20000], author=web_actor(request)[:100],
-                              at=dt.datetime.now().replace(microsecond=0)))
+                              at=clock.now_local().replace(microsecond=0)))
         db.commit()
         flash(request, "Dodano notatkę.")
     return redirect(f"/kontrahenci/{cid}#notatki")
@@ -2803,7 +2806,7 @@ def settings_template_preview(tpl: str, request: Request, db: Session = Depends(
     inv = db.scalar(select(Invoice).where(Invoice.company_id == company.id, Invoice.kind == "vat")
                     .order_by(Invoice.issue_date.desc(), Invoice.id.desc()).limit(1))
     if inv is None:
-        today = dt.date.today()
+        today = clock.today_local()
         inv = Invoice(company=company, kind="vat", status="draft", issue_date=today, sale_date=today,
                       issue_place=company.issue_place or company.city, payment_method="transfer",
                       due_date=today + dt.timedelta(days=company.default_payment_days or 7), prices_gross=False,
@@ -3434,7 +3437,7 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
             src = scope if key == "odebrane" else [a for a in accounts if a.id in ids]
             counts[key] = sum(meta[a.id]["counts"].get(key, 0) for a in src)
     resp = render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
-                  FOLDERS=MAIL_FOLDERS, counts=counts, today=dt.date.today(), when_label=mail_schedule.label,
+                  FOLDERS=MAIL_FOLDERS, counts=counts, today=clock.today_local(), when_label=mail_schedule.label,
                   meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if a.active),
                   kontr=mail.list_contractors(db, company.id, rows),
                   mail_default=_mail_default_id(db, request, company.id, accounts))
@@ -3887,7 +3890,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         d.from_addr, d.from_name = acc.email, acc.display_name[:200]
         d.invoice_id = draft["invoice_id"] or None
         d.send_meta = meta
-        d.date = dt.datetime.now()
+        d.date = clock.now_local()
         for a in fwd:  # "Wyslij zalaczniki": pliki zostaja w wersji roboczej
             d.attachments.append(MailAttachment(filename=a.filename, content_type=a.content_type, size=a.size, data=a.data))
         db.add(d)
@@ -3944,7 +3947,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         m.from_addr, m.from_name = acc.email, acc.display_name[:200]
         m.invoice_id = inv.id if inv else None
         m.send_meta = meta
-        m.date = dt.datetime.now()
+        m.date = clock.now_local()
         for name, ctype, data in files:
             m.attachments.append(MailAttachment(filename=name[:300], content_type=(ctype or "")[:100],
                                                 size=len(data), data=data))
@@ -4465,7 +4468,7 @@ def wz_new(request: Request, faktura: int = 0, rodzaj: str = "wz", kontrahent: i
         d = wz.from_invoice(get_invoice(db, request, faktura))
     else:
         d = Delivery(company_id=company.id, kind=rodzaj if rodzaj in DELIVERY_KINDS else "wz", status="draft",
-                     issue_date=dt.date.today(), recipient_name="", recipient_address="", notes="", signed_by="",
+                     issue_date=clock.today_local(), recipient_name="", recipient_address="", notes="", signed_by="",
                      prices_gross=False)
         c = _own(db, request, Contractor, kontrahent) if kontrahent else None
         if c is not None:
@@ -4497,7 +4500,7 @@ async def _wz_save(request: Request, db: Session, d: Delivery):
     try:
         d.issue_date = dt.date.fromisoformat(form.get("issue_date") or "")
     except ValueError:
-        d.issue_date = before["date"] if issued else dt.date.today()
+        d.issue_date = before["date"] if issued else clock.today_local()
     changes: list[str] = []
     try:
         wz.set_items(db, d, form.getlist("item_name"), form.getlist("item_qty"), form.getlist("item_unit"),
@@ -4791,7 +4794,7 @@ EQUIPMENT_VAT = ("23", "8", "5", "0", "zw", "np")
 
 def _equipment_filter(company_id: int, q: str, widok: str, kategoria: str, kontrahent: int, od: str, do: str):
     """Warunki listy sprzetu; ta sama lista, suma wartosci i eksport CSV (zestawienie dla klienta)."""
-    today = dt.date.today()
+    today = clock.today_local()
     cond = [Equipment.company_id == company_id]
     if q:
         cond.append(search.match(q, Equipment.name, Equipment.serial_no, Equipment.inventory_no, Equipment.barcode,
@@ -4862,7 +4865,7 @@ def equipment_list(request: Request, q: str = "", widok: str = "", kategoria: st
     return render(request, db, "equipment_list.html", sorter=sorter, rows=every[:500], q=q, widok=widok, kategoria=kategoria,
                   kontrahent=kontrahent, od=od, do=do, clients=clients, totals=_equipment_totals(every),
                   csv_url="/sprzet/csv" + (f"?{params}" if params else ""), categories=categories,
-                  today=dt.date.today())
+                  today=clock.today_local())
 
 
 @app.get("/sprzet/csv")
@@ -4871,7 +4874,7 @@ def equipment_csv(request: Request, q: str = "", widok: str = "", kategoria: str
     company = current_company(request, db)
     rows = db.scalars(_equipment_filter(company.id, q, widok, kategoria, kontrahent, od, do)).all()
     return Response(reports.equipment_csv(rows), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="sprzet-{dt.date.today().isoformat()}.csv"'})
+                    headers={"Content-Disposition": f'attachment; filename="sprzet-{clock.today_local().isoformat()}.csv"'})
 
 
 def _equipment_form(request: Request, db: Session, e: Equipment, error: str | None = None):
@@ -4887,9 +4890,9 @@ def _equipment_form(request: Request, db: Session, e: Equipment, error: str | No
                             .order_by(*_issue_order(Delivery)).limit(30)).all() if e.contractor_id else []
     task_rows = db.scalars(select(Task).where(Task.equipment_id == e.id).order_by(Task.due_at.desc())
                            .limit(30)).all() if e.id else []
-    return render(request, db, "equipment_form.html", e=e, task_rows=task_rows, now=dt.datetime.now(), contractors=contractors, contacts=contacts,
+    return render(request, db, "equipment_form.html", e=e, task_rows=task_rows, now=clock.now_local(), contractors=contractors, contacts=contacts,
                   categories=categories, products=products, deliveries=deliveries, KINDS=SERVICE_KINDS,
-                  today=dt.date.today(), error=error)
+                  today=clock.today_local(), error=error)
 
 
 @app.get("/sprzet/nowy", response_class=HTMLResponse)
@@ -4951,7 +4954,7 @@ async def _equipment_save(request: Request, db: Session, e: Equipment):
     if not e.name:
         return _equipment_form(request, db, e, "Podaj nazwę urządzenia albo wybierz produkt.")
     if e.service_interval_months and not e.next_service:
-        start = e.install_date or e.purchase_date or dt.date.today()
+        start = e.install_date or e.purchase_date or clock.today_local()
         e.next_service = recurring.add_months(start, e.service_interval_months, start.day)
     is_new = e.id is None
     db.add(e)
@@ -4995,9 +4998,9 @@ async def equipment_service_add(eid: int, request: Request, db: Session = Depend
     e = _get_equipment(db, request, eid)
     form = await request.form()
     try:
-        when = dt.date.fromisoformat(form.get("date") or dt.date.today().isoformat())
+        when = dt.date.fromisoformat(form.get("date") or clock.today_local().isoformat())
     except ValueError:
-        when = dt.date.today()
+        when = clock.today_local()
     kind = form.get("kind") if form.get("kind") in SERVICE_KINDS else "inne"
     text = (form.get("description") or "").strip()
     did = form.get("delivery_id") or ""
@@ -5051,7 +5054,7 @@ def _safe_back(back: str, default: str) -> str:
 @app.get("/zadania", response_class=HTMLResponse)
 def task_list(request: Request, widok: str = "dzis", q: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
-    now = dt.datetime.now()
+    now = clock.now_local()
     if widok == "dzis" and not q:
         rows = tasks_mod.today_tasks(db, company.id)
     else:
@@ -5069,7 +5072,7 @@ def task_list(request: Request, widok: str = "dzis", q: str = "", db: Session = 
                   otwarte=db.scalar(select(func.count()).select_from(Task).where(*tasks_mod.open_cond(company.id),
                                                                                  Task.parent_id.is_(None))))
     return render(request, db, "task_list.html", rows=rows, widok=widok, q=q, now=now, counts=counts,
-                  today=dt.date.today())
+                  today=clock.today_local())
 
 
 def _task_form(request: Request, db: Session, t: Task, error: str | None = None):
@@ -5085,7 +5088,7 @@ def _task_form(request: Request, db: Session, t: Task, error: str | None = None)
     categories = [c for c in db.scalars(select(Task.category).where(Task.company_id == company.id, Task.category != "")
                                         .distinct())]
     return render(request, db, "task_form.html", t=t, contractors=contractors, contacts=contacts, equipment=equipment,
-                  categories=categories, STATUSES=TASK_STATUSES, PRIORITIES=TASK_PRIORITIES, now=dt.datetime.now(),
+                  categories=categories, STATUSES=TASK_STATUSES, PRIORITIES=TASK_PRIORITIES, now=clock.now_local(),
                   fmt_minutes=tasks_mod.fmt_minutes, error=error)
 
 
@@ -5218,11 +5221,11 @@ def task_delete(tid: int, request: Request, db: Session = Depends(get_db)):
 def task_calendar(request: Request, widok: str = "miesiac", dzien: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
     try:
-        day = dt.date.fromisoformat(dzien) if dzien else dt.date.today()
+        day = dt.date.fromisoformat(dzien) if dzien else clock.today_local()
     except ValueError:
-        day = dt.date.today()
+        day = clock.today_local()
     cal = tasks_mod.calendar_view(db, company.id, widok, day)
-    return render(request, db, "calendar.html", cal=cal, today=dt.date.today(), now=dt.datetime.now())
+    return render(request, db, "calendar.html", cal=cal, today=clock.today_local(), now=clock.now_local())
 
 
 # ---------------------------------------------------------------- Wizyty i grafik (modul "wizyty")
@@ -5690,7 +5693,7 @@ async def _offer_save(request: Request, db: Session, o: Offer):
     try:
         o.issue_date = dt.date.fromisoformat(form.get("issue_date") or "")
     except ValueError:
-        o.issue_date = dt.date.today()
+        o.issue_date = clock.today_local()
     try:
         o.valid_until = dt.date.fromisoformat(form.get("valid_until") or "")
     except ValueError:
@@ -5938,7 +5941,7 @@ async def _order_save(request: Request, db: Session, z: Order):
     try:
         z.issue_date = dt.date.fromisoformat(form.get("issue_date") or "")
     except ValueError:
-        z.issue_date = dt.date.today()
+        z.issue_date = clock.today_local()
     try:
         z.due_date = dt.date.fromisoformat(form.get("due_date") or "")
     except ValueError:
@@ -6104,7 +6107,7 @@ def call_list(request: Request, q: str = "", kierunek: str = "", wynik: str = ""
     rows = db.scalars(sorter.apply(stmt).limit(300)).all()
     return render(request, db, "call_list.html", sorter=sorter, rows=rows, q=q, kierunek=kierunek, wynik=wynik,
                   DIRECTIONS=CALL_DIRECTIONS, CALL_DIRECTIONS=CALL_DIRECTIONS, CALL_STATUSES=CALL_STATUSES, contractors=_contractors(db, company.id),
-                  now=dt.datetime.now())
+                  now=clock.now_local())
 
 
 @app.post("/polaczenia/nowe")
@@ -6252,7 +6255,7 @@ def _report(request: Request, db: Session, kind: str, od: str | None, do: str | 
         data = reports.sales_csv(rep) if kind == "sprzedaz" else reports.costs_csv(rep)
         return Response(data, media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{fname}.csv"'})
-    ctx = dict(rep=rep, title=title, subtitle=subtitle, partial=partial, company=company, now=dt.datetime.now(),
+    ctx = dict(rep=rep, title=title, subtitle=subtitle, partial=partial, company=company, now=clock.now_local(),
                pdf_url=f"/raporty/{kind}/pdf{q}", back_url=f"/raporty/{kind}{q}")
     if fmt in ("druk", "pdf"):
         html = templates.get_template("report_doc.html").render(**ctx, for_pdf=fmt == "pdf", link=False)
@@ -6263,7 +6266,7 @@ def _report(request: Request, db: Session, kind: str, od: str | None, do: str | 
         pdf_bytes = HTML(string=html, base_url=str(HERE)).write_pdf()
         return Response(pdf_bytes, media_type="application/pdf",
                         headers={"Content-Disposition": f'inline; filename="{fname}.pdf"'})
-    return render(request, db, "report.html", **ctx, kind=kind, link=True, presets=reports.presets(dt.date.today()),
+    return render(request, db, "report.html", **ctx, kind=kind, link=True, presets=reports.presets(clock.today_local()),
                   BASIS=reports.DATE_BASIS, SCOPES=reports.COST_SCOPES, doc_url=f"/raporty/{kind}/druk{q}",
                   csv_url=f"/raporty/{kind}/csv{q}")
 
@@ -6350,7 +6353,7 @@ def purchases_list(request: Request, status: str | None = None, q: str = "", ile
     return render(request, db, "purchases.html", sorter=sorter, rows=rows, folder=folder, q=q, FOLDERS=PURCHASE_FOLDERS,
                   total=total, limit=limit,
                   counts=counts, unpaid_sum=sum((p.gross for p in unpaid if p.currency == "PLN"), Decimal("0")),
-                  ksef_on=ksef.enabled(company), today=dt.date.today(), ocr_on=koszty_ai.available(db, request))
+                  ksef_on=ksef.enabled(company), today=clock.today_local(), ocr_on=koszty_ai.available(db, request))
 
 
 @app.post("/koszty/pobierz")
@@ -6401,7 +6404,7 @@ def _form_date(v) -> dt.date | None:
 
 @app.get("/koszty/nowa", response_class=HTMLResponse)
 def purchase_new_form(request: Request, db: Session = Depends(get_db)):
-    return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v={}, error="",
+    return render(request, db, "purchase_form.html", today_iso=clock.today_local().isoformat(), v={}, error="",
                   ocr_on=koszty_ai.available(db, request))
 
 
@@ -6414,7 +6417,7 @@ async def purchase_new(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     v, net, vat, gross, error = _purchase_form_values(form)
     if error:
-        return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v=v, error=error,
+        return render(request, db, "purchase_form.html", today_iso=clock.today_local().isoformat(), v=v, error=error,
                       ocr_on=koszty_ai.available(db, request))
     nip = "".join(ch for ch in v["seller_nip"] if ch.isalnum())[:20]
     contractor = db.scalar(select(Contractor).where(Contractor.company_id == company.id, Contractor.nip == nip)
@@ -6481,7 +6484,7 @@ def purchase_edit_form(pid: int, request: Request, db: Session = Depends(get_db)
     v = dict(invoice_number=p.invoice_number, seller_nip=p.seller_nip, seller_name=p.seller_name,
              issue_date=p.issue_date.isoformat() if p.issue_date else "", due_date=p.due_date.isoformat() if p.due_date else "",
              net=m(p.net), vat=m(p.vat), gross=m(p.gross), bank_account=p.bank_account, notes=p.notes, currency=p.currency)
-    return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v=v, error="", pi=p)
+    return render(request, db, "purchase_form.html", today_iso=clock.today_local().isoformat(), v=v, error="", pi=p)
 
 
 @app.post("/koszty/{pid}/edytuj")
@@ -6492,7 +6495,7 @@ async def purchase_edit(pid: int, request: Request, db: Session = Depends(get_db
     form = await request.form()
     v, net, vat, gross, error = _purchase_form_values(form)
     if error:
-        return render(request, db, "purchase_form.html", today_iso=dt.date.today().isoformat(), v=v, error=error, pi=p)
+        return render(request, db, "purchase_form.html", today_iso=clock.today_local().isoformat(), v=v, error=error, pi=p)
     nip = "".join(ch for ch in v["seller_nip"] if ch.isalnum())[:20]
     account = v["bank_account"].replace(" ", "")[:40]
     if nip != p.seller_nip:
@@ -6539,7 +6542,7 @@ def purchase_view(pid: int, request: Request, db: Session = Depends(get_db)):
     return render(request, db, "purchase_view.html", pi=p, data=data, files=files, next_pi=nxt, waiting=waiting,
                   wl_warning=nip_lookup.purchase_warning(p), WL_STATUSES=nip_lookup.WL_STATUSES,
                   wl_reg=nip_lookup.cached(db, p.seller_nip), fmt_account=nip_lookup.fmt_account,
-                  STATUSES=PURCHASE_STATUSES, INLINE=_INLINE_TYPES, today_iso=dt.date.today().isoformat())
+                  STATUSES=PURCHASE_STATUSES, INLINE=_INLINE_TYPES, today_iso=clock.today_local().isoformat())
 
 
 @app.post("/koszty/{pid}")
@@ -6553,12 +6556,12 @@ async def purchase_update(pid: int, request: Request, db: Session = Depends(get_
     if action in PURCHASE_STATUSES:
         p.status = action
         if action == "accepted":
-            p.verified_at = dt.datetime.now()
+            p.verified_at = clock.now_local()
             p.verified_by = str(request.session.get("user", ""))[:60]
         elif action == "new":
             p.verified_at, p.verified_by = None, ""
     if action == "paid":
-        p.paid_at = _parse_day(form.get("paid_at") or "") or dt.date.today()
+        p.paid_at = _parse_day(form.get("paid_at") or "") or clock.today_local()
         if not nip_lookup.offline():  # sprawdzenie z dnia zaplaty (dowod: identyfikator zapytania MF)
             nip_lookup.check_purchase(db, p)
     elif action == "unpaid":
@@ -6605,7 +6608,7 @@ async def purchase_toggle_paid(pid: int, request: Request, db: Session = Depends
     """Reczne odhaczenie zaplaty z listy kosztow (np. zaplacone prywatnie, bank tego nie pokaze)."""
     p = _get_purchase(db, request, pid)
     form = await request.form()
-    p.paid_at = dt.date.today() if form.get("paid") == "1" else None
+    p.paid_at = clock.today_local() if form.get("paid") == "1" else None
     if p.paid_at and not nip_lookup.offline():
         nip_lookup.check_purchase(db, p)
         if nip_lookup.purchase_warning(p):
@@ -6965,7 +6968,7 @@ def recurring_list(request: Request, q: str = "", status: str = "", db: Session 
     rows = db.scalars(base.where(*cond).order_by(RecurringInvoice.active.desc(), *sorter.order_by())).all()
     monthly = sum((recurring.totals(r)["gross"] / r.interval_months for r in every if r.invoicing), Decimal("0"))
     return render(request, db, "recurring_list.html", sorter=sorter, rows=rows, totals={r.id: recurring.totals(r) for r in rows},
-                  monthly=calc.money(monthly), active_count=len(every), q=q, status=status, today=dt.date.today(),
+                  monthly=calc.money(monthly), active_count=len(every), q=q, status=status, today=clock.today_local(),
                   CSTATUSES=ost.visible(db, company.id, kind="contract"))
 
 
@@ -7005,7 +7008,7 @@ def _recurring_form(request: Request, db: Session, r: RecurringInvoice, error: s
                   INTERVALS=RECURRING_INTERVALS, MODES=RECURRING_MODES,
                   totals=recurring.totals(r), history=history, has_mail=has_mail, error=error,
                   CSTATUSES=ost.visible(db, company.id, r.contract_status, kind="contract"),
-                  period=recurring.period_ctx(r.next_date or dt.date.today()))
+                  period=recurring.period_ctx(r.next_date or clock.today_local()))
 
 
 @app.get("/umowy/nowa", response_class=HTMLResponse)
@@ -7020,8 +7023,8 @@ def recurring_new(request: Request, faktura: int = 0, kontrahent: int = 0, db: S
     else:
         r = RecurringInvoice(company_id=company.id, name="", buyer_name="", buyer_nip="", buyer_address="", items_json="[]",
                              prices_gross=False, payment_method="transfer", due_days=company.default_payment_days,
-                             interval_months=1, day_of_month=1, next_date=recurring.first_date(dt.date.today(), 1),
-                             mode="draft", email_to="", notes="", active=True, last_error="", start_date=dt.date.today())
+                             interval_months=1, day_of_month=1, next_date=recurring.first_date(clock.today_local(), 1),
+                             mode="draft", email_to="", notes="", active=True, last_error="", start_date=clock.today_local())
     r.invoicing, r.number, r.contract_notes = True, "", ""
     c = _own(db, request, Contractor, kontrahent) if kontrahent and not faktura else None
     payer = db.get(Contractor, c.invoice_buyer_id) if c is not None and c.invoice_buyer_id else None
@@ -7275,7 +7278,7 @@ def recurring_resume(rid: int, request: Request, db: Session = Depends(get_db)):
     r.active, r.end_date = True, None
     if r.contract_status == "expired":
         r.contract_status = "active"
-    today = dt.date.today()
+    today = clock.today_local()
     if r.next_date < today:
         r.next_date = recurring.first_date(today, r.day_of_month)
     audit(db, web_actor(request), "recurring.resume", f"Wznowiono umowę „{r.name}”",

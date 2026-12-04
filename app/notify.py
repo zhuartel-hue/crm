@@ -29,7 +29,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import calc, config, features, push
+from . import calc, clock, config, features, push
 from .db import get_db
 from .payments import PAYABLE_KINDS
 from .models import Company, Invoice, RecurringInvoice, Notification, NotificationPref, Organisation, PushSubscription, User
@@ -395,7 +395,7 @@ def _status(db: Session, request: Request, user: User) -> dict:
         "events": [{"key": k, "label": e.label, "hint": e.hint} for k, e in EVENTS.items() if _user_can(user, e.path)],
         "companies": [{"id": c.id, "name": c.short_name,
                        "events": {e: p[(c.id, e)] for (cid, e) in p if cid == c.id}} for c in companies],
-        "devices": [{"id": d.id, "device": d.device, "created_at": d.created_at.isoformat() if d.created_at else None,
+        "devices": [{"id": d.id, "device": d.device, "created_at": clock.to_local(d.created_at).isoformat() if d.created_at else None,
                      "last_ok_at": d.last_ok_at.isoformat() if d.last_ok_at else None} for d in devices(db, user)],
     }
 

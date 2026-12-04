@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import calc, search
 from .models import PAYMENT_METHODS, Company, Invoice, InvoicePayment
 
@@ -29,7 +30,7 @@ def add_payment(db: Session, inv: Invoice, amount: Decimal, date: dt.date | None
         raise ValueError("Zwrot większy niż dotychczasowe wpłaty.")
     if method not in PAYMENT_METHODS:
         method = "transfer"
-    p = InvoicePayment(date=date or dt.date.today(), amount=calc.money(amount), method=method, note=(note or "")[:200])
+    p = InvoicePayment(date=date or clock.today_local(), amount=calc.money(amount), method=method, note=(note or "")[:200])
     inv.payments.append(p)
     inv.paid = (inv.paid or Decimal("0")) + p.amount
     return p
@@ -46,7 +47,7 @@ def delete_payment(db: Session, inv: Invoice, payment_id: int) -> InvoicePayment
 
 
 def receivables(db: Session, company: Company, filtr: str = "", q: str = "", order: list | None = None) -> list[Invoice]:
-    today = dt.date.today()
+    today = clock.today_local()
     stmt = select(Invoice).where(Invoice.company_id == company.id, Invoice.status == "issued",
                                  Invoice.kind.in_(PAYABLE_KINDS), Invoice.paid < Invoice.total_gross)
     if filtr == "po-terminie":

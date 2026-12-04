@@ -12,6 +12,7 @@ import re
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from . import clock
 from .models import CALL_DIRECTIONS, CALL_STATUSES, Contact, Contractor, PhoneCall, Task
 
 
@@ -54,7 +55,7 @@ def add(db: Session, company_id: int, *, direction: str, phone: str = "", note: 
         contractor_id, found_contact = match(db, company_id, phone)
         contact_id = contact_id or found_contact
     c = PhoneCall(company_id=company_id, direction=direction, status=status,
-                  started_at=(started_at or dt.datetime.now()).replace(microsecond=0), seconds=max(0, int(seconds or 0)),
+                  started_at=(started_at or clock.now_local()).replace(microsecond=0), seconds=max(0, int(seconds or 0)),
                   phone=phone, user_label=user_label[:100], contractor_id=contractor_id, contact_id=contact_id,
                   task_id=task_id, note=(note or "").strip(), done=False, source_ref="")
     db.add(c)

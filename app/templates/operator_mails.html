@@ -16,7 +16,7 @@
 <h2>Czekają na zatwierdzenie{% if waiting %} ({{ waiting|length }}){% endif %}</h2>
 {% for m in waiting %}
 <form method="post" action="/operator/maile/{{ m.id }}/wyslij" class="card">
-  <div class="muted" style="font-size:calc(13px*var(--fs,1))">{{ m.created_at.strftime("%d.%m.%Y %H:%M") if m.created_at }} · do: <b>{{ m.to_email }}</b></div>
+  <div class="muted" style="font-size:calc(13px*var(--fs,1))">{{ (m.created_at|lokalnie).strftime("%d.%m.%Y %H:%M") if m.created_at }} · do: <b>{{ m.to_email }}</b></div>
   <label style="margin-top:6px">Temat</label><input name="subject" value="{{ m.subject }}" style="width:100%">
   <label style="margin-top:6px">Treść (możesz poprawić przed wysłaniem)</label>
   <textarea name="body" rows="10" data-html-editor data-logo="{logo}">{{ editor[m.id] }}</textarea>
@@ -42,7 +42,7 @@
 <h2>Wysłane i w kolejce</h2>
 <div class="card" style="overflow-x:auto">
 {% if history %}<table class="sg-list"><tr><th>Kiedy</th><th>Do</th><th>Temat</th><th>Stan</th></tr>
-{% for m in history %}<tr><td style="white-space:nowrap">{{ (m.sent_at or m.created_at).strftime("%d.%m.%Y %H:%M") if (m.sent_at or m.created_at) }}</td>
+{% for m in history %}<tr><td style="white-space:nowrap">{{ ((m.sent_at or m.created_at)|lokalnie).strftime("%d.%m.%Y %H:%M") if (m.sent_at or m.created_at) }}</td>
 <td style="overflow-wrap:anywhere">{{ m.to_email }}</td><td>{{ m.subject }}</td>
 <td>{% if m.status == 'blad' %}<span class="sg-err">{{ m.error }}</span> · <form method="post" action="/operator/maile/{{ m.id }}/ponow" style="display:inline;margin:0"><button class="sg-btn">wyślij ponownie</button></form>{% else %}{{ STATES.get(m.status, m.status) }}{% endif %}</td></tr>{% endfor %}
 </table>{% else %}<p class="muted" style="margin:0">Jeszcze nic.</p>{% endif %}

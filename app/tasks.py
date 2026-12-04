@@ -7,6 +7,7 @@ import datetime as dt
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
+from . import clock
 from .models import TASK_PRIORITIES, TASK_STATUSES, Contact, Contractor, Equipment, Task
 
 DAYS = ["pon", "wt", "śr", "czw", "pt", "sob", "nd"]
@@ -64,7 +65,7 @@ def apply_form(db: Session, t: Task, form) -> None:
 
 
 def set_status(t: Task, status: str, now: dt.datetime | None = None) -> None:
-    now = now or dt.datetime.now()
+    now = now or clock.now_local()
     if status in ("done", "cancelled"):
         stop_timer(t, now)
         if t.status != status:
@@ -76,7 +77,7 @@ def set_status(t: Task, status: str, now: dt.datetime | None = None) -> None:
 
 def start_timer(t: Task, now: dt.datetime | None = None) -> None:
     if t.timer_started_at is None:
-        t.timer_started_at = now or dt.datetime.now()
+        t.timer_started_at = now or clock.now_local()
         if t.status == "todo":
             t.status = "doing"
 
@@ -98,7 +99,7 @@ def open_cond(company_id: int):
 
 def today_tasks(db: Session, company_id: int, today: dt.date | None = None, limit: int = 200) -> list[Task]:
     """Na dzis: otwarte z terminem albo poczatkiem do konca dzisiaj (takze zalegle)."""
-    today = today or dt.date.today()
+    today = today or clock.today_local()
     end = dt.datetime.combine(today + dt.timedelta(days=1), dt.time(0, 0))
     return list(db.scalars(select(Task).where(*open_cond(company_id), Task.parent_id.is_(None),
                                               or_(Task.due_at < end, and_(Task.due_at.is_(None), Task.start_at < end)))

@@ -21,6 +21,7 @@ import logging
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import features, storage_usage
 from .models import Company, Invoice, Organisation, User
 
@@ -35,7 +36,7 @@ WARN_PCT = 80
 
 
 def _today() -> dt.date:
-    return dt.date.today()
+    return clock.today_local()
 
 
 def org_of_company(db: Session, company_id: int) -> Organisation | None:

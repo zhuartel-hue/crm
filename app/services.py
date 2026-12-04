@@ -8,6 +8,7 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import address, calc, countries, numbering, recipient, search
 from .models import (
     CAR_STATUSES,
@@ -340,7 +341,7 @@ def create_invoice_draft(db: Session, actor: str, data: dict) -> Invoice:
     kind = data.get("kind") or "vat"
     if kind not in NEW_KINDS:
         raise ServiceError("Rodzaj: vat, proforma albo advance (zaliczkowa). Korekta: create_correction_draft.")
-    today = dt.date.today()
+    today = clock.today_local()
     issue_date = _date(data.get("issue_date"), "issue_date", today)
     payment = data.get("payment_method") or "transfer"
     if payment not in PAYMENT_METHODS:
@@ -452,7 +453,7 @@ def _copy_item(i: InvoiceItem, is_before: bool = False) -> InvoiceItem:
 
 
 def _derived_draft(src: Invoice, kind: str) -> Invoice:
-    today = dt.date.today()
+    today = clock.today_local()
     inv = Invoice(
         company_id=src.company_id, kind=kind, status="draft", issue_date=today, sale_date=src.sale_date,
         issue_place=src.issue_place, payment_method=src.payment_method,
@@ -525,7 +526,7 @@ def start_from_proforma(db: Session, actor: str, proforma_id: int) -> Invoice:
     inv = _derived_draft(src, "vat")
     inv.related_id = src.id
     inv.related = src
-    inv.sale_date = dt.date.today()
+    inv.sale_date = clock.today_local()
     inv.items = [_copy_item(i) for i in src.items]
     calc.recalculate(inv)
     db.add(inv)
@@ -557,7 +558,7 @@ def start_final(db: Session, actor: str, advance_id: int) -> Invoice:
     if src.settled_by_id:
         raise ServiceError(f"Ta zaliczka jest już rozliczona ({src.settled_by.display_number}).")
     inv = _derived_draft(src, "final")
-    inv.sale_date = dt.date.today()
+    inv.sale_date = clock.today_local()
     inv.items = [_copy_item(i) for i in src.items]
     db.add(inv)
     db.flush()
@@ -611,7 +612,7 @@ def mark_paid(db: Session, actor: str, invoice_id: int, amount=None) -> Invoice:
     diff = paid - (inv.paid or Decimal("0"))
     if diff != 0:
         from .models import InvoicePayment
-        inv.payments.append(InvoicePayment(date=dt.date.today(), amount=diff, method=inv.payment_method,
+        inv.payments.append(InvoicePayment(date=clock.today_local(), amount=diff, method=inv.payment_method,
                                            note=f"Zapisane przez {actor}"[:200]))
     inv.paid = paid
     audit(db, actor, "invoice.paid", f"{inv.number}: zapłacono {calc.format_money(paid)} zł",

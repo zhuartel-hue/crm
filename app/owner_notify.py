@@ -15,7 +15,7 @@ import re
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import config, features
+from . import clock, config, features
 from .models import AppSetting, Company, Organisation, SygnavoNotice, User
 
 log = logging.getLogger(__name__)
@@ -93,7 +93,7 @@ def _owner(db: Session, org_id: int) -> User | None:
 def signup_text(db: Session, org: Organisation, company: Company, person: str, email: str) -> tuple[str, str]:
     addr = ", ".join(x for x in (company.street, f"{company.postal_code} {company.city}".strip()) if x)
     period = "rocznie" if org.billing_period == "rok" else "miesięcznie"
-    until = f"{org.trial_ends_at:%d.%m.%Y}" if org.trial_ends_at else "-"
+    until = f"{clock.to_local(org.trial_ends_at):%d.%m.%Y}" if org.trial_ends_at else "-"
     body = (f"Nowa firma założyła konto w Sygnavo.\n\n"
             f"Firma: {company.name}\nNIP: {company.nip or '-'}\nAdres: {addr or '-'}\n"
             f"Osoba: {person or '-'}\nE-mail: {email}\n\n"
@@ -123,7 +123,7 @@ def pack_text(org: Organisation, label: str, amount, number: str, who: str) -> t
 
 
 def trial_end_text(db: Session, org: Organisation, email: str) -> tuple[str, str]:
-    when = f"{org.trial_ends_at:%d.%m.%Y}" if org.trial_ends_at else "-"
+    when = f"{clock.to_local(org.trial_ends_at):%d.%m.%Y}" if org.trial_ends_at else "-"
     body = (f"Okres próbny się skończył, a klient nie wybrał płatnego planu.\n\n"
             f"Firma: {org.name}\nE-mail właściciela: {email or '-'}\n"
             f"Plan w okresie próbnym: {_plan(db, org.chosen_plan)}\nKoniec okresu próbnego: {when}\n\n"
@@ -172,7 +172,7 @@ def on_pack(db: Session, org: Organisation, label: str, amount, number: str, who
 
 def reminder_text(org: Organisation, days: int, email: str) -> tuple[str, str]:
     left = "jutro" if days <= 1 else f"za {days} dni"
-    when = f"{org.trial_ends_at:%d.%m.%Y}" if org.trial_ends_at else "-"
+    when = f"{clock.to_local(org.trial_ends_at):%d.%m.%Y}" if org.trial_ends_at else "-"
     body = (f"Klientowi kończy się okres próbny {left} ({when}). Przypomnienie dla niego jest gotowe.\n\n"
             f"Firma: {org.name}\nE-mail właściciela: {email or '-'}" + _footer(org.id))
     return f"Sygnavo: przypomnienie dla {org.name} czeka na Ciebie", body
