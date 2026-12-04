@@ -86,6 +86,7 @@ async def integration_new(request: Request, db: Session = Depends(get_db)):
                                      "phone": company.phone, "contact_person": ""},
                           "pickup_type": "SELF", "parcel": {"l": 30, "w": 20, "h": 10, "kg": 1}}
     if kind == "sms":
+        integ.name = "Konto SMS Sygnavo"
         try:
             sender = sms_mod.normalize_sender(company.short_name or company.name)
         except ValueError:
@@ -142,7 +143,7 @@ def integration_view(iid: int, request: Request, db: Session = Depends(get_db)):
                     masked={k: mask(v) for k, v in sec.items() if k in ("client_id", "client_secret", "admin_token",
                                                                          "app_id", "app_secret", "page_token",
                                                                          "app_key")},
-                    sms_rows=_sms_rows(db, integ), SMS_MODES=sms_mod.MODES,
+                    sms_rows=_sms_rows(db, integ), SMS_MODES=sms_mod.MODES, remind=_remind(db, request, integ),
                     sygnavo_ready=sms_mod.sygnavo_account_ready(),
                     connected=bool(sec.get("refresh_token") or sec.get("admin_token") or sec.get("access_token")
                                    or sec.get("page_token")),
@@ -196,6 +197,18 @@ async def integration_keys(iid: int, request: Request, db: Session = Depends(get
         elif integ.kind == "sms":
             mode = "own" if form.get("mode") == "own" else "sygnavo"
             update_settings(integ, mode=mode, sender=sms_mod.normalize_sender(form.get("sender") or ""))
+            if "remind_form" in form:
+                from .. import sms_reminders
+                text = (form.get("remind_text") or "").strip() or sms_reminders.DEFAULT_TEXT
+                if len(text) > 300:
+                    raise ValueError("Treść przypomnienia może mieć najwyżej 300 znaków.")
+                try:
+                    hours = int(form.get("remind_hours") or sms_reminders.DEFAULT_HOURS)
+                except ValueError:
+                    hours = sms_reminders.DEFAULT_HOURS
+                update_settings(integ, remind=bool(form.get("remind")), remind_text=text,
+                                remind_hours=hours if hours in sms_reminders.HOURS_CHOICES
+                                else sms_reminders.DEFAULT_HOURS)
             store_secrets(integ, sec)
             if mode == "own":
                 if not sec.get("app_key"):
@@ -226,6 +239,23 @@ async def integration_keys(iid: int, request: Request, db: Session = Depends(get
         db.commit()
         m.flash(request, str(e))
     return m.redirect(f"{BASE}/{iid}")
+
+
+def _remind(db: Session, request: Request, integ: Integration) -> dict | None:
+    """Ustawienia przypomnien o wizytach, gdy firma ma modul Wizyty."""
+    if integ.kind != "sms":
+        return None
+    from .. import features, sms_reminders
+    from ..models import Company, Organisation
+    company = db.get(Company, integ.company_id)
+    org = db.get(Organisation, company.organisation_id) if company and company.organisation_id else None
+    if not features.enabled(org, "wizyty"):
+        return None
+    st = sms_reminders.settings_of(integ)
+    return {**st, "choices": sms_reminders.HOURS_CHOICES, "default": sms_reminders.DEFAULT_TEXT,
+            "parts": sms_mod.parts(st["text"].replace("{data}", "24.12").replace("{godzina}", "10:30")
+                                   .replace("{firma}", company.short_name or company.name)
+                                   .replace("{usluga}", "Manicure hybrydowy"))}
 
 
 def _sms_rows(db: Session, integ: Integration) -> list:
@@ -339,7 +369,8 @@ async def integration_state(iid: int, request: Request, db: Session = Depends(ge
         audit(db, m.web_actor(request), "integration.delete", f"Usunięto integrację {name}",
               company_id=integ.company_id, entity="integration")
         db.commit()
-        m.flash(request, f"Usunięto integrację {name}. Pobrane zamówienia zostały w Zamówieniach.")
+        m.flash(request, "Usunięto ustawienia SMS. Historia wysłanych SMS-ów została przy kontrahentach."
+                if integ.kind == "sms" else f"Usunięto integrację {name}. Pobrane zamówienia zostały w Zamówieniach.")
         return m.redirect(BASE)
     db.commit()
     return m.redirect(f"{BASE}/{iid}")

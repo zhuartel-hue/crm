@@ -185,3 +185,107 @@ def test_settings_page_has_back_button_and_guide(client, fake, sygnavo_key):
     html = client.get(f"/ustawienia/integracje/{iid}").text
     assert "← Integracje" in html and "Testowy SMS na Twój numer" in html and "justsend.pl/register" in html
     assert "Jeszcze nie wysłano" in html or "Test SMS" in html
+
+
+# --- przypomnienia o wizytach ----------------------------------------------------------------------------------
+
+
+def _wizyty(on=True):
+    from app.db import SessionLocal
+    from app.models import Organisation
+    with SessionLocal() as db:
+        for o in db.query(Organisation).all():
+            o.features = "wizyty" if on else ""
+        db.commit()
+
+
+def _appointment(start, status="planned", phone="600 100 200", company_id=1):
+    import datetime as dt
+
+    from app.db import SessionLocal
+    from app.models import Appointment, Contractor
+    with SessionLocal() as db:
+        c = Contractor(company_id=company_id, name=f"Klientka {start:%H%M}{status}", is_company=False, phone=phone)
+        db.add(c)
+        db.flush()
+        a = Appointment(company_id=company_id, contractor_id=c.id, start_at=start,
+                        end_at=start + dt.timedelta(hours=1), status=status)
+        db.add(a)
+        db.commit()
+        return a.id
+
+
+def _at(monkeypatch, when):
+    from app import clock
+    monkeypatch.setattr(clock, "now_local", lambda: when)
+
+
+def test_visit_reminders_once_in_window_and_hours(client, fake, sygnavo_key, monkeypatch):
+    import datetime as dt
+
+    from app import sms_reminders
+    from app.db import SessionLocal
+    from app.models import SmsMessage
+    sent = []
+    fake.on("/sender/singlemessage/send", lambda m, u, kw: sent.append(kw["json"]) or {"id": f"w{len(sent)}"})
+    _wizyty()
+    iid, _ = _sms_setup(client, remind_form="1", remind="1", remind_hours="24")
+    now = dt.datetime(2026, 12, 7, 10, 0)
+    _at(monkeypatch, now)
+    soon = _appointment(dt.datetime(2026, 12, 8, 9, 30))       # za 23,5 h: tak
+    _appointment(dt.datetime(2026, 12, 8, 11, 0))              # za 25 h: jeszcze nie
+    _appointment(dt.datetime(2026, 12, 7, 15, 0), "cancelled")  # odwolana: nie
+    _appointment(dt.datetime(2026, 12, 7, 16, 0), phone="")     # bez telefonu: nie
+    _appointment(dt.datetime(2026, 12, 7, 9, 0))               # juz minela: nie
+    with SessionLocal() as db:
+        assert sms_reminders.run(db) == 1
+        assert sms_reminders.run(db) == 0  # drugi raz nie przypomina
+        x = db.query(SmsMessage).filter_by(appointment_id=soon).one()
+        assert x.status == "sent" and x.created_by == "przypomnienie o wizycie"
+    assert sent[0]["content"].startswith("Przypominamy o wizycie 08.12 o 09:30 w ")
+    assert sent[0]["msisdn"] == "48600100200"
+    from app import sms
+    assert sms.parts(sms_reminders.DEFAULT_TEXT) == 1  # domyslna tresc bez polskich liter: 1 SMS
+
+
+def test_visit_reminders_respect_quiet_hours_switch_and_module(client, fake, sygnavo_key, monkeypatch):
+    import datetime as dt
+
+    from app import sms_reminders
+    from app.db import SessionLocal
+    fake.on("/sender/singlemessage/send", lambda m, u, kw: {"id": "x"})
+    _wizyty()
+    _sms_setup(client, remind_form="1", remind="1", remind_hours="24")
+    _appointment(dt.datetime(2026, 12, 8, 9, 30))
+    _at(monkeypatch, dt.datetime(2026, 12, 7, 21, 30))  # noc: nic
+    with SessionLocal() as db:
+        assert sms_reminders.run(db) == 0
+    _wizyty(False)  # bez modulu Wizyty: nic
+    _at(monkeypatch, dt.datetime(2026, 12, 7, 10, 0))
+    with SessionLocal() as db:
+        assert sms_reminders.run(db) == 0
+    assert fake.calls == []
+
+
+def test_visit_reminders_off_by_default_and_settings_visible_only_with_module(client, fake, sygnavo_key, monkeypatch):
+    import datetime as dt
+
+    from app import sms_reminders
+    from app.db import SessionLocal
+    _wizyty(False)
+    iid, _ = _sms_setup(client)
+    assert "Przypomnienia o wizytach" not in client.get(f"/ustawienia/integracje/{iid}").text
+    _wizyty()
+    html = client.get(f"/ustawienia/integracje/{iid}").text
+    assert "Przypomnienia o wizytach" in html and "24 godz. przed wizytą" in html and "to 1 SMS." in html
+    _appointment(dt.datetime(2026, 12, 8, 9, 30))
+    _at(monkeypatch, dt.datetime(2026, 12, 7, 10, 0))
+    with SessionLocal() as db:
+        assert sms_reminders.run(db) == 0  # przypomnienia wylaczone, dopoki firma ich nie wlaczy
+    assert fake.calls == []
+    # zapis wlasnej tresci
+    client.post(f"/ustawienia/integracje/{iid}/klucze", data={"mode": "sygnavo", "sender": "Salon", "remind_form": "1",
+                                                              "remind": "1", "remind_hours": "2",
+                                                              "remind_text": "Wizyta {data} {godzina}, {usluga}"})
+    html = client.get(f"/ustawienia/integracje/{iid}").text
+    assert "Wizyta {data} {godzina}, {usluga}" in html and 'value="2" selected' in html

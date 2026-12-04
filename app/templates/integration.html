@@ -130,6 +130,15 @@
 <p class="muted">Za SMS-y płacisz wtedy bezpośrednio JustSend według jego cennika.</p>
 </details>
 </div>
+{% if remind %}<input type="hidden" name="remind_form" value="1">
+<h2>Przypomnienia o wizytach</h2>
+<div class="grid">
+  <div style="grid-column:1/-1"><label class="row" style="gap:6px;font-weight:normal"><input type="checkbox" name="remind" value="1" {{ 'checked' if remind.on }}> Wysyłaj klientom SMS z przypomnieniem o wizycie</label></div>
+  <div><label>Kiedy</label><select name="remind_hours">{% for h in remind.choices %}<option value="{{ h }}" {{ 'selected' if h == remind.hours }}>{{ h }} godz. przed wizytą</option>{% endfor %}</select></div>
+  <div style="grid-column:1/-1"><label>Treść (znaczniki: {data}, {godzina}, {firma}, {usluga})</label><textarea name="remind_text" rows="2" maxlength="300">{{ remind.text }}</textarea>
+  <div class="muted" style="font-size:calc(13px*var(--fs,1))">Przykładowe przypomnienie to {{ remind.parts }} SMS{{ '' if remind.parts == 1 else ('-y' if remind.parts < 5 else '-ów') }}. Bez polskich liter mieści się do 160 znaków w jednym SMS-ie, z polskimi literami 70. SMS-y wychodzą tylko między 8:00 a 21:00.</div></div>
+</div>
+{% endif %}
 {% if (s.mode or 'sygnavo') == 'sygnavo' and not sygnavo_ready %}<p class="muted">Konto SMS Sygnavo jest w przygotowaniu. Do jego uruchomienia SMS-y zapisują się w historii i wyjdą później.</p>{% endif %}
 <p><button class="btn primary">Zapisz</button></p>
 {% endif %}
@@ -139,8 +148,8 @@
   <div><label>Testowy SMS na Twój numer</label><input name="phone" inputmode="tel" placeholder="600 100 200" required></div>
   <button class="btn">Wyślij test</button>
 </form>
-<div class="card tbl"><table><tr><th>Wysłano</th><th>Telefon</th><th>Treść</th><th>Status</th></tr>
-{% for x in sms_rows %}<tr><td style="white-space:nowrap">{{ (x.created_at|lokalnie).strftime('%d.%m.%Y %H:%M') if x.created_at }}</td><td style="white-space:nowrap">{{ x.phone }}</td><td>{{ x.body }}</td><td><span class="badge {{ 'ok' if x.status in ('sent', 'delivered', 'test') else ('warn' if x.status in ('error', 'undelivered') else '') }}" {% if x.error %}title="{{ x.error }}"{% endif %}>{{ x.status_label }}</span></td></tr>
+<div class="card tbl"><table><tr><th>Wysłano</th><th class="hide-sm">Telefon</th><th>Treść</th><th>Status</th></tr>
+{% for x in sms_rows %}<tr><td style="white-space:nowrap">{{ (x.created_at|lokalnie).strftime('%d.%m %H:%M') if x.created_at }}</td><td class="hide-sm" style="white-space:nowrap">{{ x.phone }}</td><td>{{ x.body }}</td><td><span class="badge {{ 'ok' if x.status in ('sent', 'delivered', 'test') else ('warn' if x.status in ('error', 'undelivered') else '') }}" {% if x.error %}title="{{ x.error }}"{% endif %}>{{ x.status_label }}</span></td></tr>
 {% else %}<tr><td colspan="4" class="muted">Jeszcze nie wysłano żadnego SMS-a.</td></tr>{% endfor %}
 </table></div>
 {% endif %}
@@ -178,7 +187,7 @@
 
 <div class="card row" style="gap:8px">
   {% if i.state == 'off' %}<form method="post" action="/ustawienia/integracje/{{ i.id }}/stan"><input type="hidden" name="action" value="on"><button class="btn small">Włącz</button></form>
-  {% elif i.state != 'new' %}<form method="post" action="/ustawienia/integracje/{{ i.id }}/stan"><input type="hidden" name="action" value="off"><button class="btn small">Wyłącz pobieranie</button></form>{% endif %}
-  <form method="post" action="/ustawienia/integracje/{{ i.id }}/stan" onsubmit="return confirm('Usunąć integrację? Pobrane zamówienia i przesyłki zostaną.')"><input type="hidden" name="action" value="delete"><button class="btn small danger">Usuń integrację</button></form>
+  {% elif i.state != 'new' %}<form method="post" action="/ustawienia/integracje/{{ i.id }}/stan"><input type="hidden" name="action" value="off"><button class="btn small">{{ 'Wyłącz SMS' if i.kind == 'sms' else 'Wyłącz pobieranie' }}</button></form>{% endif %}
+  <form method="post" action="/ustawienia/integracje/{{ i.id }}/stan" onsubmit="return confirm({{ ("'Usunąć ustawienia SMS? Historia wysłanych SMS-ów zostanie.'" if i.kind == 'sms' else "'Usunąć integrację? Pobrane zamówienia i przesyłki zostaną.'")|safe }})"><input type="hidden" name="action" value="delete"><button class="btn small danger">Usuń integrację</button></form>
 </div>
 {% endblock %}

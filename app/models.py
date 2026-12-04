@@ -179,6 +179,10 @@ class SmsMessage(Base):
     contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id", ondelete="SET NULL"), nullable=True,
                                                       index=True)
     contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True)
+    # przypomnienie o wizycie: ktora wizyta (zeby nie przypomniec dwa razy)
+    appointment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("appointments.id", ondelete="SET NULL", name="fk_sms_messages_appointment"), nullable=True,
+        index=True)
     direction: Mapped[str] = mapped_column(String(3), default="out")
     phone: Mapped[str] = mapped_column(String(40))
     body: Mapped[str] = mapped_column(Text)
