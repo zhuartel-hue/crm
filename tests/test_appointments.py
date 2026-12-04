@@ -160,6 +160,12 @@ def test_invoice_from_visit(client):
     assert r.headers["location"] == f"/faktury/{iid}"
     with SessionLocal() as db:
         assert db.query(Invoice).count() == 1
+    # pasek nawigacji faktury ma te same zakladki co karta klienta, z Wizytami tylko przy wlaczonym module
+    nav = client.get(f"/faktury/{iid}").text.split('id="docnav"')[1].split("</nav>")[0]
+    assert f'/kontrahenci/{cid}#wizyty"' in nav
+    _enable(False)
+    nav = client.get(f"/faktury/{iid}").text.split('id="docnav"')[1].split("</nav>")[0]
+    assert "#wizyty" not in nav and f'/kontrahenci/{cid}#zadania"' in nav
 
 
 def test_validation_messages(client):
