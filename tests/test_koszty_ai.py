@@ -151,7 +151,7 @@ def test_monthly_limit_per_firm_with_extra_reads(client, key, monkeypatch):
     monkeypatch.setattr(koszty_ai, "call_model", _fake(calls))
     assert _read(client)["ok"] and _read(client)["ok"]
     j = _read(client)
-    assert j["ok"] is False and j["left"] == 0 and "limit" in j["error"] and len(calls) == 2  # po limicie bez API
+    assert j["ok"] is False and j["left"] == 0 and "pakiet" in j["error"] and len(calls) == 2  # po limicie bez API
     with SessionLocal() as db:
         oid = db.scalars(sa.select(Organisation)).first().id
     assert client.post(f"/operator/{oid}/odczyty", data={"extra": "1"}).status_code == 200
@@ -159,13 +159,28 @@ def test_monthly_limit_per_firm_with_extra_reads(client, key, monkeypatch):
     assert _read(client)["ok"] is False
 
 
-def test_plan_limits():
+def test_paid_addon_pack_enables_module(client, key, monkeypatch):
+    """Wlasciciel 4.12.2026: odczyt to platny dodatek. Plany maja 0 odczytow; pakiet z Panelu Sygnavo wlacza modul."""
     from app import features, koszty_ai
+    from app.db import SessionLocal
+    from app.models import Organisation
 
-    assert koszty_ai.OCR_LIMITS["start"] == 0 and koszty_ai.OCR_LIMITS["faktury"] < koszty_ai.OCR_LIMITS["biznes"]
-    assert features.MODULES["koszty_ai"].plan == "faktury"
-    org = SimpleNamespace(plan="firma", ocr_extra_reads=50, trial_ends_at=None, features="", chosen_plan=None)
-    assert koszty_ai.monthly_limit(org) == 150
+    assert features.MODULES["koszty_ai"].plan == ""
+    assert all(v == 0 for k, v in koszty_ai.OCR_LIMITS.items() if k != features.INTERNAL)
+    with SessionLocal() as db:
+        org = db.scalars(sa.select(Organisation)).first()
+        oid = org.id
+        org.plan = "firma"
+        db.commit()
+    assert "data-ocr" not in client.get("/koszty/nowa").text  # plan bez dodatku
+    assert client.post(f"/operator/{oid}/odczyty", data={"extra": "50"}).status_code == 200
+    with SessionLocal() as db:
+        org = db.get(Organisation, oid)
+        assert features.enabled(org, "koszty_ai") and koszty_ai.monthly_limit(org) == 50
+    assert "data-ocr" in client.get("/koszty/nowa").text
+    assert client.post(f"/operator/{oid}/odczyty", data={"extra": "0"}).status_code == 200
+    with SessionLocal() as db:
+        assert not features.enabled(db.get(Organisation, oid), "koszty_ai")
 
 
 def test_duplicate_is_flagged(client, key, monkeypatch):

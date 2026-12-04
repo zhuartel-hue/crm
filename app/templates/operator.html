@@ -50,7 +50,7 @@
     <button class="btn primary">Zapisz plan</button>
   </form>
   <form method="post" action="/operator/{{ o.id }}/odczyty" class="row" style="gap:8px;align-items:flex-end;margin-bottom:10px">
-    <div><label for="ocr-{{ o.id }}">Dodatkowe odczyty AI / mies.</label><input id="ocr-{{ o.id }}" name="extra" type="number" min="0" max="100000" value="{{ r.ocr.extra }}" style="max-width:110px"></div>
+    <div><label for="ocr-{{ o.id }}">Pakiet odczytów AI / mies.</label><input id="ocr-{{ o.id }}" name="extra" type="number" min="0" max="100000" value="{{ r.ocr.extra }}" style="max-width:110px"></div>
     <button class="btn">Zapisz odczyty</button>
     <span class="muted" style="font-size:calc(12px*var(--fs,1))">Koszt ze zdjęcia: {{ r.ocr.reads }} z {{ r.ocr.limit }} w tym miesiącu ({{ r.ocr.all }} prób), koszt {{ '%.2f'|format(r.ocr.cost|float) }} USD.</span>
   </form>

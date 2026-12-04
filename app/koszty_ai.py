@@ -10,7 +10,8 @@ Jak dziala (wlasciciel 4.12.2026: „dobre rozwiazanie, sprawdzimy jak to dziala
 - Klient nie potrzebuje wlasnego konta AI: jeden klucz Sygnavo na serwerze (ANTHROPIC_API_KEY), placimy za odczyt.
 - Tresci dokumentu ani zdjecia nie zapisujemy w tabeli ai_cost_reads: tylko rozmiar, zuzycie tokenow i koszt
   (limit miesieczny na firme i rozliczenie kosztow).
-- Modul "koszty_ai" (app/features.py) per firma; przycisk widac tylko, gdy na serwerze jest klucz.
+- Modul "koszty_ai" (app/features.py) to platny dodatek per firma (wlacza Panel Sygnavo) z pakietem odczytow na
+  miesiac; przycisk widac tylko, gdy na serwerze jest klucz.
 
 Ustawienia (.env): ANTHROPIC_API_KEY, AI_OCR_MODEL (domyslnie claude-opus-5-5), AI_OCR_LIMIT (jedna liczba dla
 wszystkich planow zamiast OCR_LIMITS). Anthropic nie uczy modeli na danych z API (Commercial Terms) i jest
@@ -52,8 +53,9 @@ PRICES = {
     "claude-haiku-5-5": (Decimal("0.10"), Decimal("0.50")),
 }
 
-# Odczyty na firme w miesiacu kalendarzowym, wedlug planu (propozycja do decyzji wlasciciela).
-OCR_LIMITS = {"start": 0, "faktury": 30, "firma": 100, "handel": 200, "biznes": 400, features.INTERNAL: 1000}
+# Odczyty na firme w miesiacu kalendarzowym. Wlasciciel 4.12.2026: odczyt to platny dodatek (pakiety), nie czesc
+# planu, wiec plany maja 0, a limit firmy to dokupiony pakiet (organisations.ocr_extra_reads, Panel Sygnavo).
+OCR_LIMITS = {"start": 0, "faktury": 0, "firma": 0, "handel": 0, "biznes": 0, features.INTERNAL: 1000}
 
 SYSTEM = """Odczytujesz dane z dokumentu zakupu (zdjęcie lub PDF): polskiej faktury VAT, paragonu fiskalnego, \
 faktury zagranicznej albo rachunku. Dokument zapisze firma, która jest nabywcą, jako swój koszt.
@@ -109,13 +111,13 @@ def _org(db: Session, request: Request) -> Organisation | None:
 
 
 def monthly_limit(org: Organisation | None) -> int:
-    """Limit planu (albo AI_OCR_LIMIT) + dokupione odczyty firmy."""
+    """Limit planu (albo AI_OCR_LIMIT) + dokupiony pakiet odczytow firmy."""
     fixed = settings()["limit"]
     if fixed is not None:
         base = fixed
     else:
         plan = features.effective_plan(org) if org is not None else features.INTERNAL
-        base = OCR_LIMITS.get(plan or "", OCR_LIMITS["firma"])
+        base = OCR_LIMITS.get(plan or "", 0)
     return base + (int(org.ocr_extra_reads or 0) if org is not None else 0)
 
 
@@ -397,7 +399,10 @@ async def read_document(request: Request, file: UploadFile, db: Session = Depend
     limit = monthly_limit(org)
     left = limit - used_this_month(db, org_id)
     if left <= 0:
-        return _err(f"Wykorzystano miesięczny limit odczytów ({limit}). Limit odnowi się 1. dnia miesiąca. "
+        if not limit:
+            return _err("Odczyt ze zdjęcia to płatny dodatek. Napisz do nas, a włączymy pakiet odczytów. "
+                        "Koszt możesz dodać ręcznie.", left=0)
+        return _err(f"Wykorzystano pakiet odczytów na ten miesiąc ({limit}). Pakiet odnowi się 1. dnia miesiąca. "
                     "Koszt możesz dodać ręcznie.", left=0)
     raw = await file.read(MAX_FILE + 1)
     if not raw:

@@ -12,6 +12,7 @@
 {% if not edit and ocr_on %}<div id="zdjecie" class="ocr-box" data-ocr>
   <div class="row ocr-head"><label class="btn primary" for="ocr_file" data-testid="ocr-pick">Odczytaj ze zdjęcia</label>
     <span class="muted ocr-hint">Zrób zdjęcie faktury lub paragonu albo wybierz plik (JPG, PNG, PDF). Program wypełni pola, a Ty je sprawdzisz.</span></div>
+  <p class="muted ocr-hint" style="margin:6px 0 0">Zdjęcie służy do szybkiego wpisania danych. Zachowaj oryginał dokumentu (papier albo PDF od sprzedawcy) do końca przedawnienia podatku i zapytaj księgową, czy przyjmuje kopie.</p>
   <input id="ocr_file" type="file" name="files" accept="image/*,application/pdf" hidden>
   <div class="ocr-out" id="ocr_out" hidden><a id="ocr_prev_link" target="_blank" rel="noopener"><img id="ocr_prev" alt="Podgląd dokumentu"></a>
     <div class="ocr-msg"><div id="ocr_status" role="status" aria-live="polite"></div><ul id="ocr_warn" class="ocr-warn" hidden></ul></div></div>

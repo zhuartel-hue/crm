@@ -55,9 +55,12 @@ dokument jest wystawiony na inny NIP nabywcy, data jest nietypowa albo ten sam d
 (np. przyszedł z KSeF). Faktury z KSeF przychodzą same, zdjęcie przydaje się przy paragonach, fakturach
 zagranicznych i od sprzedawców spoza KSeF.
 
-Odczyt jest wliczony w plan (od planu Faktury) z miesięcznym limitem odczytów na firmę, który odnawia się
-1. dnia miesiąca. Nie potrzebujesz własnego konta AI. Odczyt robi Claude (Anthropic) jako podmiot przetwarzający;
-zdjęcia nie służą do uczenia modeli.
+Odczyt ze zdjęcia to płatny dodatek: pakiet odczytów na miesiąc dla firmy, który odnawia się 1. dnia miesiąca.
+Nie potrzebujesz własnego konta AI. Odczyt robi Claude (Anthropic) jako podmiot przetwarzający; zdjęcia nie służą
+do uczenia modeli.
+
+Zdjęcie służy do szybkiego wpisania danych i jest kopią dokumentu. Zachowaj oryginał (papier albo PDF od sprzedawcy)
+do końca przedawnienia zobowiązania podatkowego (art. 112 ustawy o VAT) i zapytaj księgową, czy przyjmuje kopie.
 
 ## KSeF
 Gdy KSeF jest włączony (certyfikat albo token w Ustawieniach), faktury kosztowe pobierają się same co kilka godzin
