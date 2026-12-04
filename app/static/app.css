@@ -231,6 +231,7 @@ img.thumb{width:56px;height:56px;object-fit:cover;border-radius:3px;border:1px s
 /* Podpowiedzi pod wyszukiwarkami list (livesearch.js) */
 .ls-list{z-index:60}.ls-list button{padding:6px 10px}.ls-list button small{display:block;color:var(--muted);font-size:calc(12px*var(--fs,1));line-height:1.3}
 .ls-list .ls-firm{color:var(--accent);font-weight:600}
+.ls-list button.off{cursor:default;color:var(--muted)}.ls-list button.off:hover{background:none}
 a.card.stat{display:block;color:var(--text);text-decoration:none}a.card.stat:hover{border-color:var(--accent)}
 .tiles{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start}
 .tile{margin-bottom:0;padding:10px 12px}
@@ -983,7 +984,10 @@ a.kor-k.szkic{background:transparent;color:var(--danger);box-shadow:inset 0 0 0 
 .docnav{position:sticky;top:0;z-index:30;background:var(--bg);margin:0 0 10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .docnav .dn-l1{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .docnav.has-c .dn-l1{margin-bottom:6px}
-.docnav .dn-back{font-weight:600;flex:none}
+/* „← Wróć” (wlasciciel 4.12.2026: „nie wyglada calkiem dobrze”): lekki niebieski (tlo jasne, napis niebieski), nie pelny jak glowna akcja „+ Faktura”;
+   wiekszy odstep od sciezki. Ten sam wyglad jasny/ciemny i na telefonie. */
+.docnav .dn-back{font-weight:600;flex:none;margin-right:6px;background:var(--accent-weak);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+.docnav .dn-back:hover{background:color-mix(in srgb,var(--accent) 16%,var(--card));color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
 .dn-crumb{display:flex;align-items:center;gap:6px;min-width:0;font-size:calc(13px*var(--fs,1));color:var(--muted);white-space:nowrap}
 .dn-crumb a{color:var(--text);text-decoration:none}.dn-crumb a:hover{text-decoration:underline}
 .dn-crumb b{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis}.dn-crumb .sep{opacity:.6}

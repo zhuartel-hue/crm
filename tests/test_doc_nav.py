@@ -73,7 +73,7 @@ def test_bar_on_every_document_screen_with_contractor(client):
         assert re.search(r'class="btn small on" href="/kontrahenci/%d#\w+">%s<' % (cid, tab), nav), url
         for act in ("+ Faktura", "+ WZ", "+ Oferta", "E-mail", "SMS"):
             assert act in nav, (url, act)
-        assert nav.count('class="btn small primary dn-back"') == 1
+        assert nav.count('class="btn small dn-back"') == 1
 
 
 def test_bar_without_contractor_is_back_to_list(client):
@@ -193,6 +193,11 @@ def test_doc_nav_in_browser(tmp_path):
         bar = r["bar"]
         assert bar["on"] == "WZ/PZ" and len(bar["tabs"]) == 17 and bar["acts"] == ["+ Faktura", "+ WZ", "+ Oferta", "E-mail", "SMS"], name
         assert bar["tabsOneRow"] and bar["barAboveH1"] and bar["page"] <= bar["vw"], (name, bar)
+        # „← Wróć” (wlasciciel 4.12.2026: „nie wyglada calkiem dobrze”): lekki niebieski, nie pelny jak „+ Faktura”,
+        # standardowa wysokosc, odstep od nazwy kontrahenta i w jednej osi ze sciezka.
+        bk = bar["back"]
+        assert bk["bg"] == bk["weakBg"] and bk["fg"] == bk["accent"] and bk["bg"] != bk["fullBg"], (name, bk)
+        assert bk["h"] == (32 if name == "iphone" else 30) and bk["gap"] >= 10 and bk["midDiff"] <= 1, (name, bk)
         assert r["fromCard"] == f"/kontrahenci/{cid}#wz" and r["afterBack"]["url"] == f"/kontrahenci/{cid}#wz", (name, r)
         assert r["afterBack"]["on"].startswith("WZ/PZ"), name
         assert r["fromList"] == "/wz?q=Zremb", (name, r["fromList"])

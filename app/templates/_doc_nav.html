@@ -18,7 +18,7 @@
 {%- set back = home ~ '#' ~ k[2] if c else lst %}
 <nav class="docnav{{ ' has-c' if c }}" id="docnav" aria-label="Nawigacja dokumentu" data-card="{{ home }}" data-default="{{ back }}" data-default-label="{{ ((c.short_name or c.name) ~ ' › ' ~ k[3]) if c else k[1] }}">
   <div class="dn-l1">
-    <a class="btn small primary dn-back" id="dn-back" href="{{ back }}" title="Wróć do: {{ ((c.short_name or c.name) ~ ' › ' ~ k[3]) if c else k[1] }}">← {{ 'Wróć' if c else 'Wróć do listy' }}</a>
+    <a class="btn small dn-back" id="dn-back" href="{{ back }}" title="Wróć do: {{ ((c.short_name or c.name) ~ ' › ' ~ k[3]) if c else k[1] }}">← {{ 'Wróć' if c else 'Wróć do listy' }}</a>
     <span class="dn-crumb">
       {%- if c %}<a class="nm" href="{{ home }}" title="{{ c.name }}">{{ c.short_name or c.name }}</a><span class="sep">›</span><a href="{{ back }}">{{ k[3] }}</a>
       {%- else %}<a href="{{ lst }}">{{ k[1] }}</a>{% endif %}<span class="sep">›</span><b>{{ here }}</b></span>
@@ -35,7 +35,7 @@
 {% macro back_nav(list_url, list_label, here) %}
 <nav class="docnav" id="docnav" aria-label="Nawigacja" data-default="{{ list_url }}" data-default-label="{{ list_label }}">
   <div class="dn-l1">
-    <a class="btn small primary dn-back" id="dn-back" href="{{ list_url }}" title="Wróć do: {{ list_label }}">← Wróć</a>
+    <a class="btn small dn-back" id="dn-back" href="{{ list_url }}" title="Wróć do: {{ list_label }}">← Wróć</a>
     <span class="dn-crumb"><a href="{{ list_url }}">{{ list_label }}</a><span class="sep">›</span><b>{{ here }}</b></span>
   </div>
 </nav>

@@ -1631,14 +1631,54 @@ def contractor_by_nip(request: Request, nip: str = "", pomin: int = 0, db: Sessi
     return JSONResponse(out)
 
 
+def _contractor_email_options(db: Session, company_id: int, contractor_id: int, q: str) -> list[dict]:
+    """Pole "Do" przy kontrahencie (karta kontrahenta, mail z jego faktury/oferty): jego adresy i WSZYSTKIE jego osoby
+    z zakladki Osoby, od razu po kliknieciu w pole (bez wpisywania), zawezane tym, co wpisano (fragment imienia,
+    nazwiska albo adresu, bez wielkosci liter i polskich znakow). Osoba bez adresu e-mail jest na liscie, ale
+    nie da sie jej wybrac (podpowiedz mowi, zeby uzupelnic adres w karcie osoby)."""
+    c = db.get(Contractor, contractor_id) if contractor_id else None
+    if c is None or c.company_id != company_id:
+        return []
+    words = search.fold(q).split()
+
+    def hit(*texts: str) -> bool:
+        f = " ".join(search.fold(t) for t in texts if t)
+        return all(w in f for w in words)
+
+    out, seen = [], set()
+    people = sorted(c.contacts, key=lambda p: (not (p.email or "").strip(), search.fold(p.last_name), search.fold(p.first_name), p.id))
+    for p in people:
+        addrs = [a.strip() for a in (p.email or "").replace(";", ",").split(",") if a.strip()]
+        if not hit(p.first_name, p.last_name, p.position, p.email):
+            continue
+        if not addrs:
+            out.append({"label": p.name, "email": "", "disabled": True, "url": f"/kontakty/{p.id}",
+                        "sub": "brak adresu e-mail – uzupełnij w karcie osoby"})
+            continue
+        for a in addrs:
+            if a.lower() in seen:
+                continue
+            seen.add(a.lower())
+            out.append({"label": f"{p.name} <{a}>", "email": a, "url": "", "sub": p.position or "Osoba kontrahenta"})
+    for a, what in [(x, "E-mail kontrahenta") for x in (c.email or "").replace(";", ",").split(",")] + \
+            [(x, "E-mail do faktur") for x in (c.invoice_email or "").replace(";", ",").split(",")]:
+        a = a.strip()
+        if a and a.lower() not in seen and hit(c.name, c.short_name, a):
+            seen.add(a.lower())
+            out.append({"label": f"{c.short_name or c.name} <{a}>", "email": a, "url": "", "sub": what})
+    return out
+
+
 @app.get("/szukaj/podpowiedzi")
-def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", db: Session = Depends(get_db)):
+def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", kontrahent: int = 0,
+                       db: Session = Depends(get_db)):
     """Lista podpowiedzi pod kazda wyszukiwarka (static/livesearch.js): kontrahenci albo produkty biezacej firmy.
     Od 2 znakow, bez wielkosci liter i polskich znakow, w dowolnym miejscu nazwy albo po cyfrach NIP/EAN.
     Gdy w biezacej firmie nic nie ma, "inne" mowi, w ktorej firmie organizacji sa trafienia (szukamy per firma)."""
     company = current_company(request, db)
+    own = _contractor_email_options(db, company.id, kontrahent, q) if typ == "email" and kontrahent else []
     if len(search.fold(q).strip()) < 2:
-        return JSONResponse({"items": [], "inne": [], "firma": company.short_name})
+        return JSONResponse({"items": own, "inne": [], "firma": company.short_name})
     key = search.fold(q).strip()
 
     def rank(name: str) -> tuple:
@@ -1657,14 +1697,15 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", d
                       search.match(q, Contact.first_name, Contact.last_name, Contact.email, Contractor.name, Contractor.short_name,
                                    nip_cols=(Contractor.nip,)))
                       .order_by(Contact.last_name).limit(40))]
-        seen, items = set(), []
+        seen, items = {o["email"].lower() for o in own if o.get("email")}, []
         for label, email, firm, url in sorted(found, key=lambda x: rank(x[0])):
-            if email.lower() in seen:
+            if email.lower() in seen or (own and all(x.strip().lower() in seen
+                                                     for x in re.split(r"[,;]", email) if x.strip())):
                 continue
             seen.add(email.lower())
             items.append({"label": f"{label} <{email}>", "email": email, "url": url,
                           "sub": firm if firm and firm != label else ""})
-        items = items[:10]
+        items = own + items[:10]
         model, owner = Contractor, Contractor.company_id
     elif typ == "produkt":
         cond = [search.match(q, Product.code, Product.name, Product.ean)]
@@ -3778,14 +3819,20 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
                 draft["body"] = online_pay.text_to_html_with_button(body, pay_url)
             db.commit()
             draft["brand_id"] = draft["brand_id"] or tpl.brand_id or ""
-    if kontakt and not draft["to"]:
+    # Pole "Do" przy kontrahencie (z karty, osoby, faktury, oferty, zamowienia): po kliknieciu lista jego osob.
+    ctr = (inv.contractor_id if inv else None) or (offer.contractor_id if offer else None) \
+        or (order.contractor_id if order else None)
+    if kontakt:
         p = _own(db, request, Contact, kontakt)
-        if p and p.email:
+        if p and p.email and not draft["to"]:
             draft["to"] = p.email.split(",")[0].strip()
-    if kontrahent and not draft["to"]:
+        ctr = ctr or (p.contractor_id if p else None)
+    if kontrahent:
         c = _own(db, request, Contractor, kontrahent)
-        if c and c.email:
+        if c and c.email and not draft["to"]:
             draft["to"] = c.email.split(",")[0].strip()
+        ctr = ctr or (c.id if c else None)
+    draft["contractor_id"] = ctr or 0
     if odpowiedz:
         draft["to"] = orig.from_addr if orig.direction == "in" else orig.to_addrs
         subj = orig.subject or ""
