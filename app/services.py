@@ -466,6 +466,7 @@ def _derived_draft(src: Invoice, kind: str) -> Invoice:
     )
     # Korekta, faktura z proformy i koncowa: to samo konto do przelewu co dokument zrodlowy.
     inv.bank_account, inv.bank_name = src.bank_account or "", src.bank_name or ""
+    inv.brand_id = src.brand_id  # ta sama marka (logo) co dokument zrodlowy: marki sie nie mieszaja
     recipient.copy(src, inv)  # ten sam odbiorca (KSeF Podmiot3) co w dokumencie zrodlowym
     inv.company = src.company
     inv.car = src.car

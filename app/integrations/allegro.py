@@ -1,7 +1,10 @@
 """Allegro: zamowienia (tylko odczyt) do Zamowien oraz oferty powiazane z produktami w magazynie.
 
-Podlaczenie: aplikacja w apps.developer.allegro.pl -> Client ID i Client Secret w Sygnavo -> "Połącz z Allegro".
-Dwa typy aplikacji Allegro (typu nie da sie zmienic po zalozeniu):
+Podlaczenie (docelowo): jedna wspolna aplikacja Sygnavo (config.ALLEGRO_CLIENT_ID/SECRET, aplikacja publiczna na
+koncie ARI). Klient klika "Połącz z Allegro", loguje sie na Allegro i zatwierdza dostep (authorization_code z PKCE).
+Allegro: aplikacje "nie mogą żądać od użytkowników podawania ich Client_ID i Client_Secret".
+Starsze integracje z wlasnym kluczem klienta (secrets client_id/client_secret) dzialaja dalej, dopoki klient
+nie przelaczy sie na aplikacje Sygnavo. Dwa typy aplikacji Allegro (typu nie da sie zmienic po zalozeniu):
 - z przegladarka (authorization_code): przekierowanie na Allegro i powrot na <adres Sygnavo>/integracje/allegro/powrot,
 - Device (device flow, np. stara aplikacja z poprzedniego programu): Sygnavo pokazuje link/kod, uzytkownik
   zatwierdza na allegro.pl/skojarz-aplikacje, a strona Sygnavo sama sprawdza, czy zgoda jest.
@@ -12,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import hashlib
 import secrets as pysecrets
 from decimal import Decimal
 from urllib.parse import urlencode
@@ -19,6 +23,7 @@ from urllib.parse import urlencode
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import config
 from ..models import Integration, Order, Product
 from . import http
 from .common import (ExtItem, ExtOrder, IntegrationError, dec, iso, link_product, now, parse_time, secrets_of,
@@ -38,23 +43,74 @@ FULFILLMENT_PL = {"NEW": "nowe", "PROCESSING": "w realizacji", "READY_FOR_SHIPME
 
 
 def _env(integ: Integration) -> tuple[str, str]:
+    # Sandbox tylko z wlasnym kluczem testowym; wspolna aplikacja Sygnavo dziala na prawdziwym Allegro.
+    if not own_keys(secrets_of(integ)):
+        return ENVS["prod"]
     return ENVS.get(integ.settings.get("env") or "prod", ENVS["prod"])
 
 
+def use_central(db: Session, integ: Integration) -> None:
+    """Przejscie ze starego wlasnego klucza na wspolna aplikacje Sygnavo: trzeba polaczyc ponownie."""
+    sec = secrets_of(integ)
+    for k in ("client_id", "client_secret", "access_token", "refresh_token", "expires_at", "refresh_until",
+              "device_code", "device_until", "pkce"):
+        sec.pop(k, None)
+    store_secrets(integ, sec)
+    update_settings(integ, device=None, env="prod")
+    integ.auth_state = ""
+    integ.state = "new"
+    db.flush()
+
+
+def central_ready() -> bool:
+    """Czy wspolna aplikacja Sygnavo na Allegro jest skonfigurowana na serwerze."""
+    return bool(config.ALLEGRO_CLIENT_ID and config.ALLEGRO_CLIENT_SECRET)
+
+
+def own_keys(sec: dict) -> bool:
+    return bool(sec.get("client_id") and sec.get("client_secret"))
+
+
+def _creds(sec: dict) -> tuple[str, str]:
+    """Wlasny klucz klienta (starsze integracje) albo wspolna aplikacja Sygnavo."""
+    if own_keys(sec):
+        return sec["client_id"], sec["client_secret"]
+    return config.ALLEGRO_CLIENT_ID, config.ALLEGRO_CLIENT_SECRET
+
+
 def _basic(sec: dict) -> str:
-    raw = f"{sec.get('client_id', '')}:{sec.get('client_secret', '')}".encode()
-    return "Basic " + base64.b64encode(raw).decode()
+    cid, secret = _creds(sec)
+    return "Basic " + base64.b64encode(f"{cid}:{secret}".encode()).decode()
+
+
+def _req(method: str, url: str, headers: dict | None = None, **kw):
+    """Kazde zapytanie do Allegro z naszym User-Agent (wymog regulaminu Allegro REST API)."""
+    return http.request(method, url, headers={**(headers or {}), "User-Agent": config.ALLEGRO_USER_AGENT}, **kw)
+
+
+def _no_keys() -> IntegrationError:
+    return IntegrationError("Połączenie z Allegro nie jest jeszcze dostępne. Napisz do nas, włączymy je dla Twojej firmy.")
 
 
 def authorize_url(db: Session, integ: Integration, redirect_url: str) -> str:
     sec = secrets_of(integ)
-    if not (sec.get("client_id") and sec.get("client_secret")):
-        raise IntegrationError("Najpierw wpisz Client ID i Client Secret aplikacji Allegro.")
+    cid, secret = _creds(sec)
+    if not (cid and secret):
+        raise _no_keys()
     integ.auth_state = pysecrets.token_urlsafe(32)
+    # PKCE (S256): kod z powrotu da sie wymienic na token tylko z tym weryfikatorem
+    verifier = pysecrets.token_urlsafe(48)
+    sec["pkce"] = verifier
+    store_secrets(integ, sec)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     db.flush()
     auth, _ = _env(integ)
-    return f"{auth}/auth/oauth/authorize?" + urlencode({"response_type": "code", "client_id": sec["client_id"],
-                                                        "redirect_uri": redirect_url, "state": integ.auth_state})
+    return f"{auth}/auth/oauth/authorize?" + urlencode({"response_type": "code", "client_id": cid,
+                                                        "redirect_uri": redirect_url, "state": integ.auth_state,
+                                                        "code_challenge_method": "S256",
+                                                        "code_challenge": challenge,
+                                                        # ekran potwierdzenia konta: widac, ktore konto Allegro laczymy
+                                                        "prompt": "confirm"})
 
 
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
@@ -71,10 +127,10 @@ def _err(r) -> str:
 def start_device(db: Session, integ: Integration) -> dict | None:
     """Kod do zatwierdzenia na Allegro (aplikacja typu Device). None = aplikacja nie jest typu Device."""
     sec = secrets_of(integ)
-    if not (sec.get("client_id") and sec.get("client_secret")):
-        raise IntegrationError("Najpierw wpisz Client ID i Client Secret aplikacji Allegro.")
+    if not own_keys(sec):
+        return None  # wspolna aplikacja Sygnavo jest typu "z przegladarka"
     auth, _ = _env(integ)
-    r = http.request("POST", f"{auth}/auth/oauth/device", data={"client_id": sec["client_id"]},
+    r = _req("POST", f"{auth}/auth/oauth/device", data={"client_id": sec["client_id"]},
                      headers={"Authorization": _basic(sec)})
     if r.status_code == 401 and _err(r) == "invalid_client":
         raise IntegrationError("Allegro nie przyjęło Client ID albo Client Secret. Skopiuj je jeszcze raz "
@@ -103,7 +159,7 @@ def poll_device(db: Session, integ: Integration) -> str:
     if not sec.get("device_code"):
         raise IntegrationError("Kod Allegro wygasł. Kliknij „Połącz z Allegro” jeszcze raz.")
     auth, _ = _env(integ)
-    r = http.request("POST", f"{auth}/auth/oauth/token",
+    r = _req("POST", f"{auth}/auth/oauth/token",
                      data={"grant_type": DEVICE_GRANT, "device_code": sec["device_code"]},
                      headers={"Authorization": _basic(sec)})
     if r.status_code != 200:
@@ -147,9 +203,10 @@ def _save_token(integ: Integration, sec: dict, body: dict) -> None:
 def finish(db: Session, integ: Integration, code: str, redirect_url: str) -> None:
     sec = secrets_of(integ)
     auth, _ = _env(integ)
-    r = http.request("POST", f"{auth}/auth/oauth/token",
-                     data={"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_url},
-                     headers={"Authorization": _basic(sec)})
+    data = {"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_url}
+    if sec.get("pkce"):
+        data["code_verifier"] = sec.pop("pkce")
+    r = _req("POST", f"{auth}/auth/oauth/token", data=data, headers={"Authorization": _basic(sec)})
     if r.status_code != 200:
         raise IntegrationError(f"Allegro nie wydało tokenu (HTTP {r.status_code}). Spróbuj połączyć jeszcze raz.")
     _connected(db, integ, sec, r.json())
@@ -162,7 +219,7 @@ def _token(db: Session, integ: Integration) -> str:
     if sec.get("access_token") and (sec.get("expires_at") or "") > iso(now() + dt.timedelta(minutes=5)):
         return sec["access_token"]
     auth, _ = _env(integ)
-    r = http.request("POST", f"{auth}/auth/oauth/token",
+    r = _req("POST", f"{auth}/auth/oauth/token",
                      data={"grant_type": "refresh_token", "refresh_token": sec.get("refresh_token", "")},
                      headers={"Authorization": _basic(sec)})
     if r.status_code != 200:
@@ -178,7 +235,7 @@ def api(db: Session, integ: Integration, method: str, path: str, params=None, bo
     headers = {"Authorization": f"Bearer {_token(db, integ)}", "Accept": ACCEPT}
     if body is not None:
         headers["Content-Type"] = ACCEPT
-    r = http.request(method, base + path, params=params, json=body, headers=headers)
+    r = _req(method, base + path, params=params, json=body, headers=headers)
     if r.status_code == 401:
         raise IntegrationError("Allegro: brak dostępu (token). Połącz ponownie.")
     if r.status_code >= 400:

@@ -3,4 +3,5 @@
 {% macro appt_switch(mode, day, staff_id=none) %}
 <nav class="st-seg" aria-label="Widok"><a class="{{ 'on' if mode == 'day' }}" href="/wizyty?dzien={{ day.isoformat() }}">Dzień</a><a class="{{ 'on' if mode == 'week' }}" href="/wizyty/tydzien?dzien={{ day.isoformat() }}{{ '&osoba=%d' % staff_id if staff_id }}">Tydzień</a></nav>
 <a class="btn{{ ' primary' if mode == 'free' }}" href="/wizyty/wolne{{ '?osoba=%d' % staff_id if staff_id }}" title="Najbliższe wolne godziny osoby albo gabinetu">Wolne terminy</a>
+<a class="btn" href="/wizyty/wiadomosci" title="Automatyczne wiadomości do klientek: przypomnienia, podziękowania">Wiadomości</a>
 {% endmacro %}

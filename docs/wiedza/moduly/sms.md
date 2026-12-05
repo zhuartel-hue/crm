@@ -10,7 +10,7 @@ SMS z karty kontrahenta (sekcja **SMS**), a w przyszłości także automatyczne 
 3. **Zapisz**, potem **Wyślij test** na swój numer.
 
 Nie zakładasz konta u operatora i nie podpisujesz z nim umowy. SMS-y wychodzą z konta Sygnavo (operator JustSend),
-a opłata za nie jest w rozliczeniu z Sygnavo.
+a opłata za nie jest w rozliczeniu z Sygnavo: 0,19 zł netto za każdy wysłany SMS (każdą część dłuższej wiadomości).
 
 ## Długość SMS-a
 - Bez polskich liter: 160 znaków w jednym SMS-ie, dłuższy dzieli się na części po 153 znaki.

@@ -1698,6 +1698,90 @@ class Resource(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+ABSENCE_KINDS = {"urlop": "urlop", "choroba": "choroba", "szkolenie": "szkolenie", "inne": "nieobecność"}
+
+
+class ResourceAbsence(Base):
+    """Urlop albo inna nieobecnosc osoby z grafiku (od-do, cale dni). Wtedy nie ma jej w wolnych terminach,
+    a kalendarz pokazuje „urlop” zamiast godzin pracy."""
+
+    __tablename__ = "resource_absences"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_resource_absences_company"), index=True)
+    resource_id: Mapped[int] = mapped_column(
+        ForeignKey("resources.id", ondelete="CASCADE", name="fk_resource_absences_resource"), index=True)
+    date_from: Mapped[dt.date] = mapped_column(Date)
+    date_to: Mapped[dt.date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(12), default="urlop")
+    note: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    resource: Mapped[Resource] = relationship()
+
+    @property
+    def kind_label(self) -> str:
+        return ABSENCE_KINDS.get(self.kind, self.kind)
+
+
+APPT_MSG_TRIGGERS = {"before": "przed wizytą", "after": "po wizycie", "booked": "po umówieniu wizyty"}
+APPT_MSG_CHANNELS = {"email": "e-mail", "sms": "SMS"}
+
+
+class AppointmentMessageRule(Base):
+    """Automatyczna wiadomosc do klientki (Recepcja → Wiadomosci): kanal, kiedy, komu, tresc, wl./wyl.
+    Wlasciciel 2026-12-05: przypomnienie, podziekowanie za wizyte itp.; salon sam edytuje tresc i zasady."""
+
+    __tablename__ = "appointment_message_rules"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_appt_msg_rules_company"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    channel: Mapped[str] = mapped_column(String(5), default="email")
+    trigger: Mapped[str] = mapped_column(String(10), default="before")
+    hours: Mapped[int] = mapped_column(Integer, default=24, server_default="24")
+    staff_id: Mapped[int | None] = mapped_column(
+        ForeignKey("resources.id", ondelete="SET NULL", name="fk_appt_msg_rules_staff"), nullable=True)
+    product_id: Mapped[int | None] = mapped_column(
+        ForeignKey("products.id", ondelete="SET NULL", name="fk_appt_msg_rules_product"), nullable=True)
+    account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("mail_accounts.id", ondelete="SET NULL", name="fk_appt_msg_rules_account"), nullable=True)
+    subject: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    active: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    # Od kiedy wlaczona (czas polski): wiadomosci „po wizycie” i „po umowieniu” nie ida do wizyt sprzed wlaczenia.
+    active_since: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    since_appointment_id: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    staff: Mapped["Resource | None"] = relationship()
+    product: Mapped["Product | None"] = relationship()
+    account: Mapped["MailAccount | None"] = relationship()
+
+
+class AppointmentMessage(Base):
+    """Wyslana (albo pominieta) automatyczna wiadomosc: jedna na zasade i wizyte, wiec nic nie wychodzi dwa razy."""
+
+    __tablename__ = "appointment_messages"
+    __table_args__ = (UniqueConstraint("rule_id", "appointment_id", name="uq_appt_messages_rule_appt"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_appt_messages_company"), index=True)
+    rule_id: Mapped[int] = mapped_column(
+        ForeignKey("appointment_message_rules.id", ondelete="CASCADE", name="fk_appt_messages_rule"), index=True)
+    appointment_id: Mapped[int] = mapped_column(
+        ForeignKey("appointments.id", ondelete="CASCADE", name="fk_appt_messages_appointment"), index=True)
+    channel: Mapped[str] = mapped_column(String(5))
+    recipient: Mapped[str] = mapped_column(String(200), default="")
+    status: Mapped[str] = mapped_column(String(10), default="sent")  # sent / error / skipped
+    error: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime)
+
+    rule: Mapped[AppointmentMessageRule] = relationship()
+    appointment: Mapped["Appointment"] = relationship()
+
+
 class Appointment(Base):
     """Wizyta klienta: kiedy, u kogo, w jakim gabinecie, jakie uslugi. Z odbytej wizyty powstaje faktura."""
 
@@ -2596,3 +2680,50 @@ class WorkMonth(Base):
     month: Mapped[int] = mapped_column(Integer)
     closed_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     closed_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+
+
+class DocFolder(Base):
+    """Folder w module Dokumenty (app/dokumenty.py). parent_id = None: folder glowny firmy."""
+
+    __tablename__ = "doc_folders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_doc_folders_company"), index=True)
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("doc_folders.id", ondelete="CASCADE", name="fk_doc_folders_parent"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    created_by: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Document(StoredFile, Base):
+    """Plik w module Dokumenty: w folderze (albo glownym), opcjonalnie powiazany z kontrahentem i umowa.
+    Usuniety trafia do kosza (deleted_at) i po 30 dniach jest kasowany na stale (app/dokumenty.py)."""
+
+    __tablename__ = "documents"
+    STORAGE_KIND = "dokumenty"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_documents_company"), index=True)
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("doc_folders.id", ondelete="SET NULL", name="fk_documents_folder"), nullable=True, index=True)
+    contractor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("contractors.id", ondelete="SET NULL", name="fk_documents_contractor"), nullable=True, index=True)
+    recurring_id: Mapped[int | None] = mapped_column(
+        ForeignKey("recurring_invoices.id", ondelete="SET NULL", name="fk_documents_recurring"), nullable=True,
+        index=True)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    filename: Mapped[str] = mapped_column(String(200), default="")
+    content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    added_by: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    deleted_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+
+    folder: Mapped[DocFolder | None] = relationship()
+    contractor: Mapped["Contractor | None"] = relationship()

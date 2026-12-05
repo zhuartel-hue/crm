@@ -63,7 +63,7 @@
   <span class="kstat"><span class="l">Sprzedaż razem</span><b>{{ sales_total|money }} zł</b></span>
 </div>
 <div class="row ktabs" id="ktabs" style="gap:4px;margin-bottom:8px">
-  {% for anchor, label, n in [('os', 'Oś czasu', 0), ('notatki', 'Notatki', c.note_rows|length), ('maile', 'Maile', mail_count), ('faktury', 'Faktury', invoices|length), ('wz', 'WZ/PZ', deliveries|length), ('oferty', 'Oferty', offers|length), ('zamowienia', 'Zamówienia', orders|length), ('umowy', 'Umowy', contracts|length)] + ([('wizyty', 'Wizyty', visits|length)] if visits is not none and visits is defined else []) + [('zadania', 'Zadania', task_rows|length), ('sprzet', 'Sprzęt', equipment|length), ('koszty', 'Koszty', purchases|length), ('rozmowy', 'Rozmowy', calls|length), ('sms', 'SMS', sms_rows|length), ('pliki', 'Pliki', files|length + contract_files|length + mail_files|length), ('osoby', 'Osoby', c.contacts|length), ('historia', 'Historia', history|length)] %}
+  {% for anchor, label, n in [('os', 'Oś czasu', 0), ('notatki', 'Notatki', c.note_rows|length), ('maile', 'Maile', mail_count), ('faktury', 'Faktury', invoices|length), ('wz', 'WZ/PZ', deliveries|length), ('oferty', 'Oferty', offers|length), ('zamowienia', 'Zamówienia', orders|length), ('umowy', 'Umowy', contracts|length)] + ([('wizyty', 'Wizyty', visits|length)] if visits is not none and visits is defined else []) + [('zadania', 'Zadania', task_rows|length), ('sprzet', 'Sprzęt', equipment|length), ('koszty', 'Koszty', purchases|length), ('rozmowy', 'Rozmowy', calls|length), ('sms', 'SMS', sms_rows|length), ('pliki', 'Pliki', files|length + contract_files|length + mail_files|length + (doc_files|length if doc_files is defined else 0)), ('osoby', 'Osoby', c.contacts|length), ('historia', 'Historia', history|length)] %}
   <a class="btn small" href="#{{ anchor }}">{{ label }}{% if n %} ({{ n }}{{ '+' if anchor == 'faktury' and n >= 100 }}){% endif %}</a>{% endfor %}
   <a class="btn small" href="#dane">Dane</a>
 </div>
@@ -258,7 +258,11 @@
   <input type="file" name="files" multiple required style="max-width:340px" aria-label="Pliki">
   <input name="title" placeholder="Opis (opcjonalnie)" style="max-width:260px" aria-label="Opis"><button class="btn small primary">Dodaj pliki</button>
 </form>
-{% if files or contract_files or mail_files %}<div class="card tbl"><table><tr><th>Data</th><th>Skąd</th><th>Plik</th><th class="n">Rozmiar</th><th></th></tr>
+{% set doc_files = doc_files if doc_files is defined else [] %}
+{% if files or contract_files or mail_files or doc_files %}<div class="card tbl"><table><tr><th>Data</th><th>Skąd</th><th>Plik</th><th class="n">Rozmiar</th><th></th></tr>
+{% for f in doc_files %}<tr><td style="white-space:nowrap">{{ (f.created_at|lokalnie).strftime('%d.%m.%Y') if f.created_at }}</td><td><span class="badge">dokumenty</span></td>
+<td><a href="/dokumenty/{{ f.id }}">{{ f.title or f.filename }}</a>{% if f.title and f.title != f.filename %} <span class="muted">{{ f.filename }}</span>{% endif %}</td>
+<td class="n muted">{{ f.size|rozmiar }}</td><td><a class="btn small" href="/dokumenty/{{ f.id }}/plik?pobierz=1">Pobierz</a></td></tr>{% endfor %}
 {% for f in files %}<tr><td style="white-space:nowrap">{{ (f.created_at|lokalnie).strftime('%d.%m.%Y') if f.created_at }}</td><td><span class="badge">plik</span></td>
 <td><a href="/kontrahenci/{{ c.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.title or f.filename }}</a>{% if f.title and f.title != f.filename %} <span class="muted">{{ f.filename }}</span>{% endif %}</td>
 <td class="n muted">{{ (f.size / 1024)|round|int }} kB</td>

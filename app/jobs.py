@@ -97,6 +97,16 @@ def _sms_reminders(db):
     sms_reminders.run(db)
 
 
+def _docs_trash(db):
+    from . import dokumenty
+    dokumenty.run_job(db)
+
+
+def _appt_messages(db):
+    from . import appt_messages
+    appt_messages.run(db)
+
+
 def all_jobs() -> list[Job]:
     return [
         Job("mail-sync", config.MAIL_SYNC_SECONDS, 20, _mail),
@@ -108,10 +118,12 @@ def all_jobs() -> list[Job]:
         Job("push-send", config.PUSH_SEND_SECONDS, 30, _push),
         Job("mail-scheduled", config.MAIL_SCHEDULED_SECONDS, 15, _mail_scheduled),
         Job("files-sweep", config.FILES_SWEEP_HOURS * 3600, 3600, _files_sweep),
+        Job("docs-trash", config.FILES_SWEEP_HOURS * 3600, 1800, _docs_trash),
         Job("storage-quota", config.QUOTA_CHECK_MINUTES * 60, 600, _quota),
         Job("sync-watch", config.SYNC_WATCH_MINUTES * 60, 900, _sync_watch),
         Job("sms-status", config.SMS_STATUS_MINUTES * 60, 240, _sms_status),
         Job("sms-reminders", config.SMS_STATUS_MINUTES * 60, 300, _sms_reminders),
+        Job("appt-messages", config.SMS_STATUS_MINUTES * 60, 330, _appt_messages),
     ]
 
 

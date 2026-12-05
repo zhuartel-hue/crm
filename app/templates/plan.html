@@ -35,6 +35,20 @@
 <p class="muted" style="font-size:calc(13px*var(--fs,1))">Nowy plan działa od razu. Faktura VAT pojawi się poniżej: zapłacisz ją BLIKIEM, szybkim przelewem, kodem QR w aplikacji banku albo zwykłym przelewem w ciągu 7 dni.</p>
 {% endif %}
 
+{% if docs %}
+<h2 id="dodatki">Moduły dodatkowe</h2>
+<div class="plan-grid">
+  <form method="post" action="/ustawienia/plan/dokumenty" class="card plan-opt" onsubmit="return confirm('Włączyć moduł Dokumenty? Od razu wystawimy fakturę na {{ '%.2f'|format(docs.amount)|replace('.', ',') }} zł netto.')">
+    <b style="font-size:calc(16px*var(--fs,1))">Dokumenty</b>
+    <span class="muted">Foldery firmy, skany i pliki w jednym miejscu, z podglądem, wyszukiwaniem i koszem na 30 dni.</span>
+    <span class="muted">{{ docs.month }} zł / firma / mies.{% if docs.yearly %} · rocznie {{ '%.2f'|format(docs.unit)|replace('.', ',') }} zł / firma{% endif %} · w cenie od planu Firma</span>
+    <span>Do zapłaty teraz: <b>{{ '%.2f'|format(docs.amount)|replace('.', ',') }} zł netto</b> + VAT</span>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if docs.prorated %}Dopłata za {{ docs.days }} dni do {{ docs.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ docs.until.strftime('%d.%m.%Y') }}{% endif %}, {{ docs.firms }} {{ 'firma' if docs.firms == 1 else 'firmy' }}</span>
+    <button class="btn">Włącz Dokumenty</button>
+  </form>
+</div>
+{% endif %}
+
 <h2>Faktury za Sygnavo</h2>
 {% if invoices %}
 <table class="table"><thead><tr><th>Numer</th><th>Data</th><th class="n">Brutto</th><th>Stan</th><th></th></tr></thead><tbody>

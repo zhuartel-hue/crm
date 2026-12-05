@@ -3,7 +3,7 @@
 {% from "_doc_nav.html" import back_nav with context %}
 {% block title %}Wolne terminy{% endblock %}
 {% block content %}
-{{ back_nav('/wizyty', 'Wizyty', 'Wolne terminy') }}
+{{ back_nav('/wizyty', 'Recepcja', 'Wolne terminy') }}
 <div class="row appt-top"><h1 style="margin:0 6px 0 0">Wolne terminy</h1>
   {{ appt_switch('free', start, staff.id if staff else none) }}
   <span class="spacer"></span><a class="btn" href="/ustawienia/grafik">Grafik</a></div>

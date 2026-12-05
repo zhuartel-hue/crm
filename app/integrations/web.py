@@ -188,7 +188,8 @@ def _view(db: Session, request: Request, integ: Integration):
                     sygnavo_ready=sms_mod.sygnavo_account_ready(),
                     connected=bool(sec.get("refresh_token") or sec.get("admin_token") or sec.get("access_token")
                                    or sec.get("page_token")),
-                    stats=stats, redirect_url=_redirect_allegro(request), device=_device(integ))
+                    stats=stats, redirect_url=_redirect_allegro(request), device=_device(integ),
+                    allegro_central=allegro.central_ready(), allegro_own=allegro.own_keys(sec))
 
 
 @router.post(BASE + "/{iid}/klucze")
@@ -296,6 +297,9 @@ def _remind(db: Session, request: Request, integ: Integration) -> dict | None:
     org = db.get(Organisation, company.organisation_id) if company and company.organisation_id else None
     if not features.enabled(org, "wizyty"):
         return None
+    from .. import appt_messages
+    if appt_messages.moved(db, integ.company_id):  # przypomnienia sa teraz w Recepcja → Wiadomosci
+        return {"moved": True}
     st = sms_reminders.settings_of(integ)
     return {**st, "choices": sms_reminders.HOURS_CHOICES, "default": sms_reminders.DEFAULT_TEXT,
             "parts": sms_mod.parts(st["text"].replace("{data}", "24.12").replace("{godzina}", "10:30")
@@ -351,6 +355,21 @@ def allegro_start(iid: int, request: Request, db: Session = Depends(get_db)):
         m.flash(request, str(e))
         return m.redirect(f"{BASE}/{iid}")
     return m.redirect(url)
+
+
+@router.post(BASE + "/{iid}/allegro/wspolna")
+def allegro_central(iid: int, request: Request, db: Session = Depends(get_db)):
+    """Usuwa stary wlasny klucz klienta; dalej laczy sie przez wspolna aplikacje Sygnavo."""
+    m = _m()
+    integ = _get(db, request, iid)
+    if integ.kind != "allegro" or not allegro.central_ready():
+        return m.redirect(f"{BASE}/{iid}")
+    allegro.use_central(db, integ)
+    audit(db, m.web_actor(request), "integration.keys", "Allegro: przejście na aplikację Sygnavo",
+          company_id=integ.company_id, entity="integration", entity_id=integ.id)
+    db.commit()
+    m.flash(request, "Usunięto własny klucz. Kliknij „Połącz z Allegro” i zatwierdź dostęp dla aplikacji Sygnavo.")
+    return m.redirect(f"{BASE}/{iid}")
 
 
 @router.post(BASE + "/{iid}/allegro/sprawdz")

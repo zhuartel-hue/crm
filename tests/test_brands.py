@@ -119,3 +119,68 @@ def test_templates_under_mail_with_default_star_and_brand(client):
     with SessionLocal() as db:
         rows = db.query(EmailTemplate).filter_by(company_id=1, kind="recurring").all()
         assert [x.name for x in rows if x.is_default] == ["Cykliczna B"]
+
+
+def test_brand_chosen_in_new_invoice_form(client):
+    """Wlasciciel 5.12: marke wybiera sie juz przy tworzeniu faktury (pole w formularzu), a korekta ja dziedziczy."""
+    from app.db import SessionLocal
+    from app.models import Invoice
+    bid = _brand(client, "Margot Decor")
+    page = client.get("/faktury/nowa").text
+    assert 'name="brand_id"' in page and "Marka (logo na fakturze i w mailu)" in page and "Margot Decor" in page
+    inv_id = _new_invoice(client, "vat", brand_id=str(bid))
+    with SessionLocal() as db:
+        assert db.get(Invoice, inv_id).brand_id == bid
+    r = client.post(f"/faktury/{inv_id}/korekta", follow_redirects=False)
+    corr_id = int(r.headers["location"].split("/")[2])
+    with SessionLocal() as db:
+        assert db.get(Invoice, corr_id).brand_id == bid
+    # pusta wartosc = logo firmy, jak dotad
+    plain = _new_invoice(client, "vat", brand_id="")
+    with SessionLocal() as db:
+        assert db.get(Invoice, plain).brand_id is None
+
+
+def test_brand_kept_when_editing_draft(client):
+    from app.db import SessionLocal
+    from app.models import Invoice
+    bid = _brand(client, "IPKAM")
+    inv_id = _new_invoice(client, "vat", action="draft", brand_id=str(bid))
+    page = client.get(f"/faktury/{inv_id}/edytuj").text
+    assert f'<option value="{bid}" selected>IPKAM</option>' in page
+    with SessionLocal() as db:
+        assert db.get(Invoice, inv_id).brand_id == bid
+
+
+def test_brand_chosen_in_new_offer_form_and_carried_to_invoice(client):
+    from test_offers import _offer
+
+    from app.db import SessionLocal
+    from app.models import Invoice, Offer
+    bid = _brand(client, "Sygnavo")
+    page = client.get("/oferty/nowa").text
+    assert 'name="brand_id"' in page and "Marka (logo na ofercie i w mailu)" in page
+    oid = _offer(client, brand_id=str(bid))
+    with SessionLocal() as db:
+        assert db.get(Offer, oid).brand_id == bid
+    assert f'<option value="{bid}" selected>Sygnavo</option>' in client.get(f"/oferty/{oid}/edytuj").text
+    copy = client.get(f"/oferty/nowa?kopia={oid}").text
+    assert f'<option value="{bid}" selected>Sygnavo</option>' in copy
+    r = client.post(f"/oferty/{oid}/faktura", follow_redirects=False)
+    inv_id = int(r.headers["location"].split("/")[2])
+    with SessionLocal() as db:
+        assert db.get(Invoice, inv_id).brand_id == bid
+
+
+def test_brand_from_other_firm_ignored_in_forms(client):
+    from test_offers import _offer
+
+    from app.db import SessionLocal
+    from app.models import Invoice, Offer
+    bid = _brand(client, "Tylko firma 1")
+    client.post("/firma/2")
+    assert "Tylko firma 1" not in client.get("/faktury/nowa").text
+    inv_id = _new_invoice(client, "vat", buyer_name="Klient firmy 2", brand_id=str(bid))
+    oid = _offer(client, brand_id=str(bid))
+    with SessionLocal() as db:
+        assert db.get(Invoice, inv_id).brand_id is None and db.get(Offer, oid).brand_id is None

@@ -92,12 +92,18 @@ MODULES: dict[str, Feature] = {
     "bank": Feature("Bank (operacje i dopasowanie wpłat)", "all", ("/bank",), ""),
     "api": Feature("API i połączenie z Claude", "all", ("/dostep",), "biznes"),
     "auta": Feature("Auta (komis)", "all", ("/auta",), ""),
-    "wizyty": Feature("Wizyty i grafik (salony, gabinety)", "all", ("/wizyty", "/ustawienia/grafik"), "", optin=True),
+    # Wlasciciel 2026-12-05 ("6 oba"): w cenie od planu Firma, w nizszych planach platny dodatek DOCS_ADDON_PRICE
+    # zl netto miesiecznie za firme (NIP), kupowany przez klienta w Ustawienia -> Plan i platnosc (app/plan_change.py).
+    "dokumenty": Feature("Dokumenty (foldery i pliki firmy)", "all", ("/dokumenty",), "firma"),
+    "wizyty": Feature("Recepcja: wizyty i grafik (salony, gabinety)", "all", ("/wizyty", "/ustawienia/grafik"), "", optin=True),
     # Wlasciciel 2026-12-04: platny dodatek 9 zl netto miesiecznie za pracownika w kartotece (app/pracownicy.py).
     # Wlaczany recznie (Panel Sygnavo), takze w planie wewnetrznym: Margot i ARI nie dostaja go same.
     "pracownicy": Feature("Pracownicy (kartoteka, urlopy, czas pracy; 9 zł za pracownika)", "all",
                           ("/pracownicy", "/moj"), "", optin=True),
 }
+
+
+DOCS_ADDON_PRICE = 19  # zl netto miesiecznie za firme, modul Dokumenty jako dodatek w planach Start i Faktury
 
 
 def get(key: str) -> Feature | None:

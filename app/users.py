@@ -26,7 +26,11 @@ ROLES = {
     "ksiegowosc": "Księgowość",
     "handlowiec": "Handlowiec",
     "magazyn": "Magazyn / serwis",
+    "recepcja": "Recepcja",
 }
+# Recepcja (wlasciciel 5.12.2026): konto osoby z recepcji salonu/gabinetu widzi tylko modul Recepcja.
+# Rola do wyboru tylko, gdy organizacja ma wlaczony modul "wizyty".
+RECEPTION_ROLE = "recepcja"
 # Rola konta zakladanego z karty pracownika (modul Pracownicy). Nie ma jej w ROLES: nie wybiera sie jej na liscie
 # uzytkownikow i nie da sie na nia zmienic innego konta; konto "Pracownik" nie placi ceny planu (app/plan_change.py).
 EMPLOYEE_ROLE = "pracownik"
@@ -36,6 +40,7 @@ ROLE_HINTS = {
     "ksiegowosc": "Faktury, koszty, bank, należności i ustawienia firmy. Bez zarządzania użytkownikami.",
     "handlowiec": "Kontrahenci, oferty, faktury, umowy, zadania. Bez banku, kosztów i ustawień.",
     "magazyn": "Magazyn (WZ/PZ), zamówienia, produkty, sprzęt i serwis, zadania.",
+    "recepcja": "Tylko Recepcja: kalendarz wizyt, klientki, wolne terminy i grafik. Bez faktur, banku i ustawień.",
 }
 
 # Sciezki zawsze dostepne po zalogowaniu.
@@ -49,7 +54,10 @@ _DENY = {
 # Magazyn: tylko to, co jest tu wymienione.
 _ALLOW_ONLY = {
     "magazyn": ("/start", "/wz", "/produkty", "/sprzet", "/zadania", "/kalendarz", "/zamowienia", "/moj"),
+    RECEPTION_ROLE: ("/wizyty", "/ustawienia/grafik", "/ustawienia/kolumny"),
 }
+# Strona startowa roli zamiast pulpitu firmy (pulpit pokazuje faktury i pieniadze).
+HOME = {RECEPTION_ROLE: "/wizyty"}
 # Pracownik: tylko wlasny panel i konto; zadnych wspolnych stron z danymi firmy (wyszukiwarka, zdjecia, zmiana firmy).
 _ONLY = {
     EMPLOYEE_ROLE: ("/moj", "/konto", "/logout", "/static", "/sw.js", "/pomoc/", "/firma/logo",
@@ -263,8 +271,19 @@ def _page(request: Request, db: Session, owner: User, **ctx):
     from .main import render  # unikamy importu cyklicznego
 
     people = db.scalars(select(User).where(User.organisation_id == owner.organisation_id).order_by(User.login)).all()
-    return render(request, db, "users.html", people=people, roles=ROLES, role_hints=ROLE_HINTS, me=owner,
+    roles = _roles_for(db, owner.organisation_id)
+    return render(request, db, "users.html", people=people, roles=roles, role_hints=ROLE_HINTS, me=owner,
                   role_labels=ROLE_LABELS, **ctx)
+
+
+def _roles_for(db: Session, org_id: int | None) -> dict[str, str]:
+    """Role do wyboru: "Recepcja" tylko przy wlaczonym module Recepcja (albo gdy ktos juz ma te role)."""
+    from . import features
+
+    if features.enabled(db.get(Organisation, org_id or 0), "wizyty") or db.scalar(select(User.id).where(
+            User.organisation_id == org_id, User.role == RECEPTION_ROLE).limit(1)) is not None:
+        return dict(ROLES)
+    return {k: v for k, v in ROLES.items() if k != RECEPTION_ROLE}
 
 
 @router.get("/ustawienia/uzytkownicy")
@@ -284,7 +303,7 @@ def users_add(request: Request, login: str = Form(""), name: str = Form(""), ema
         error = "Podaj poprawny adres e-mail: to będzie login tej osoby."
     elif _email_taken(db, email) or _blocked_operator_address(db, request, email):
         error = "Ten adres e-mail ma już konto."
-    elif role not in ROLES:
+    elif role not in _roles_for(db, owner.organisation_id):
         error = "Wybierz rolę."
     elif len(password) < pw.MIN_LEN:
         error = f"Hasło startowe musi mieć co najmniej {pw.MIN_LEN} znaków."
@@ -308,7 +327,7 @@ def users_edit(user_id: int, request: Request, name: str = Form(""), email: str 
                   or (email != (u.email or "").lower() and _blocked_operator_address(db, request, email))):
         return _page(request, db, owner, error="Ten adres e-mail jest niepoprawny albo ma już inne konto.")
     # Konto pracownika zostaje kontem pracownika (zarzadza nim karta pracownika), innego konta nie da sie nim zrobic.
-    new_role = u.role if u.role == EMPLOYEE_ROLE else (role if role in ROLES else u.role)
+    new_role = u.role if u.role == EMPLOYEE_ROLE else (role if role in _roles_for(db, owner.organisation_id) else u.role)
     new_active = active == "1"
     if (u.role == "wlasciciel" and (new_role != "wlasciciel" or not new_active)
             and _owners_left(db, owner.organisation_id, u.id) == 0):
