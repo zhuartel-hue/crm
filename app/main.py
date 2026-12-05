@@ -64,6 +64,7 @@ from .sorting import col as scol, text as stext
 from .services import ServiceError, audit, car_item_name
 from .db import SessionLocal, get_db
 from .models import (
+    Document,
     APPOINTMENT_STATUSES,
     Appointment,
     AppointmentItem,
@@ -346,6 +347,9 @@ app.include_router(site_contact.router)
 from . import plan_change  # noqa: E402
 
 app.include_router(plan_change.router)
+from . import dokumenty as dokumenty_mod  # noqa: E402
+
+app.include_router(dokumenty_mod.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
 app.include_router(ai_text.router)
@@ -1870,6 +1874,9 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
                                        ContractFile.company_id == company_id)
                                 .order_by(ContractFile.id.desc())).all() if contracts else []
     mail_files = [(m, a) for m in mails for a in m.attachments]
+    doc_files = db.scalars(select(Document).options(defer(Document.blob))
+                           .where(Document.contractor_id == cid, Document.company_id == company_id,
+                                  Document.deleted_at.is_(None)).order_by(Document.id.desc()).limit(200)).all()
     accounts = [a for a in _company_accounts(db, company_id) if a.active]
     phones = [x for x in [c.phone] + [p.phone for p in c.contacts] if x]
     emails = [x for x in [c.email, c.invoice_email] + [p.email for p in c.contacts] if x]
@@ -1882,7 +1889,7 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
     return render(request, db, "contractor_form.html", c=c, invoices=invoices, mails=mails, offers=offer_rows,
                   visits=visits, OFFER_ST=ost.visible(db, company_id), ORDER_ST=ost.visible(db, company_id, kind="order"),
                   CSTATUSES=ost.visible(db, company_id, kind="contract"), totals={r.id: recurring.totals(r) for r in contracts},
-                  reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files, CONTRACT_FILE_KINDS=CONTRACT_FILE_KINDS,
+                  reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files, doc_files=doc_files, CONTRACT_FILE_KINDS=CONTRACT_FILE_KINDS,
                   mail_files=mail_files, timeline=timeline, accounts=accounts, phones=phones,
                   mail_default=_mail_default_id(db, request, company_id, accounts),
                   emails=emails, CUSTOMER_TYPES=CUSTOMER_TYPES, sms_ready=sms_mod.provider_configured(db, c.company_id),

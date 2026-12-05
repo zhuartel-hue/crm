@@ -39,6 +39,7 @@
   ('Organizacja', [('/moj', 'Mój panel', 'user', p.startswith('/moj')) if role == 'pracownik' or (feature is defined and feature('pracownicy') and my_employee is defined and my_employee()) else ('', '', '', False),
                ('/pracownicy', 'Pracownicy', 'users', p.startswith('/pracownicy')),
                ('/wizyty', 'Wizyty', 'calendar', p.startswith('/wizyty') or p.startswith('/ustawienia/grafik')),
+               ('/dokumenty', 'Dokumenty', 'folder', p.startswith('/dokumenty')),
                ('/zadania', 'Zadania', 'check', p.startswith('/zadania')),
                ('/kalendarz', 'Kalendarz', 'calendar', p.startswith('/kalendarz')),
                ('', 'Projekty', 'folder', False) if role != 'pracownik' else ('', '', '', False),

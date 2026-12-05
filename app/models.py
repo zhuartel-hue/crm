@@ -2596,3 +2596,50 @@ class WorkMonth(Base):
     month: Mapped[int] = mapped_column(Integer)
     closed_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     closed_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+
+
+class DocFolder(Base):
+    """Folder w module Dokumenty (app/dokumenty.py). parent_id = None: folder glowny firmy."""
+
+    __tablename__ = "doc_folders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_doc_folders_company"), index=True)
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("doc_folders.id", ondelete="CASCADE", name="fk_doc_folders_parent"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    created_by: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Document(StoredFile, Base):
+    """Plik w module Dokumenty: w folderze (albo glownym), opcjonalnie powiazany z kontrahentem i umowa.
+    Usuniety trafia do kosza (deleted_at) i po 30 dniach jest kasowany na stale (app/dokumenty.py)."""
+
+    __tablename__ = "documents"
+    STORAGE_KIND = "dokumenty"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_documents_company"), index=True)
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("doc_folders.id", ondelete="SET NULL", name="fk_documents_folder"), nullable=True, index=True)
+    contractor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("contractors.id", ondelete="SET NULL", name="fk_documents_contractor"), nullable=True, index=True)
+    recurring_id: Mapped[int | None] = mapped_column(
+        ForeignKey("recurring_invoices.id", ondelete="SET NULL", name="fk_documents_recurring"), nullable=True,
+        index=True)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    filename: Mapped[str] = mapped_column(String(200), default="")
+    content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    added_by: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    deleted_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+
+    folder: Mapped[DocFolder | None] = relationship()
+    contractor: Mapped["Contractor | None"] = relationship()
