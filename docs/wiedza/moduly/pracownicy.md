@@ -57,8 +57,8 @@ nie pokazują (także w Konto → Powiadomienia).
   znika, gdy wszystko jest załatwione.
 - Przy wniosku urlopowym widać saldo: „Urlop {rok}: zostało X z Y dni, licząc też czekające wnioski”. Gdy dni
   brakuje, jest znaczek „brakuje dni”.
-- Ile urlopu zostało, szef widzi też na liście pracowników (kolumna „Urlop {rok}: zostało”, z liczbą dni
-  czekających na decyzję) i na górze karty pracownika.
+- Ile urlopu zostało, szef widzi też na liście (kolumna „Urlop {rok}: zostało”, z liczbą dni czekających
+  na decyzję) i na górze karty osoby.
 - Na karcie pracownika szef wpisuje nieobecność od razu zaakceptowaną (np. L4, nieobecność nieusprawiedliwiona).
 - Program liczy tylko dni robocze (bez sobót, niedziel i świąt), pilnuje salda urlopu, rocznych limitów
   i nakładania się wpisów.
@@ -142,8 +142,8 @@ i szkoleniach BHP oraz dokumenty do potwierdzenia przez pracownika są w planie 
 ## FAQ
 **Czy pracownik może poprawić swój wpis?** Nie. Pisze prośbę o poprawkę, a zmienia szef, z powodem w historii.
 
-**Czy za konto pracownika płacę jak za użytkownika?** Nie. Płacisz 9 zł netto miesięcznie za każdego pracownika
-w kartotece, z kontem albo bez. Konto pracownika nie wlicza się do ceny planu.
+**Czy konto do Mojego panelu kosztuje tyle co zwykłe konto w programie?** Nie. Płacisz 9 zł netto miesięcznie
+za każdą osobę w kartotece, z kontem albo bez. Konto do Mojego panelu nie wlicza się do ceny planu.
 
 **Skąd program zna święta?** Liczy je sam na każdy rok (w tym Wielkanoc i Boże Ciało, a od 2025 Wigilię).
 Lista jest w Pracownicy → Ustawienia.
