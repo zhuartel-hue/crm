@@ -9,6 +9,12 @@ nie był zajęty dwa razy w tym samym czasie. Z wizyty jednym przyciskiem powsta
 Moduł jest dodatkiem: włącza go Sygnavo dla firmy (Panel Sygnavo → firma → moduł „Recepcja: wizyty i grafik”).
 Po włączeniu w menu, w grupie „Organizacja”, pojawia się pozycja **Recepcja**.
 
+## Cena
+49 zł netto miesięcznie za pierwszą aktywną osobę w grafiku i 29 zł za każdą kolejną, najwyżej 299 zł za firmę
+(NIP). Gabinety i urządzenia są bez opłat. Przy płatności rocznej obowiązuje zwykły rabat −10%. Aktualną kwotę widać
+w **Ustawienia → Plan i płatność** oraz nad tabelą osób w **Ustawienia → Grafik**. Opłata wchodzi do faktury za plan
+jako osobna pozycja „moduł Recepcja”. Konto z rolą „Recepcja” płaci jak zwykły użytkownik planu.
+
 ## Pierwsze kroki
 1. **Recepcja → Grafik** (albo Ustawienia → Grafik).
 2. W sekcji **Osoby** wpisz imię i nazwisko każdej osoby, która przyjmuje klientów, wybierz kolor i godziny pracy
@@ -132,6 +138,8 @@ terminy, klientki przy wizycie, szybkie dodanie klientki, Grafik z urlopami. Nie
 kontrahentów ani ustawień firmy. Fakturę z wizyty wystawia osoba z dostępem do faktur.
 
 ## Pytania
+**Ile kosztuje Recepcja?** 49 zł za pierwszego specjalistę, 29 zł za każdego kolejnego, maksymalnie 299 zł za firmę
+(netto, miesięcznie). Zobacz „Cena”.
 **Czy Margot i ARI widzą Recepcję?** Nie. Moduł jest branżowy i plan wewnętrzny nie dostaje go sam.
 **Czy mogę mieć wizytę bez osoby?** Tak. W widoku dnia trafia do kolumny „Bez osoby”.
 **Czy recepcja może przesunąć wizytę myszką?** Tak, zobacz „Przesuwanie wizyty”.

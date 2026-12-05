@@ -71,5 +71,25 @@ def logo_token(kind: str, oid: int) -> str:
     return f"{kind}{int(oid)}-{sig}"
 
 
+def thumb_url(kind: str, obj) -> str:
+    """Male logo obok wyboru marki (to samo, co pojdzie na PDF). SVG jako data: URI (w <img> bez skryptow),
+    reszta przez podpisany adres /logo/ (zmniejszony)."""
+    if obj is None or not obj.logo:
+        return ""
+    if (obj.logo_type or "").startswith("image/svg"):
+        import base64
+        return f"data:image/svg+xml;base64,{base64.b64encode(obj.logo).decode()}"
+    return f"/logo/{logo_token(kind, obj.id)}?v={len(obj.logo)}"
+
+
+def picker_info(db: Session, company: Company) -> dict:
+    """Dane do wyboru marki na dokumentach: lista marek, miniatury i nazwa marki, ktorej logo jest logiem firmy
+    (np. firma ma w Ustawieniach to samo logo co marka IPKAM: pusty wybor drukuje IPKAM, wiec tak go nazywamy)."""
+    bl = for_company(db, company.id)
+    same = next((b.name for b in bl if b.logo and company.logo and b.logo == company.logo), "")
+    return {"brands": bl, "company_thumb": thumb_url("c", company), "company_as": same,
+            "thumbs": {b.id: thumb_url("b", b) or "" for b in bl}}
+
+
 def alt(company: Company | None, brand: CompanyBrand | None) -> str:
     return (brand.name if brand is not None else "") or (company.name if company is not None else "")

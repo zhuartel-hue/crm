@@ -392,3 +392,25 @@ def test_other_company_cannot_open_reservation(client):
         db.get(Reservation, rid).company_id = other.id
         db.commit()
     assert client.get(f"/apartamenty/rezerwacje/{rid}").status_code == 404
+
+
+def test_plan_quote_adds_apartments_next_to_reception(client):
+    """Po scaleniu z cena Recepcji: wycena planu sumuje plan, Recepcje i Apartamenty, a strona planu sie otwiera."""
+    from app import plan_change
+    from app.db import SessionLocal
+    from app.models import Organisation
+    _enable()
+    _apt(client)
+    _apt(client, name="B")
+    with SessionLocal() as db:
+        org = db.query(Organisation).first()
+        org.features = "apartamenty,wizyty"
+        org.plan, org.billing_period, org.paid_until = "start", "miesiac", None
+        db.commit()
+    with SessionLocal() as db:
+        org = db.query(Organisation).first()
+        q = plan_change.quote(db, org, "firma")
+        assert q["apt_amount"] == Decimal("138") and "rec_amount" in q
+        assert q["amount"] == q["unit"] * q["users"] + q["emp_amount"] + q["rec_amount"] + q["apt_amount"]
+    page = client.get("/ustawienia/plan").text
+    assert "Moduł Apartamenty: 2" in page

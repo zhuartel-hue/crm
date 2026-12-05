@@ -356,7 +356,7 @@ def pomoc():
 <section><div class="wrap"><div class="head"><h2>Instrukcje</h2></div><div class="grid pomoc-grid">{karty}</div></div></section>
 <section class="tint-blue"><div class="wrap"><div class="head"><h2>Częste pytania</h2></div><ul class="pyt">{pyt}</ul></div></section>
 </main>"""
-    page("pomoc", "Centrum pomocy · Sygnavo", "Instrukcje Sygnavo krok po kroku: faktury, KSeF, koszty, kontrahenci, "
+    page("pomoc", "Centrum pomocy: instrukcje programu · Sygnavo", "Instrukcje Sygnavo krok po kroku: faktury, KSeF, koszty, kontrahenci, "
          "magazyn, zamówienia, raporty i ustawienia.", body)
 
 
@@ -371,6 +371,10 @@ HUBY = {
 }
 
 
+TYTULY_HUBOW = {"integracje": "Integracje: KSeF, GUS, Shopify, Allegro, kurierzy · Sygnavo",
+                "branze": "Program do faktur i CRM dla Twojej branży · Sygnavo"}
+
+
 def huby():
     for grupa, (eyebrow, h1, lead, desc) in HUBY.items():
         karty = "".join(f'<a class="f {p["kolor"]}" href="/{p["slug"]}"><h3>{p["menu"]}</h3><p>{p["lead"]}</p></a>'
@@ -379,7 +383,7 @@ def huby():
 <section class="sub-hero"><div class="wrap"><div class="head"><div class="eyebrow">{eyebrow}</div><h1>{h1}</h1><p>{lead}</p></div></div></section>
 <section><div class="wrap"><div class="grid pomoc-grid">{karty}</div></div></section>
 </main>"""
-        page(grupa, f"{eyebrow} · Sygnavo", desc, body)
+        page(grupa, TYTULY_HUBOW[grupa], desc, body)
 
 
 def blog():
@@ -412,7 +416,7 @@ def blog():
 <p>KSeF, faktury, VAT, magazyn i porządek w firmie. Krótko i konkretnie.</p></div></div></section>
 <section><div class="wrap"><div class="grid pomoc-grid blog-grid">{karty}</div></div></section>
 </main>"""
-    page("blog", "Blog · Sygnavo", "Poradniki Sygnavo: KSeF, faktury, VAT, biała lista, magazyn i porządek w małej firmie.", body)
+    page("blog", "Blog: poradniki o fakturach i VAT dla małej firmy · Sygnavo", "Poradniki Sygnavo: KSeF, faktury, VAT, biała lista, magazyn i porządek w małej firmie.", body)
 
 
 def mapa():
@@ -449,24 +453,24 @@ def techniczne():
 
 
 def main():
-    page("", "Sygnavo · Cała firma w jednym miejscu",
-         "Faktury z KSeF, klienci, oferty, magazyn i sklep internetowy w jednym prostym programie. "
-         "Na komputerze i w telefonie. Start za 0 zł.",
+    page("", "Sygnavo · Prosty program do faktur, CRM i magazyn online",
+         "Prosty program do faktur, klientów, ofert i magazynu w jednym miejscu. Na komputerze i w telefonie. "
+         "Plan Start za 0 zł, pozostałe plany 14 dni za darmo, bez karty.",
          fill((ROOT / "src" / "index.html").read_text(encoding="utf-8")),
          ld=ld_json(ORG_LD, APP_LD, faq_ld(FAQ_GLOWNA)))
-    page("cennik", "Cennik · Sygnavo",
+    page("cennik", "Cennik programu do faktur i CRM · Sygnavo",
          "Cennik Sygnavo: Start 0 zł, Faktury 24 zł, Firma 89 zł, Handel 139 zł, Biznes 199 zł za osobę miesięcznie.",
          fill((ROOT / "src" / "cennik.html").read_text(encoding="utf-8")))
     for md, adres in PRAWNE:
         legal(md, adres)
     for p in PODSTRONY:
         podstrona(p)
-    page("narzedzia/kalkulator-vat", "Kalkulator VAT netto brutto i VAT marża online · Sygnavo",
+    page("narzedzia/kalkulator-vat", "Kalkulator VAT brutto netto online, także VAT marża · Sygnavo",
          "Darmowy kalkulator VAT: brutto z netto, netto z brutto, VAT w procedurze marży i kwota słownie do faktury.",
          fill((ROOT / "src" / "kalkulator-vat.html").read_text(encoding="utf-8")))
-    page("o-nas", "O nas · Sygnavo", "Sygnavo powstało jako własny program firmy handlowo-usługowej. Kim jesteśmy, "
+    page("o-nas", "O nas: kto tworzy program Sygnavo · Sygnavo", "Sygnavo powstało jako własny program firmy handlowo-usługowej. Kim jesteśmy, "
          "jak pracujemy i kto jest dostawcą programu.", fill((ROOT / "src" / "o-nas.html").read_text(encoding="utf-8")))
-    page("kontakt", "Kontakt · Sygnavo", "Kontakt z Sygnavo: pytania o program, wdrożenie, przeniesienie danych "
+    page("kontakt", "Kontakt: pytania o program i wdrożenie · Sygnavo", "Kontakt z Sygnavo: pytania o program, wdrożenie, przeniesienie danych "
          "i funkcje na zamówienie. Dane firmy ARI ERDMANN WORLDS sp. z o.o.",
          fill((ROOT / "src" / "kontakt.html").read_text(encoding="utf-8")))
     page("porownanie/firmao", "Sygnavo czy Firmao? Porównanie cen i funkcji",

@@ -20,7 +20,8 @@ document.querySelectorAll('details[data-unread]').forEach(function (d) {
     if (!d.open || !d.dataset.unread) return;
     var id = d.dataset.unread; delete d.dataset.unread;
     d.querySelector('summary').style.fontWeight = '';
-    fetch('/poczta/' + id + '/przeczytany', {method: 'POST', credentials: 'same-origin'});
+    fetch('/poczta/' + id + '/przeczytany', {method: 'POST', credentials: 'same-origin'})
+      .then(function () { if (window.mailUnreadRefresh) window.mailUnreadRefresh(); }).catch(function () {});
   });
 });
 </script>

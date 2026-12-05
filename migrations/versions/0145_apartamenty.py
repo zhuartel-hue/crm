@@ -2,14 +2,14 @@
 
 Tylko nowe tabele; cofniecie je usuwa.
 
-Revision ID: 0143
-Revises: 0142
+Revision ID: 0145
+Revises: 0144
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0143"
-down_revision = "0142"
+revision = "0145"
+down_revision = "0144"
 branch_labels = None
 depends_on = None
 
