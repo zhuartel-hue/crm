@@ -140,3 +140,61 @@ def test_unread_follows_server_inbox_also_for_history_folders(client):
         seen = {m.id: m.seen for m in db.query(MailMessage)}
         assert [seen[i] for i in keep] == [False, False] and all(seen[i] for i in gone) and seen[firmao] is False
     assert client.get("/poczta/nieprzeczytane").json()["firmy"][str(a.id)] == 2  # firmao (archiwum) sie nie liczy
+
+
+def test_badge_next_to_poczta_in_menu_on_every_screen(client):
+    """Wlasciciel 5.12.2026: licznik nieprzeczytanych przy pozycji "Poczta" w menu, na kazdym ekranie, dla wybranej
+    firmy, ta sama liczba co Odebrane i suma skrzynek; odswiezany bez przeladowania (data-mnew-co)."""
+    from app.db import SessionLocal
+
+    with SessionLocal() as db:
+        a, b, _obca, _ = _setup(db)
+    nav_badge = re.compile(r'<a href="/poczta"[^>]*>.{0,400}?<span>Poczta</span>'
+                           r'<span class="mbadge nav" data-mnew-co="(\d+)"( hidden)?>(\d+)</span></a>', re.S)
+    for url in ("/", "/faktury", "/kontrahenci", "/poczta"):
+        m = nav_badge.search(client.get(url).text)
+        assert m, url
+        assert (m.group(1), m.group(2), m.group(3)) == (str(a), None, "4"), url
+    page = client.get("/poczta").text
+    assert re.search(r"Odebrane<b>4</b>", page)                       # ta sama liczba w Odebranych
+    assert re.search(r'Wszystkie skrzynki<b>4</b>', page)             # i przy "Wszystkie skrzynki" (3 + 1)
+    assert "window.mailUnreadRefresh = poll" in page                   # odswiezanie bez przeladowania
+
+    client.post(f"/firma/{b}")                                         # druga firma: jej licznik
+    m = nav_badge.search(client.get("/faktury").text)
+    assert (m.group(1), m.group(3)) == (str(b), "2")
+
+
+def test_menu_poczta_badge_hidden_when_nothing_unread(client):
+    from app.db import SessionLocal
+    from app.models import Company
+
+    with SessionLocal() as db:
+        a = db.scalars(sa.select(Company).order_by(Company.id)).first()
+        _mail(db, _box(db, a.id, "a@x.pl"), seen=True)
+        db.commit()
+    assert re.search(rf'<span>Poczta</span><span class="mbadge nav" data-mnew-co="{a.id}" hidden>0</span>',
+                     client.get("/").text)
+
+
+def test_test_panel_counts_mailboxes_switched_off_there(client, monkeypatch):
+    """Panel testowy wylacza wszystkie skrzynki (panel-testowy.sh: active=false). Wlasciciel 5.12.2026 widzial tam
+    brak znacznika, choc w programie mial 42 nieprzeczytane: na panelu licznik liczy jak program."""
+    from app import config
+    from app.db import SessionLocal
+    from app.models import Company
+
+    with SessionLocal() as db:
+        a = db.scalars(sa.select(Company).order_by(Company.id)).first()
+        acc = _box(db, a.id, "a@x.pl")
+        acc.active = False
+        for _ in range(2):
+            _mail(db, acc)
+        _mail(db, acc, folder="firmao", uid=1)                     # historia z Firmao nadal sie nie liczy
+        db.commit()
+    assert client.get("/poczta/nieprzeczytane").json()["firmy"][str(a.id)] == 0   # program: archiwum sie nie liczy
+    monkeypatch.setattr(config, "TEST_PANEL", True)
+    assert client.get("/poczta/nieprzeczytane").json()["firmy"][str(a.id)] == 2
+    page = client.get("/poczta").text
+    assert re.search(rf'<span>Poczta</span><span class="mbadge nav" data-mnew-co="{a.id}">2</span>', page)
+    assert re.search(r"Odebrane<b>2</b>", page)

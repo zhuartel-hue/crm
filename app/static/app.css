@@ -748,6 +748,7 @@ th.n .sort-link{flex-direction:row-reverse}
 /* Licznik nieprzeczytanych maili przy firmie (base.html): czerwona cyfra, ten sam kolor w kazdym motywie. */
 .mbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:calc(11px*var(--fs,1));font-weight:700;line-height:1;font-variant-numeric:tabular-nums;flex:none}
 .mbadge[hidden]{display:none}
+.side nav a .mbadge.nav{margin-left:auto}
 .mbadge.sm{min-width:16px;height:16px;padding:0 4px;font-size:calc(10px*var(--fs,1));margin-left:5px}
 .mlink{display:inline-flex;align-items:center;margin-left:7px;text-decoration:none;flex:none}
 .switch button{display:flex;align-items:center;justify-content:center}
