@@ -47,6 +47,14 @@ ilości i ceny, potem **Zapisz zmiany**.
 Na WZ są dwa przyciski: **PDF** (z cenami, VAT i wartościami) oraz **PDF bez cen** (sam towar, ilości i jednostki,
 np. dla kierowcy albo odbiorcy, który nie powinien widzieć cen). Przycisk **PDF bez cen** pojawia się, gdy WZ ma ceny.
 
+## Wysyłka WZ mailem
+Na wystawionej WZ przycisk **Wyślij mailem** (widoczny, gdy firma ma skrzynkę pocztową) otwiera nową wiadomość:
+- **Do**: adres kontrahenta z WZ; kliknięcie w pole pokazuje osoby kontrahenta,
+- **Od**: domyślna skrzynka firmy, szablon **Wysyłka WZ** (zmienisz go w Szablonach),
+- załącznik **PDF WZ** z wyborem **z cenami** albo **bez cen** (gdy WZ nie ma cen, jest jedna wersja).
+Nic nie wychodzi samo: mail idzie dopiero po kliknięciu **Wyślij** (albo **Zaplanuj**). Po wysyłce wracasz na WZ,
+a w historii zmian WZ zostaje wpis. Szkic WZ i PZ (przyjęcie od dostawcy) nie mają tego przycisku.
+
 ## Faktura z jednej WZ
 Na WZ wybierz, co ma być na fakturze (**wszystkie pozycje z WZ** albo **jedna pozycja zbiorcza**), i kliknij
 **Wystaw fakturę z WZ**. Powstaje szkic faktury VAT.

@@ -20,11 +20,12 @@
 <input type="hidden" name="reminder" value="{{ draft.reminder or '' }}">
 <input type="hidden" name="draft_id" value="{{ draft.draft_id or '' }}">
 <input type="hidden" name="order_id" value="{{ draft.order_id or '' }}">
+<input type="hidden" name="wz_id" value="{{ draft.wz_id or '' }}">
 {% if draft.fwd %}<input type="hidden" name="fwd" value="1">{% endif %}
 <div class="grid">
   {% if tpls %}<div style="grid-column:1/-1"><label>Szablon (<a href="/szablony">zarządzaj</a>)</label>
     <select id="tpl-pick">{% if not tpl %}<option value="" selected>— wybierz szablon —</option>{% endif %}{% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" {{ 'selected' if tpl and t.id == tpl.id }}>{{ t.name if t.name == t.kind_label else t.kind_label ~ ' · ' ~ t.name }}</option>{% endfor %}</select>
-    {% if not (inv or offer or order) %}<small class="muted">Tu są szablony rodzaju „Ogólny” (dla wybranej skrzynki i wspólne). Szablony faktury, oferty czy WZ pojawiają się, gdy wysyłasz dokument przyciskiem „Wyślij e-mailem” na fakturze albo ofercie.</small>{% endif %}</div>{% endif %}
+    {% if not (inv or offer or order or (dlv is defined and dlv)) %}<small class="muted">Tu są szablony rodzaju „Ogólny” (dla wybranej skrzynki i wspólne). Szablony faktury, oferty czy WZ pojawiają się, gdy wysyłasz dokument przyciskiem „Wyślij mailem” na fakturze, ofercie albo WZ.</small>{% endif %}</div>{% endif %}
   {% if reply_acc %}<div style="grid-column:1/-1"><label>Od ({{ 'przekazujesz ze skrzynki, do której należy wiadomość' if draft.fwd else 'odpowiedź idzie z adresu, na który przyszła wiadomość' }})</label>
     <input type="hidden" name="account_id" value="{{ reply_acc.id }}"><input value="{{ reply_acc.label }}" readonly tabindex="-1" class="c-from-fixed"></div>
   {% else %}<div style="grid-column:1/-1"><label>Od</label><select name="account_id">
@@ -55,6 +56,9 @@
   {% if inv %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_invoice" value="1" checked style="width:auto"> Załącz PDF: {{ inv.kind_label }} {{ inv.display_number }}</label></div>{% endif %}
   {% if order is defined and order %}<div style="grid-column:1/-1" class="row"><label style="margin:0"><input type="checkbox" name="attach_order" value="1" checked style="width:auto"> Załącz PDF: zamówienie {{ order.display_number }}</label>
     <label style="margin:0"><input type="checkbox" name="order_prices" value="1" {{ 'checked' if order.direction != 'purchase' }} style="width:auto"> z cenami</label></div>{% endif %}
+  {% if dlv is defined and dlv %}{% set wz_priced = dlv.items|selectattr('unit_price', 'ne', none)|list %}<div style="grid-column:1/-1" class="row wz-att"><label style="margin:0"><input type="checkbox" name="attach_wz" value="1" checked style="width:auto"> Załącz PDF: {{ dlv.kind_short }} {{ dlv.display_number }}</label>
+    {% if wz_priced %}<span class="row" style="flex-wrap:nowrap"><label style="margin:0"><input type="radio" name="wz_prices" value="1" checked style="width:auto"> z cenami</label>
+    <label style="margin:0"><input type="radio" name="wz_prices" value="0" style="width:auto"> bez cen</label></span>{% endif %}</div>{% endif %}
   {% if offer %}<div style="grid-column:1/-1"><label><input type="checkbox" name="attach_offer" value="1" checked style="width:auto"> Załącz PDF: oferta {{ offer.display_number }}</label></div>{% endif %}
   {% if draft.fwd and (fwd or fwd_missing) %}<div style="grid-column:1/-1" class="fwd-att"><div class="muted" style="font-size:calc(12px*var(--fs,1))">Załączniki przekazywanej wiadomości (odznacz, czego nie wysyłać):</div>
     {% for a in fwd %}<label style="margin:0"><input type="checkbox" name="fwd_att" value="{{ a.id }}" checked autocomplete="off" style="width:auto"> 📎 {{ a.filename }} <span class="muted">({{ a.size|rozmiar }})</span></label>{% endfor %}

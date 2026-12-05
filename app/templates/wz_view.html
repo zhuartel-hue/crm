@@ -11,6 +11,7 @@
   {% set bl = brands() %}{% if bl and d.kind == 'wz' %}<form method="post" action="/wz/{{ d.id }}/marka" style="margin:0"><select name="brand_id" class="pdf-look" aria-label="Marka (logo)" title="Marka (logo na PDF)" onchange="this.form.submit()"><option value="">bez logo</option>{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if d.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></form>{% endif %}
   {% if d.items|selectattr('unit_price', 'ne', none)|list %}<a class="btn small" href="/wz/{{ d.id }}/pdf?ceny=0" target="_blank" title="Sam towar i ilości, bez cen i wartości">PDF bez cen</a>{% endif %}
   {% if d.status == 'issued' %}<a class="btn small" href="/wz/{{ d.id }}/edytuj">Edytuj</a>{% endif %}
+  {% if d.status == 'issued' and d.kind == 'wz' and has_mail %}<a class="btn small" href="/poczta/nowa?wz={{ d.id }}" title="Otwiera nową wiadomość z PDF tej WZ (z cenami albo bez). Nic nie wysyła się samo.">Wyślij mailem</a>{% endif %}
   {% if d.status == 'issued' and d.kind == 'wz' and not d.invoice_id %}
   <form id="wz-inv" method="post" action="/wz/{{ d.id }}/faktura"><button class="btn small primary">Wystaw fakturę z WZ</button></form>
   {% with fid='wz-inv' %}{% include "_wz_invoice_opts.html" %}{% endwith %}
