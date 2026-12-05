@@ -1,7 +1,4 @@
-{# Wybor marki (logo na PDF i w mailu) na dokumencie; doc = faktura albo oferta. Tylko gdy firma ma marki
-   (Ustawienia -> Marki). Pusta wartosc = logo firmy. Zwykly <select>: picker.js robi z niego wyszukiwarke. #}
-{% set bl = brands() %}{% if bl %}
-<div><label for="brand_id">{{ brand_label|default('Marka (logo na ' ~ brand_doc|default('dokumencie') ~ ' i w mailu)') }}</label><select name="brand_id" id="brand_id">
-<option value="">{{ brand_empty|default('logo firmy') }}</option>
-{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if doc.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}
-</select></div>{% endif %}
+{# Wybor marki w formularzu dokumentu; doc = faktura, oferta, zamowienie albo WZ. Wspolne makro z _brand.html.
+   Krotki napis "Marka" + miniatura logo, ktore pojdzie na PDF (dluzszy napis lamal sie w waskiej kolumnie). #}
+{% from "_brand.html" import brand_select with context %}
+{{ brand_select(doc, label='Marka', no_logo=brand_empty == 'bez logo') }}

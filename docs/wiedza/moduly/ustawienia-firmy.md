@@ -47,12 +47,13 @@ najpierw wybierz firmę przełącznikiem u góry menu. Menu **System → Ustawie
 Gdy firma sprzedaje pod kilkoma markami, w **Ustawienia → Marki** dodaj każdą markę z nazwą i logo.
 - Przy tworzeniu faktury i oferty wybierz markę w polu **Marka** (obok terminu płatności, daty i konta); PDF i mail pokażą jej logo. Puste pole = logo firmy.
 - Po zapisaniu markę zmienisz też obok przycisku **PDF**.
-- Na **WZ** pole **Marka (logo na WZ)** jest w formularzu i obok przycisku **PDF**. Bez marki WZ jest bez logo, jak dotąd. WZ z faktury i z oferty dostaje ich markę, a faktura z kilku WZ dostaje markę, gdy wszystkie WZ mają tę samą. PZ (przyjęcie od dostawcy) nie ma marki.
+- Na **WZ** pole **Marka** jest w formularzu i obok przycisku **PDF**. Bez marki WZ jest bez logo, jak dotąd. WZ z faktury i z oferty dostaje ich markę, a faktura z kilku WZ dostaje markę, gdy wszystkie WZ mają tę samą. PZ (przyjęcie od dostawcy) nie ma marki.
 - W **zamówieniu** pole **Marka** jest w formularzu i obok przycisku **PDF**; bez marki logo firmy, jak dotąd. Faktura, WZ, mail i kopia z zamówienia dostają jego markę; zamówienie z oferty dostaje markę oferty.
 - Korekta, faktura z proformy, faktura z oferty i kopia oferty dostają markę dokumentu, z którego powstały.
 - W umowie cyklicznej pole **Marka** ustawia logo na wystawianych fakturach i w wysyłanych mailach.
 - Przy skrzynce pocztowej pole **Marka** ustawia domyślne logo w mailach z tej skrzynki.
 - Usunięcie marki przywraca na jej dokumentach logo firmy.
+- Przy każdym polu **Marka** widać małe logo, które naprawdę pójdzie na PDF i do maila. Gdy logo firmy jest takie samo jak logo marki, pusty wybór nazywa się np. „logo firmy (IPKAM)”.
 
 ## Logo firmy w programie
 Po zalogowaniu w lewym górnym rogu menu (na telefonie na górnym pasku) jest logo Twojej firmy z sekcji **Wygląd faktury**,

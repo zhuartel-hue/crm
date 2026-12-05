@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_doc_nav.html" import doc_nav, back_nav with context %}
+{% from "_brand.html" import brand_select with context %}
 {% block title %}{{ inv.display_number }}{% endblock %}
 {% block content %}
 {{ doc_nav('invoice', inv.contractor_id, inv.display_number) }}
@@ -12,7 +13,7 @@
 </div>
 <div class="row" style="margin-bottom:16px">
   <a class="btn" href="/faktury/{{ inv.id }}/pdf" target="_blank">PDF</a>
-  {% set bl = brands() %}{% if bl %}<form method="post" action="/faktury/{{ inv.id }}/marka" style="margin:0"><select name="brand_id" class="pdf-look" aria-label="Marka (logo)" title="Marka (logo na PDF)" onchange="this.form.submit()"><option value="">logo firmy</option>{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if inv.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></form>{% endif %}
+  {{ brand_select(inv, action='/faktury/%d/marka' % inv.id) }}
   {% if inv.status == 'issued' and inv.kind != 'correction' %}<a class="btn" href="/wz/nowa?faktura={{ inv.id }}">Wystaw WZ</a>{% endif %}
   {% if inv.status == 'issued' and has_mail %}<a class="btn" href="/poczta/nowa?faktura={{ inv.id }}">Wyślij e-mailem</a>{% endif %}
   {% if inv.status == 'issued' and has_mail and inv.to_pay > 0 and inv.kind in ('vat', 'final', 'advance') %}<a class="btn" href="/poczta/nowa?faktura={{ inv.id }}&amp;przypomnienie=1">Przypomnij o płatności</a>{% endif %}

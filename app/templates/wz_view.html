@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% from "_doc_items.html" import inline_items with context %}
+{% from "_brand.html" import brand_select with context %}
 {% block title %}{{ d.display_number }}{% endblock %}
 {% block content %}
 {{ doc_nav('wz', d.contractor_id, d.display_number) }}
@@ -8,7 +9,7 @@
 {% if d.status == 'draft' %}<span class="badge warn">szkic</span>{% elif d.signature_png %}<span class="badge ok">podpisana</span>{% endif %}</div>
 <div class="row" style="margin-bottom:16px">
   <a class="btn small" href="/wz/{{ d.id }}/pdf" target="_blank" title="Otwórz PDF (stamtąd można go też zapisać)">PDF</a>
-  {% set bl = brands() %}{% if bl and d.kind == 'wz' %}<form method="post" action="/wz/{{ d.id }}/marka" style="margin:0"><select name="brand_id" class="pdf-look" aria-label="Marka (logo)" title="Marka (logo na PDF)" onchange="this.form.submit()"><option value="">bez logo</option>{% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if d.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></form>{% endif %}
+  {% if d.kind == 'wz' %}{{ brand_select(d, action='/wz/%d/marka' % d.id, no_logo=True) }}{% endif %}
   {% if d.items|selectattr('unit_price', 'ne', none)|list %}<a class="btn small" href="/wz/{{ d.id }}/pdf?ceny=0" target="_blank" title="Sam towar i ilości, bez cen i wartości">PDF bez cen</a>{% endif %}
   {% if d.status == 'issued' %}<a class="btn small" href="/wz/{{ d.id }}/edytuj">Edytuj</a>{% endif %}
   {% if d.status == 'issued' and d.kind == 'wz' and not d.invoice_id %}

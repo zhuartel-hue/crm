@@ -442,6 +442,7 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("item_cols", lambda: doc_items.load(db, ctx["company"].id, request.session.get("user", "")))
     ctx.setdefault("ITEM_COLUMNS", doc_items.COLUMNS)
     ctx.setdefault("brands", lambda: brands_mod.for_company(db, ctx["company"].id))
+    ctx.setdefault("brand_info", lambda: brands_mod.picker_info(db, ctx["company"]))
     ctx.setdefault("bank_accounts", lambda: bank_acc.for_company(db, ctx["company"].id))
     ctx.setdefault("bank_selected", lambda doc: bank_acc.selected_id(db, doc, ctx["company"].id))
     ctx.setdefault("corrections_for", lambda invs: services.corrections_by_invoice(db, ctx["company"].id, invs))
