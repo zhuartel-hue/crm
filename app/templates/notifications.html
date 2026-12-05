@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Powiadomienia</h1>
 
-<div class="card" id="push-device" style="max-width:640px">
+<div class="card" id="push-device">
   <h2 style="margin-top:0">To urządzenie</h2>
   <p id="push-state" class="muted">Sprawdzam…</p>
   <div id="push-ios" style="display:none">
@@ -23,7 +23,7 @@
   </div>
 </div>
 
-<form method="post" action="/konto/powiadomienia/ustawienia" class="card tbl" style="max-width:640px">
+<form method="post" action="/konto/powiadomienia/ustawienia" class="card tbl">
   <h2 style="margin:6px 4px">Co chcesz dostawać</h2>
   <p class="muted" style="margin:0 4px 6px">Wybór dotyczy tylko Ciebie i wszystkich Twoich urządzeń. Osobno dla każdej firmy.</p>
   <table>
@@ -40,7 +40,7 @@
 </form>
 
 {% if st.devices %}
-<div class="card tbl" style="max-width:640px">
+<div class="card tbl">
   <h2 style="margin:6px 4px">Twoje urządzenia</h2>
   <table>
     {% for d in st.devices %}
@@ -52,7 +52,7 @@
 {% endif %}
 
 {% if history %}
-<div class="card tbl" style="max-width:640px">
+<div class="card tbl">
   <h2 style="margin:6px 4px">Ostatnie powiadomienia</h2>
   <table>
     {% for n in history %}
