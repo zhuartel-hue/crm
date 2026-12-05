@@ -27,7 +27,8 @@ def test_plan_modules():
     assert not features.enabled(wew, "wizyty")  # moduly branzowe (salon) tylko po wlaczeniu dla firmy
     assert not features.enabled(handel, "auta")  # dodatek: tylko recznie
     assert "/oferty" in features.blocked_paths(start) and features.blocked_paths(wew) == ("/wizyty", "/ustawienia/grafik",
-                                                                                      "/pracownicy", "/moj")
+                                                                                      "/pracownicy", "/moj",
+                                                                                      "/apartamenty", "/sprzatanie")
     assert not features.enabled(wew, "pracownicy")  # Pracownicy (9 zl za osobe): tylko po wlaczeniu dla firmy
 
 

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_apt_nav.html" import apt_tabs with context %}
+{% block title %}Ceny i sezony{% endblock %}
+{% block content %}
+{{ apt_tabs('ceny') }}
+<h1>Ceny i sezony</h1>
+<p class="muted apt-help">Cenę za noc, weekend, sprzątanie i rabaty ustawiasz przy apartamencie. Tutaj dodajesz okresy z inną ceną, np. wakacje albo sylwester. Sezon apartamentu jest ważniejszy niż sezon dla wszystkich.</p>
+<div class="card tbl"><table>
+<tr><th>Sezon</th><th>Od</th><th>Do (ostatnia noc)</th><th>Apartament</th><th class="n">Cena za noc</th><th class="n">Min. nocy</th><th></th></tr>
+{% for s in seasons %}
+<tr><td>{{ s.name or '—' }}</td><td>{{ s.date_from.strftime('%d.%m.%Y') }}</td><td>{{ s.date_to.strftime('%d.%m.%Y') }}</td>
+<td>{{ s.apartment.name if s.apartment else 'wszystkie' }}</td><td class="n">{{ s.price|money }} zł</td><td class="n">{{ s.min_nights or '–' }}</td>
+<td class="n"><form method="post" action="/apartamenty/ceny/{{ s.id }}/usun" style="margin:0"><button class="btn xs" aria-label="Usuń sezon" title="Usuń sezon">×</button></form></td></tr>
+{% else %}<tr><td colspan="7" class="muted">Nie ma jeszcze sezonów.</td></tr>{% endfor %}
+</table></div>
+<form method="post" action="/apartamenty/ceny" class="card"><h2 style="margin-top:0">Nowy sezon</h2><div class="grid">
+  <div><label for="se-n">Nazwa</label><input id="se-n" name="name" maxlength="120" placeholder="np. Wakacje 2027"></div>
+  <div><label for="se-f">Pierwsza noc</label><input id="se-f" type="date" name="date_from" required></div>
+  <div><label for="se-t">Ostatnia noc</label><input id="se-t" type="date" name="date_to" required></div>
+  <div><label for="se-a">Apartament</label><select id="se-a" name="apartment_id"><option value="">wszystkie</option>{% for a in apts %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
+  <div><label for="se-p">Cena za noc (brutto)</label><input id="se-p" name="price" inputmode="decimal" required></div>
+  <div><label for="se-m">Minimalny pobyt (noce)</label><input id="se-m" type="number" min="0" max="60" name="min_nights" placeholder="jak w apartamencie"></div>
+</div><div class="row" style="margin-top:8px"><button class="btn primary">Dodaj sezon</button></div></form>
+{% endblock %}

@@ -221,9 +221,10 @@ class StoredFile:
 # --- Przeniesienie istniejacych plikow i sprzatanie --------------------------------------------------
 
 def file_models():
-    from .models import (AbsenceFile, ContractFile, ContractorFile, Document, MailAttachment, ProductPhoto,
-                         PurchaseFile)
-    return [MailAttachment, ContractFile, ContractorFile, PurchaseFile, ProductPhoto, AbsenceFile, Document]
+    from .models import (AbsenceFile, CleaningPhoto, ContractFile, ContractorFile, Document, MailAttachment,
+                         ProductPhoto, PurchaseFile)
+    return [MailAttachment, ContractFile, ContractorFile, PurchaseFile, ProductPhoto, AbsenceFile, Document,
+            CleaningPhoto]
 
 
 def migrate_to_storage(db, batch: int = 50, limit: int | None = None) -> dict[str, int]:
