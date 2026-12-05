@@ -129,8 +129,8 @@ def test_utc_saved_times_shown_in_warsaw(client):
     from app.db import SessionLocal
     from app.models import AuditLog
     with SessionLocal() as db:
-        db.add(AuditLog(actor="test", action="x.test", summary="Wpis o 13:14 UTC", at=dt.datetime(2026, 12, 4, 13, 14)))
-        db.add(AuditLog(actor="test", action="x.test", summary="Wpis latem", at=dt.datetime(2026, 7, 1, 22, 30)))
+        db.add(AuditLog(actor="test", action="x.test", summary="Wpis o 13:14 UTC", company_id=1, at=dt.datetime(2026, 12, 4, 13, 14)))
+        db.add(AuditLog(actor="test", action="x.test", summary="Wpis latem", company_id=1, at=dt.datetime(2026, 7, 1, 22, 30)))
         db.commit()
     page = client.get("/dziennik").text
     assert "04.12.2026 14:14" in page and "04.12.2026 13:14" not in page
