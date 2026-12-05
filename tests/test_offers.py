@@ -224,3 +224,23 @@ def test_custom_offer_statuses(client):
     # druga firma ma swoje (domyslne) statusy
     with SessionLocal() as db:
         assert ost.find(db, 2, "c1") is None and ost.label(db, 2, "sent") == "wysłana"
+
+
+def test_offer_pdf_grand_total_same_size_as_other_totals(client):
+    """Wlasciciel 5.12: kwota koncowa (Razem brutto) na ofercie tej samej wielkosci co Razem netto i VAT,
+    we wszystkich wygladach PDF. Wyroznia ja tylko kolor i pogrubienie."""
+    import re
+
+    from app import offers
+    from app.db import SessionLocal
+    from app.models import OFFER_PDF_TEMPLATES, Offer
+
+    oid = _offer(client)
+    with SessionLocal() as db:
+        o = db.get(Offer, oid)
+        for look in OFFER_PDF_TEMPLATES:
+            html = offers.render_html(o, look)
+            rules = re.findall(r"\.totals \.(?:grand|row)[^{]*\{([^}]*)\}", html)
+            assert rules, look
+            assert not any("font-size" in r for r in rules), look
+            assert "Razem brutto" in html, look
