@@ -227,8 +227,8 @@ def test_custom_offer_statuses(client):
 
 
 def test_offer_pdf_grand_total_same_size_as_other_totals(client):
-    """Wlasciciel 5.12: kwota koncowa (Razem brutto) na ofercie tej samej wielkosci co Razem netto i VAT,
-    we wszystkich wygladach PDF. Wyroznia ja tylko kolor i pogrubienie."""
+    """Wlasciciel 5.12: kwota koncowa (Razem brutto) na ofercie tej samej wielkosci i tego samego koloru
+    co Razem netto i VAT, we wszystkich wygladach PDF. Wyroznia ja tylko pogrubienie."""
     import re
 
     from app import offers
@@ -243,4 +243,6 @@ def test_offer_pdf_grand_total_same_size_as_other_totals(client):
             rules = re.findall(r"\.totals \.(?:grand|row)[^{]*\{([^}]*)\}", html)
             assert rules, look
             assert not any("font-size" in r for r in rules), look
+            colors = re.findall(r"\.totals \.(?:grand|row)[^{]*\{[^}]*color:\s*([^;}]+)", html)
+            assert set(colors) == {"#4b5563"}, (look, colors)
             assert "Razem brutto" in html, look

@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=110">
+<link rel="stylesheet" href="/static/app.css?v=114">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -38,7 +38,7 @@
                ('/polaczenia', 'Połączenia', 'phone', p.startswith('/polaczenia'))]),
   ('Organizacja', [('/moj', 'Mój panel', 'user', p.startswith('/moj')) if role == 'pracownik' or (feature is defined and feature('pracownicy') and my_employee is defined and my_employee()) else ('', '', '', False),
                ('/pracownicy', 'Pracownicy', 'users', p.startswith('/pracownicy')),
-               ('/wizyty', 'Wizyty', 'calendar', p.startswith('/wizyty') or p.startswith('/ustawienia/grafik')),
+               ('/wizyty', 'Recepcja', 'calendar', p.startswith('/wizyty') or p.startswith('/ustawienia/grafik')),
                ('/dokumenty', 'Dokumenty', 'folder', p.startswith('/dokumenty')),
                ('/zadania', 'Zadania', 'check', p.startswith('/zadania')),
                ('/kalendarz', 'Kalendarz', 'calendar', p.startswith('/kalendarz')),
@@ -81,8 +81,8 @@
   {% for title, links in groups %}
     {% set ns = namespace(any=can_open is not defined) %}{% for l in links if not ns.any and l[0] and can_open(l[0]) %}{% set ns.any = true %}{% endfor %}
     {% if title and ns.any %}<div class="nav-h">{{ title }}</div>{% endif %}
-    {% for href, label, ic, on in links %}{% if href and can_open is defined and not can_open(href) %}{% elif href and NEW_LINKS.get(href) and (can_open is not defined or can_open(NEW_LINKS[href][0])) %}<div class="nav-i"><a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span></a><a class="nav-plus" href="{{ NEW_LINKS[href][0] }}" title="{{ NEW_LINKS[href][1] }}" aria-label="{{ NEW_LINKS[href][1] }}">+</a></div>
-    {%- elif href %}<a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span>{% set nc = nav_count(href) if nav_count is defined else 0 %}{% if nc %}<span class="mbadge sm nav-n" title="Czeka na decyzję: {{ nc }}" aria-label="czeka na decyzję: {{ nc }}">{{ '99+' if nc > 99 else nc }}</span>{% endif %}</a>
+    {% for href, label, ic, on in links %}{% if href and can_open is defined and not can_open(href) %}{% elif href and NEW_LINKS.get(href) and (can_open is not defined or can_open(NEW_LINKS[href][0])) %}<div class="nav-i"><a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span>{% if href == '/poczta' and unread %}{{ mbadge(company.id, 'nav') }}{% endif %}</a><a class="nav-plus" href="{{ NEW_LINKS[href][0] }}" title="{{ NEW_LINKS[href][1] }}" aria-label="{{ NEW_LINKS[href][1] }}">+</a></div>
+    {%- elif href %}<a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span>{% if href == '/poczta' and unread %}{{ mbadge(company.id, 'nav') }}{% endif %}{% set nc = nav_count(href) if nav_count is defined else 0 %}{% if nc %}<span class="mbadge nav nav-n" title="Czeka na decyzję: {{ nc }}" aria-label="czeka na decyzję: {{ nc }}">{{ '99+' if nc > 99 else nc }}</span>{% endif %}</a>
     {%- elif label %}<span class="soon" title="W budowie">{{ icon(ic) }}<span>{{ label }}</span><em>wkrótce</em></span>{% endif %}{% endfor %}
   {% endfor %}
   </nav>
@@ -122,6 +122,9 @@
   {% if role == 'pracownik' %}<a href="/moj" class="{{ 'on' if p == '/moj' }}">{{ icon('home') }}<span>Mój panel</span></a>
   <a href="/moj/czas" class="{{ 'on' if p.startswith('/moj/czas') }}">{{ icon('calendar') }}<span>Czas pracy</span></a>
   <a href="/moj/wnioski/nowy" class="{{ 'on' if p.startswith('/moj/wnioski') }}">{{ icon('doc') }}<span>Wniosek</span></a>
+  {% elif role == 'recepcja' %}<a href="/wizyty" class="{{ 'on' if p == '/wizyty' }}">{{ icon('calendar') }}<span>Dzień</span></a>
+  <a href="/wizyty/tydzien" class="{{ 'on' if p.startswith('/wizyty/tydzien') }}">{{ icon('calendar') }}<span>Tydzień</span></a>
+  <a href="/wizyty/wolne" class="{{ 'on' if p.startswith('/wizyty/wolne') }}">{{ icon('check') }}<span>Wolne</span></a>
   {% else %}<a href="/" class="{{ 'on' if p == '/' }}">{{ icon('home') }}<span>Start</span></a>
   <a href="/faktury" class="{{ 'on' if p.startswith('/faktury') }}">{{ icon('invoice') }}<span>Faktury</span></a>{% endif %}
   {% if can_open is not defined or can_open('/wz') %}<a href="/wz" class="{{ 'on' if p.startswith('/wz') }}">{{ icon('box') }}<span>Magazyn</span></a>{% endif %}
@@ -148,7 +151,7 @@
 </div>
 <script src="/static/pomoc.js?v=2" defer></script>
 {% endif %}
-<script src="/static/picker.js?v=7"></script>
+<script src="/static/picker.js?v=9"></script>
 <script src="/static/filepick.js?v=1" defer></script>
 <script src="/static/address.js?v=2"></script>
 <script src="/static/clientname.js?v=3" defer></script>
@@ -230,6 +233,7 @@ window.addEventListener('pageshow', function () {  // powrot Wstecz: formularz z
       fetch('/poczta/nieprzeczytane', {credentials: 'same-origin', headers: {Accept: 'application/json'}})
         .then((r) => r.ok ? r.json() : null).then((d) => { if (d && d.firmy) paint(d.firmy); }).catch(() => {});
     };
+    window.mailUnreadRefresh = poll;  // np. po rozwinieciu maila na karcie kontrahenta
     setInterval(() => { if (!document.hidden) poll(); }, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 5000) poll(); });
     window.addEventListener('pageshow', (e) => { if (e.persisted) poll(); });

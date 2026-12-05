@@ -14,7 +14,7 @@
   {% if c.notes %}<div class="appt-pin" title="Stała notatka z karty klientki">{{ c.notes }}</div>{% endif %}
   {% set notes = c.note_rows[:3] %}
   {% if notes %}<div class="appt-notes">{% for n in notes %}<div class="appt-note"><span class="muted">{{ n.at.strftime('%d.%m.%Y') }}{% set who = n.author[5:-1] if n.author.startswith('www (') and n.author.endswith(')') else n.author %}{{ ' · ' ~ who if who }}</span> {{ n.text }}</div>{% endfor %}
-    {% if c.note_rows|length > 3 %}<a class="appt-help" href="/kontrahenci/{{ c.id }}#notatki">Wszystkie notatki ({{ c.note_rows|length }})</a>{% endif %}</div>{% endif %}
+    {% if c.note_rows|length > 3 and can_open('/kontrahenci') %}<a class="appt-help" href="/kontrahenci/{{ c.id }}#notatki">Wszystkie notatki ({{ c.note_rows|length }})</a>{% endif %}</div>{% endif %}
   <form method="post" action="/wizyty/klient/{{ c.id }}/notatka{{ '?pomin=%d' % skip if skip }}" class="appt-addnote" id="appt-addnote">
     <label for="appt-note-new" class="appt-help muted">Notatka o klientce (zostaje na jej karcie)</label>
     <textarea name="text" id="appt-note-new" rows="2" placeholder="np. często odwołuje, potwierdzać dzień wcześniej"></textarea>

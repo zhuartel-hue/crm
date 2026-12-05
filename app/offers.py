@@ -107,7 +107,7 @@ def to_wz(db: Session, o: Offer) -> Delivery:
     d = Delivery(company_id=o.company_id, kind="wz", status="draft", issue_date=clock.today_local(),
                  contractor_id=o.contractor_id, recipient_name=o.recipient_name,
                  recipient_address=o.recipient_address, recipient_country=o.recipient_country, notes=f"Do oferty {o.number}", signed_by="",
-                 prices_gross=o.prices_gross)
+                 prices_gross=o.prices_gross, brand_id=o.brand_id)
     for it in o.items:
         d.items.append(DeliveryItem(position=it.position, product_id=it.product_id, code=it.code, name=it.name,
                                     quantity=it.quantity, unit=it.unit, unit_price=it.unit_price,

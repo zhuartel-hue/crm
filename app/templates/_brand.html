@@ -1,0 +1,20 @@
+{# Jeden wybor marki (logo) na dokumentach: formularz (action=None) albo strona dokumentu (action = adres zapisu,
+   zmiana od razu zapisuje). Obok miniatura logo, ktore naprawde pojdzie na PDF i do maila; pusty wybor nazwany
+   tak, jak sie wydrukuje (np. "logo firmy (IPKAM)"). no_logo=True: pusty wybor = bez logo (WZ). #}
+{% macro brand_select(doc, action=None, no_logo=False, label=None) %}
+{% set bi = brand_info() %}{% if bi.brands %}
+{% set empty_label = 'bez logo' if no_logo else ('logo firmy (' ~ bi.company_as ~ ')' if bi.company_as else 'logo firmy') %}
+{% set empty_thumb = '' if no_logo else bi.company_thumb %}
+{% set cur = bi.thumbs.get(doc.brand_id) if doc.brand_id else empty_thumb %}
+{% set thumb %}<img class="brand-thumb" src="{{ cur or '' }}" alt="" {{ 'hidden' if not cur }} title="To logo będzie na PDF i w mailu">{% endset %}
+{% if action %}<form method="post" action="{{ action }}" class="brand-pick" style="margin:0"><span class="brand-pick-row">{{ thumb }}
+{% else %}<div class="brand-pick-field"><label for="brand_id" class="brand-pick-label"><span>{{ label }}</span>{{ thumb }}</label><span class="brand-pick-row">{% endif %}
+<select name="brand_id" {% if action %}class="pdf-look" aria-label="Marka (logo)" title="Marka (logo na PDF)" onchange="this.form.submit()"{% else %}id="brand_id"{% endif %} data-brand-thumb>
+<option value="" data-thumb="{{ empty_thumb }}">{{ empty_label }}</option>
+{% for b in bi.brands %}<option value="{{ b.id }}" data-thumb="{{ bi.thumbs[b.id] }}" {{ 'selected' if doc.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}
+</select></span>
+{% if action %}</form>{% else %}</div>{% endif %}
+<script>(function(){var s=document.currentScript,w=s.previousElementSibling,sel=w.querySelector('select[data-brand-thumb]'),img=w.querySelector('.brand-thumb');
+sel.addEventListener('change',function(){var o=sel.options[sel.selectedIndex],t=o?o.getAttribute('data-thumb'):'';img.hidden=!t;if(t)img.src=t;});})();</script>
+{% endif %}
+{% endmacro %}

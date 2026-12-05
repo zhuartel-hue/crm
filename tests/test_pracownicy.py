@@ -792,7 +792,7 @@ def test_menu_counter_next_to_pracownicy(client):
     from app.db import SessionLocal
     with SessionLocal() as db:
         n = P.pending_count(db, _employee(eid).company_id)
-    assert n == 2 and 'class="mbadge sm nav-n"' in item and f">{n}</span>" in item
+    assert n == 2 and 'class="mbadge nav nav-n"' in item and f">{n}</span>" in item
     # pracownik nie widzi pozycji Pracownicy ani licznika; po decyzji licznik znika
     assert "nav-n" not in emp.get("/moj").text
     from app.models import Absence, TimeCorrection

@@ -2,14 +2,14 @@
 oraz potwierdzenie godzin z zamknietego miesiaca przez pracownika (telefon, podpis palcem); system czasu pracy
 pracownika (kolumna z wartoscia domyslna). Cofniecie usuwa tabele i kolumne.
 
-Revision ID: 0141
-Revises: 0140
+Revision ID: 0145
+Revises: 0144
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0141"
-down_revision = "0140"
+revision = "0145"
+down_revision = "0144"
 branch_labels = None
 depends_on = None
 
