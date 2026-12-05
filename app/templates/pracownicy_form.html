@@ -21,6 +21,9 @@
   <div><label for="p-ct">Do (puste = bezterminowo)</label><input id="p-ct" type="date" name="contract_to" value="{{ val('contract_to', e.contract_to.isoformat() if e.contract_to else '') }}"></div>
   <div><label for="p-fte">Wymiar etatu</label><input id="p-fte" name="fte" inputmode="decimal" value="{{ val('fte', ('%g'|format(e.fte|float))|replace('.', ',')) }}" placeholder="1"><div class="muted prac-help">1 = pełny etat, 0,5 = pół etatu</div></div>
   <div><label for="p-dh">Norma dzienna (godziny)</label><input id="p-dh" name="daily_hours" inputmode="decimal" value="{{ val('daily_hours', ('%g'|format((e.daily_minutes or 480) / 60))|replace('.', ',')) }}"><div class="muted prac-help">pełny etat: 8</div></div>
+  <div style="grid-column:1/-1"><label for="p-ws">System czasu pracy</label><select id="p-ws" name="work_system">{% set cur = (f.get('work_system') if f else e.work_system) or 'podstawowy' %}{% for k, (lab, hint) in WORK_SYSTEMS.items() %}<option value="{{ k }}" data-hint="{{ hint }}" {{ 'selected' if cur == k }}>{{ lab }}</option>{% endfor %}</select>
+    <div class="muted prac-help" id="p-ws-hint">{{ WORK_SYSTEMS[cur][1] }}</div></div>
+  <script>(function () { const s = document.getElementById('p-ws'), h = document.getElementById('p-ws-hint'); s.addEventListener('change', () => { h.textContent = s.options[s.selectedIndex].dataset.hint || ''; }); })();</script>
   <div style="grid-column:1/-1"><label><input type="checkbox" name="no_hours" value="1" {{ 'checked' if (f.get('no_hours') if f else e.no_hours) }}> Bez ewidencji godzin (zadaniowy czas pracy, kadra kierownicza, ryczałt za nadgodziny, art. 149 § 2 KP)</label></div>
 </div></div>
 <div class="card"><h2 style="margin-top:0">Staż do urlopu</h2><div class="grid">

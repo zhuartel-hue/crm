@@ -41,6 +41,8 @@ FILES_SWEEP_HOURS = float(os.environ.get("PLIKI_SPRZATANIE_GODZINY", "24"))
 # Pomiar miejsca na dane i ostrzezenia 80% / 100% (app/quota.py), co ile minut; 0 wylacza.
 QUOTA_CHECK_MINUTES = int(os.environ.get("LIMITY_MIEJSCA_MINUTY", "60"))
 SYNC_WATCH_MINUTES = int(os.environ.get("STRAZ_POBIERANIA_MINUTY", "60"))  # 0 = wylaczony
+# Straz przepisow (app/prawo_watch.py): co ile godzin sprawdzac w API Sejmu ustawy o swietach i krwiodawstwie.
+PRAWO_WATCH_HOURS = float(os.environ.get("STRAZ_PRZEPISOW_GODZINY", "168"))  # 0 = wylaczona
 
 # Panel testowy (test.sygnavo.com): kopia danych, ale ZERO kontaktu ze swiatem - bez wysylki maili, bez
 # pobierania poczty, bez KSeF, bez banku i bez zadan w tle. Ustawiane tylko w .env instancji testowej.

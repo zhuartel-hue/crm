@@ -389,8 +389,8 @@ def _user(request: Request, db: Session) -> User:
 
 
 def _companies(request: Request, db: Session) -> list[Company]:
-    from .users import org_companies
-    return org_companies(db, request.session.get("org_id"))
+    from .users import session_companies
+    return session_companies(db, request.session)
 
 
 def _status(db: Session, request: Request, user: User) -> dict:

@@ -29,6 +29,17 @@ from .models import (Absence, AppSetting, Company, Employee, LeaveYear, TimeCorr
 FEATURE = "pracownicy"
 EMPLOYEE_PRICE = Decimal("9")  # zl netto miesiecznie za pracownika w kartotece (decyzja 4.12.2026)
 
+# Systemy czasu pracy (Kodeks pracy). "Nienormowany czas pracy" nie jest pojeciem z KP; zwykle chodzi o zadaniowy.
+WORK_SYSTEMS = {
+    "podstawowy": ("Podstawowy (art. 129 KP)", "8 h dziennie i przeciętnie 40 h tygodniowo; każda godzina ponad normę dnia to nadgodzina."),
+    "rownowazny": ("Równoważny (art. 135 KP)", "Do 12 h dziennie w jedne dni, krócej w inne; rozliczenie w miesiącu: "
+                   "nadgodziny dopiero ponad wymiar miesiąca (i ponad 12 h w dniu)."),
+    "ruchomy": ("Ruchomy rozkład (art. 140¹ KP)", "Różne godziny rozpoczęcia pracy; godziny i nadgodziny liczone jak "
+                "w podstawowym."),
+    "zadaniowy": ("Zadaniowy (art. 140 KP)", "Czas pracy mierzony zadaniami, bez ewidencji godzin (art. 149 § 2 KP)."),
+}
+EQUIV_MAX_DAY = 720  # art. 135 par. 1 KP: w systemie rownowaznym do 12 h na dobe
+
 CONTRACT_KINDS = {"praca": "Umowa o pracę", "zlecenie": "Umowa zlecenie", "b2b": "Współpraca B2B", "inne": "Inna"}
 
 
@@ -41,33 +52,147 @@ class Kind:
     limit: int = 0  # dni w roku kalendarzowym (0 = bez limitu w programie)
     hours: bool = False  # mozna wpisac czesc dnia w godzinach
     hint: str = ""
+    must_grant: str = ""  # pracodawca nie moze odmowic: podstawa prawna (szef ma "Przyjmij" zamiast "Odrzuc")
 
+
+# Krwiodawstwo: art. 9 ust. 1 pkt 1 ustawy o publicznej sluzbie krwi (Dz.U. 2024 poz. 281): dzien oddania krwi
+# i dzien nastepny, na stale od 20.04.2023. Dawniej bylo tu ustawienie "1 albo 2 dni" (wlasciciel 5.12: zawsze 2).
+KREW_PODSTAWA = "art. 9 ust. 1 ustawy o publicznej służbie krwi"
 
 KINDS: dict[str, Kind] = {
     "wypoczynkowy": Kind("Urlop wypoczynkowy", "U", "#2563eb", hint="Z puli urlopu na ten rok."),
     "na_zadanie": Kind("Urlop na żądanie", "UŻ", "#0891b2", limit=4,
                        hint="Do 4 dni w roku, z puli urlopu wypoczynkowego. Zgłoś najpóźniej w dniu urlopu."),
-    "okolicznosciowy": Kind("Urlop okolicznościowy", "UO", "#7c3aed",
+    "okolicznosciowy": Kind("Urlop okolicznościowy", "UO", "#7c3aed", must_grant="§ 15 rozporządzenia o zwolnieniach od pracy",
                             hint="2 dni: ślub, narodziny dziecka, pogrzeb bliskiej osoby; 1 dzień: ślub dziecka, "
                                  "pogrzeb rodzeństwa, dziadków, teściów. Napisz w komentarzu, z jakiej okazji."),
     "opieka_dziecko": Kind("Opieka nad dzieckiem do 14 lat", "OD", "#db2777", limit=2, hours=True,
+                           must_grant="art. 188 KP",
                            hint="2 dni albo 16 godzin w roku."),
     "sila_wyzsza": Kind("Siła wyższa (pilna sprawa rodzinna)", "SW", "#ea580c", limit=2, hours=True,
+                        must_grant="art. 148¹ KP",
                         hint="2 dni albo 16 godzin w roku, połowa wynagrodzenia."),
-    "opiekunczy": Kind("Urlop opiekuńczy", "UOP", "#9333ea", limit=5, hint="Do 5 dni w roku, bezpłatny."),
+    "opiekunczy": Kind("Urlop opiekuńczy", "UOP", "#9333ea", limit=5, hint="Do 5 dni w roku, bezpłatny.",
+                       must_grant="art. 173¹ KP"),
     "bezplatny": Kind("Urlop bezpłatny", "UB", "#64748b"),
     "odbior_nadgodzin": Kind("Odbiór nadgodzin", "ON", "#0d9488", hours=True),
     "za_swieto": Kind("Dzień wolny za święto w sobotę", "WS", "#16a34a"),
-    "krwiodawstwo": Kind("Krwiodawstwo", "K", "#dc2626",
-                         hint="Dzień oddania krwi (i następny, jeśli tak ustawiono). Dołącz zaświadczenie z centrum "
-                              "krwiodawstwa albo przynieś je szefowi."),
-    "l4": Kind("Zwolnienie lekarskie (L4)", "L4", "#b45309",
+    "krwiodawstwo": Kind("Krwiodawstwo", "K", "#dc2626", must_grant=KREW_PODSTAWA,
+                         hint="2 dni płatnego wolnego: dzień oddania krwi i następny dzień (art. 9 ustawy o publicznej "
+                              "służbie krwi). Szef nie może odmówić. Dołącz zdjęcie zaświadczenia z centrum "
+                              "krwiodawstwa (można też później, w Moim panelu)."),
+    "l4": Kind("Zwolnienie lekarskie (L4)", "L4", "#b45309", must_grant="zwolnienie lekarskie usprawiedliwia nieobecność",
                hint="Wpisz tylko daty. Nie podawaj choroby; możesz dołączyć zdjęcie zwolnienia."),
     "badania": Kind("Badania lekarskie", "BL", "#0284c7", hours=True),
     "szkolenie": Kind("Szkolenie", "SZ", "#4f46e5", hours=True),
     "inna": Kind("Inna usprawiedliwiona nieobecność", "NU", "#475569", hours=True),
     "nieusprawiedliwiona": Kind("Nieobecność nieusprawiedliwiona", "NN", "#111827", employee=False),
 }
+# Dokumenty pracownika (wlasciciel 5.12.2026: "CV, zaswiadczenie lekarskie, BHP z datami waznosci"). Grupy wedlug
+# czesci akt osobowych z rozporzadzenia w sprawie dokumentacji pracowniczej (Dz.U. 2024 poz. 535, par. 3) oraz
+# osobna grupa uprawnien. expires=True: dokument ma date waznosci (pilnujemy terminu).
+@dataclass(frozen=True)
+class DocKind:
+    label: str
+    group: str
+    expires: bool = False
+    hint: str = ""
+
+
+DOC_GROUPS = {
+    "A": "A: przed zatrudnieniem",
+    "B": "B: przebieg zatrudnienia",
+    "U": "Uprawnienia i kwalifikacje",
+    "C": "C: koniec zatrudnienia",
+    "I": "Inne",
+}
+DOC_KINDS: dict[str, DocKind] = {
+    "cv": DocKind("CV", "A"),
+    "kwestionariusz": DocKind("Kwestionariusz osobowy (kandydat)", "A"),
+    "swiadectwo_pracy_poprz": DocKind("Świadectwo pracy z poprzedniej pracy", "A"),
+    "dyplom": DocKind("Dyplom, świadectwo szkolne, certyfikat", "A"),
+    "badania_wstepne": DocKind("Badania lekarskie wstępne (orzeczenie)", "A", True,
+                               "Data ważności: termin następnego badania z orzeczenia lekarza medycyny pracy."),
+    "umowa": DocKind("Umowa o pracę", "B"),
+    "aneks": DocKind("Aneks do umowy", "B"),
+    "informacja_warunki": DocKind("Informacja o warunkach zatrudnienia", "B"),
+    "zakres_obowiazkow": DocKind("Zakres obowiązków", "B"),
+    "badania_okresowe": DocKind("Badania lekarskie okresowe (orzeczenie)", "B", True,
+                                "Data ważności: termin następnego badania z orzeczenia."),
+    "badania_kontrolne": DocKind("Badania lekarskie kontrolne (po L4 ponad 30 dni)", "B", True),
+    "bhp_wstepne": DocKind("Szkolenie BHP wstępne (instruktaż ogólny i stanowiskowy)", "B", True,
+                           "Data ważności: termin pierwszego szkolenia okresowego (do 12 miesięcy, kierownicy do 6)."),
+    "bhp_okresowe": DocKind("Szkolenie BHP okresowe", "B", True,
+                            "Stanowiska robotnicze co najmniej co 3 lata (szczególnie niebezpieczne co rok), "
+                            "kierownicy i inżynieryjno-techniczni co 5 lat, administracyjno-biurowi co 6 lat."),
+    "ryzyko_zawodowe": DocKind("Zapoznanie z ryzykiem zawodowym", "B"),
+    "regulamin": DocKind("Zapoznanie z regulaminem pracy i przepisami BHP", "B"),
+    "pit2": DocKind("PIT-2 i oświadczenia podatkowe", "B"),
+    "rodzicielskie": DocKind("Oświadczenie o uprawnieniach rodzicielskich (art. 188 KP)", "B"),
+    "rodo": DocKind("Zgoda RODO, zgoda na wizerunek", "B"),
+    "odziez": DocKind("Karta przydziału odzieży i środków ochrony", "B", True),
+    "sanepid": DocKind("Orzeczenie do celów sanitarno-epidemiologicznych", "U", True),
+    "prawo_jazdy": DocKind("Prawo jazdy", "U", True),
+    "kierowca_kwalifikacja": DocKind("Świadectwo kwalifikacji zawodowej kierowcy, badania kierowcy", "U", True),
+    "sep": DocKind("Uprawnienia SEP (elektryczne, gazowe)", "U", True),
+    "udt": DocKind("Uprawnienia UDT (wózki, podesty, dźwigi)", "U", True),
+    "uprawnienia_inne": DocKind("Inne uprawnienia, certyfikat", "U", True),
+    "swiadectwo_pracy": DocKind("Świadectwo pracy (wydane)", "C"),
+    "wypowiedzenie": DocKind("Wypowiedzenie, rozwiązanie umowy", "C"),
+    "inny": DocKind("Inny dokument", "I", True),
+}
+SOON_DAYS = 30  # ile dni przed koncem waznosci ostrzegamy
+
+
+def doc_state(d, today: dt.date) -> str:
+    """'' (bez daty), 'ok', 'soon' (do SOON_DAYS dni), 'over' (po terminie)."""
+    if d.valid_until is None:
+        return ""
+    if d.valid_until < today:
+        return "over"
+    return "soon" if (d.valid_until - today).days <= SOON_DAYS else "ok"
+
+
+def documents(db: Session, company_id: int, employee_id: int) -> list:
+    from .models import EmployeeDocument
+    return list(db.scalars(select(EmployeeDocument).where(EmployeeDocument.company_id == company_id,
+                                                          EmployeeDocument.employee_id == employee_id)
+                           .order_by(EmployeeDocument.kind, EmployeeDocument.valid_until.desc(),
+                                     EmployeeDocument.id.desc())))
+
+
+def current_terms(docs: list, today: dt.date) -> list[dict]:
+    """Najnowszy dokument z data waznosci dla kazdego rodzaju (starsze zastapione nowszym). Do Mojego panelu,
+    listy pracownikow i Startu."""
+    best: dict[str, object] = {}
+    for d in docs:
+        if d.valid_until is None:
+            continue
+        key = d.kind if d.kind != "inny" else f"inny:{d.title.strip().lower()}"
+        if key not in best or d.valid_until > best[key].valid_until:
+            best[key] = d
+    out = [{"doc": d, "label": (d.title if d.kind == "inny" and d.title else DOC_KINDS.get(d.kind, DOC_KINDS["inny"]).label),
+            "state": doc_state(d, today)} for d in best.values()]
+    return sorted(out, key=lambda x: x["doc"].valid_until)
+
+
+def expiring(db: Session, company_id: int, today: dt.date) -> list[dict]:
+    """Terminy po czasie albo konczace sie w SOON_DAYS dni, dla aktywnych pracownikow firmy."""
+    from .models import EmployeeDocument
+    rows = list(db.scalars(select(EmployeeDocument).join(Employee, Employee.id == EmployeeDocument.employee_id)
+                           .where(EmployeeDocument.company_id == company_id, Employee.active.is_(True),
+                                  EmployeeDocument.valid_until.is_not(None))))
+    by_emp: dict[int, list] = {}
+    for d in rows:
+        by_emp.setdefault(d.employee_id, []).append(d)
+    out = []
+    for docs in by_emp.values():
+        out += [t for t in current_terms(docs, today) if t["state"] in ("soon", "over")]
+    return sorted(out, key=lambda x: x["doc"].valid_until)
+
+
+# Nieobecnosci, do ktorych dolacza sie dokument (pracownik moze go dodac tez pozniej w Moim panelu).
+PROOF_KINDS = ("krwiodawstwo", "l4", "okolicznosciowy", "opieka_dziecko", "badania", "szkolenie", "inna")
 LEAVE_KINDS = ("wypoczynkowy", "na_zadanie")  # z puli urlopu wypoczynkowego
 
 STATUSES = {"pending": "Czeka na decyzję", "approved": "Zaakceptowany", "rejected": "Odrzucony",
@@ -94,7 +219,7 @@ def settings(db: Session, company_id: int) -> dict:
     if row is not None and row.value:
         try:
             data = json.loads(row.value)
-            out["krew_dni"] = 1 if int(data.get("krew_dni", 2)) == 1 else 2
+            out["krew_dni"] = 2  # zawsze 2 dni (ustawa); dawne "1" z zapisanych ustawien nie dziala
             out["noc_od"] = 21 if int(data.get("noc_od", 22)) == 21 else 22
         except (ValueError, TypeError):
             pass
@@ -102,7 +227,7 @@ def settings(db: Session, company_id: int) -> dict:
 
 
 def save_settings(db: Session, company_id: int, krew_dni: int, noc_od: int) -> dict:
-    data = {"krew_dni": 1 if krew_dni == 1 else 2, "noc_od": 21 if noc_od == 21 else 22}
+    data = {"krew_dni": 2, "noc_od": 21 if noc_od == 21 else 22}
     row = db.get(AppSetting, _settings_key(company_id))
     if row is None:
         row = AppSetting(key=_settings_key(company_id), value="")
@@ -213,7 +338,9 @@ def apply_form(e: Employee, form) -> None:
     if years < 0 or months < 0 or years > 60 or months > 11:
         raise EmployeeError("Wcześniejszy staż: lata 0–60, miesiące 0–11.")
     e.prior_months = years * 12 + months
-    e.no_hours = bool(form.get("no_hours"))
+    ws = g("work_system") or "podstawowy"
+    e.work_system = ws if ws in WORK_SYSTEMS else "podstawowy"
+    e.no_hours = bool(form.get("no_hours")) or e.work_system == "zadaniowy"
     e.notes = g("notes")[:5000]
 
 
@@ -439,6 +566,9 @@ def create(db: Session, e: Employee, kind: str, start: dt.date, end: dt.date, ho
 def decide(db: Session, a: Absence, approve: bool, answer: str, actor: str) -> None:
     if a.status != "pending":
         raise EmployeeError("Ten wniosek ma już decyzję.")
+    k = KINDS.get(a.kind)
+    if not approve and k is not None and k.must_grant:
+        raise EmployeeError(f"{k.label}: pracodawca nie może odmówić ({k.must_grant}). Możesz poprosić o zaświadczenie.")
     if approve:
         validate(db, a.employee, a.kind, a.date_from, a.date_to, a.hours, False, skip_id=a.id)
     else:
@@ -662,6 +792,7 @@ def month_view(db: Session, e: Employee, year: int, month: int, night_from: int 
     corr = {c.day: c for c in db.scalars(select(TimeCorrection).where(
         TimeCorrection.employee_id == e.id, TimeCorrection.day >= first, TimeCorrection.day <= last))}
     norm_day = e.daily_minutes or 480
+    equiv = (e.work_system or "podstawowy") == "rownowazny"
     days, tot = [], {"worked": 0, "norm": 0, "over": 0, "night": 0, "holiday": 0, "absent_days": 0, "open": 0}
     by_kind: dict[str, int] = {}
     for d in swieta.days(first, last):
@@ -680,7 +811,10 @@ def month_view(db: Session, e: Employee, year: int, month: int, night_from: int 
                 norm = 0
                 tot["absent_days"] += 1
                 by_kind[approved[0].kind] = by_kind.get(approved[0].kind, 0) + 1
-        over = max(0, worked - norm) if day_rows else 0
+        if equiv:  # rownowazny: w dniu liczy sie dopiero to, co ponad 12 h; reszta rozliczana w miesiacu
+            over = max(0, worked - max(norm, EQUIV_MAX_DAY)) if day_rows else 0
+        else:
+            over = max(0, worked - norm) if day_rows else 0
         tot["worked"] += worked
         tot["norm"] += norm
         tot["over"] += over
@@ -691,8 +825,10 @@ def month_view(db: Session, e: Employee, year: int, month: int, night_from: int 
                      "holiday_minutes": hol, "workday": work, "holiday": swieta.holiday_name(d),
                      "sunday": d.weekday() == 6, "saturday": d.weekday() == 5, "absences": ab,
                      "correction": corr.get(d)})
+    if equiv:  # nadgodziny ponad wymiar miesiaca (bez tego, co juz policzone ponad 12 h w dniu)
+        tot["over"] = max(tot["over"], tot["worked"] - tot["norm"])
     mn = swieta.month_norm(year, month, norm_day)
-    return {"employee": e, "year": year, "month": month, "first": first, "last": last, "days": days, "tot": tot,
+    return {"employee": e, "equiv": equiv, "year": year, "month": month, "first": first, "last": last, "days": days, "tot": tot,
             "by_kind": by_kind, "norm_month": mn, "closed": is_closed(db, e.company_id, year, month),
             "night_from": night_from}
 
@@ -751,6 +887,41 @@ def team_calendar(db: Session, company_id: int, year: int, month: int) -> dict:
         grid.append({"e": e, "cells": cells})
     return {"days": list(swieta.days(first, last)), "grid": grid, "first": first,
             "holidays": swieta.holidays(year)}
+
+
+def year_calendar(db: Session, company_id: int, year: int, employee_id: int | None = None) -> dict:
+    """Rok do wgladu: dla kazdej osoby 12 wierszy (miesiace) x 31 kolumn (dni). Komorka: None (brak wpisu),
+    False (dnia nie ma w miesiacu) albo nieobecnosc. Te same zasady co w widoku miesiaca (urlop bez weekendow
+    i swiat, L4 i bezplatny kalendarzowo). Do tego suma dni wg rodzaju (dni zaznaczone w kalendarzu)."""
+    first, last = dt.date(year, 1, 1), dt.date(year, 12, 31)
+    cond = [Employee.company_id == company_id, or_(Employee.active.is_(True),
+                                                   and_(Employee.ended_on.is_not(None), Employee.ended_on >= first))]
+    if employee_id:
+        cond.append(Employee.id == employee_id)
+    people = list(db.scalars(select(Employee).where(*cond).order_by(Employee.last_name, Employee.first_name)))
+    rows = [a for a in absences(db, company_id, start=first, end=last) if a.status in ("approved", "pending")]
+    out = []
+    for e in people:
+        mine = [a for a in rows if a.employee_id == e.id]
+        months, totals = [], {}
+        for mo in range(1, 13):
+            cells = []
+            for day in range(1, 32):
+                try:
+                    d = dt.date(year, mo, day)
+                except ValueError:
+                    cells.append((None, False))
+                    continue
+                hit = next((a for a in mine if a.date_from <= d <= a.date_to), None)
+                if hit is not None and not swieta.is_workday(d) and hit.kind not in ("l4", "bezplatny"):
+                    hit = None
+                if hit is not None and not hit.hours:
+                    totals[hit.kind] = totals.get(hit.kind, 0) + 1
+                cells.append((d, hit))
+            months.append(cells)
+        out.append({"e": e, "months": months, "totals": totals,
+                    "hours": sum(a.hours for a in mine if a.hours)})
+    return {"people": out, "holidays": swieta.holidays(year)}
 
 
 def month_arg(v: str) -> tuple[int, int]:
@@ -816,3 +987,43 @@ def user_for_new_account(db: Session, e: Employee, org_id: int, email: str, pass
     if not e.email:
         e.email = email
     return u
+
+
+# ------------------------------------------------------------------ potwierdzenie godzin przez pracownika
+
+def confirmation(db: Session, e: Employee, year: int, month: int):
+    """Ostatnie potwierdzenie miesiaca przez pracownika (albo None)."""
+    from .models import MonthConfirmation
+    return db.scalar(select(MonthConfirmation).where(MonthConfirmation.employee_id == e.id,
+                                                     MonthConfirmation.company_id == e.company_id,
+                                                     MonthConfirmation.year == year, MonthConfirmation.month == month)
+                     .order_by(MonthConfirmation.id.desc()).limit(1))
+
+
+def confirmations(db: Session, company_id: int, year: int, month: int) -> dict:
+    """employee_id -> ostatnie potwierdzenie miesiaca."""
+    from .models import MonthConfirmation
+    out: dict = {}
+    for c in db.scalars(select(MonthConfirmation).where(MonthConfirmation.company_id == company_id,
+                                                        MonthConfirmation.year == year, MonthConfirmation.month == month)
+                        .order_by(MonthConfirmation.id)):
+        out[c.employee_id] = c
+    return out
+
+
+MAX_SIGNATURE = 300_000
+
+
+def signature_png(data_url: str) -> bytes:
+    """Podpis palcem z przegladarki (canvas.toDataURL). Tylko PNG, najwyzej 300 kB."""
+    import base64
+    head = "data:image/png;base64,"
+    if not data_url.startswith(head):
+        raise EmployeeError("Podpisz się palcem w ramce.")
+    try:
+        raw = base64.b64decode(data_url[len(head):], validate=True)
+    except ValueError:
+        raise EmployeeError("Podpis nie zapisał się. Spróbuj jeszcze raz.")
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n") or len(raw) > MAX_SIGNATURE:
+        raise EmployeeError("Podpis nie zapisał się. Spróbuj jeszcze raz.")
+    return raw

@@ -8,6 +8,7 @@
 {% if can_open('/pracownicy') %}Karty pracowników są w <a href="/pracownicy">Pracownicy</a>.{% else %}Poproś szefa, żeby połączył Twoje konto z Twoją kartą.{% endif %}</p></div>
 {% else %}
 <div class="row"><h1 style="margin-right:auto">Dzień dobry, {{ me.first_name }}</h1><span class="muted prac-sum">{{ company.short_name }} · {{ today.strftime('%d.%m.%Y') }}{% if holiday %} · <b>{{ holiday }}</b>{% elif not workday %} · dzień wolny{% endif %}</span></div>
+{% if bal %}<a class="prac-leftbar" href="#urlop" title="przysługuje {{ bal.days }}{% if bal.carryover %} + {{ bal.carryover }} zaległy{% endif %}, wykorzystane {{ bal.used }}"><span>Urlop {{ bal.year }}: zostało</span> <b>{{ bal.left }}</b> <span>z {{ bal.total }} dni</span>{% if bal.pending %} <span class="muted">({{ bal.pending }} czeka na decyzję szefa)</span>{% endif %}</a>{% endif %}
 
 {% if not me.no_hours %}
 <section class="card" id="dzis">
@@ -34,16 +35,34 @@
 {% endif %}
 
 <div class="split">
-<section class="card" id="wnioski">
-  <div class="row"><h2 style="margin:0 auto 0 0">Moje wnioski</h2><a class="btn small primary" href="/moj/wnioski/nowy">+ Wniosek o urlop</a></div>
-  <div class="tbl-scroll"><table class="prac-m" style="margin-top:6px">
-  {% for a in mine %}<tr><td>{{ pr.kind(a.kind, a.status == 'pending') }}</td><td>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}<br><span class="muted prac-sum">{{ pr.when(a) }} · {{ pr.size(a) }}</span>
+{% macro abs_rows(rows, empty) %}<div class="tbl-scroll"><table class="prac-m" style="margin-top:4px">
+  {% for a in rows %}<tr><td>{{ pr.kind(a.kind, a.status == 'pending') }}</td><td>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}<br><span class="muted prac-sum">{{ pr.when(a) }} · {{ pr.size(a) }}</span>
     {% if a.answer %}<div class="muted prac-help">Szef: {{ a.answer }}</div>{% endif %}
     {% if a.files %}<div class="prac-files prac-help">{% for f in a.files %}<a href="/moj/wnioski/{{ a.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.filename }}</a>{% endfor %}</div>{% endif %}</td>
     <td>{{ pr.status(a) }}</td>
-    <td>{% if a.status == 'pending' %}<form method="post" action="/moj/wnioski/{{ a.id }}/anuluj" onsubmit="return confirm('Anulować wniosek?')"><button class="btn small">Anuluj</button></form>{% endif %}</td></tr>
-  {% else %}<tr><td class="muted">Nie ma jeszcze wniosków.</td></tr>{% endfor %}
-  </table></div>
+    <td class="prac-acts">{% if a.status in ('pending', 'approved') and (a.kind in PROOF_KINDS or a.files) %}<form method="post" action="/moj/wnioski/{{ a.id }}/pliki" enctype="multipart/form-data" class="prac-upload">
+      <label class="btn small" title="Zrób zdjęcie telefonem albo wybierz plik (zdjęcie lub PDF do 10 MB)">📎 {{ 'Dodaj plik' if a.files else 'Dodaj zaświadczenie' }}<input type="file" name="files" accept="image/*,application/pdf" hidden onchange="this.form.submit()"></label></form>{% endif %}
+      {% if a.status == 'pending' %}<form method="post" action="/moj/wnioski/{{ a.id }}/anuluj" onsubmit="return confirm('Anulować wniosek?')"><button class="btn small">Anuluj</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td class="muted">{{ empty }}</td></tr>{% endfor %}
+  </table></div>{% endmacro %}
+{% set waiting = mine|selectattr('status', 'equalto', 'pending')|list %}
+{% set planned = mine|selectattr('status', 'equalto', 'approved')|selectattr('date_to', 'ge', today)|sort(attribute='date_from')|list %}
+{% set earlier = mine|reject('in', waiting)|reject('in', planned)|list %}
+<section class="card" id="wnioski">
+  <h2 style="margin:0 0 6px">Moje nieobecności</h2>
+  <div class="row prac-add">
+    <a class="btn small primary" href="/moj/wnioski/nowy?rodzaj=wypoczynkowy">+ Urlop</a>
+    <a class="btn small" href="/moj/wnioski/nowy?rodzaj=l4">+ L4 / choroba</a>
+    <a class="btn small" href="/moj/wnioski/nowy?rodzaj=krwiodawstwo">+ Oddaję krew</a>
+    <a class="btn small" href="/moj/wnioski/nowy?rodzaj=inna">+ Inny wniosek</a>
+  </div>
+  <p class="muted prac-help" style="margin:2px 0 0">Oddanie krwi: 2 dni płatnego wolnego (dzień oddania i następny), szef nie może odmówić. Potrzebne zaświadczenie z centrum krwiodawstwa: zrób mu zdjęcie telefonem przy wniosku (także po oddaniu krwi).</p>
+  <h3 class="prac-sub" id="czeka">Czekają na decyzję szefa{% if waiting %} ({{ waiting|length }}){% endif %}</h3>
+  {{ abs_rows(waiting, 'Nic nie czeka.') }}
+  <h3 class="prac-sub" id="plan">Zaplanowane i trwające{% if planned %} ({{ planned|length }}){% endif %}</h3>
+  {{ abs_rows(planned, 'Nie ma zaplanowanych nieobecności.') }}
+  {% if earlier %}<details class="prac-earlier"><summary class="prac-sub">Wcześniejsze ({{ earlier|length }})</summary>
+  {{ abs_rows(earlier, '') }}</details>{% endif %}
 </section>
 <div>
 {% if bal %}<section class="card" id="urlop">
@@ -56,9 +75,21 @@
   <table class="mini">
     <tr><td class="muted">Stanowisko</td><td>{{ me.position or '–' }}</td></tr>
     <tr><td class="muted">Umowa</td><td>{{ CONTRACT_KINDS.get(me.contract_kind, me.contract_kind) }}{% if me.contract_from %} od {{ me.contract_from.strftime('%d.%m.%Y') }}{% endif %}{% if me.contract_to %} do {{ me.contract_to.strftime('%d.%m.%Y') }}{% endif %}</td></tr>
+    <tr><td class="muted">System czasu pracy</td><td>{{ WORK_SYSTEMS.get(me.work_system or 'podstawowy', WORK_SYSTEMS['podstawowy'])[0] }}</td></tr>
     <tr><td class="muted">Etat, norma</td><td>{{ ('%g'|format(me.fte|float))|replace('.', ',') }} etatu, {{ hm(me.daily_minutes) }} h dziennie</td></tr>
   </table>
   <p class="muted prac-help">Coś się nie zgadza? Powiedz szefowi: dane zmienia tylko on.</p>
+</section>
+<section class="card" id="terminy">
+  <h2 style="margin-top:0">Moje terminy</h2>
+  {% if terms %}<table class="mini prac-hol">{% for t in terms %}<tr><td>{{ t.label }}</td><td class="t">do {{ t.doc.valid_until.strftime('%d.%m.%Y') }} {% if t.state == 'over' %}<span class="badge due">po terminie</span>{% elif t.state == 'soon' %}<span class="badge warn">kończy się</span>{% else %}<span class="badge ok">ważne</span>{% endif %}</td></tr>{% endfor %}</table>
+  <p class="muted prac-help">Badania lekarskie, szkolenia BHP i uprawnienia z datą ważności. Gdy termin się kończy, umów się z szefem.</p>
+  {% else %}<p class="muted prac-sum" style="margin:0">Szef nie wpisał jeszcze dokumentów z datą ważności (badania, BHP, uprawnienia).</p>{% endif %}
+</section>
+<section class="card" id="swieta">
+  <details><summary><b>Dni wolne (święta) {{ today.year }}</b>{% set nxt = holidays|selectattr(0, 'ge', today)|first %}{% if nxt %} <span class="muted prac-sum">· najbliższe {{ nxt[0].strftime('%d.%m') }} {{ nxt[1] }}</span>{% endif %}</summary>
+  <table class="mini prac-hol" style="margin-top:6px">{% for d, n in holidays %}<tr class="{{ 'muted' if d < today }}"><td class="t">{{ d.strftime('%d.%m') }} {{ DAYS_SHORT[d.weekday()] }}</td><td>{{ n }}{% if d.weekday() == 5 %} <span class="muted">(sobota: inny dzień wolny)</span>{% endif %}</td></tr>{% endfor %}</table>
+  <p class="muted prac-help">Według ustawy o dniach wolnych od pracy. Za święto w sobotę przysługuje inny dzień wolny.</p></details>
 </section>
 </div>
 </div>

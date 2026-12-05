@@ -31,7 +31,7 @@ from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
 from . import calls, font_size, global_search, orders, reports, search, start_panel, themes
-from . import ai_text, assistant, features, jobs, koszty_ai, quota, tenancy
+from . import ai_text, assistant, features, jobs, koszty_ai, quota, swieta, tenancy
 from . import storage as storage_mod
 from . import operator_panel as operator_mod
 from . import invoice_delete as invoice_delete_mod
@@ -298,7 +298,9 @@ async def require_login(request: Request, call_next):
             request.session.clear()
             return RedirectResponse("/login", status_code=303)
         path = request.url.path
-        if request.session.get("must_change") and not path.startswith(("/konto", "/logout", "/static")):
+        # Logo w menu i service worker tez: inaczej przed zmiana hasla logo bylo pustym obrazkiem (5.12.2026).
+        if request.session.get("must_change") and not path.startswith(("/konto", "/logout", "/static", "/firma/logo",
+                                                                        "/sw.js")):
             return RedirectResponse("/konto", status_code=303)
         if not users_mod.can_open(request.session.get("role"), path):
             return HTMLResponse("<p>Ta część programu nie jest dostępna dla Twojej roli. "
@@ -337,7 +339,10 @@ def _check_session(request: Request) -> tuple[list[int], tuple[str, ...], tuple[
         user = db.get(users_mod.User, request.session["user_id"])
         request.session["must_change"] = bool(user and user.must_change_password)
         org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
-        return ([c.id for c in users_mod.org_companies(db, request.session.get("org_id"))],
+        ids = [c.id for c in users_mod.session_companies(db, request.session)]
+        if not ids and request.session.get("role") == users_mod.EMPLOYEE_ROLE:
+            return None  # konto pracownika bez aktywnej karty w zadnej firmie: wyloguj
+        return (ids,
                 features.blocked_paths(org), features.readonly_paths(org))
 
 
@@ -418,7 +423,7 @@ def _contractors(db: Session, company_id: int) -> list[Contractor]:
 
 
 def current_company(request: Request, db: Session) -> Company:
-    companies = users_mod.org_companies(db, request.session.get("org_id"))
+    companies = users_mod.session_companies(db, request.session)
     if not companies:
         raise HTTPException(409, "Ta organizacja nie ma jeszcze żadnej firmy.")
     cid = request.session.get("company_id")
@@ -431,7 +436,7 @@ def current_company(request: Request, db: Session) -> Company:
 
 def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("company", current_company(request, db))
-    ctx["companies"] = users_mod.org_companies(db, request.session.get("org_id"))
+    ctx["companies"] = users_mod.session_companies(db, request.session)
     ctx["role"] = request.session.get("role", "wlasciciel")
     org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
     blocked = features.blocked_paths(org)
@@ -454,7 +459,17 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("mail_unread", lambda: _mail_unread(db, request, ctx["companies"]) if ctx["can_open"]("/poczta") else {})
     ctx.setdefault("doc_nav_ctr", lambda cid, nip=None: _doc_nav_contractor(db, request, cid, nip))
     ctx.setdefault("my_employee", lambda: _my_employee(db, request))
+    ctx.setdefault("nav_count", lambda href: _nav_count(db, ctx, href))
     return templates.TemplateResponse(request, name, ctx)
+
+
+def _nav_count(db: Session, ctx: dict, href: str) -> int:
+    """Licznik przy pozycji menu: wnioski i prosby o poprawke czasu czekajace na decyzje (Pracownicy)."""
+    if href != "/pracownicy" or not ctx["feature"]("pracownicy") or not ctx["can_open"]("/pracownicy"):
+        return 0
+    from . import pracownicy
+
+    return pracownicy.pending_count(db, ctx["company"].id)
 
 
 def _my_employee(db: Session, request: Request):
@@ -5438,7 +5453,13 @@ def task_calendar(request: Request, widok: str = "miesiac", dzien: str = "", db:
     except ValueError:
         day = clock.today_local()
     cal = tasks_mod.calendar_view(db, company.id, widok, day)
-    return render(request, db, "calendar.html", cal=cal, today=clock.today_local(), now=clock.now_local())
+    shown = cal["days"]
+    hol: dict = {}
+    for y in {d.year for d in shown}:
+        hol.update(swieta.holidays(y))
+    off = {d for d in shown if d in hol or d.weekday() >= 5}
+    return render(request, db, "calendar.html", cal=cal, today=clock.today_local(), now=clock.now_local(),
+                  hol=hol, off=off)
 
 
 # ---------------------------------------------------------------- Wizyty i grafik (modul "wizyty")

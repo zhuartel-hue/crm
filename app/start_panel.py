@@ -110,6 +110,14 @@ def queue(db: Session, company_id: int, today: dt.date, ksef_on: bool = False, e
                           "href": f"/pracownicy/{c.employee_id}/czas?m={c.day:%Y-%m}", "title": c.employee.name,
                           "cid": None, "amount": None, "currency": "PLN", "sub": f"{c.day:%d.%m}: {c.text[:120]}",
                           "since": c.created_at.date() if c.created_at else None})
+        terms = pracownicy.expiring(db, company_id, today)  # badania, BHP, uprawnienia: po terminie albo do 30 dni
+        staff_n += len(terms)
+        for t in terms[:QUEUE_PER_KIND]:
+            d = t["doc"]
+            items.append({"kind": "staff", "id": d.id, "tag": "Dokument", "href": f"/pracownicy/{d.employee_id}#dokumenty",
+                          "title": d.employee.name, "cid": None, "amount": None, "currency": "PLN",
+                          "sub": f"{t['label']}: " + ("po terminie od " if t["state"] == "over" else "ważny do ")
+                          + f"{d.valid_until:%d.%m.%Y}", "since": d.valid_until if t["state"] == "over" else None})
     costs_q = select(PurchaseInvoice).where(PurchaseInvoice.company_id == company_id, PurchaseInvoice.status == "new")
     costs_n = db.scalar(select(func.count()).select_from(costs_q.subquery())) or 0
     for p in db.scalars(costs_q.order_by(PurchaseInvoice.issue_date.asc(), PurchaseInvoice.id.asc())

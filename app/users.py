@@ -124,6 +124,21 @@ def org_companies(db: Session, org_id: int | None) -> list[Company]:
     return list(db.scalars(q))
 
 
+def session_companies(db: Session, session) -> list[Company]:
+    """Firmy, ktore zalogowana osoba widzi. Konto pracownika (modul Pracownicy) widzi tylko firmy, w ktorych ma
+    aktywna karte pracownika, a nie wszystkie firmy organizacji (wlasciciel 5.12.2026: "pracownik widzi dwie firmy?")."""
+    org_id = session.get("org_id")
+    if session.get("role") != EMPLOYEE_ROLE:
+        return org_companies(db, org_id)
+    from .models import Employee
+    ids = select(Employee.company_id).where(Employee.user_id == (session.get("user_id") or 0),
+                                            Employee.active.is_(True))
+    q = select(Company).where(Company.id.in_(ids)).order_by(Company.id)
+    if org_id is not None:
+        q = q.where(Company.organisation_id == org_id)
+    return list(db.scalars(q.execution_options(skip_tenant_filter=True)))
+
+
 # --- logowanie -------------------------------------------------------------------
 
 

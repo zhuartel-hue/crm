@@ -10,13 +10,14 @@
   {% for d, n in norm.holidays %}<span class="kstat"><span class="l">{{ d.strftime('%d.%m') }}</span>{{ n }}</span>{% endfor %}
   {% if wm %}<span class="kstat">🔒 <b>zamknięty</b> {{ (wm.closed_at|lokalnie).strftime('%d.%m.%Y') }}</span>{% endif %}</div>
 <div class="card tbl tbl-scroll"><table>
-<tr><th>Pracownik</th><th class="n">Przepracowano</th><th class="n">Wymiar</th><th class="n">Ponad normę</th><th class="n hide-sm">Noc</th><th class="n hide-sm">Niedz./święta</th><th class="n">Nieobecności</th><th></th></tr>
+<tr><th>Pracownik</th><th class="n">Przepracowano</th><th class="n">Wymiar</th><th class="n">Ponad normę</th><th class="n hide-sm" title="Wymiar minus przepracowane godziny">Do wymiaru</th><th class="n hide-sm">Noc</th><th class="n hide-sm">Niedz./święta</th><th class="n">Nieobecności</th><th class="hide-sm">Potwierdził</th><th></th></tr>
 {% for r in rows %}<tr><td><a href="/pracownicy/{{ r.e.id }}/czas?m={{ m }}">{{ r.e.last_name }} {{ r.e.first_name }}</a>{% if r.e.no_hours %} <span class="muted prac-sum">bez ewidencji godzin</span>{% endif %}</td>
-  <td class="n"><b>{{ hm(r.tot.worked) }}</b></td><td class="n">{{ hm(r.tot.norm) }}</td><td class="n">{{ hm(r.tot.over) if r.tot.over else '' }}</td>
+  <td class="n"><b>{{ hm(r.tot.worked) }}</b></td><td class="n">{{ hm(r.tot.norm) }}</td><td class="n">{{ hm(r.tot.over) if r.tot.over else '' }}</td><td class="n hide-sm">{{ hm(r.tot.norm - r.tot.worked) if r.tot.norm > r.tot.worked else '' }}</td>
   <td class="n hide-sm">{{ hm(r.tot.night) if r.tot.night else '' }}</td><td class="n hide-sm">{{ hm(r.tot.holiday) if r.tot.holiday else '' }}</td>
   <td class="n">{% for k, n in r.by_kind.items() %}{{ pr.kind(k) }} {{ n }} {% endfor %}</td>
+  <td class="hide-sm">{% set cf = confs.get(r.e.id) %}{% if cf and cf.worked == r.tot.worked %}<span class="badge ok" title="{{ (cf.created_at|lokalnie).strftime('%d.%m.%Y %H:%M') if cf.created_at }}">✓ {{ (cf.created_at|lokalnie).strftime('%d.%m') if cf.created_at }}</span>{% elif cf %}<span class="badge warn" title="Godziny zmieniły się po potwierdzeniu">zmienione</span>{% elif wm and r.e.user_id and not r.e.no_hours %}<span class="muted">czeka</span>{% endif %}</td>
   <td>{% if r.tot.open %}<span class="badge warn">{{ r.tot.open }} bez końca</span>{% endif %}{% if r.corrections %} <span class="badge warn">{{ r.corrections }} do poprawy</span>{% endif %} <a class="btn small" href="/pracownicy/{{ r.e.id }}/karta.pdf?m={{ m }}" target="_blank" rel="noopener">PDF</a></td></tr>
-{% else %}<tr><td colspan="8" class="muted">Nie ma pracowników. <a href="/pracownicy/nowy">Dodaj pierwszego</a>.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="10" class="muted">Nie ma pracowników. <a href="/pracownicy/nowy">Dodaj pierwszego</a>.</td></tr>{% endfor %}
 </table></div>
 <section class="card">
   {% if wm %}
