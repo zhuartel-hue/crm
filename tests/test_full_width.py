@@ -15,7 +15,7 @@ LIMIT = 480
 SKIP_FILES = {"legal.html", "pay_page.html", "statement_too_big.html", "report_doc.html", "assistant_history.html"}
 SKIP_NAMES = ("mail", "pdf", "login", "signup", "appt_public", "offer_")
 # selektory CSS, ktore celowo maja limit (okienka logowania/rejestracji, pole wyszukiwania)
-ALLOWED_CSS = (".login", ".gs{", ".signup", ".mbar-q", ".appt-pub")
+ALLOWED_CSS = (".login", ".gs{", ".signup", ".mbar-q", ".appt-pub", ".prac-sigbox")  # sigbox = pole podpisu palcem
 DECL = re.compile(r"(?<![(\w-])max-width\s*:\s*(\d+)px")
 
 

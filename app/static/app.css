@@ -1347,7 +1347,7 @@ tr.apt-alarm td{background:var(--danger-weak)}
 .mig-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
 .mig-two ul{margin:4px 0 0;padding-left:18px;font-size:calc(14px*var(--fs,1))}.mig-two li{margin:2px 0}
 .mig-steps{margin:6px 0 0;padding-left:22px;font-size:calc(14px*var(--fs,1))}.mig-steps li{margin:4px 0}
-.mig-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;max-width:760px}
+.mig-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
 .mig-form .fhint{display:block;color:var(--muted);font-size:calc(12px*var(--fs,1));margin-top:3px}
 .mig-err{background:var(--danger-weak);color:var(--danger);border-radius:4px;padding:6px 10px;margin:0 0 10px;font-size:calc(14px*var(--fs,1))}
 .mig-help{font-size:calc(14px*var(--fs,1))}
