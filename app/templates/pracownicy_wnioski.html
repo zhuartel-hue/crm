@@ -51,11 +51,11 @@
 <form class="row" method="get" style="margin:12px 0 6px"><h2 style="margin:0 6px 0 0">Historia</h2>
   <select name="status" style="max-width:200px" aria-label="Status" onchange="this.form.submit()"><option value="">wszystkie</option>
     {% for k, v in STATUSES.items() if k != 'pending' %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v }}</option>{% endfor %}</select></form>
-<div class="card tbl tbl-scroll"><table class="prac-m">
+<div class="card tbl tbl-scroll"><table class="prac-m tbl-stack">
 <tr><th></th><th>Pracownik</th><th>Rodzaj</th><th>Kiedy</th><th class="hide-sm">Decyzja</th><th>Status</th><th></th></tr>
 {% for a in history %}<tr><td>{{ pr.kind(a.kind) }}</td><td><a href="/pracownicy/{{ a.employee_id }}">{{ a.employee.name }}</a></td>
   <td>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}{% if a.files %} <span class="prac-files">{% for f in a.files %}<a href="/pracownicy/wnioski/{{ a.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener" title="{{ f.filename }}">📎</a>{% endfor %}</span>{% endif %}</td>
-  <td class="t">{{ pr.when(a) }} <span class="muted">({{ pr.size(a) }})</span></td>
+  <td class="t" data-l="Kiedy">{{ pr.when(a) }} <span class="muted">({{ pr.size(a) }})</span></td>
   <td class="hide-sm muted prac-sum">{{ a.decided_by|replace('www (', '')|replace(')', '') }}{% if a.answer %}: {{ a.answer }}{% endif %}</td>
   <td>{{ pr.status(a) }}</td>
   <td>{% if a.status == 'approved' %}<form method="post" action="/pracownicy/wnioski/{{ a.id }}/anuluj" onsubmit="return confirm('Cofnąć tę nieobecność?')"><button class="btn small">Cofnij</button></form>{% endif %}</td></tr>

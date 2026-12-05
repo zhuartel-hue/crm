@@ -33,14 +33,13 @@
 {% else %}
 <section class="card">
   <h2 style="margin-top:0">Rok {{ y }}: nieobecności według rodzaju (dni)</h2>
-  {% set used = [] %}{% for g in cal.people %}{% for k in g.totals %}{% if k not in used %}{% set _ = used.append(k) %}{% endif %}{% endfor %}{% endfor %}
-  <div class="tbl-scroll"><table class="prac-m prac-ylist">
-  <tr><th>Pracownik</th>{% for k in used|sort %}<th class="n" title="{{ KINDS[k].label if k in KINDS else k }}">{{ KINDS[k].label if k in KINDS else k }}</th>{% endfor %}<th class="n">Godzinowe</th><th></th></tr>
-  {% for g in cal.people %}<tr><td><a href="/pracownicy/{{ g.e.id }}">{{ g.e.last_name }} {{ g.e.first_name }}</a></td>
-    {% for k in used|sort %}<td class="n">{{ g.totals.get(k, '') }}</td>{% endfor %}<td class="n">{{ (g.hours ~ ' h') if g.hours }}</td>
-    <td><a class="btn small" href="?r={{ y }}&amp;p={{ g.e.id }}">Kalendarz roku</a></td></tr>
-  {% else %}<tr><td class="muted">Nie ma pracowników.</td></tr>{% endfor %}
-  </table></div>
+  <div class="prac-ysum">
+  {% for g in cal.people %}<div class="prac-ysum-row">
+    <a class="who" href="/pracownicy/{{ g.e.id }}">{{ g.e.last_name }} {{ g.e.first_name }}</a>
+    <div class="prac-totals">{% for k, n in g.totals|dictsort %}<span>{{ pr.kind(k) }} {{ KINDS[k].label if k in KINDS else k }}: <b>{{ n }}</b> {{ 'dzień' if n == 1 else 'dni' }}</span>{% else %}<span class="muted">brak nieobecności</span>{% endfor %}{% if g.hours %}<span>Godzinowe: <b>{{ g.hours }}</b> h</span>{% endif %}</div>
+    <a class="btn small" href="?r={{ y }}&amp;p={{ g.e.id }}">Kalendarz roku</a>
+  </div>{% else %}<p class="muted" style="margin:0">Nie ma pracowników.</p>{% endfor %}
+  </div>
 </section>
 {% endif %}
 {% endblock %}

@@ -540,7 +540,8 @@ def test_calendar_add_absence_from_clicked_day_and_year_view(client):
     r = client.post("/pracownicy/nieobecnosc", data={"employee_id": str(eid), "kind": "l4", "od": "2026-07-07"})
     assert "W tym czasie jest już wpis" in r.text and f'<option value="{eid}" selected>' in r.text
     year = client.get("/pracownicy/kalendarz/rok?r=2026").text  # wszyscy: zestawienie dni wg rodzaju
-    assert "rok 2026" in year and "Urlop wypoczynkowy</th>" in year and f"?r=2026&amp;p={eid}" in year
+    assert "rok 2026" in year and "Urlop wypoczynkowy: <b>3</b> dni" in year and f"?r=2026&amp;p={eid}" in year
+    assert "prac-ylist" not in year  # zestawienie bez szerokiej tabeli (mieści się na telefonie)
     year = client.get(f"/pracownicy/kalendarz/rok?r=2026&p={eid}").text  # jedna osoba: 12 kalendarzy miesiecy
     assert "Urlop wypoczynkowy: <b>3</b> dni" in year and year.count('class="card py-mon"') == 12
     assert f"/pracownicy/nieobecnosc/nowa?pracownik={eid}&amp;od=2026-07-09" in year
@@ -994,3 +995,70 @@ def test_leave_calendar_is_month_grid_with_full_words(client):
     assert "&amp;amp;" not in one and "&amp;amp;" not in client.get(f"/pracownicy/kalendarz/rok?r=2026&p={eid}").text
     # legenda tylko z rodzajami, ktore sa w miesiacu
     assert "Krwiodawstwo" not in page.split('class="prac-legend"')[1]
+
+
+def test_staff_pages_fit_window_on_phone_and_with_bigger_letters(tmp_path):
+    """Zasada wlasciciela 5.12: kazda tabela miesci sie w szerokosci okna (telefon, 1024 px, litery +30%).
+    Panel testowy: zestawienie roku 668 px w karcie 352 px, historia wnioskow i czas pracy szersze niz telefon."""
+    import pytest
+    from tests.test_list_width import _node_playwright
+    if not _node_playwright():
+        pytest.skip("brak node + playwright")
+    import json
+    import os
+    import socket
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    import httpx
+    root = Path(__file__).parent.parent
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(os.environ, DATABASE_URL=f"sqlite:///{tmp_path / 'w.db'}", ADMIN_PASSWORD="test-haslo")
+    srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)], cwd=root, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(100):
+            try:
+                httpx.get(base + "/login", timeout=1)
+                break
+            except httpx.HTTPError:
+                time.sleep(0.2)
+        c = httpx.Client(base_url=base)
+        c.post("/login", data={"login": "admin", "password": "test-haslo"})
+        import sqlite3
+        db = sqlite3.connect(tmp_path / "w.db")
+        db.execute("update organisations set features='pracownicy'")
+        db.commit()
+        db.close()
+        ids = []
+        for fn, ln in (("Krystian", "Leper-Wiśniewski"), ("Ola", "Nowak"), ("Piotr", "Kowalczyk")):
+            r = c.post("/pracownicy/nowy", data={"first_name": fn, "last_name": ln, "position": "Monter instalacji",
+                                                 "email": f"{fn.lower()}@example.com", "contract_kind": "praca",
+                                                 "contract_from": "2020-01-01", "fte": "1", "daily_hours": "8",
+                                                 "prior_years": "0", "prior_rest": "0"})
+            assert r.status_code == 303, r.text[-300:]
+            ids.append(int(r.headers["location"].rsplit("/", 1)[1]))
+        for eid, kind, od, do in ((ids[0], "okolicznosciowy", "2026-12-07", "2026-12-07"),
+                                  (ids[0], "wypoczynkowy", "2026-12-14", "2026-12-16"),
+                                  (ids[1], "l4", "2026-12-09", "2026-12-11"),
+                                  (ids[2], "na_zadanie", "2026-12-02", "2026-12-02"),
+                                  (ids[2], "opieka_dziecko", "2026-12-03", "2026-12-03")):
+            c.post(f"/pracownicy/{eid}/nieobecnosc", data={"kind": kind, "od": od, "do": do, "comment": "test"})
+        urls = ["/pracownicy", "/pracownicy/wnioski", "/pracownicy/czas?m=2026-12", f"/pracownicy/{ids[0]}",
+                f"/pracownicy/{ids[0]}/czas?m=2026-12", "/pracownicy/ustawienia", "/pracownicy/kalendarz?m=2026-12",
+                "/pracownicy/kalendarz/rok?r=2026", f"/pracownicy/kalendarz/rok?r=2026&p={ids[0]}",
+                "/kalendarz?widok=miesiac&dzien=2026-12-10&prac=wszyscy", "/kalendarz?widok=tydzien&dzien=2026-12-14"]
+        res = subprocess.run(["node", str(root / "tests" / "js" / "prac_width.js"), base, "test-haslo", *urls],
+                             cwd=root / "tests" / "js", capture_output=True, text=True, timeout=240)
+        assert res.returncode == 0, res.stderr
+        out = json.loads(res.stdout)
+        assert not out["errors"], out
+        assert not out["over"], out["over"]
+    finally:
+        srv.terminate()
+        srv.wait(10)

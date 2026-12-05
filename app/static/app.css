@@ -174,7 +174,7 @@ table.one-line td.cut input{width:100%;min-width:0;text-overflow:ellipsis}
 .mail-subj{font-weight:650;padding-bottom:10px;border-bottom:1px solid var(--line2);margin-bottom:10px}
 .mail-body{white-space:pre-wrap;font-size:calc(14px*var(--fs,1));line-height:1.6}
 code{background:var(--line2);padding:1px 5px;border-radius:2px;font-size:.9em}
-@media (max-width:1100px){.split{grid-template-columns:1fr}.preview{position:static}}
+@media (max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}.preview{position:static}}
 .choice{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:5px;padding:10px 12px;color:var(--text);font-size:calc(14px*var(--fs,1));margin:0;cursor:pointer}
 .choice:has(input:checked){border-color:var(--accent);background:var(--accent-weak)}
 /* lista maili w kolumnach (karta kontrahenta, osoba kontaktowa): rozwijane wiersze z rowna siatka */
@@ -1241,7 +1241,7 @@ html.appt-moving,html.appt-moving *{cursor:grabbing!important;-webkit-user-selec
 .brand-pick-label{display:flex;align-items:center;gap:8px}
 .brand-pick-label .brand-thumb{height:16px;max-width:56px;padding:0}
 details.prac-dates{margin-top:4px}details.prac-dates>summary{list-style:none;display:inline-flex}details.prac-dates>summary::-webkit-details-marker{display:none}
-.prac-dates-f{display:grid;grid-template-columns:repeat(2,minmax(0,160px));gap:6px 8px;margin-top:6px;align-items:end}
+.prac-dates-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:340px;gap:6px 8px;margin-top:6px;align-items:end}.prac-dates-f .wide{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;min-width:0}.prac-dates-f input{min-width:0;width:100%}
 .prac-dates-f .wide{grid-column:1/-1}.prac-dates-f label{display:block;font-size:calc(12px*var(--fs,1));color:var(--muted)}
 .prac-chg{color:var(--muted);margin-top:2px}
 .cal-staff{display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0}.cal-staff label{font-size:calc(13px*var(--fs,1));white-space:nowrap;margin:0}
@@ -1277,3 +1277,19 @@ a.pm-num:hover{background:var(--accent-weak);color:var(--accent)}.pm-plus{opacit
 .prac-ylist th.n{white-space:normal;font-size:calc(11px*var(--fs,1))}
 @media (max-width:700px){.pm-day{min-height:64px;padding:2px}.pm-h{padding:5px 3px;font-size:calc(10px*var(--fs,1))}.pm-hol{font-size:calc(9px*var(--fs,1))}.pm-abs{font-size:calc(10px*var(--fs,1));padding:0 2px;border-left-width:2px}.pm-abs span{display:none}.pm-num{font-size:calc(12px*var(--fs,1));padding:0 2px}.prac-pick .muted.prac-sum{flex-basis:100%}}
 @media (max-width:700px){.pm-plus{display:none}.pm-day.today .pm-num{min-width:20px;justify-content:center}.prac-mlist td.nowrap{white-space:normal}.prac-mlist td,.prac-mlist th{padding-left:4px;padding-right:4px}}
+.prac-ysum-row{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line2)}.prac-ysum-row:last-child{border-bottom:0}
+.prac-ysum-row .who{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prac-ysum-row .prac-totals{padding:0}
+@media (max-width:700px){.prac-ysum-row{grid-template-columns:minmax(0,1fr) auto}.prac-ysum-row .prac-totals{grid-column:1/-1;grid-row:2}}
+/* Tabela "w kartach": gdy miejsca jest malo (telefon, waskie okno, wieksze litery), kazdy wiersz to blok,
+   komorki z etykieta (data-l) jedna pod druga. Zasada wlasciciela 5.12: zadna tabela nie jest szersza niz okno. */
+.tbl-scroll:has(>table.tbl-stack){container-type:inline-size}
+@container (max-width:800px){
+  table.tbl-stack,table.tbl-stack tbody{display:block;width:100%}
+  table.tbl-stack tr:first-child:has(th){display:none}
+  table.tbl-stack tr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:8px 10px;border-bottom:1px solid var(--line2)}
+  table.tbl-stack td{display:block;border:0!important;padding:0!important;text-align:left!important;white-space:normal!important;min-width:0}
+  table.tbl-stack td:empty{display:none}
+  table.tbl-stack td[data-l]{flex-basis:100%;text-align:right!important}
+  table.tbl-stack td[data-l]::before{content:attr(data-l);color:var(--muted);float:left;margin-right:8px}
+}
+table.mini td{white-space:normal;overflow-wrap:anywhere}

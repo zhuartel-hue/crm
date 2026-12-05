@@ -31,12 +31,12 @@
 </div>
 <section class="card">
   <h2 style="margin-top:0">Nieobecności: {{ MONTHS[mo - 1] }} {{ y }}{% if selp %} · {{ selp.first_name }} {{ selp.last_name }}{% endif %}</h2>
-  {% if cal.list %}<div class="tbl-scroll"><table class="prac-m prac-mlist">
+  {% if cal.list %}<div class="tbl-scroll"><table class="prac-m prac-mlist tbl-stack">
   <tr><th></th>{% if not sel %}<th>Pracownik</th>{% endif %}<th>Rodzaj</th><th>Kiedy</th><th class="hide-sm">Status</th></tr>
   {% for a in cal.list %}<tr><td>{{ pr.kind(a.kind, a.status == 'pending') }}</td>
     {% if not sel %}<td><a href="/pracownicy/{{ a.employee_id }}">{{ a.employee.last_name }} {{ a.employee.first_name }}</a></td>{% endif %}
     <td>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}</td>
-    <td class="nowrap">{{ pr.when(a) }} <span class="muted hide-sm">({{ pr.size(a) }})</span></td><td class="hide-sm">{{ pr.status(a) }}</td></tr>{% endfor %}
+    <td class="nowrap" data-l="Kiedy">{{ pr.when(a) }} <span class="muted hide-sm">({{ pr.size(a) }})</span></td><td class="hide-sm">{{ pr.status(a) }}</td></tr>{% endfor %}
   </table></div>
   {% else %}<p class="muted" style="margin:0">W tym miesiącu nie ma nieobecności.</p>{% endif %}
   {% if cal.kinds %}<div class="prac-legend">{% for k in cal.kinds %}<span>{{ pr.kind(k) }} {{ KINDS[k].label if k in KINDS else k }}</span>{% endfor %}</div>{% endif %}

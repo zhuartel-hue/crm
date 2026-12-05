@@ -35,7 +35,7 @@
 {% endif %}
 
 <div class="split">
-{% macro abs_rows(rows, empty) %}<div class="tbl-scroll"><table class="prac-m" style="margin-top:4px">
+{% macro abs_rows(rows, empty) %}<div class="tbl-scroll"><table class="prac-m tbl-stack" style="margin-top:4px">
   {% for a in rows %}<tr><td>{{ pr.kind(a.kind, a.status == 'pending') }}</td><td>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}<br><span class="muted prac-sum">{{ pr.when(a) }} · {{ pr.size(a) }}</span>
     {% if a.answer %}<div class="muted prac-help">Szef: {{ a.answer }}</div>{% endif %}
     {% if a.change_from %}<div class="prac-help"><span class="badge warn">Prośba o zmianę dat na {{ pr.span(a.change_from, a.change_to) }} czeka na szefa</span></div>{% endif %}
