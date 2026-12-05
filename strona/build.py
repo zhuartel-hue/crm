@@ -286,7 +286,9 @@ def podstrona(p):
 WIEDZA = ROOT.parent / "docs" / "wiedza"
 # allegro: publikowane, gdy wspolna aplikacja Sygnavo na Allegro przejdzie weryfikacje (wlasciciel 5.12.2026:
 # przygotowania tak; aplikacje zaklada po 17.12 na koncie firmowym ARI). Do tego czasu instrukcja tylko w programie.
-POMOC_POMIN = {"allegro", "strona-sygnavo-com", "claude-wysyla-maile", "dlaczego-stare-polaczenia-bez-numerow"}
+# przeniesienie-z-*: do czasu wdrozenia przeniesienia danych na produkcje (5.12.2026, galaz h0r2hk)
+POMOC_POMIN = {"allegro", "strona-sygnavo-com", "claude-wysyla-maile", "dlaczego-stare-polaczenia-bez-numerow",
+               "przeniesienie-z-ifirma", "przeniesienie-z-firmao", "import-danych"}
 
 
 def _md_strony(katalog):
