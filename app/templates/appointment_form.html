@@ -23,9 +23,9 @@
 <input type="hidden" name="back" value="{{ back if not a.id else '' }}">
 <div class="card"><div class="grid">
   <div style="grid-column:1/-1"><label for="appt-client">Klient</label><select name="contractor_id" id="appt-client" data-rank data-empty-action data-empty="+ Dodaj nową klientkę" data-placeholder="wpisz imię, nazwisko albo telefon"><option value=""></option>
-    {% for c in contractors if not c.is_company or c.id == a.contractor_id %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }} {{ c.phone2 }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == a.contractor_id }}>{{ c.name }}</option>{% endfor %}</select>
+    {# Osoba = prywatna albo wpis bez NIP (kartoteka domyslnie zaznacza „firma”, test panel 5.12) #}{% for c in contractors if not (c.is_company and c.nip) or c.id == a.contractor_id %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }} {{ c.phone2 }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == a.contractor_id }}>{{ c.name }}</option>{% endfor %}</select>
     {# Wlasciciel 5.12.2026: do gabinetu przychodza osoby, nie firmy. Firmy tylko po zaznaczeniu. #}
-    <template id="appt-firms">{% for c in contractors if c.is_company and c.id != a.contractor_id %}<option data-firm="1" value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }} {{ c.phone2 }}" data-short="{{ c.short_name }}">{{ c.name }}</option>{% endfor %}</template>
+    <template id="appt-firms">{% for c in contractors if c.is_company and c.nip and c.id != a.contractor_id %}<option data-firm="1" value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }} {{ c.phone2 }}" data-short="{{ c.short_name }}">{{ c.name }}</option>{% endfor %}</template>
     <div class="appt-help appt-clientbar"><button type="button" class="btn xs" id="appt-newc-btn">+ Nowa klientka</button>
       <label class="appt-chk muted"><input type="checkbox" id="appt-firms-on"> pokaż też firmy</label></div>
     <div class="appt-newc" id="appt-newc" hidden>
