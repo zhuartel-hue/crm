@@ -1161,3 +1161,14 @@ input.ocr-filled,textarea.ocr-filled{background:var(--ok-weak)}
 .prac-day-info{font-size:calc(12px*var(--fs,1));margin-top:2px}
 table.mini.prac-hol td{white-space:normal}table.mini.prac-hol td.t{white-space:nowrap}
 .prac-nav{display:inline-flex;gap:6px;white-space:nowrap}
+.prac-add{flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.prac-sub{font-size:calc(13px*var(--fs,1));font-weight:600;margin:12px 0 2px;color:var(--muted)}
+details.prac-earlier>summary{cursor:pointer}
+.prac-cal a.prac-cell{display:block;min-height:24px;color:inherit;text-decoration:none}
+.prac-cal a.prac-cell.add:hover{background:var(--accent-weak);box-shadow:inset 0 0 0 1px var(--accent)}
+.prac-cal a.prac-cell.add:hover::after{content:"+";color:var(--accent);line-height:24px;font-weight:600}
+.prac-year .mo{text-align:left;padding:0 6px;white-space:nowrap;font-size:calc(12px*var(--fs,1));position:sticky;left:0;background:var(--card);z-index:1}
+.prac-year td.none{background:transparent;border-color:transparent}
+.prac-year h2{margin:0;padding:8px 10px 6px;font-size:calc(14px*var(--fs,1))}
+.prac-totals{display:flex;flex-wrap:wrap;gap:4px 10px;padding:6px 10px 8px;font-size:calc(12px*var(--fs,1))}
+.prac-year td.today{box-shadow:inset 0 0 0 2px var(--accent)}

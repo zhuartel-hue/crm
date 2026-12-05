@@ -4,12 +4,14 @@
 {% block content %}
 {{ pr.tabs('kalendarz', pending) }}
 <div class="row"><h1 style="margin-right:auto">Kalendarz urlopów: {{ MONTHS[mo - 1] }} {{ y }}</h1>
-  <span class="prac-nav"><a class="btn small" href="?m={{ prev }}" aria-label="Poprzedni miesiąc">←</a><a class="btn small" href="/pracownicy/kalendarz">Ten miesiąc</a><a class="btn small" href="?m={{ next }}" aria-label="Następny miesiąc">→</a></span></div>
-<div class="muted prac-sum" style="margin:0 0 6px">{{ norm.workdays }} dni roboczych{% for d, n in norm.holidays %} · {{ d.strftime('%d.%m') }} {{ n }}{% endfor %}. Obramowany znak = wniosek czeka na decyzję.</div>
+  <span class="prac-nav"><a class="btn small" href="?m={{ prev }}" aria-label="Poprzedni miesiąc">←</a><a class="btn small" href="/pracownicy/kalendarz">Ten miesiąc</a><a class="btn small" href="?m={{ next }}" aria-label="Następny miesiąc">→</a></span>
+  <span class="prac-nav ktabs"><a class="btn small on" href="/pracownicy/kalendarz?m={{ m }}">Miesiąc</a><a class="btn small" href="/pracownicy/kalendarz/rok?r={{ y }}">Rok</a></span>
+  <a class="btn small primary" href="/pracownicy/nieobecnosc/nowa?od={{ (today if today.year == y and today.month == mo else cal.first).isoformat() }}&amp;back={{ ('/pracownicy/kalendarz?m=' ~ m)|urlencode }}">+ Dodaj nieobecność</a></div>
+<div class="muted prac-sum" style="margin:0 0 6px">{{ norm.workdays }} dni roboczych{% for d, n in norm.holidays %} · {{ d.strftime('%d.%m') }} {{ n }}{% endfor %}. Obramowany znak = wniosek czeka na decyzję. Kliknij dzień w wierszu pracownika, żeby dodać nieobecność.</div>
 <div class="card prac-cal"><table>
 <tr><th class="who">Pracownik</th>{% for d in cal.days %}<th class="{{ 'off' if d.weekday() >= 5 }}{{ ' hol' if d in cal.holidays }}{{ ' today' if d == today }}" title="{{ cal.holidays.get(d, '') }}">{{ d.day }}<br><span class="muted">{{ DAYS_SHORT[d.weekday()] }}</span></th>{% endfor %}</tr>
 {% for g in cal.grid %}<tr><td class="who"><a href="/pracownicy/{{ g.e.id }}">{{ g.e.last_name }} {{ g.e.first_name }}</a></td>
-  {% for a in g.cells %}{% set d = cal.days[loop.index0] %}<td class="{{ 'off' if d.weekday() >= 5 }}{{ ' hol' if d in cal.holidays }}">{% if a %}{{ pr.kind(a.kind, a.status == 'pending') }}{% endif %}</td>{% endfor %}</tr>
+  {% for a in g.cells %}{% set d = cal.days[loop.index0] %}<td class="{{ 'off' if d.weekday() >= 5 }}{{ ' hol' if d in cal.holidays }}">{% if a %}<a class="prac-cell" href="/pracownicy/{{ g.e.id }}#nieobecnosci" title="{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}: {{ pr.when(a) }}">{{ pr.kind(a.kind, a.status == 'pending') }}</a>{% elif g.e.active %}<a class="prac-cell add" href="/pracownicy/nieobecnosc/nowa?pracownik={{ g.e.id }}&amp;od={{ d.isoformat() }}&amp;back={{ ('/pracownicy/kalendarz?m=' ~ m)|urlencode }}" title="Dodaj nieobecność: {{ g.e.first_name }} {{ g.e.last_name }}, {{ d.strftime('%d.%m') }}" aria-label="Dodaj nieobecność {{ d.strftime('%d.%m') }}"></a>{% endif %}</td>{% endfor %}</tr>
 {% else %}<tr><td class="who muted">Nie ma pracowników.</td></tr>{% endfor %}
 </table></div>
 <div class="prac-legend">{% for k, kk in KINDS.items() %}<span>{{ pr.kind(k) }} {{ kk.label }}</span>{% endfor %}</div>

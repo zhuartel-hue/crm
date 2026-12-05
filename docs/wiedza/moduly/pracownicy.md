@@ -33,7 +33,10 @@ start/stop i wpisy godzin dla tej osoby; urlopy i nieobecności działają norma
 - **Zaczynam pracę / Kończę pracę**: jeden klik zapisuje godzinę.
 - **Dopisz czas pracy**: gdy pracownik zapomniał kliknąć, wpisuje dzień, od, do i przerwę. Tylko po fakcie,
   nie na przyszłość, i bez nakładania się na inne wpisy.
-- **+ Wniosek o urlop**: rodzaj, daty, opcjonalnie godziny (dla rodzajów, które można brać w godzinach),
+- **Moje nieobecności**: przyciski **+ Urlop**, **+ L4 / choroba**, **+ Oddaję krew** i **+ Inny wniosek**
+  (otwierają wniosek z wybranym rodzajem) oraz trzy listy: **Czekają na decyzję szefa**, **Zaplanowane
+  i trwające** (zaakceptowane, które jeszcze się nie skończyły) i zwinięte **Wcześniejsze**.
+- **Wniosek**: rodzaj, daty, opcjonalnie godziny (dla rodzajów, które można brać w godzinach),
   komentarz i załącznik (np. zaświadczenie z centrum krwiodawstwa, zdjęcie L4). Wniosek, który czeka,
   pracownik może anulować; zaakceptowany cofa tylko szef.
 - **Mój czas pracy**: miesiąc dzień po dniu, suma godzin, wymiar, godziny ponad normę, karta PDF.
@@ -41,6 +44,8 @@ start/stop i wpisy godzin dla tej osoby; urlopy i nieobecności działają norma
 - Saldo urlopu i limity (na żądanie, opieka nad dzieckiem, siła wyższa, opiekuńczy).
 
 Pracownik widzi tylko swój panel i swoje konto: żadnych faktur, klientów, wyszukiwarki ani innych pracowników.
+Widzi też tylko firmę, w której ma kartę pracownika: gdy organizacja ma kilka firm, inne firmy nigdzie mu się
+nie pokazują (także w Konto → Powiadomienia).
 
 ## Wnioski i nieobecności (szef)
 - **Pracownicy → Wnioski**: wnioski czekające na decyzję i prośby o poprawkę czasu. **Akceptuj** albo **Odrzuć**
@@ -74,6 +79,10 @@ od 22:00 (albo od 21:00, w ustawieniach). To podsumowanie do kontroli; wypłaty 
 ## Kalendarz urlopów
 **Pracownicy → Kalendarz urlopów**: cały zespół w miesiącu, kto kiedy jest nieobecny. Obramowany znak oznacza
 wniosek, który czeka na decyzję. Weekendy i święta są wyróżnione.
+- **+ Dodaj nieobecność** (u góry) otwiera formularz z wyborem pracownika. Klik w pusty dzień w wierszu pracownika
+  otwiera ten sam formularz z wybraną osobą i datą. Wpis jest od razu zaakceptowany, po zapisie wracasz do kalendarza.
+- **Rok**: cały rok do wglądu. Dla każdej osoby 12 wierszy (miesiące) po 31 dni i suma dni według rodzaju
+  (np. urlop wypoczynkowy, L4). Można wybrać jednego pracownika albo wszystkich; przełącznik **Miesiąc / Rok**.
 
 ## Koniec współpracy
 Na karcie pracownika: **Zakończ** z datą. Konto pracownika zostaje wyłączone, a dane i ewidencja zostają do wglądu.
@@ -93,3 +102,10 @@ w kartotece, z kontem albo bez. Konto pracownika nie wlicza się do ceny planu.
 Lista jest w Pracownicy → Ustawienia.
 
 **Czy mogę wpisać urlop wstecz?** Szef tak. Pracownik może złożyć wniosek wstecz, ale nie urlop na żądanie.
+
+**Jak dodać urlop?** Szef: Pracownicy → Kalendarz urlopów → **+ Dodaj nieobecność** albo klik w dzień w wierszu
+pracownika (albo na karcie pracownika ramka „Wpisz nieobecność”). Pracownik: Mój panel → **+ Urlop** (wniosek czeka
+na decyzję szefa).
+
+**Dlaczego pracownik widział dwie firmy?** Konto należy do organizacji, a ekran Powiadomienia pokazywał wszystkie
+jej firmy. Od 5.12.2026 pracownik widzi tylko firmę ze swoją kartą.

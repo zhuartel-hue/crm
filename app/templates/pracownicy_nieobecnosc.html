@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% import "_prac.html" as pr with context %}
+{% block title %}Dodaj nieobecność{% endblock %}
+{% block content %}
+{{ back_nav(back, 'Kalendarz urlopów', 'Dodaj nieobecność') }}
+<h1>Dodaj nieobecność</h1>
+<div class="split">
+<div class="card">{{ pr.absence_form('/pracownicy/nieobecnosc?back=' ~ (back|urlencode), af, false, krew_dni, 'Wpisz (od razu zaakceptowana)', people) }}</div>
+<div class="card"><p class="muted prac-sum" style="margin:0">Wpis od razu jest zaakceptowany i widać go w kalendarzu. Urlop liczy się tylko w dni robocze (bez sobót, niedziel i świąt); L4 i urlop bezpłatny biegną kalendarzowo. Pracownik z kontem dostanie powiadomienie.</p></div>
+</div>
+{% endblock %}

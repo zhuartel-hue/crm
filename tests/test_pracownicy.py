@@ -434,3 +434,134 @@ def test_holiday_tables_wrap_on_settings(client):
     _enable()
     page = client.get("/pracownicy/ustawienia").text
     assert page.count('class="mini prac-hol"') == 2 and "(sobota: inny dzień wolny)" in page
+
+
+def test_employee_sees_only_own_company_and_its_logo(client):
+    """Wlasciciel 5.12: konto pracownika widzialo w Powiadomieniach obie firmy organizacji (Margot i ARI)."""
+    _enable()
+    from app.db import SessionLocal
+    from app.models import Company
+    with SessionLocal() as db:
+        first = db.query(Company).order_by(Company.id).first()
+        other = Company(name="Druga Firma Sp. z o.o.", short_name="DRUGA", nip="1234563218",
+                        organisation_id=first.organisation_id)
+        db.add(other)
+        first.logo, first.logo_type = b"\x89PNG\r\n\x1a\nlogo", "image/png"
+        db.commit()
+        first_name, other_id = first.short_name, other.id
+    eid = _new(client)
+    emp = _login_employee(client, eid)
+    owner_page = client.get("/konto/powiadomienia").text
+    assert "DRUGA" in owner_page  # wlasciciel widzi obie firmy, jak dotad
+    page = emp.get("/konto/powiadomienia").text
+    assert "DRUGA" not in page and first_name in page
+    assert "DRUGA" not in emp.get("/moj").text
+    r = emp.get("/firma/logo")
+    assert r.status_code == 200 and r.content.startswith(b"\x89PNG")
+    # zakres zapytan konta pracownika to tylko firma z jego karta, nawet gdy sesja wskaze druga firme
+    from app import users as U
+    with SessionLocal() as db:
+        u = db.get(U.User, _employee(eid).user_id)
+        sess = {"role": "pracownik", "user_id": u.id, "org_id": u.organisation_id, "company_id": other_id}
+        assert [c.short_name for c in U.session_companies(db, sess)] == [first_name]
+
+
+def test_logo_shows_before_first_password_change(client):
+    """Prod 5.12: konto z haslem do zmiany dostawalo 303 na /konto zamiast logo firmy (pusty obrazek w menu)."""
+    _enable()
+    from app.db import SessionLocal
+    from app.models import Company
+    with SessionLocal() as db:
+        c = db.query(Company).order_by(Company.id).first()
+        c.logo, c.logo_type = b"\x89PNG\r\n\x1a\nlogo", "image/png"
+        db.commit()
+    eid = _new(client)
+    client.post(f"/pracownicy/{eid}/konto", data={"email": "jan@example.com", "password": PASS})
+    from app.main import app
+    emp = TestClient(app)
+    emp.post("/login", data={"login": "jan@example.com", "password": PASS})
+    assert emp.get("/moj", follow_redirects=False).status_code == 303  # najpierw zmiana hasla, jak dotad
+    r = emp.get("/firma/logo", follow_redirects=False)
+    assert r.status_code == 200 and r.content.startswith(b"\x89PNG")
+
+
+def test_employee_panel_groups_absences_and_quick_buttons(client):
+    """Wlasciciel 5.12: pracownik widzi wnioski czekajace, zaplanowane urlopy, L4, krwiodawstwo."""
+    _enable()
+    eid = _new(client)
+    emp = _login_employee(client, eid)
+    today = dt.date.today()
+    fut = today + dt.timedelta(days=30)
+    while fut.weekday() > 4:
+        fut += dt.timedelta(days=1)
+    emp.post("/moj/wnioski", data={"kind": "wypoczynkowy", "od": fut.isoformat(), "do": fut.isoformat()})
+    krew = fut + dt.timedelta(days=7)  # inny tydzien: wpisy nie moga sie nakladac
+    emp.post("/moj/wnioski", data={"kind": "krwiodawstwo", "od": krew.isoformat(), "do": krew.isoformat()})
+    page = emp.get("/moj").text
+    for href in ("rodzaj=wypoczynkowy", "rodzaj=l4", "rodzaj=krwiodawstwo"):
+        assert f"/moj/wnioski/nowy?{href}" in page
+    assert "Czekają na decyzję szefa (2)" in page and "Nie ma zaplanowanych nieobecności." in page
+    from app.db import SessionLocal
+    from app.models import Absence
+    with SessionLocal() as db:
+        a = db.query(Absence).filter_by(kind="wypoczynkowy").one()
+    client.post(f"/pracownicy/wnioski/{a.id}/decyzja", data={"approve": "1", "answer": ""})
+    page = emp.get("/moj").text
+    assert "Zaplanowane i trwające (1)" in page and "Czekają na decyzję szefa (1)" in page
+    assert 'selected>Zwolnienie lekarskie (L4)' in emp.get("/moj/wnioski/nowy?rodzaj=l4").text
+
+
+def test_calendar_add_absence_from_clicked_day_and_year_view(client):
+    """Wlasciciel 5.12: "jak dodawac urlop" (z kalendarza) i "kalendarz calego roku do wgladu"."""
+    _enable()
+    eid = _new(client)
+    page = client.get("/pracownicy/kalendarz?m=2026-07").text
+    assert "+ Dodaj nieobecność" in page
+    assert f"/pracownicy/nieobecnosc/nowa?pracownik={eid}&amp;od=2026-07-06" in page  # klik w dzien
+    form = client.get(f"/pracownicy/nieobecnosc/nowa?pracownik={eid}&od=2026-07-06"
+                      "&back=%2Fpracownicy%2Fkalendarz%3Fm%3D2026-07").text
+    assert 'value="2026-07-06"' in form and f'<option value="{eid}" selected>' in form and "← Wróć" in form
+    # bez pracownika: komunikat, nic sie nie zapisuje
+    r = client.post("/pracownicy/nieobecnosc?back=/pracownicy/kalendarz?m=2026-07",
+                    data={"employee_id": "", "kind": "wypoczynkowy", "od": "2026-07-06", "do": "2026-07-08"})
+    assert "Wybierz pracownika." in r.text
+    r = client.post("/pracownicy/nieobecnosc?back=/pracownicy/kalendarz?m=2026-07", follow_redirects=False,
+                    data={"employee_id": str(eid), "kind": "wypoczynkowy", "od": "2026-07-06", "do": "2026-07-08"})
+    assert r.status_code == 303 and r.headers["location"] == "/pracownicy/kalendarz?m=2026-07"
+    from app.db import SessionLocal
+    from app.models import Absence
+    with SessionLocal() as db:
+        a = db.query(Absence).one()
+        assert (a.status, a.days, a.employee_id) == ("approved", 3, eid)
+    # nakladajacy sie wpis: blad na tej samej stronie, z wybranym pracownikiem
+    r = client.post("/pracownicy/nieobecnosc", data={"employee_id": str(eid), "kind": "l4", "od": "2026-07-07"})
+    assert "W tym czasie jest już wpis" in r.text and f'<option value="{eid}" selected>' in r.text
+    year = client.get("/pracownicy/kalendarz/rok?r=2026").text
+    assert "rok 2026" in year and "Urlop wypoczynkowy: <b>3</b> dni" in year
+    assert year.count("<td class=\"mo\">") == 12
+    assert f"/pracownicy/nieobecnosc/nowa?pracownik={eid}&amp;od=2026-07-09" in year
+    assert "Brak nieobecności w 2027." in client.get(f"/pracownicy/kalendarz/rok?r=2027&p={eid}").text
+
+
+def test_calendar_absence_rejects_foreign_employee(client):
+    _enable()
+    eid = _new(client)
+    from app.db import SessionLocal
+    from app.models import Company, Employee
+    with SessionLocal() as db:
+        first = db.query(Company).order_by(Company.id).first()
+        other = Company(name="Obca Sp. z o.o.", short_name="OBCA", nip="1234563218", organisation_id=None)
+        db.add(other)
+        db.flush()
+        e2 = Employee(company_id=other.id, first_name="Obcy", last_name="Pracownik")
+        db.add(e2)
+        db.commit()
+        foreign = e2.id
+        assert first.id != other.id
+    r = client.post("/pracownicy/nieobecnosc", data={"employee_id": str(foreign), "kind": "wypoczynkowy",
+                                                     "od": "2026-07-06"})
+    assert "Wybierz pracownika." in r.text
+    from app.models import Absence
+    with SessionLocal() as db:
+        assert db.query(Absence).count() == 0
+    assert eid

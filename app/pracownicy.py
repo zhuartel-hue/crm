@@ -753,6 +753,41 @@ def team_calendar(db: Session, company_id: int, year: int, month: int) -> dict:
             "holidays": swieta.holidays(year)}
 
 
+def year_calendar(db: Session, company_id: int, year: int, employee_id: int | None = None) -> dict:
+    """Rok do wgladu: dla kazdej osoby 12 wierszy (miesiace) x 31 kolumn (dni). Komorka: None (brak wpisu),
+    False (dnia nie ma w miesiacu) albo nieobecnosc. Te same zasady co w widoku miesiaca (urlop bez weekendow
+    i swiat, L4 i bezplatny kalendarzowo). Do tego suma dni wg rodzaju (dni zaznaczone w kalendarzu)."""
+    first, last = dt.date(year, 1, 1), dt.date(year, 12, 31)
+    cond = [Employee.company_id == company_id, or_(Employee.active.is_(True),
+                                                   and_(Employee.ended_on.is_not(None), Employee.ended_on >= first))]
+    if employee_id:
+        cond.append(Employee.id == employee_id)
+    people = list(db.scalars(select(Employee).where(*cond).order_by(Employee.last_name, Employee.first_name)))
+    rows = [a for a in absences(db, company_id, start=first, end=last) if a.status in ("approved", "pending")]
+    out = []
+    for e in people:
+        mine = [a for a in rows if a.employee_id == e.id]
+        months, totals = [], {}
+        for mo in range(1, 13):
+            cells = []
+            for day in range(1, 32):
+                try:
+                    d = dt.date(year, mo, day)
+                except ValueError:
+                    cells.append((None, False))
+                    continue
+                hit = next((a for a in mine if a.date_from <= d <= a.date_to), None)
+                if hit is not None and not swieta.is_workday(d) and hit.kind not in ("l4", "bezplatny"):
+                    hit = None
+                if hit is not None and not hit.hours:
+                    totals[hit.kind] = totals.get(hit.kind, 0) + 1
+                cells.append((d, hit))
+            months.append(cells)
+        out.append({"e": e, "months": months, "totals": totals,
+                    "hours": sum(a.hours for a in mine if a.hours)})
+    return {"people": out, "holidays": swieta.holidays(year)}
+
+
 def month_arg(v: str) -> tuple[int, int]:
     """'2026-12' -> (2026, 12); zle albo puste = biezacy miesiac."""
     today = clock.today_local()

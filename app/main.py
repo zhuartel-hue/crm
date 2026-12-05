@@ -290,7 +290,9 @@ async def require_login(request: Request, call_next):
             request.session.clear()
             return RedirectResponse("/login", status_code=303)
         path = request.url.path
-        if request.session.get("must_change") and not path.startswith(("/konto", "/logout", "/static")):
+        # Logo w menu i service worker tez: inaczej przed zmiana hasla logo bylo pustym obrazkiem (5.12.2026).
+        if request.session.get("must_change") and not path.startswith(("/konto", "/logout", "/static", "/firma/logo",
+                                                                        "/sw.js")):
             return RedirectResponse("/konto", status_code=303)
         if not users_mod.can_open(request.session.get("role"), path):
             return HTMLResponse("<p>Ta część programu nie jest dostępna dla Twojej roli. "
@@ -329,7 +331,10 @@ def _check_session(request: Request) -> tuple[list[int], tuple[str, ...], tuple[
         user = db.get(users_mod.User, request.session["user_id"])
         request.session["must_change"] = bool(user and user.must_change_password)
         org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
-        return ([c.id for c in users_mod.org_companies(db, request.session.get("org_id"))],
+        ids = [c.id for c in users_mod.session_companies(db, request.session)]
+        if not ids and request.session.get("role") == users_mod.EMPLOYEE_ROLE:
+            return None  # konto pracownika bez aktywnej karty w zadnej firmie: wyloguj
+        return (ids,
                 features.blocked_paths(org), features.readonly_paths(org))
 
 
@@ -407,7 +412,7 @@ def _contractors(db: Session, company_id: int) -> list[Contractor]:
 
 
 def current_company(request: Request, db: Session) -> Company:
-    companies = users_mod.org_companies(db, request.session.get("org_id"))
+    companies = users_mod.session_companies(db, request.session)
     if not companies:
         raise HTTPException(409, "Ta organizacja nie ma jeszcze żadnej firmy.")
     cid = request.session.get("company_id")
@@ -420,7 +425,7 @@ def current_company(request: Request, db: Session) -> Company:
 
 def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("company", current_company(request, db))
-    ctx["companies"] = users_mod.org_companies(db, request.session.get("org_id"))
+    ctx["companies"] = users_mod.session_companies(db, request.session)
     ctx["role"] = request.session.get("role", "wlasciciel")
     org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
     blocked = features.blocked_paths(org)

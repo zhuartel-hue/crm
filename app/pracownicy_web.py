@@ -454,6 +454,57 @@ def team_calendar(request: Request, m: str = "", db: Session = Depends(get_db)):
                    today=clock.today_local(), norm=swieta.month_norm(y, mo), pending=P.pending_count(db, company.id))
 
 
+@router.get("/pracownicy/kalendarz/rok", response_class=HTMLResponse)
+def team_calendar_year(request: Request, r: int = 0, p: int = 0, db: Session = Depends(get_db)):
+    """Caly rok do wgladu (wlasciciel 5.12): 12 wierszy miesiecy x 31 dni, dla wszystkich albo jednej osoby."""
+    company = _company(request, db)
+    today = clock.today_local()
+    y = r if 2000 <= r <= 2100 else today.year
+    return _render(request, db, "pracownicy_kalendarz_rok.html", y=y, today=today, sel=p,
+                   cal=P.year_calendar(db, company.id, y, p or None),
+                   people=P.employees(db, company.id, active=None), pending=P.pending_count(db, company.id))
+
+
+def _back_to_calendar(back: str, start) -> str:
+    if back.startswith("/pracownicy/kalendarz") and back != "/pracownicy/kalendarz":
+        return back
+    return f"/pracownicy/kalendarz?m={start:%Y-%m}" if start else "/pracownicy/kalendarz"
+
+
+@router.get("/pracownicy/nieobecnosc/nowa", response_class=HTMLResponse)
+def staff_absence_new(request: Request, pracownik: int = 0, od: str = "", back: str = "",
+                      db: Session = Depends(get_db)):
+    """Dodaj nieobecnosc z kalendarza (wlasciciel 5.12: "jak dodawac urlop"): wybor osoby, daty z kliknietego dnia."""
+    company = _company(request, db)
+    day = P._date(od) or clock.today_local()
+    return _absence_new_page(request, db, company, {"employee_id": pracownik, "kind": "wypoczynkowy",
+                                                     "od": day.isoformat(), "do": day.isoformat()},
+                             _safe_back(back, f"/pracownicy/kalendarz?m={day:%Y-%m}"))
+
+
+def _absence_new_page(request: Request, db: Session, company, f: dict, back: str, error: str = ""):
+    return _render(request, db, "pracownicy_nieobecnosc.html", af=f, back=back, error=error,
+                   people=P.employees(db, company.id), krew_dni=P.settings(db, company.id)["krew_dni"],
+                   pending=P.pending_count(db, company.id))
+
+
+@router.post("/pracownicy/nieobecnosc")
+async def staff_absence_from_calendar(request: Request, db: Session = Depends(get_db)):
+    company = _company(request, db)
+    form = await request.form()
+    back = _safe_back(request.query_params.get("back") or "", "/pracownicy/kalendarz")
+    raw = str(form.get("employee_id") or "")
+    e = P.get_employee(db, company.id, int(raw)) if raw.isdigit() else None
+    f = {"employee_id": raw, "kind": str(form.get("kind") or ""), "od": form.get("od"), "do": form.get("do"),
+         "hours": form.get("hours"), "comment": str(form.get("comment") or "")}
+    if e is None or not e.active:
+        return _absence_new_page(request, db, company, f, back, "Wybierz pracownika.")
+    a, err = await _add_absence(request, db, e, form)
+    if err:
+        return _absence_new_page(request, db, company, f, back, err)
+    return _go(_back_to_calendar(back, a.date_from))
+
+
 @router.get("/pracownicy/ustawienia", response_class=HTMLResponse)
 def staff_settings(request: Request, db: Session = Depends(get_db)):
     company = _company(request, db)
@@ -615,6 +666,17 @@ async def staff_absence(eid: int, request: Request, db: Session = Depends(get_db
     e = _emp(request, db, eid)
     form = await request.form()
     kind, comment = str(form.get("kind") or ""), str(form.get("comment") or "")
+    a, err = await _add_absence(request, db, e, form)
+    if err:
+        e = _emp(request, db, eid)
+        return _card(request, db, e, error=err, af={"kind": kind, "od": form.get("od"), "do": form.get("do"),
+                                                    "hours": form.get("hours"), "comment": comment})
+    return _go(f"/pracownicy/{e.id}#nieobecnosci")
+
+
+async def _add_absence(request: Request, db: Session, e: P.Employee, form):
+    """Szef wpisuje nieobecnosc (od razu zaakceptowana). Zwraca (wpis, None) albo (None, blad)."""
+    kind, comment = str(form.get("kind") or ""), str(form.get("comment") or "")
     try:
         start = P._date(str(form.get("od") or ""))
         end = P._date(str(form.get("do") or "")) or start
@@ -624,9 +686,7 @@ async def staff_absence(eid: int, request: Request, db: Session = Depends(get_db
                      _actor(request), by_employee=False)
     except P.EmployeeError as err:
         db.rollback()
-        e = _emp(request, db, eid)
-        return _card(request, db, e, error=str(err), af={"kind": kind, "od": form.get("od"), "do": form.get("do"),
-                                                         "hours": form.get("hours"), "comment": comment})
+        return None, str(err)
     extra = await _files(request, form, db, a)
     if e.user_id:
         notify.emit(db, e.company_id, "wniosek_decyzja", "Szef wpisał nieobecność", P.describe(a), url="/moj",
@@ -635,7 +695,7 @@ async def staff_absence(eid: int, request: Request, db: Session = Depends(get_db
           company_id=e.company_id, entity="employee", entity_id=e.id)
     db.commit()
     _flash(request, f"Wpisano: {P.describe(a)}." + extra)
-    return _go(f"/pracownicy/{e.id}#nieobecnosci")
+    return a, None
 
 
 @router.post("/pracownicy/{eid}/konto")
