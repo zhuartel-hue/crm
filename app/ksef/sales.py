@@ -5,6 +5,7 @@ archiwalne (source_ref "ksef:<numer KSeF>"). Faktury, ktore Sygnavo samo wyslalo
 pomijane. Nic nie jest wysylane do KSeF ani do kontrahentow; ponowne uruchomienie nie tworzy dubli.
 """
 from __future__ import annotations
+from .. import clock
 
 import datetime as dt
 import logging
@@ -80,7 +81,7 @@ def store(db: Session, company: Company, ksef_number: str, xml: bytes, contracto
     buyer = data.get("buyer") or {}
     contractor = contractor_for(buyer)
     prices_gross = any(incoming._first(r, "P_9B") and not incoming._first(r, "P_9A") for r in rows_raw)
-    issue = data.get("issue_date") or dt.date.today()
+    issue = data.get("issue_date") or clock.today_local()
     number = (data.get("number") or ksef_number)[:60]
     taken = db.scalar(select(Invoice.id).where(Invoice.company_id == company.id, Invoice.number == number))
     if taken:

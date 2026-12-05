@@ -6809,7 +6809,7 @@ def ifirma_import_page(request: Request, db: Session = Depends(get_db)):
     m = migracje.latest(db, company.id, "ifirma")
     result = json.loads(m.result) if m is not None and m.result else {}
     return render(request, db, "import_ifirma.html", m=m, result=result, ksef_on=ksef.enabled(company),
-                  default_from=dt.date(dt.date.today().year - 1, 1, 1), form=request.session.pop("ifirma_form", {}),
+                  default_from=dt.date(clock.today_local().year - 1, 1, 1), form=request.session.pop("ifirma_form", {}),
                   mig_error=request.session.pop("ifirma_error", ""))
 
 

@@ -11,6 +11,7 @@ Dokumentacja API iFirma (sprawdzona 5.12.2026):
 Pozycje faktur z 2026 r. bierzemy z KSeF (app/ksef/sales.py), laczac po numerze KSeF.
 """
 from __future__ import annotations
+from . import clock
 
 import datetime as dt
 import hashlib
@@ -231,7 +232,7 @@ def store_invoice(db: Session, company: Company, row: dict, contractor: Contract
     number = (row.get("PelnyNumer") or f"iFirma {fid}")[:60]
     if db.scalar(select(Invoice.id).where(Invoice.company_id == company.id, Invoice.number == number)):
         number = f"{number[:50]} (iFirma)"
-    issue = _date(row.get("DataWystawienia")) or dt.date.today()
+    issue = _date(row.get("DataWystawienia")) or clock.today_local()
     inv = Invoice(company_id=company.id, kind=KINDS.get(rodzaj, "vat"), status="issued", number=number, seq=None,
                   issue_date=issue, sale_date=issue, due_date=_date(row.get("TerminPlatnosci")),
                   issue_place=company.issue_place or "", contractor_id=contractor.id if contractor else None,
@@ -266,7 +267,7 @@ def store_invoice(db: Session, company: Company, row: dict, contractor: Contract
 def run(db: Session, company: Company, client: Client, date_from: dt.date, progress=lambda text: None,
         today: dt.date | None = None) -> dict:
     """Wszystkie faktury z iFirma od date_from: kontrahenci (pelne dane) i faktury (platnosci, terminy)."""
-    today = today or dt.date.today()
+    today = today or clock.today_local()
     out = {"added": 0, "updated": 0, "drafts": 0, "no_items": 0, "contractors": 0}
     cache: dict[str, Contractor | None] = {}
     start = date_from

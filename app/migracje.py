@@ -5,6 +5,7 @@ przeniesienie na stronie zrodla; zadanie w tle "data-migrations" (app/jobs.py) w
 Ponowne przeniesienie nie tworzy dubli (source_ref i numer KSeF), wiec mozna je powtorzyc, by dobrac nowe dane.
 """
 from __future__ import annotations
+from . import clock
 
 import datetime as dt
 import json
@@ -49,12 +50,12 @@ def start_ifirma(db: Session, company: Company, login: str, key: str, date_from:
     if not login:
         raise ValueError("Wpisz login, którym logujesz się do iFirma.")
     key = ifirma.check_key(key)
-    if date_from > dt.date.today():
+    if date_from > clock.today_local():
         raise ValueError("Data „Od dnia” nie może być z przyszłości.")
     _not_running(db, company, "ifirma", "iFirma")
     if check:
         try:
-            day = dt.date.today()
+            day = clock.today_local()
             ifirma.Client(login, key, attempts=1).invoices(day, day, 1)
         except ifirma.IfirmaError as e:
             raise ValueError(str(e)) from None
@@ -84,7 +85,7 @@ def start_firmao(db: Session, company: Company, org: str, login: str, password: 
             raise ValueError("Nie udało się połączyć z Firmao. Spróbuj za chwilę.") from None
     m = DataMigration(company_id=company.id, source="firmao", login=f"{org}/{login.strip()}"[:200],
                       secret=secretbox.seal(json.dumps({"org": org, "login": login.strip(), "password": password})),
-                      date_from=dt.date.today(), status="queued", progress="Czeka na start…", created_by=actor[:100])
+                      date_from=clock.today_local(), status="queued", progress="Czeka na start…", created_by=actor[:100])
     db.add(m)
     audit(db, actor, "migration.start", "Przeniesienie danych z Firmao", company_id=company.id, entity="migration")
     db.commit()
