@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Zestawienie sprzątań{% endblock %}
+{% block content %}
+{{ back_nav('/apartamenty/sprzatanie', 'Sprzątanie', 'Zestawienie') }}
+<div class="row"><h1 style="margin:0 6px 0 0">Sprzątania: {{ s.label }}</h1><span class="spacer"></span>
+<a class="btn" href="?m={{ s.prev.strftime('%Y-%m') }}" aria-label="Poprzedni miesiąc">‹</a><a class="btn" href="?m={{ s.next.strftime('%Y-%m') }}" aria-label="Następny miesiąc">›</a>
+<button class="btn" type="button" onclick="window.print()">Drukuj</button></div>
+<p class="muted">Razem wykonanych: <b>{{ s.total }}</b>. Liczą się sprzątania gotowe i sprawdzone; niezrobione są osobno.</p>
+<div class="card tbl"><table>
+<tr><th>Osoba</th><th class="n">Wykonane</th><th class="n">Niezrobione</th><th>Apartamenty i dni</th></tr>
+{% for p in s.people %}
+<tr><td>{{ (p.user.name or p.user.login) if p.user else 'nieprzydzielone' }}</td><td class="n"><b>{{ p.done }}</b></td><td class="n">{{ p.open or '–' }}</td>
+<td>{% for t in p.tasks %}<a href="/apartamenty/sprzatanie/{{ t.id }}" class="{{ 'muted' if not t.is_ready }}">{{ t.day.strftime('%d.%m') }} {{ t.apartment.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">Brak sprzątań w tym miesiącu.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

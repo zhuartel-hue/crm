@@ -32,8 +32,9 @@
 {%- endmacro %}
 {# Sam „← Wróć” + sciezka (formularze spoza dokumentow: nowa wiadomosc, zadanie, kontrahent...). Ten sam skrypt docnav.js:
    wraca tam, skad przyszedl, a przy niezapisanych zmianach pyta. #}
-{% macro back_nav(list_url, list_label, here) %}
-<nav class="docnav" id="docnav" aria-label="Nawigacja" data-default="{{ list_url }}" data-default-label="{{ list_label }}">
+{# fixed=True: „← Wróć” zawsze do list_url (podstrona sekcji, np. Import danych › Firmao), bez zapamietanej strony. #}
+{% macro back_nav(list_url, list_label, here, fixed=False) %}
+<nav class="docnav" id="docnav" aria-label="Nawigacja" data-default="{{ list_url }}" data-default-label="{{ list_label }}"{% if fixed %} data-fixed="1"{% endif %}>
   <div class="dn-l1">
     <a class="btn small dn-back" id="dn-back" href="{{ list_url }}" title="Wróć do: {{ list_label }}">← Wróć</a>
     <span class="dn-crumb"><a href="{{ list_url }}">{{ list_label }}</a><span class="sep">›</span><b>{{ here }}</b></span>

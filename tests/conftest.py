@@ -19,6 +19,7 @@ os.environ["SMS_STATUS_MINUTY"] = "0"
 os.environ["ACCOUNT_MAIL_SECONDS"] = "0"
 os.environ["MAIL_SCHEDULED_SECONDS"] = "0"
 os.environ["REJESTRY_WYLACZONE"] = "1"
+os.environ["PRZENIESIENIE_SEKUNDY"] = "0"
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import pytest  # noqa: E402

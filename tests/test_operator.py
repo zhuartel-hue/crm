@@ -27,7 +27,8 @@ def test_plan_modules():
     assert not features.enabled(wew, "wizyty")  # moduly branzowe (salon) tylko po wlaczeniu dla firmy
     assert not features.enabled(handel, "auta")  # dodatek: tylko recznie
     assert "/oferty" in features.blocked_paths(start) and features.blocked_paths(wew) == ("/wizyty", "/ustawienia/grafik",
-                                                                                      "/pracownicy", "/moj")
+                                                                                      "/pracownicy", "/moj",
+                                                                                      "/apartamenty", "/sprzatanie")
     assert not features.enabled(wew, "pracownicy")  # Pracownicy (9 zl za osobe): tylko po wlaczeniu dla firmy
 
 
@@ -206,10 +207,9 @@ def test_operator_panel_shows_space_limit_and_packs(client):
         other.storage_extra_gb, other.storage_extra_until = 10, dt.date.today() + dt.timedelta(days=20)
         db.commit()
         oid, qid = other.id, ours.id
-    page = client.get("/operator").text
-
     def summary(org_id):
-        return re.search(rf'id="org-{org_id}".*?</summary>', page, re.S).group(0)
+        page = client.get(f"/operator/klient/{org_id}").text
+        return re.search(r'class="op-facts.*?</div>', page, re.S).group(0)
 
     s = summary(oid)
     # Firma 10 GB na osobe x 1 uzytkownik + 10 GB dokupione = 20 GB
@@ -286,3 +286,116 @@ def test_operator_can_still_use_own_operator_address(client, monkeypatch):
                                                                "role": "wlasciciel", "active": "1"},
                     follow_redirects=False)
     assert r.status_code == 303
+
+
+def test_operator_panel_is_client_list(client):
+    """Wlasciciel 5.12.2026: Panel Sygnavo to lista klientow (szukanie live, kwota, platnosc), szczegoly po kliknieciu,
+    jego wlasne konto osobno na dole, rejestracje bez aktywacji widoczne. Zmiany na stronie klienta wracaja na nia."""
+    import datetime as dt
+    import json
+
+    from app.db import SessionLocal
+    from app.models import Signup
+
+    with SessionLocal() as db:
+        _second_org(db)
+        ours, other = _orgs(db)
+        ours.plan = "wewnetrzny"
+        other.plan, other.trial_ends_at, other.status = "firma", None, "active"
+        other.paid_until = dt.date.today() + dt.timedelta(days=10)
+        now = dt.datetime.now(dt.UTC).replace(tzinfo=None)
+        db.add(Signup(email="nowa@firma.pl", nonce="n" * 32, password_hash="x", mail_pending=False,
+                      data_json=json.dumps({"name": "Nowa Kwiaciarnia", "nip": "1234563218", "person": "Jan Ś", "plan": "firma"}),
+                      expires_at=now + dt.timedelta(days=7)))
+        db.commit()
+        oid, qid, oname = other.id, ours.id, other.name
+    page = client.get("/operator").text
+    clients = page.split('data-testid="clients"')[1].split("</table>")[0]
+    mine = page.split('data-testid="mine"')[1].split("</table>")[0]
+    assert f'/operator/klient/{oid}"' in clients and f'/operator/klient/{qid}"' not in clients
+    assert f'/operator/klient/{qid}"' in mine
+    assert "opłacony do" in clients and "89,00 zł" in clients  # Firma 89 zl x 1 osoba
+    assert "Nowa Kwiaciarnia" in page.split('data-testid="pending"')[1]
+    assert 'data-suggest="klient"' in page and 'name="q"' in page
+    # szukanie bez wielkosci liter i ogonkow, po fragmencie NIP-u; nic nie pasuje = pusta lista
+    assert f"/operator/klient/{oid}" in client.get("/operator", params={"q": oname[:4].upper()}).text.split('data-testid="clients"')[1]
+    assert f"/operator/klient/{oid}" not in client.get("/operator", params={"q": "zzzzqq"}).text.split('data-testid="clients"')[1]
+    sug = client.get("/szukaj/podpowiedzi", params={"typ": "klient", "q": oname[:4].lower()}).json()["items"]
+    assert any(i["url"] == f"/operator/klient/{oid}" for i in sug)
+    # stary link z powiadomien prowadzi na strone klienta
+    r = client.get(f"/operator?org={oid}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/operator/klient/{oid}"
+    # strona klienta: Wroc, dodatki osobno od planu, zmiana wraca na te sama strone przy przelaczniku
+    card = client.get(f"/operator/klient/{oid}").text
+    assert 'id="dn-back"' in card and 'href="/operator"' in card
+    addons = card.split('data-testid="addons"')[1].split("</section>")[0]
+    assert "Auta" in addons and 'id="m-oferty"' not in addons
+    r = client.post(f"/operator/{oid}/modul", data={"key": "auta", "state": "on"}, follow_redirects=False)
+    assert r.headers["location"] == f"/operator/klient/{oid}#m-auta"
+    assert "Auta" in client.get("/operator").text.split('data-testid="clients"')[1]  # widac w kolumnie dodatkow
+    r = client.post(f"/operator/{oid}/plan", data={"plan": "handel", "status": "active"}, follow_redirects=False)
+    assert r.headers["location"] == f"/operator/klient/{oid}"  # u gory strony: widac komunikat
+    # klient nie widzi ani listy, ani strony klienta, ani podpowiedzi klientow
+    from fastapi.testclient import TestClient
+
+    c2 = TestClient(client.app)
+    assert _login(c2, "obcy", "obce-haslo-123").status_code == 303
+    assert 'data-testid="own-note"' in client.get(f"/operator/klient/{qid}").text
+    assert 'data-testid="own-note"' not in client.get(f"/operator/klient/{oid}").text
+    assert c2.get(f"/operator/klient/{oid}").status_code == 404
+    assert c2.get("/szukaj/podpowiedzi", params={"typ": "klient", "q": oname[:4]}).json()["items"] == []
+
+
+def test_operator_free_of_charge_tester(client):
+    """Wlasciciel 5.12.2026: kilku klientow dostaje Sygnavo za darmo (testuja). "Nie placi (tester)" na stronie klienta:
+    plan i dodatki zostaja, klient nie kupuje planu ani dodatkow, przypomnienia o koncu okresu probnego nie wyjda;
+    po odznaczeniu od tego dnia placi za plan (Ustawienia -> Plan i platnosc pokazuje plany do oplacenia)."""
+    import datetime as dt
+
+    from app import features, plan_change
+    from app.db import SessionLocal
+    from app.models import AuditLog, Organisation, SygnavoMail
+
+    with SessionLocal() as db:
+        _second_org(db)
+        other = _orgs(db)[1]
+        now = dt.datetime.now(dt.UTC).replace(tzinfo=None)
+        other.plan, other.chosen_plan, other.trial_ends_at = "start", "firma", now + dt.timedelta(days=5)
+        db.add(SygnavoMail(kind="przyp3", org_ref=other.id, to_email="obcy@x.pl", subject="Koniec okresu", body="x",
+                           status="czeka"))
+        db.commit()
+        oid = other.id
+    # stary formularz bez pola nie zmienia znacznika
+    client.post(f"/operator/{oid}/plan", data={"plan": "start", "status": "active"})
+    with SessionLocal() as db:
+        assert not features.free_of_charge(db.get(Organisation, oid))
+    r = client.post(f"/operator/{oid}/plan", data={"plan": "start", "status": "active", "bez_oplat_pole": "1",
+                                                    "bez_oplat": "1"}, follow_redirects=True)
+    assert "nie płaci (tester)" in r.text and "bez opłat (tester)" in r.text
+    with SessionLocal() as db:
+        org = db.get(Organisation, oid)
+        assert features.free_of_charge(org) and org.plan == "firma" and org.trial_ends_at is None  # zostaje na Firmie
+        assert features.enabled(org, "oferty")
+        assert plan_change.options(db, org) == [] and plan_change.pack_options(db, org) == []
+        assert db.query(SygnavoMail).filter_by(org_ref=oid).one().status == "nieaktualny"
+        assert "tester" in db.query(AuditLog).filter(AuditLog.action == "operator.plan").order_by(AuditLog.id.desc()).first().summary
+    lst = client.get("/operator").text.split('data-testid="clients"')[1].split("</table>")[0]
+    assert "bez opłat" in lst and "nieopłacony" not in lst
+    # klient: Plan i platnosc bez kupowania, zakup odrzucony
+    from fastapi.testclient import TestClient
+
+    c2 = TestClient(client.app)
+    assert _login(c2, "obcy", "obce-haslo-123").status_code == 303
+    page = c2.get("/ustawienia/plan").text
+    assert 'data-testid="free-plan"' in page and 'action="/ustawienia/plan"' not in page
+    r = c2.post("/ustawienia/plan", data={"plan": "biznes"}, follow_redirects=True)
+    assert "bez opłat" in r.text
+    # odznaczenie: od dzis placi, plan zostaje, klient widzi plany do oplacenia
+    r = client.post(f"/operator/{oid}/plan", data={"plan": "firma", "status": "active", "bez_oplat_pole": "1"},
+                    follow_redirects=True)
+    assert "od dziś płaci za plan Firma" in r.text
+    with SessionLocal() as db:
+        org = db.get(Organisation, oid)
+        assert not features.free_of_charge(org) and org.plan == "firma"
+        assert any(o["key"] == "firma" for o in plan_change.options(db, org))
+    assert "nieopłacony" in client.get("/operator").text.split('data-testid="clients"')[1].split("</table>")[0]

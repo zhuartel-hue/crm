@@ -46,6 +46,7 @@ class Tool:
     handler: Callable[[Session, Principal, dict, str], Any]
     read_only: bool = True
     destructive: bool = False
+    module: str = ""  # modul planu (app/features.py), bez ktorego narzedzie nie dziala, np. "auta", "poczta"
 
 
 def _obj(props: dict, required: list[str] | None = None) -> dict:
@@ -167,13 +168,13 @@ TOOLS = [
          "Szuka aut po marce, modelu, VIN lub numerze rejestracyjnym (kilka słów = wszystkie muszą pasować).", "read",
          _obj({"company": COMPANY, "query": {"type": "string"},
                "status": {"type": "string", "enum": list(CAR_STATUSES)}, "limit": {"type": "integer", "default": 20}}),
-         _t_search_cars),
+         _t_search_cars, module="auta"),
     Tool("create_car", "Nowe auto", "Dodaje auto na plac (cena zakupu służy do liczenia zysku na aucie).", "write",
          _obj({"company": COMPANY, "make": {"type": "string"}, "model": {"type": "string"}, "vin": {"type": "string"},
                "year": {"type": "integer"}, "mileage_km": {"type": "integer"}, "registration": {"type": "string"},
                "purchase_date": {"type": "string", "format": "date"}, "purchase_price": MONEY,
                "purchase_document": {"type": "string"}, "asking_price": MONEY, "notes": {"type": "string"}},
-              ["company", "make"]), _t_create_car, read_only=False),
+              ["company", "make"]), _t_create_car, read_only=False, module="auta"),
     Tool("search_products", "Szukaj produktów",
          "Katalog produktów podanej firmy po kodzie, nazwie lub EAN: ceny netto/brutto, VAT, linki do zdjęć.",
          "read",
@@ -281,13 +282,14 @@ def _t_send_email(db, p, a, base):
 
 TOOLS += [
     Tool("list_mailboxes", "Skrzynki pocztowe", "Skrzynki pocztowe firmy podłączone w Sygnavo (z nich wysyłamy maile).",
-         "read", _obj({"company": COMPANY}, ["company"]), _t_mailboxes),
+         "read", _obj({"company": COMPANY}, ["company"]), _t_mailboxes, module="poczta"),
     Tool("search_mails", "Szukaj maili",
          "Maile firmy (odebrane i wysłane) po temacie, nadawcy lub odbiorcy, najnowsze najpierw; "
          "contractor_id zawęża do kontrahenta.", "read",
          _obj({"company": COMPANY, "query": {"type": "string"}, "contractor_id": {"type": "integer"},
-               "limit": {"type": "integer", "default": 20}}, ["company"]), _t_search_mails),
-    Tool("get_mail", "Mail", "Pełna treść maila.", "read", _obj({"mail_id": {"type": "integer"}}, ["mail_id"]), _t_get_mail),
+               "limit": {"type": "integer", "default": 20}}, ["company"]), _t_search_mails, module="poczta"),
+    Tool("get_mail", "Mail", "Pełna treść maila.", "read", _obj({"mail_id": {"type": "integer"}}, ["mail_id"]), _t_get_mail,
+         module="poczta"),
     Tool("system_status", "Stan serwera",
          "Wersja programu na produkcji i na panelu testowym oraz ostatnie wpisy wdrożeń (tylko właściciel platformy).",
          "read", _obj({}), _t_system_status),
@@ -314,15 +316,25 @@ TOOLS += [
                             "marki); body / body_html to wtedy sama treść, bez powitania i podpisu."},
                "dry_run": {"type": "boolean", "default": False,
                            "description": "true: nic nie wysyła, zwraca gotowy HTML do pokazania użytkownikowi."}},
-              ["company", "to", "subject", "body"]), _t_send_email, read_only=False, destructive=True),
+              ["company", "to", "subject", "body"]), _t_send_email, read_only=False, destructive=True, module="poczta"),
 ]
 TOOLS_BY_NAME = {t.name: t for t in TOOLS}
+
+
+def _module_ok(principal: Principal, tool: Tool) -> bool:
+    if not tool.module:
+        return True
+    try:
+        principal.require_module(tool.module, tool.scope)
+    except PermissionError:
+        return False
+    return True
 
 
 def tool_listing(principal: Principal) -> list[dict]:
     out = []
     for t in TOOLS:
-        if t.scope not in principal.scopes:
+        if t.scope not in principal.scopes or not _module_ok(principal, t):
             continue
         out.append({
             "name": t.name, "title": t.title, "description": t.description, "inputSchema": t.schema,
@@ -346,6 +358,8 @@ def call_tool(db: Session, principal: Principal, name: str, args: dict, base: st
         return {"content": [{"type": "text", "text": f"Nieznane narzędzie {name}."}], "isError": True}
     try:
         principal.require(tool.scope)
+        if tool.module:
+            principal.require_module(tool.module, tool.scope)
         data = tool.handler(db, principal, args or {}, base)
     except (svc.ServiceError, PermissionError) as e:
         db.rollback()

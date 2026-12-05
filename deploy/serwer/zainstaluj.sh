@@ -21,7 +21,14 @@ echo "PUBLIC_URL=https://$APP_DOMAIN" >> "$APP_DIR/.env"
 echo "APP_DOMAIN=$APP_DOMAIN" >> "$APP_DIR/.env"
 echo "APP_VERSION=$WERSJA" >> "$APP_DIR/.env"
 mkdir -p /var/lib/sygnavo/stan
-install -D -m 644 "$SERWER_DIR/Caddyfile" /etc/sygnavo/caddy/Caddyfile
+# Caddyfile z wgrywanej wersji kodu (5.12.2026: wczesniej brany tylko z $SERWER_DIR, wiec zmiany Caddy
+# z nowej wersji trzeba bylo kopiowac recznie). Kopia trafia tez do $SERWER_DIR, zeby oba byly zgodne.
+CADDY_SRC="$SERWER_DIR/Caddyfile"
+if [ -f "$APP_DIR/deploy/serwer/Caddyfile" ]; then
+  CADDY_SRC="$APP_DIR/deploy/serwer/Caddyfile"
+  [ "$SERWER_DIR/Caddyfile" -ef "$CADDY_SRC" ] || install -m 644 "$CADDY_SRC" "$SERWER_DIR/Caddyfile"
+fi
+install -D -m 644 "$CADDY_SRC" /etc/sygnavo/caddy/Caddyfile
 # Strona sygnavo.com: pliki kopiowane do stalego katalogu (Caddy montuje go raz; montowanie katalogu
 # w /opt/crm wskazywaloby po podmianie kodu na stary katalog). Podmieniamy zawartosc, nie katalog.
 STRONA=/var/lib/sygnavo/strona

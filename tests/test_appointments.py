@@ -441,14 +441,15 @@ def test_client_list_shows_persons_first_firms_on_demand(client):
     from app.models import Contractor
     with SessionLocal() as db:
         f = Contractor(company_id=1, name="Pralnia Firma Sp. z o.o.", is_company=True, nip="5555555555")
-        db.add(f)
+        # Panel testowy 5.12: klientka dodana w Kontrahentach bez odznaczenia „firma” (bez NIP) to nadal osoba
+        db.add_all([f, Contractor(company_id=1, name="Klientka Testowa", is_company=True, nip="")])
         db.commit()
         fid = f.id
     page = client.get("/wizyty/nowa").text
     sel = page.split('id="appt-client"')[1].split("</select>")[0]
-    assert "Joanna Nowak" in sel and "Pralnia Firma" not in sel
+    assert "Joanna Nowak" in sel and "Klientka Testowa" in sel and "Pralnia Firma" not in sel
     tpl = page.split('id="appt-firms"')[1].split("</template>")[0]
-    assert "Pralnia Firma" in tpl and "pokaż też firmy" in page and "data-rank" in page
+    assert "Pralnia Firma" in tpl and "Klientka Testowa" not in tpl and "pokaż też firmy" in page and "data-rank" in page
     # wizyta zapisana z firma nadal pokazuje te firme jako wybrana
     r = _visit(client, pid, fid, _monday(), "11:00", _res("Anna Kosmetolog"))
     assert r.status_code == 303

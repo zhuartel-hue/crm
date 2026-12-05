@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Moje sprzątania{% endblock %}
+{% block content %}
+<h1>Moje sprzątania</h1>
+{% macro row(t, take=false) %}{% set dl = deadline(t) %}
+<a class="card apt-my st-{{ 'ready' if t.is_ready else ('work' if t.status == 'in_progress' else ('alarm' if dl.alarm else 'todo')) }}" href="/sprzatanie/{{ t.id }}">
+  <div class="row" style="flex-wrap:nowrap"><span class="apt-dot" style="background:{{ t.apartment.color }}"></span><b class="apt-tname">{{ t.apartment.name }}</b><span class="spacer"></span><span class="apt-st st-{{ 'ready' if t.is_ready else ('work' if t.status == 'in_progress' else ('alarm' if dl.alarm else 'todo')) }}">{{ t.status_label }}</span></div>
+  <div class="muted apt-help">{{ 'dziś' if t.day == today else (DAYS_FULL[t.day.weekday()] ~ ' ' ~ t.day.strftime('%d.%m')) }}{% if t.day < today and not t.is_ready %} · zaległe{% endif %} · <span class="{{ 'apt-urgent' if dl.urgent }}">{{ dl.label }}</span></div>
+  {% if t.apartment.address %}<div class="muted apt-help">{{ t.apartment.address }}</div>{% endif %}
+</a>{% endmacro %}
+{% for t in mine %}{{ row(t) }}{% else %}<div class="card muted">Na dziś i jutro nie masz sprzątań.</div>{% endfor %}
+{% if free %}<h2>Nieprzydzielone (możesz wziąć)</h2>{% for t in free %}{{ row(t) }}{% endfor %}{% endif %}
+{% endblock %}

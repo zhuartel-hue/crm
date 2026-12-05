@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_apt_nav.html" import apt_tabs with context %}
+{% block title %}Sprzątanie{% endblock %}
+{% block content %}
+{{ apt_tabs('sprzatanie') }}
+<div class="row" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Sprzątanie</h1><span class="spacer"></span><a class="btn" href="/apartamenty/sprzatanie/zestawienie">Zestawienie miesiąca</a></div>
+{% if not cleaners %}<div class="card apt-hint">Dodaj osoby sprzątające w <a href="/ustawienia/uzytkownicy">Użytkownikach</a> z rolą „Sprzątanie”. Każda zobaczy na telefonie tylko swoje sprzątania. Konto nie kosztuje nic.</div>{% endif %}
+<h2>Stan apartamentów dziś</h2>
+<div class="apt-board">
+{% for b in board %}
+  <a class="card apt-tile st-{{ b.state }}" href="{{ '/apartamenty/sprzatanie/%d' % b.t.id if b.t else ('/apartamenty/lista/%d' % b.a.id if role != 'recepcja' else '/apartamenty/sprzatanie') }}">
+    <div class="row" style="flex-wrap:nowrap"><span class="apt-dot" style="background:{{ b.a.color }}"></span><b class="apt-tname">{{ b.a.name }}</b></div>
+    <span class="apt-st st-{{ b.state }}">{{ b.label }}</span>
+    {% if b.t %}<div class="muted apt-help">{{ (b.t.assignee.name or b.t.assignee.login) if b.t.assignee else 'nikt nie przydzielony' }}{% if b.deadline and b.state != 'alarm' %} · {{ b.deadline.label }}{% endif %}</div>{% endif %}
+    {% if b.t and b.t.problem %}<div class="apt-prob">Zgłoszenie: {{ b.t.problem|truncate(80) }}</div>{% endif %}
+  </a>
+{% else %}<div class="muted">Nie ma apartamentów.</div>{% endfor %}
+</div>
+<h2>Do zrobienia: zaległe, dziś i 7 dni naprzód</h2>
+<div class="card tbl"><table>
+<tr><th>Dzień</th><th>Apartament</th><th>Na kiedy</th><th>Sprząta</th><th>Stan</th><th class="hide-sm">Zgłoszenie</th></tr>
+{% for t in tasks %}{% set dl = deadline(t) %}
+<tr{% if dl.alarm %} class="apt-alarm"{% endif %}><td><a href="/apartamenty/sprzatanie/{{ t.id }}">{{ DAYS_SHORT[t.day.weekday()] }} {{ t.day.strftime('%d.%m') }}</a>{% if t.day < today and not t.is_ready %} <span class="badge due">zaległe</span>{% endif %}</td>
+<td><span class="apt-dot" style="background:{{ t.apartment.color }}"></span>{{ t.apartment.name }}</td>
+<td class="{{ 'apt-urgent' if dl.urgent }}">{{ dl.label }}</td>
+<td><form method="post" action="/apartamenty/sprzatanie/{{ t.id }}/przydziel" class="apt-assign" style="margin:0"><select name="assignee_user_id" class="searchable" aria-label="Kto sprząta {{ t.apartment.name }} {{ t.day.strftime('%d.%m') }}" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()"><option value="">— nikt —</option>{% for u in cleaners %}<option value="{{ u.id }}" {{ 'selected' if t.assignee_user_id == u.id }}>{{ u.name or u.login }}</option>{% endfor %}</select></form></td>
+<td><span class="apt-st st-{{ 'ready' if t.is_ready else ('work' if t.status == 'in_progress' else ('alarm' if dl.alarm else 'todo')) }}">{{ t.status_label }}</span>{% if t.status == 'done' %} <form method="post" action="/sprzatanie/{{ t.id }}/status" style="display:inline;margin:0"><input type="hidden" name="status" value="checked"><input type="hidden" name="back" value="/apartamenty/sprzatanie"><button class="btn xs">Sprawdzone</button></form>{% endif %}</td>
+<td class="hide-sm">{{ t.problem|truncate(60) if t.problem else '' }}{% if t.photos %} <span class="badge">{{ t.photos|length }} zdj.</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">Brak sprzątań na najbliższy tydzień.</td></tr>{% endfor %}
+</table></div>
+<form method="post" action="/apartamenty/sprzatanie/nowe" class="card"><h2 style="margin-top:0">Dodaj sprzątanie ręcznie</h2><div class="grid">
+  <div><label for="cl-a">Apartament</label><select id="cl-a" name="apartment_id" required><option value=""></option>{% for b in board %}<option value="{{ b.a.id }}">{{ b.a.name }}</option>{% endfor %}</select></div>
+  <div><label for="cl-d">Dzień</label><input id="cl-d" type="date" name="day" value="{{ today.isoformat() }}"></div>
+  <div><label for="cl-u">Kto</label><select id="cl-u" name="assignee_user_id"><option value="">jak w apartamencie</option>{% for u in cleaners %}<option value="{{ u.id }}">{{ u.name or u.login }}</option>{% endfor %}</select></div>
+  <div><label for="cl-n">Uwagi</label><input id="cl-n" name="note" maxlength="2000" placeholder="np. sprzątanie generalne"></div>
+</div><div class="row" style="margin-top:8px"><button class="btn primary">Dodaj</button></div><p class="muted apt-help" style="margin:6px 0 0">Po każdym wyjeździe gościa sprzątanie powstaje samo.</p></form>
+<script src="/static/aptform.js?v=2" defer></script>
+{% endblock %}

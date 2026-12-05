@@ -2,14 +2,14 @@
 urlopu (pola change_* przy wniosku czekaja na decyzje szefa), szef i pracownik zmieniaja daty wniosku, ktory czeka.
 Kazda zmiana dat zostaje w historii absence_changes. Cofniecie usuwa tabele i kolumny.
 
-Revision ID: 0146
-Revises: 0145
+Revision ID: 0148
+Revises: 0147
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0146"
-down_revision = "0145"
+revision = "0148"
+down_revision = "0147"
 branch_labels = None
 depends_on = None
 

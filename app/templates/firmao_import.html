@@ -1,20 +1,87 @@
 {% extends "base.html" %}
-{% block title %}Import z Firmao{% endblock %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Przenieś dane z Firmao{% endblock %}
 {% block content %}
-<h1>Import z Firmao</h1>
-{% if result %}<div class="card"><h2 style="margin-top:0">Gotowe</h2>
+{{ back_nav('/ustawienia/import', 'Przeniesienie danych', 'Firmao', fixed=True) }}
+<h1>Przenieś dane z Firmao</h1>
+<p class="muted">Sygnavo tylko odczytuje dane z Firmao. W Firmao nic się nie zmienia i nic tam nie jest wysyłane.</p>
+
+{% if m and m.status in ('queued', 'running') %}
+<div class="card" id="mig-state" data-running="1"><h2 style="margin-top:0">Przenoszę dane…</h2>
+<p>{{ m.progress or 'Czeka na start…' }}</p>
+<p class="muted" style="margin-bottom:0">Możesz zamknąć tę stronę: przenoszenie trwa dalej. Strona sama się odświeża.</p></div>
+{% elif m %}
+<div class="card" id="mig-state"><h2 style="margin-top:0">{{ 'Gotowe' if m.status == 'done' else 'Przenoszenie przerwane' }}
+  <span class="muted" style="font-weight:400">· {{ (m.finished_at|lokalnie).strftime('%d.%m.%Y %H:%M') if m.finished_at }}</span></h2>
+{% if m.status == 'error' %}<p class="mig-err">{{ m.error }}</p>{% endif %}
+{% set p = mresult.get('pobrane') or {} %}
+{% if p %}<p>Odczytane z Firmao: {% for k, n in p.items() %}{{ names.get(k, k) }} <b>{{ n }}</b>{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+<p class="row" style="margin-bottom:0"><a class="btn" href="/faktury">Faktury</a><a class="btn" href="/kontrahenci">Kontrahenci</a><a class="btn" href="/oferty">Oferty</a></p>
+</div>
+{% endif %}
+
+<div class="card"><h2 style="margin-top:0">Co przeniesiemy</h2>
+<div class="mig-two">
+  <div><b>Przenosimy</b><ul>
+    <li>faktury sprzedaży i kosztów z pozycjami, płatnościami i numerami KSeF,</li>
+    <li>oferty, zamówienia, WZ i PZ, umowy,</li>
+    <li>faktury cykliczne jako szkice: włączasz je, gdy przestaniesz wystawiać w Firmao (nic nie wystawi się podwójnie),</li>
+    <li>klientów, osoby kontaktowe i produkty,</li>
+    <li>notatki i zadania,</li>
+    <li>numerację: następna faktura w Sygnavo dostaje kolejny numer po ostatnim z Firmao.</li></ul></div>
+  <div><b>Nie przenosimy</b><ul>
+    <li>maili i historii połączeń telefonicznych (napisz do nas, jeśli ich potrzebujesz),</li>
+    <li>załączników do dokumentów,</li>
+    <li>ustawień Firmao (szablony, uprawnienia, integracje).</li></ul></div>
+</div>
+<p class="muted" style="margin-bottom:0">Przeniesienie możesz powtórzyć: nic się nie zdubluje, a dokumenty z Firmao się zaktualizują.</p>
+</div>
+
+<div class="card"><h2 style="margin-top:0">Krok 1. Włącz API w Firmao</h2>
+<ol class="mig-steps">
+  <li>Zaloguj się do Firmao jako administrator firmy.</li>
+  <li>Kliknij swój awatar, potem <b>„Ustawienia firmy” → „Integracje” → zakładka „API”</b>.</li>
+  <li>Zaznacz <b>„API włączone”</b>. Odczytaj <b>login</b> i wygeneruj <b>hasło</b>.</li>
+  <li>Identyfikator firmy jest w adresie strony po zalogowaniu: <code>system.firmao.pl/<b>identyfikator</b>/…</code>. Możesz też wkleić cały adres.</li>
+</ol>
+<p class="muted" style="margin-bottom:0">Nie widzisz zakładki „API”? API zależy od pakietu Firmao: zapytaj Firmao (kontakt@firmao.pl) albo napisz do nas.</p></div>
+
+<form method="post" action="/ustawienia/import/firmao/api" class="card" autocomplete="off">
+<h2 style="margin-top:0">Krok 2. Wpisz dane i przenieś</h2>
+{% if mig_error %}<p class="mig-err">{{ mig_error }}</p>{% endif %}
+<div class="mig-form">
+  <label>Identyfikator firmy w Firmao<input name="org" value="{{ form.get('org', '') }}" required autocomplete="off" spellcheck="false">
+    <span class="fhint">Z adresu strony po zalogowaniu do Firmao.</span></label>
+  <label>Login API<input name="login" value="{{ form.get('login', '') }}" required autocomplete="off" spellcheck="false">
+    <span class="fhint">Z zakładki „API” w Firmao (nie Twój zwykły login).</span></label>
+  <label>Hasło API<input name="password" type="password" required autocomplete="new-password">
+    <span class="fhint">Wygenerowane w zakładce „API”. Po przeniesieniu nie zostaje w Sygnavo.</span></label>
+</div>
+<p style="margin-bottom:0"><button class="btn primary" {{ 'disabled' if m and m.status in ('queued', 'running') }}>Przenieś dane z Firmao</button></p>
+</form>
+
+<details class="card"><summary><b>Masz już pliki eksportu z Firmao (JSON)?</b></summary>
+{% if result %}<h2>Gotowe</h2>
 {% for k, v in result.items() %}<p><b>{{ k }}:</b> {{ v.added }} nowych, {{ v.updated }} zaktualizowanych{% if v.skipped %}, {{ v.skipped }} pominiętych (usunięte albo bez nazwy){% endif %}</p>{% endfor %}
-<p class="row"><a class="btn" href="/kontrahenci">Kontrahenci</a><a class="btn" href="/produkty">Produkty</a></p></div>{% endif %}
-<div class="card">
+<p class="row"><a class="btn" href="/kontrahenci">Kontrahenci</a><a class="btn" href="/produkty">Produkty</a></p>{% endif %}
 <p>Teraz w Sygnavo: <b>{{ counts.contractors }}</b> kontrahentów (z Firmao {{ counts.contractors_firmao }}),
 <b>{{ counts.products }}</b> produktów (z Firmao {{ counts.products_firmao }}), <b>{{ counts.contacts }}</b> osób kontaktowych.</p>
-<form method="post" action="/import/firmao" enctype="multipart/form-data" class="grid" style="max-width:520px;gap:8px">
+<form method="post" action="/ustawienia/import/firmao" enctype="multipart/form-data" class="grid" style="gap:8px">
   <label>Klienci <span class="muted">(customers.json)</span><input type="file" name="customers" accept=".json,application/json"></label>
   <label>Produkty <span class="muted">(products.json)</span><input type="file" name="products" accept=".json,application/json"></label>
   <label>Osoby kontaktowe <span class="muted">(contacts.json, po klientach)</span><input type="file" name="contacts" accept=".json,application/json"></label>
   <button class="btn primary">Importuj</button>
 </form>
-<p class="muted" style="margin-bottom:0">Pliki są w folderze <code>firmao-eksport</code> po eksporcie z Firmao. Import można powtórzyć:
-rekordy z Firmao się aktualizują, a nie dublują. Kontrahenta dopasowujemy też po NIP, produkt po kodzie. Do Firmao nic nie jest wysyłane.</p>
-</div>
+<p class="muted" style="margin-bottom:0">Import można powtórzyć: rekordy z Firmao się aktualizują, a nie dublują.
+Kontrahenta dopasowujemy też po NIP, produkt po kodzie. Do Firmao nic nie jest wysyłane.</p>
+</details>
+<p class="mig-help">Potrzebujesz pomocy przy przenoszeniu? Napisz do nas: <a href="mailto:info@sygnavo.com">info@sygnavo.com</a>. Pomożemy przejść krok po kroku.</p>
 {% endblock %}
+{% block scripts %}<script>
+(function () {
+  var s = document.getElementById('mig-state');
+  if (s && s.dataset.running) setTimeout(function () { location.reload(); }, 5000);
+  var d = document.querySelector('details.card');
+  if (d && d.querySelector('h2')) d.open = true;  // wynik importu z plikow: rozwiniete
+})();
+</script>{% endblock %}

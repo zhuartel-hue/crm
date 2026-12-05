@@ -241,6 +241,8 @@ def stale_reason(db: Session, m: SygnavoMail) -> str:
         org = db.get(Organisation, m.org_ref or 0)
     if org is None:
         return "Tej firmy już nie ma."
+    if features.free_of_charge(org):
+        return "Klient bez opłat (ustawione w Panelu Sygnavo)."
     if org.trial_ends_at is None:
         return "Klient wybrał już płatny plan."
     if org.trial_ends_at <= now():

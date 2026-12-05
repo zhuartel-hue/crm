@@ -43,11 +43,12 @@ def today() -> dt.date:
 def people_count(db: Session, org: Organisation) -> int:
     """Konta placace cene planu. Konto "Pracownik" (modul Pracownicy) nie placi ceny planu: pracownik w kartotece
     kosztuje EMPLOYEE_PRICE (employees_count)."""
-    from .users import EMPLOYEE_ROLE
+    from .users import CLEANER_ROLE, EMPLOYEE_ROLE
 
+    # Konto "Sprzatanie" (modul Apartamenty) tez nie placi ceny planu: modul jest liczony od apartamentow.
     return max(1, db.scalar(select(func.count(User.id)).where(User.organisation_id == org.id,
                                                              User.active.is_(True),
-                                                             User.role != EMPLOYEE_ROLE)) or 0)
+                                                             User.role.not_in((EMPLOYEE_ROLE, CLEANER_ROLE)))) or 0)
 
 
 def employees_count(db: Session, org: Organisation) -> int:
@@ -68,6 +69,39 @@ def _employees(db: Session, org: Organisation, yearly: bool, prorated: bool) -> 
     unit = features.year_price(pracownicy.EMPLOYEE_PRICE) if yearly else pracownicy.EMPLOYEE_PRICE
     return {"employees": n, "emp_unit": unit, "emp_amount": Decimal("0") if prorated else unit * n}
 
+
+def apartments_count(db: Session, org: Organisation) -> int:
+    """Aktywne apartamenty firm organizacji, gdy modul Apartamenty jest wlaczony."""
+    from . import apartamenty
+
+    if not features.enabled(org, apartamenty.FEATURE):
+        return 0
+    return apartamenty.org_apartment_count(db, org.id)
+
+
+def _apartments(db: Session, org: Organisation, yearly: bool, prorated: bool) -> dict:
+    """Pozycja "Apartamenty" do wyceny: pierwszy apartament APT_FIRST, kolejne APT_NEXT (miesiac albo rok z rabatem).
+    Przy doplacie za zmiane planu w trakcie okresu nie liczymy jej drugi raz (zaplacona z abonamentem)."""
+    from . import apartamenty as ap
+
+    n = apartments_count(db, org)
+    first = features.year_price(ap.APT_FIRST) if yearly else ap.APT_FIRST
+    nxt = features.year_price(ap.APT_NEXT) if yearly else ap.APT_NEXT
+    amount = Decimal("0") if n <= 0 else first + nxt * (n - 1)
+    return {"apartments": n, "apt_first": first, "apt_next": nxt, "apt_amount": Decimal("0") if prorated else amount}
+
+
+def _apartment_items(q: dict, label: str) -> list[dict]:
+    """Pozycje faktury/umowy za modul Apartamenty: pierwszy apartament i kolejne osobno (rozne ceny)."""
+    n = q.get("apartments") or 0
+    if n <= 0:
+        return []
+    out = [{"name": f"Sygnavo – moduł Apartamenty, {label} (pierwszy apartament)", "quantity": "1", "unit": "szt.",
+            "unit_price": f"{q['apt_first']:.2f}", "vat_rate": "23"}]
+    if n > 1:
+        out.append({"name": f"Sygnavo – moduł Apartamenty, {label} (kolejny apartament)", "quantity": str(n - 1),
+                    "unit": "szt.", "unit_price": f"{q['apt_next']:.2f}", "vat_rate": "23"})
+    return out
 
 def reception(db: Session, org: Organisation, yearly: bool, prorated: bool) -> dict:
     """Pozycja "Recepcja" do wyceny (modul wizyty, wariant B 5.12.2026): 49 zl za pierwszego specjaliste w grafiku,
@@ -102,9 +136,12 @@ def paid_active(org: Organisation) -> bool:
     return bool(org.paid_until and org.paid_until >= today() and org.plan not in (signup.FREE_PLAN, features.INTERNAL))
 
 
+FREE_MSG = "Masz Sygnavo bez opłat. Plan i dodatki ustawia obsługa Sygnavo: napisz do nas, info@sygnavo.com."
+
+
 def options(db: Session, org: Organisation) -> list[dict]:
     """Plany, na ktore klient moze przejsc, z kwota do zaplaty teraz."""
-    if org.plan == features.INTERNAL:
+    if org.plan == features.INTERNAL or features.free_of_charge(org):
         return []
     rank = _rank(db)
     floor = rank.get(org.plan, -1) if paid_active(org) else rank.get(signup.FREE_PLAN, 0)
@@ -131,14 +168,17 @@ def quote(db: Session, org: Organisation, key: str) -> dict:
         left = min((org.paid_until - today()).days + 1, period)
         diff = (_price(new, yearly) - _price(plans[org.plan], yearly)) * users * left / period
         amount = max(Decimal("0"), diff.quantize(Decimal("0.01"), ROUND_HALF_UP))
-        return {**extra, **_employees(db, org, yearly, True), **reception(db, org, yearly, True), "amount": amount, "users": users, "yearly": yearly,
+        return {**extra, **_employees(db, org, yearly, True), **reception(db, org, yearly, True),
+                **_apartments(db, org, yearly, True), "amount": amount, "users": users, "yearly": yearly,
                 "prorated": True, "days": left, "until": org.paid_until,
                 "unit": (amount / users).quantize(Decimal("0.01"), ROUND_HALF_UP)}
     until = add_months(today(), 12 if yearly else 1, today().day) - dt.timedelta(days=1)
     unit = _price(new, yearly)
     emp = _employees(db, org, yearly, False)
     rec = reception(db, org, yearly, False)
-    return {**extra, **emp, **rec, "amount": unit * users + emp["emp_amount"] + rec["rec_amount"], "users": users, "yearly": yearly,
+    apt = _apartments(db, org, yearly, False)
+    return {**extra, **emp, **rec, **apt, "amount": unit * users + emp["emp_amount"] + rec["rec_amount"] + apt["apt_amount"],
+            "users": users, "yearly": yearly,
             "prorated": False, "days": 0, "until": until, "unit": unit}
 
 
@@ -166,6 +206,8 @@ def _contractor(db: Session, seller: Company, org: Organisation, company: Compan
 
 def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
     """Przechodzi na wyzszy plan i wystawia fakture w firmie sprzedajacej. Wywolujacy robi commit."""
+    if features.free_of_charge(org):
+        raise services.ServiceError(FREE_MSG)
     allowed = {o["key"]: o for o in options(db, org)}
     if key not in allowed:
         raise services.ServiceError("Tego planu nie można teraz wybrać.")
@@ -194,7 +236,8 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
                 "name": f"Sygnavo – moduł Recepcja, {period} {today():%d.%m.%Y}–{q['until']:%d.%m.%Y} "
                         f"({_specialists(q['specialists'])} w grafiku)",
                 "quantity": "1", "unit": "szt.", "unit_price": str(q["rec_unit"]), "vat_rate": "23"}]
-                if q["rec_amount"] else []),
+                if q["rec_amount"] else []) + (_apartment_items(q, f"{period} {today():%d.%m.%Y}–{q['until']:%d.%m.%Y}")
+                                               if q["apt_amount"] else []),
         })
         brand = db.scalar(select(CompanyBrand).where(CompanyBrand.company_id == seller.id,
                                                      func.lower(CompanyBrand.name).like("%sygnavo%")))
@@ -218,6 +261,7 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
                 rec.append({"name": f"Sygnavo – moduł Recepcja ({period}, {_specialists(q['specialists'])} w grafiku)",
                             "quantity": "1", "unit": "szt.", "unit_price": f"{q['rec_unit']:.2f}",
                             "vat_rate": "23", "product_id": None})
+            rec += [{**it, "product_id": None} for it in _apartment_items(q, period)]
             # Dokupione miejsce zostaje w umowie; dodatek Dokumenty tylko gdy nowy plan go nie ma.
             keep_docs = not features.plan_has(key, DOCS, db)
             for it in json.loads(r.items_json or "[]"):
@@ -262,7 +306,7 @@ def pack_quote(db: Session, org: Organisation, key: str) -> dict:
 
 
 def pack_options(db: Session, org: Organisation) -> list[dict]:
-    if quota.unlimited(org):
+    if quota.unlimited(org) or features.free_of_charge(org):
         return []
     return [pack_quote(db, org, k) for k in quota.PACKS]
 
@@ -273,6 +317,8 @@ def _pack_label(gb: int) -> str:
 
 def buy_pack(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
     """Dokupuje miejsce i wystawia fakture w firmie sprzedajacej."""
+    if features.free_of_charge(org):
+        raise services.ServiceError(FREE_MSG)
     if quota.unlimited(org):
         raise services.ServiceError("Twój plan nie ma limitu miejsca.")
     q = pack_quote(db, org, key)
@@ -330,6 +376,8 @@ DOCS_ITEM = "Sygnavo – moduł Dokumenty"
 def docs_addon(db: Session, org: Organisation) -> dict | None:
     """Oferta modulu Dokumenty jako dodatku (plany Start i Faktury); None, gdy modul juz dziala albo jest w planie.
     Cena: DOCS_ADDON_PRICE za firme (NIP) miesiecznie. Na oplaconym planie doplata za dni do konca okresu."""
+    if features.free_of_charge(org):
+        return None
     if org.plan == features.INTERNAL or features.enabled(org, DOCS):
         return None
     if features.source(org, DOCS) == "recznie":
@@ -350,6 +398,8 @@ def docs_addon(db: Session, org: Organisation) -> dict | None:
 
 def buy_docs(db: Session, org: Organisation, owner: User) -> Invoice:
     """Wlacza modul Dokumenty jako dodatek i wystawia fakture w firmie sprzedajacej."""
+    if features.free_of_charge(org):
+        raise services.ServiceError(FREE_MSG)
     q = docs_addon(db, org)
     if q is None:
         raise services.ServiceError("Moduł Dokumenty już działa w Twoim planie.")
@@ -440,13 +490,14 @@ def plan_page(request: Request, db: Session = Depends(get_db)):
     return render(request, db, "plan.html", org=org, plan_name=names.get(features.effective_plan(org) or "", ("", ""))[0],
                   base_name=names.get(org.plan, ("", ""))[0], chosen_name=names.get(org.chosen_plan or "", ("", ""))[0],
                   in_trial=features.in_trial(org), paid=paid_active(org), options=options(db, org),
+                  free=features.free_of_charge(org),
                   invoices=invoices(db, org), internal=org.plan == features.INTERNAL,
                   seller_ok=signup.seller_company(db) is not None,
                   usage=storage_usage.for_organisation(db, org.id), human_size=storage_usage.human,
                   quota=quota.state(db, org, fresh=True), packs=pack_options(db, org),
                   invoice_limit=quota.invoice_limit(db, org), extra_gb=quota.extra_gb(org),
                   employees=employees_count(db, org), docs=docs_addon(db, org),
-                   reception=reception(db, org, False, False))
+                  reception=reception(db, org, False, False), apartments=apartments_count(db, org))
 
 
 @router.post("/ustawienia/plan/dokumenty")

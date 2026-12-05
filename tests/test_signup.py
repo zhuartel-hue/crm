@@ -271,8 +271,8 @@ def test_operator_deletes_signup_org_completely(anon, client, monkeypatch):
         db.commit()
         before = {t: db.scalar(sa.select(sa.func.count()).select_from(t)) for t in (Company, Organisation)}
     # Margot (organizacja operatora) i nieznana prosba: odmowa
-    page = client.get("/operator").text
-    assert f'action="/operator/{oid}/usun"' in page and 'action="/operator/1/usun"' not in page
+    assert f'action="/operator/{oid}/usun"' in client.get(f"/operator/klient/{oid}").text
+    assert 'action="/operator/1/usun"' not in client.get("/operator/klient/1").text
     r = client.post("/operator/1/usun", data={"confirm": "Margot"}, follow_redirects=True)
     assert "nie można usunąć" in r.text.lower() or "Usunąć można tylko" in r.text
     r = client.post(f"/operator/{oid}/usun", data={"confirm": "zła nazwa"}, follow_redirects=True)

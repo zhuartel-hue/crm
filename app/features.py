@@ -101,6 +101,10 @@ MODULES: dict[str, Feature] = {
     # Wlaczany recznie (Panel Sygnavo), takze w planie wewnetrznym: Margot i ARI nie dostaja go same.
     "pracownicy": Feature("Pracownicy (kartoteka, urlopy, czas pracy; 9 zł za pracownika)", "all",
                           ("/pracownicy", "/moj"), "", optin=True),
+    # Wlasciciel 2026-12-05: wynajem apartamentow na doby i sprzatanie; platny dodatek 99 zl za pierwszy apartament
+    # + 39 zl za kazdy kolejny miesiecznie (app/apartamenty.py). Wlaczany recznie, takze w planie wewnetrznym.
+    "apartamenty": Feature("Apartamenty: rezerwacje i sprzątanie (99 zł + 39 zł za kolejny apartament)", "all",
+                           ("/apartamenty", "/sprzatanie"), "", optin=True),
 }
 
 
@@ -153,6 +157,23 @@ def _int(v, default: int) -> int:
         return default
 
 
+# Moduly, ktore istnialy, zanim zapis planow zaczal pamietac liste znanych modulow ("known"). Modul dodany pozniej
+# (np. Dokumenty, 5.12.2026) trafia sam do zapisanych planow od swojego Feature.plan; usuniety recznie z planu
+# w Panelu Sygnavo juz nie wraca, bo po zapisie jest na liscie "known".
+_LEGACY_KNOWN = frozenset(MODULES) - {"dokumenty"}
+
+
+def _new_modules(p: dict) -> list[str]:
+    key = str(p.get("key"))
+    if key not in _PLAN_ORDER:
+        return []
+    known = set(p["known"]) if isinstance(p.get("known"), list) else _LEGACY_KNOWN
+    have = set(p.get("modules", []))
+    idx = _PLAN_ORDER.index(key)
+    return [k for k, f in MODULES.items() if k not in known and k not in have and f.plan
+            and f.plan in _PLAN_ORDER and _PLAN_ORDER.index(f.plan) <= idx]
+
+
 def load_plans(db: Session | None) -> list[dict]:
     """Plany do sprzedazy (bez wewnetrznego), w kolejnosci. Odczyt raz na sesje bazy."""
     import json
@@ -170,7 +191,7 @@ def load_plans(db: Session | None) -> list[dict]:
         try:
             data = json.loads(row.value)
             plans = [{"key": str(p["key"]), "name": str(p["name"]), "price": str(p.get("price", "")),
-                      "modules": [m for m in p.get("modules", []) if m in MODULES],
+                      "modules": [m for m in p.get("modules", []) if m in MODULES] + _new_modules(p),
                       "gb": _int(p.get("gb"), PLAN_GB.get(str(p["key"]), 0)),
                       "invoices": _int(p.get("invoices"), PLAN_INVOICES.get(str(p["key"]), 0))}
                      for p in data if p.get("key") and p["key"] != INTERNAL]
@@ -189,7 +210,7 @@ def save_plans(db: Session, plans: list[dict]) -> None:
     if row is None:
         row = AppSetting(key=PLANS_KEY, value="")
         db.add(row)
-    row.value = json.dumps(plans, ensure_ascii=False)
+    row.value = json.dumps([{**p, "known": sorted(MODULES)} for p in plans], ensure_ascii=False)
     db.info[PLANS_KEY] = plans
 
 
@@ -294,6 +315,23 @@ def set_enabled(db: Session, org: Organisation, key: str, on: bool | None) -> No
         keys.add(key)
     elif on is False and (key in MODULES or f.stage == "all"):
         keys.add("-" + key)
+    org.features = ",".join(sorted(keys))
+
+
+# Klient bez oplat (wlasciciel 5.12.2026: "dam kilku klientom za darmo aplikacje, bo bede ja testowal dzieki nim"):
+# znacznik w Organisation.features ustawiany w Panelu Sygnavo. Firma ma swoj plan i dodatki, ale nic nie placi:
+# nie kupuje planu ani dodatkow sama, nie dostaje przypomnien o koncu okresu probnego. Po odznaczeniu placi za plan.
+FREE_KEY = "bez_oplat"
+
+
+def free_of_charge(org: Organisation | None) -> bool:
+    return FREE_KEY in org_keys(org)
+
+
+def set_free_of_charge(org: Organisation, on: bool) -> None:
+    keys = org_keys(org) - {FREE_KEY}
+    if on:
+        keys.add(FREE_KEY)
     org.features = ",".join(sorted(keys))
 
 

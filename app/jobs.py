@@ -112,6 +112,11 @@ def _appt_messages(db):
     appt_messages.run(db)
 
 
+def _data_migrations(db):
+    from . import migracje
+    migracje.run_pending(db)
+
+
 def all_jobs() -> list[Job]:
     return [
         Job("mail-sync", config.MAIL_SYNC_SECONDS, 20, _mail),
@@ -130,6 +135,7 @@ def all_jobs() -> list[Job]:
         Job("sms-reminders", config.SMS_STATUS_MINUTES * 60, 300, _sms_reminders),
         Job("appt-messages", config.SMS_STATUS_MINUTES * 60, 330, _appt_messages),
         Job("prawo-watch", config.PRAWO_WATCH_HOURS * 3600, 3600, _prawo_watch),
+        Job("data-migrations", config.DATA_MIGRATION_SECONDS, 10, _data_migrations),
     ]
 
 

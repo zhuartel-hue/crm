@@ -27,10 +27,14 @@ ROLES = {
     "handlowiec": "Handlowiec",
     "magazyn": "Magazyn / serwis",
     "recepcja": "Recepcja",
+    "sprzatanie": "Sprzątanie",
 }
 # Recepcja (wlasciciel 5.12.2026): konto osoby z recepcji salonu/gabinetu widzi tylko modul Recepcja.
 # Rola do wyboru tylko, gdy organizacja ma wlaczony modul "wizyty".
 RECEPTION_ROLE = "recepcja"
+# Sprzatanie (modul Apartamenty, wlasciciel 5.12.2026): osoba sprzatajaca widzi tylko swoje sprzatania na telefonie.
+# Rola do wyboru tylko przy wlaczonym module "apartamenty"; konto nie placi ceny planu (app/plan_change.py).
+CLEANER_ROLE = "sprzatanie"
 # Rola konta zakladanego z karty pracownika (modul Pracownicy). Nie ma jej w ROLES: nie wybiera sie jej na liscie
 # uzytkownikow i nie da sie na nia zmienic innego konta; konto "Pracownik" nie placi ceny planu (app/plan_change.py).
 EMPLOYEE_ROLE = "pracownik"
@@ -40,28 +44,34 @@ ROLE_HINTS = {
     "ksiegowosc": "Faktury, koszty, bank, należności i ustawienia firmy. Bez zarządzania użytkownikami.",
     "handlowiec": "Kontrahenci, oferty, faktury, umowy, zadania. Bez banku, kosztów i ustawień.",
     "magazyn": "Magazyn (WZ/PZ), zamówienia, produkty, sprzęt i serwis, zadania.",
-    "recepcja": "Tylko Recepcja: kalendarz wizyt, klientki, wolne terminy i grafik. Bez faktur, banku i ustawień.",
+    "recepcja": "Tylko Recepcja: kalendarz wizyt, klientki, wolne terminy i grafik; przy module Apartamenty także "
+                "kalendarz rezerwacji i sprzątanie. Bez faktur, banku i ustawień.",
+    "sprzatanie": "Tylko własne sprzątania na telefonie (apartamenty do posprzątania, lista kontrolna, zdjęcie "
+                  "usterki). Bez opłaty za konto.",
 }
 
 # Sciezki zawsze dostepne po zalogowaniu.
 _COMMON = ("/konto", "/logout", "/firma/", "/static", "/zdjecia", "/sw.js", "/pomoc/", "/operator", "/szukaj/")
 # Czego rola NIE moze (prefiksy sciezek). Wlasciciel moze wszystko.
 _DENY = {
-    "ksiegowosc": ("/ustawienia/uzytkownicy", "/dostep", "/import"),
+    "ksiegowosc": ("/ustawienia/uzytkownicy", "/ustawienia/import", "/dostep", "/import"),
     "handlowiec": ("/ustawienia", "/dostep", "/import", "/bank", "/koszty", "/dziennik", "/naleznosci", "/raporty",
                    "/pracownicy"),
+    # Recepcja prowadzi rezerwacje i sprzatanie, ale nie zmienia apartamentow ani cennika (to szef).
+    RECEPTION_ROLE: ("/apartamenty/lista", "/apartamenty/nowy", "/apartamenty/ceny"),
 }
 # Magazyn: tylko to, co jest tu wymienione.
 _ALLOW_ONLY = {
     "magazyn": ("/start", "/wz", "/produkty", "/sprzet", "/zadania", "/kalendarz", "/zamowienia", "/moj"),
-    RECEPTION_ROLE: ("/wizyty", "/ustawienia/grafik", "/ustawienia/kolumny"),
+    RECEPTION_ROLE: ("/wizyty", "/ustawienia/grafik", "/ustawienia/kolumny", "/apartamenty", "/sprzatanie"),
 }
 # Strona startowa roli zamiast pulpitu firmy (pulpit pokazuje faktury i pieniadze).
-HOME = {RECEPTION_ROLE: "/wizyty"}
+HOME = {RECEPTION_ROLE: "/wizyty", CLEANER_ROLE: "/sprzatanie"}
 # Pracownik: tylko wlasny panel i konto; zadnych wspolnych stron z danymi firmy (wyszukiwarka, zdjecia, zmiana firmy).
 _ONLY = {
     EMPLOYEE_ROLE: ("/moj", "/konto", "/logout", "/static", "/sw.js", "/pomoc/", "/firma/logo",
                     "/ustawienia/kolumny"),  # szerokosci kolumn tabel: zapis tylko dla tej osoby
+    CLEANER_ROLE: ("/sprzatanie", "/konto", "/logout", "/static", "/sw.js", "/pomoc/", "/firma/logo"),
 }
 
 MAX_FAILED = 5
@@ -83,7 +93,7 @@ def can_open(role: str | None, path: str) -> bool:
     if role == "wlasciciel" or path == "/" or path.startswith(_COMMON):
         return True
     if role in _ALLOW_ONLY:
-        return path.startswith(_ALLOW_ONLY[role])
+        return path.startswith(_ALLOW_ONLY[role]) and not path.startswith(_DENY.get(role, ()))
     if role not in _DENY:
         return False  # nieznana rola: nic poza wspolnymi stronami
     return not path.startswith(_DENY[role])
@@ -295,10 +305,17 @@ def _roles_for(db: Session, org_id: int | None) -> dict[str, str]:
     """Role do wyboru: "Recepcja" tylko przy wlaczonym module Recepcja (albo gdy ktos juz ma te role)."""
     from . import features
 
-    if features.enabled(db.get(Organisation, org_id or 0), "wizyty") or db.scalar(select(User.id).where(
-            User.organisation_id == org_id, User.role == RECEPTION_ROLE).limit(1)) is not None:
-        return dict(ROLES)
-    return {k: v for k, v in ROLES.items() if k != RECEPTION_ROLE}
+    org = db.get(Organisation, org_id or 0)
+
+    def has(role: str) -> bool:
+        return db.scalar(select(User.id).where(User.organisation_id == org_id, User.role == role).limit(1)) is not None
+
+    out = dict(ROLES)
+    if not (features.enabled(org, "wizyty") or features.enabled(org, "apartamenty") or has(RECEPTION_ROLE)):
+        out.pop(RECEPTION_ROLE)
+    if not (features.enabled(org, "apartamenty") or has(CLEANER_ROLE)):
+        out.pop(CLEANER_ROLE)
+    return out
 
 
 @router.get("/ustawienia/uzytkownicy")

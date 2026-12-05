@@ -12,7 +12,8 @@ organizacji nie widzi jej danych.
 | Księgowość | Faktury, koszty, bank, należności, ustawienia firmy. Bez zarządzania użytkownikami. |
 | Handlowiec | Kontrahenci, oferty, faktury, umowy, zadania. Bez banku, kosztów i ustawień. |
 | Magazyn / serwis | Magazyn (WZ/PZ), produkty, sprzęt i serwis, zadania i kalendarz. |
-| Recepcja | Tylko moduł Recepcja: kalendarz wizyt, wolne terminy, klientki przy wizycie, grafik z urlopami. Do wyboru, gdy firma ma moduł Recepcja. |
+| Recepcja | Tylko moduł Recepcja: kalendarz wizyt, wolne terminy, klientki przy wizycie, grafik z urlopami, a przy module Apartamenty także rezerwacje i sprzątanie (bez zmiany apartamentów i cennika). Do wyboru, gdy firma ma moduł Recepcja albo Apartamenty. |
+| Sprzątanie | Tylko własne sprzątania apartamentów na telefonie: lista kontrolna, gotowe, zgłoszenie usterki ze zdjęciem. Bez cen, gości i faktur. Konto bezpłatne. Do wyboru, gdy firma ma moduł Apartamenty. |
 
 ## Jak zacząć (krok po kroku)
 1. Zaloguj się jako właściciel i wejdź w **System → Użytkownicy**.

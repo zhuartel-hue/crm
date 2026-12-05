@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session, defer, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
+from . import migracje
 from . import clock
 from . import dashboard as dash
 from . import doc_items
@@ -54,6 +55,7 @@ from .mail import service as mail
 from .mail.service import MailError
 from .mail import schedule as mail_schedule
 from .mail import html_view as mail_html_view
+from .mail import thread as mail_thread
 from .bank.mt940 import MT940Error
 from .ksef import ENVIRONMENTS as KSEF_ENVS
 from .ksef import qr as ksef_qr
@@ -260,6 +262,7 @@ async def lifespan(_app: FastAPI):
     with SessionLocal() as db:
         seed(db)
         users_mod.ensure_default_org(db)
+        auth.backfill_token_orgs(db)  # tokeny bez organizacji: authenticate() je odrzuca (izolacja klientow)
     # Zadania w tle w tym procesie (BACKGROUND_JOBS=app) albo w osobnym workerze (off), app/jobs.py.
     stop = jobs.start() if config.BACKGROUND_JOBS == "app" and not config.TEST_PANEL else None
     yield
@@ -383,6 +386,9 @@ app.include_router(online_pay_web.router)
 from . import pracownicy_web  # noqa: E402
 
 app.include_router(pracownicy_web.router)
+from . import apartamenty_web  # noqa: E402
+
+app.include_router(apartamenty_web.router)
 api.install(app)
 
 # SessionMiddleware musi byc dodany po require_login, zeby dzialal przed nim.
@@ -652,7 +658,11 @@ def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_d
     if request.session.get("role") == users_mod.EMPLOYEE_ROLE:
         return redirect("/moj")  # konto pracownika: tylko wlasny panel (modul Pracownicy)
     if request.session.get("role") in users_mod.HOME:  # np. Recepcja: od razu kalendarz wizyt, bez pulpitu z pieniedzmi
-        return redirect(users_mod.HOME[request.session["role"]])
+        home = users_mod.HOME[request.session["role"]]
+        org_home = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
+        if home == "/wizyty" and not features.enabled(org_home, "wizyty") and features.enabled(org_home, "apartamenty"):
+            home = "/apartamenty"  # Recepcja w firmie z samymi apartamentami
+        return redirect(home)
     company = current_company(request, db)
     today = clock.today_local()
     month_start = today.replace(day=1)
@@ -1759,6 +1769,19 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", k
         items = [{"id": p.id, "label": p.name, "sub": " · ".join(x for x in (p.code, p.ean) if x),
                   "url": f"/produkty/{p.id}"} for p in rows]
         model, owner = Product, Product.company_id
+    elif typ == "klient":
+        # Panel Sygnavo: klienci abonamentu (organizacje) po nazwie, firmie albo NIP-ie. Tylko operator.
+        from . import operator_panel
+
+        if not operator_panel.is_operator(db, request):
+            return JSONResponse({"items": [], "inne": [], "firma": company.short_name})
+        rows = [r for r in operator_panel._org_rows(db) if operator_panel._match(r, q)]
+        rows = sorted(rows, key=lambda r: rank(r["org"].name))[:10]
+        plans = features.plan_names(db)
+        items = [{"id": r["org"].id, "label": r["org"].name, "url": f"/operator/klient/{r['org'].id}",
+                  "sub": " · ".join(x for x in (", ".join(f"{n} NIP {nip}" if nip else n for n, nip in r["firms"]),
+                                                plans.get(r["org"].plan, (r["org"].plan,))[0]) if x)} for r in rows]
+        return JSONResponse({"items": items, "inne": [], "firma": company.short_name})
     elif typ == "pracownik":
         # Kartoteka pracownikow (modul Pracownicy): tylko dla rol, ktore moga ja otworzyc.
         from .models import Employee
@@ -1774,6 +1797,23 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", k
                   "sub": " · ".join(x for x in (e.position, "" if e.active else "zakończona współpraca") if x)}
                  for e in rows]
         model, owner = Employee, Employee.company_id
+    elif typ == "rezerwacja":
+        # Rezerwacje apartamentow (modul Apartamenty): gosc (nazwa, telefon, e-mail) albo nazwa apartamentu.
+        from .models import Apartment, Reservation
+
+        if not _can_open_for(request, db)("/apartamenty"):
+            return JSONResponse({"items": [], "inne": [], "firma": company.short_name})
+        cond = [search.match(q, Contractor.name, Contractor.short_name, Contractor.phone, Contractor.phone2,
+                             Contractor.email, Apartment.name)]
+        rows = db.scalars(select(Reservation).join(Apartment, Apartment.id == Reservation.apartment_id)
+                          .outerjoin(Contractor, Contractor.id == Reservation.contractor_id)
+                          .where(Reservation.company_id == company.id, *cond)
+                          .order_by(Reservation.date_from.desc()).limit(10)).all()
+        items = [{"id": r.id, "label": r.guest_label, "url": f"/apartamenty/rezerwacje/{r.id}", "name": r.guest_label,
+                  "sub": f"{r.apartment.name} · {r.date_from:%d.%m}–{r.date_to:%d.%m.%Y} · {r.status_label}"}
+                 for r in rows]
+        model, owner = Reservation, Reservation.company_id
+        cond = [Reservation.id.in_([r.id for r in rows] or [0])]
     else:
         cond = [search.match(q, Contractor.name, Contractor.short_name, Contractor.city, nip_cols=(Contractor.nip,))]
         rows = db.scalars(select(Contractor).where(Contractor.company_id == company.id, *cond)
@@ -4297,8 +4337,14 @@ def mail_view(mid: int, request: Request, db: Session = Depends(get_db)):
     show = trusted or request.query_params.get("obrazy") == "1"
     remote = mail_html_view.count_remote(m.body_html) if has_html else 0
     as_text = not has_html or request.query_params.get("tekst") == "1"
+    convo = mail_thread.conversation(db, m)
+    talk = []
+    if len(convo) > 1:
+        for r in convo:
+            main_txt, quoted = mail_thread.split_quote(mail_thread.body_of(r))
+            talk.append({"m": r, "text": main_txt, "quote": quoted, "current": r.id == m.id})
     return render(request, db, "mail_view.html", m=m, back=back, has_html=has_html, as_text=as_text,
-                  show_images=show, trusted=trusted, remote_images=remote)
+                  show_images=show, trusted=trusted, remote_images=remote, talk=talk)
 
 
 @app.post("/poczta/{mid}/przeczytany")
@@ -6734,7 +6780,65 @@ def call_delete(call_id: int, request: Request, db: Session = Depends(get_db)):
 
 # ---------------------------------------------------------------- import z Firmao
 
-@app.get("/import/firmao", response_class=HTMLResponse)
+IMPORT_HOME = "/ustawienia/import"
+IMPORT_FIRMAO = "/ustawienia/import/firmao"
+IMPORT_IFIRMA = "/ustawienia/import/ifirma"
+# Przeniesienie danych z innych programow (Ustawienia -> Przeniesienie danych). Tylko w jedna strone: w starym
+# programie niczego nie zmieniamy. Kolejny program = kolejny wpis tutaj i jego strona z instrukcja.
+IMPORT_SOURCES = (
+    {"key": "ifirma", "name": "iFirma", "url": IMPORT_IFIRMA,
+     "what": "Faktury sprzedaży z płatnościami i terminami, kontrahenci z pełnymi danymi, pozycje faktur z KSeF.",
+     "how": "Wklejasz klucz z iFirma. Około 2 minut pracy, resztę robi Sygnavo."},
+    {"key": "firmao", "name": "Firmao", "url": IMPORT_FIRMAO,
+     "what": "Faktury sprzedaży i kosztów z pozycjami i płatnościami, oferty, zamówienia, WZ i PZ, umowy, klienci, "
+             "osoby kontaktowe, produkty, notatki i zadania.",
+     "how": "Wpisujesz dane dostępu do API Firmao. Około 3 minut pracy, resztę robi Sygnavo."},
+)
+
+
+@app.get(IMPORT_HOME, response_class=HTMLResponse)
+def import_home(request: Request, db: Session = Depends(get_db)):
+    cid = current_company(request, db).id
+    state = {s["key"]: migracje.latest(db, cid, s["key"]) for s in IMPORT_SOURCES}
+    return render(request, db, "import_home.html", sources=IMPORT_SOURCES, state=state)
+
+
+@app.get(IMPORT_IFIRMA, response_class=HTMLResponse)
+def ifirma_import_page(request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    m = migracje.latest(db, company.id, "ifirma")
+    result = json.loads(m.result) if m is not None and m.result else {}
+    return render(request, db, "import_ifirma.html", m=m, result=result, ksef_on=ksef.enabled(company),
+                  default_from=dt.date(clock.today_local().year - 1, 1, 1), form=request.session.pop("ifirma_form", {}),
+                  mig_error=request.session.pop("ifirma_error", ""))
+
+
+@app.post(IMPORT_IFIRMA)
+async def ifirma_import_start(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    company = current_company(request, db)
+    login, key = str(form.get("login") or ""), str(form.get("key") or "")
+    try:
+        try:
+            date_from = dt.date.fromisoformat(str(form.get("date_from") or ""))
+        except ValueError:
+            raise ValueError("Wybierz datę „Od dnia”.") from None
+        migracje.start_ifirma(db, company, login, key, date_from, web_actor(request))
+    except ValueError as e:
+        db.rollback()
+        request.session["ifirma_error"] = str(e)
+        request.session["ifirma_form"] = {"login": login, "date_from": str(form.get("date_from") or "")}
+    return redirect(IMPORT_IFIRMA)
+
+
+@app.get("/import")
+@app.get("/import/firmao")
+def import_old_address(request: Request):
+    # Dawne adresy (menu "Import z Firmao" przed 5.12.2026): import jest teraz w Ustawieniach.
+    return redirect(IMPORT_FIRMAO if request.url.path == "/import/firmao" else IMPORT_HOME)
+
+
+@app.get(IMPORT_FIRMAO, response_class=HTMLResponse)
 def firmao_import_page(request: Request, db: Session = Depends(get_db)):
     cid = current_company(request, db).id
     counts = {"contractors": db.scalar(select(func.count(Contractor.id)).where(Contractor.company_id == cid)),
@@ -6744,10 +6848,29 @@ def firmao_import_page(request: Request, db: Session = Depends(get_db)):
               "contacts": db.scalar(select(func.count(Contact.id)).where(Contact.company_id == cid)),
               "products_firmao": db.scalar(select(func.count(Product.id)).where(
                   Product.company_id == cid, Product.source_ref.like("firmao:%")))}
-    return render(request, db, "firmao_import.html", counts=counts, result=request.session.pop("firmao_result", None))
+    m = migracje.latest(db, cid, "firmao")
+    return render(request, db, "firmao_import.html", counts=counts, result=request.session.pop("firmao_result", None),
+                  m=m, mresult=json.loads(m.result) if m is not None and m.result else {},
+                  names=migracje.NAMES, form=request.session.pop("firmao_form", {}),
+                  mig_error=request.session.pop("firmao_error", ""))
 
 
-@app.post("/import/firmao")
+@app.post(IMPORT_FIRMAO + "/api")
+async def firmao_api_start(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    org, login = str(form.get("org") or ""), str(form.get("login") or "")
+    try:
+        migracje.start_firmao(db, current_company(request, db), org, login, str(form.get("password") or ""),
+                              web_actor(request))
+    except ValueError as e:
+        db.rollback()
+        request.session["firmao_error"] = str(e)
+        request.session["firmao_form"] = {"org": org, "login": login}
+    return redirect(IMPORT_FIRMAO)
+
+
+@app.post(IMPORT_FIRMAO)
+@app.post("/import/firmao")  # dawny adres formularza (otwarte karty sprzed przeniesienia)
 async def firmao_import_run(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     result = {}
@@ -6769,9 +6892,9 @@ async def firmao_import_run(request: Request, db: Session = Depends(get_db)):
     except ValueError as e:
         db.rollback()
         flash(request, str(e))
-        return redirect("/import/firmao")
+        return redirect(IMPORT_FIRMAO)
     request.session["firmao_result"] = result
-    return redirect("/import/firmao")
+    return redirect(IMPORT_FIRMAO)
 
 
 # ---------------------------------------------------------------- aplikacja na telefon (PWA)

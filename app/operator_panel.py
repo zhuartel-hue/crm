@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import config, features, tenancy
+from . import clock, config, features, tenancy
 from .db import get_db
 from .models import Company, Organisation, User
 from .services import audit
@@ -38,9 +38,11 @@ def _actor(request: Request) -> str:
     return f"operator ({request.session.get('user', '?')})"
 
 
-def _org_rows(db: Session) -> list[dict]:
+def _org_rows(db: Session, oid: int | None = None) -> list[dict]:
+    """Wiersze organizacji do Panelu Sygnavo (oid = tylko ta jedna, do strony klienta)."""
     with tenancy.scope(None):  # operator widzi wszystkie organizacje
-        orgs = list(db.scalars(select(Organisation).order_by(Organisation.id)))
+        q = select(Organisation).order_by(Organisation.id)
+        orgs = list(db.scalars(q.where(Organisation.id == oid) if oid else q))
         companies: dict[int, list[Company]] = {}
         for c in db.scalars(select(Company).order_by(Company.id)):
             companies.setdefault(c.organisation_id or 0, []).append(c)
@@ -74,8 +76,77 @@ def _org_rows(db: Session) -> list[dict]:
                          "self_signup": o.id in signed_up and o.plan != features.INTERNAL,
                          "ocr": {**ocr.get(o.id, {"all": 0, "reads": 0, "cost": 0}), "limit": koszty_ai.monthly_limit(o),
                                  "extra": o.ocr_extra_reads or 0, "on": features.enabled(o, koszty_ai.FEATURE)},
+                         "addons": [m["label"] for m in mods if m["on"] and m["source"] == "recznie"],
+                         "removed": [m["label"] for m in mods if not m["on"] and m["source"] == "recznie"],
+                         **_money(db, o),
                          **_space(db, o, sum(sum(per_company[c.id].values()) for c in companies.get(o.id, [])))})
     return rows
+
+
+def _money(db: Session, org: Organisation) -> dict:
+    """Ile klient placi miesiecznie netto (cena planu x platne konta + Pracownicy + Recepcja), jak w
+    app/plan_change.py, i stan platnosci w prostych slowach do listy klientow."""
+    from decimal import Decimal
+
+    from . import plan_change, signup
+
+    prices = {p["key"]: Decimal(p["month"]) for p in signup.plan_choices(db)}
+    if org.plan == features.INTERNAL:
+        return {"monthly": None, "after_trial": None, "pay_state": "wewnetrzny"}
+    extra = plan_change._employees(db, org, False, False)["emp_amount"] + plan_change.reception(db, org, False, False)["rec_amount"]
+    seats = plan_change.users_count(db, org)
+
+    def cost(plan: str) -> Decimal:
+        return prices.get(plan, Decimal("0")) * seats + extra
+
+    if org.status != "active":
+        state = "zablokowana"
+    elif features.free_of_charge(org):
+        return {"monthly": Decimal("0"), "after_trial": None, "worth": cost(org.plan), "pay_state": "tester"}
+    elif features.in_trial(org):
+        state = "probny"
+    elif plan_change.paid_active(org):
+        state = "oplacony"
+    elif org.plan == signup.FREE_PLAN:
+        state = "darmowy"
+    else:
+        state = "nieoplacony"
+    if state == "probny":
+        return {"monthly": Decimal("0"), "after_trial": cost(org.chosen_plan or org.plan), "pay_state": state}
+    return {"monthly": cost(org.plan), "after_trial": None, "pay_state": state}
+
+
+def _match(row: dict, q: str) -> bool:
+    """Szukanie klienta: kazde slowo w nazwie, firmach, NIP-ach albo loginach (bez wielkosci liter i ogonkow)."""
+    from . import search
+
+    o = row["org"]
+    hay = search.fold(" ".join([o.name, *[f"{n} {nip or ''}" for n, nip in row["firms"]],
+                                *[f"{u.login} {u.email or ''}" for u in row["people"]]]))
+    digits = "".join(ch for ch in q if ch.isdigit())
+    if digits and len(digits) >= 3 and not any(ch.isalpha() for ch in q):
+        return any(digits in "".join(ch for ch in (nip or "") if ch.isdigit()) for _, nip in row["firms"])
+    return all(w in hay for w in search.fold(q).split())
+
+
+def _pending_signups(db: Session) -> list[dict]:
+    """Rejestracje, w ktorych nikt jeszcze nie kliknal linku z e-maila (firmy jeszcze nie ma w Sygnavo)."""
+    import datetime as dt
+    import json
+
+    from .models import Signup
+
+    now = dt.datetime.now(dt.UTC).replace(tzinfo=None)
+    out = []
+    for s in db.scalars(select(Signup).where(Signup.confirmed_at.is_(None), Signup.expires_at > now)
+                        .order_by(Signup.created_at.desc())):
+        try:
+            d = json.loads(s.data_json or "{}")
+        except ValueError:
+            d = {}
+        out.append({"email": s.email, "name": d.get("name", ""), "nip": d.get("nip", ""), "plan": d.get("plan", ""),
+                    "person": d.get("person", ""), "city": d.get("city", ""), "created": s.created_at, "expires": s.expires_at})
+    return out
 
 
 def _space(db: Session, org: Organisation, used: int) -> dict:
@@ -113,29 +184,62 @@ def _org(db: Session, oid: int) -> Organisation:
 
 
 @router.get("/operator", response_class=HTMLResponse)
-def panel(request: Request, org: int | None = None, db: Session = Depends(get_db)):
+def panel(request: Request, org: int | None = None, q: str = "", db: Session = Depends(get_db)):
+    """Lista klientow Sygnavo. Szczegoly klienta (plan, dodatki, osoby) na /operator/klient/{id}."""
     from .main import render
 
     _require(db, request)
-    from .users import has_2fa
+    if org:  # dawne linki (np. w powiadomieniach o nowej firmie): od razu strona klienta
+        return RedirectResponse(f"/operator/klient/{org}", status_code=303)
+    from . import storage_usage, sygnavo_mails
 
     rows = _org_rows(db)
+    me = db.get(User, request.session.get("user_id") or 0)
+    mine = [r for r in rows if r["org"].plan == features.INTERNAL or (me and r["org"].id == me.organisation_id)]
+    clients = [r for r in rows if r not in mine]
+    q = q.strip()[:100]
+    shown = [r for r in clients if _match(r, q)] if q else clients
+    shown.sort(key=lambda r: r["org"].created_at or r["org"].id, reverse=True)
+    pending = _pending_signups(db)
+    stats = {"clients": len(clients), "paying": sum(r["pay_state"] == "oplacony" for r in clients),
+             "trial": sum(r["pay_state"] == "probny" for r in clients),
+             "free": sum(r["pay_state"] == "tester" for r in clients),
+             "monthly": sum((r["monthly"] or 0) for r in clients if r["pay_state"] == "oplacony"),
+             "pending": len(pending)}
+    return render(request, db, "operator.html", rows=shown, mine=mine, stats=stats, pending=pending, q=q,
+                  ocr_total=_ocr_total(rows), plans=features.plan_names(db), human_size=storage_usage.human,
+                  sygnavo_waiting=len(sygnavo_mails.pending(db)))
+
+
+def _client_page(request: Request, db: Session, oid: int, temp_password: dict | None = None):
     from . import storage_usage
+    from .main import render
+    from .users import has_2fa
 
-    from . import sygnavo_mails
+    rows = _org_rows(db, oid)
+    if not rows:
+        raise HTTPException(404)
+    me = db.get(User, request.session.get("user_id") or 0)
+    r = rows[0]
+    own = r["org"].plan == features.INTERNAL or bool(me and r["org"].id == me.organisation_id)
+    return render(request, db, "operator_client.html", r=r, own=own, plans=features.plan_names(db),
+                  human_size=storage_usage.human, me_2fa=has_2fa(me), temp_password=temp_password)
 
-    return render(request, db, "operator.html", rows=rows, ocr_total=_ocr_total(rows), plans=features.plan_names(db), open_org=org, human_size=storage_usage.human,
-                  sygnavo_waiting=len(sygnavo_mails.pending(db)),
-                  modules=features.MODULES, me_2fa=has_2fa(db.get(User, request.session.get("user_id") or 0)))
+
+@router.get("/operator/klient/{oid}", response_class=HTMLResponse)
+def client_page(oid: int, request: Request, db: Session = Depends(get_db)):
+    _require(db, request)
+    return _client_page(request, db, oid)
 
 
-def _back(oid: int) -> RedirectResponse:
-    return RedirectResponse(f"/operator?org={oid}#org-{oid}", status_code=303)
+def _back(oid: int, anchor: str = "") -> RedirectResponse:
+    return RedirectResponse(f"/operator/klient/{oid}" + (f"#{anchor}" if anchor else ""), status_code=303)
 
 
 @router.post("/operator/{oid}/plan")
 def set_plan(oid: int, request: Request, plan: str = Form(...), status: str = Form("active"),
-             db: Session = Depends(get_db)):
+             bez_oplat: str = Form(""), bez_oplat_pole: str = Form(""), db: Session = Depends(get_db)):
+    """Plan, dostep i "Nie placi (tester)". Znacznik zmienia sie tylko, gdy formularz ma to pole (bez_oplat_pole)."""
     _require(db, request)
     if plan not in features.plan_names(db) or status not in ("active", "blocked"):
         raise HTTPException(400, "Nieznany plan lub status")
@@ -144,11 +248,38 @@ def set_plan(oid: int, request: Request, plan: str = Form(...), status: str = Fo
         if status == "blocked" and org.id == db.get(User, request.session.get("user_id")).organisation_id:
             raise HTTPException(400, "Nie można zablokować własnej organizacji")
         old = (org.plan, org.status)
+        was_free = features.free_of_charge(org)
+        free = bool(bez_oplat) if bez_oplat_pole else was_free
+        if free and org.plan == features.INTERNAL and plan == features.INTERNAL:
+            free = was_free  # plan wewnetrzny i tak nic nie placi
+        notes = []
+        if free and not was_free and features.in_trial(org):
+            # Tester w okresie probnym: zostaje na planie, ktory ma teraz (wybrany przy rejestracji), a okres probny
+            # sie konczy (bez przypomnien i bez przejscia na Start).
+            if plan == org.plan:
+                plan = features.effective_plan(org) or plan
+            notes.append(f"okres próbny do {clock.to_local(org.trial_ends_at):%d.%m.%Y} zakończony")
+            org.trial_ends_at = None
         org.plan, org.status = plan, status
+        if free != was_free:
+            features.set_free_of_charge(org, free)
+            notes.append("nie płaci (tester): " + ("tak" if free else "nie, od dziś płaci za plan"))
+            from . import sygnavo_mails
+
+            sygnavo_mails.expire_stale(db)  # czekajace przypomnienia o koncu okresu probnego nie wyjda
         _log(db, request, "operator.plan",
-              f"Organizacja {org.id} {org.name}: plan {old[0]} → {plan}, status {old[1]} → {status}")
+             f"Organizacja {org.id} {org.name}: plan {old[0]} → {plan}, status {old[1]} → {status}"
+             + "".join(f"; {n}" for n in notes))
         db.commit()
-    request.session["flash"] = f"Zapisano plan i status: {org.name}."
+    name = features.plan_names(db).get(plan, (plan,))[0]
+    if free and not was_free:
+        msg = f"{org.name}: nie płaci (tester). Ma plan {name} i dodatki bez opłat, bez przypomnień o płatności."
+    elif was_free and not free:
+        msg = (f"{org.name}: od dziś płaci za plan {name}. Klient opłaca go w Ustawienia → Plan i płatność "
+               "(faktura z linkiem do zapłaty); na liście ma status „nieopłacony”, dopóki nie zapłaci.")
+    else:
+        msg = f"Zapisano plan i status: {org.name}."
+    request.session["flash"] = msg
     return _back(oid)
 
 
@@ -184,7 +315,7 @@ def set_module(oid: int, request: Request, key: str = Form(...), state: str = Fo
         _log(db, request, "operator.modul", f"Organizacja {org.id} {org.name}: {features.get(key).label} - {word}")
         db.commit()
         request.session["flash"] = f"{features.get(key).label}: {word} ({org.name})."
-    return _back(oid)
+    return _back(oid, f"m-{key}")
 
 
 # --- edytor planow --------------------------------------------------------------------------------
@@ -310,7 +441,7 @@ def restore_access(oid: int, uid: int, request: Request, action: str = Form(""),
 
     def back(msg: str) -> RedirectResponse:
         request.session["flash"] = msg
-        return _back(oid)
+        return _back(oid, "osoby")
 
     if action not in ACCESS_ACTIONS:
         raise HTTPException(400, "Nieznana akcja")
@@ -352,9 +483,7 @@ def restore_access(oid: int, uid: int, request: Request, action: str = Form(""),
         db.commit()
     if temp:
         # Haslo pokazujemy tylko w tej odpowiedzi; nie trafia do sesji, dziennika ani logow.
-        rows = _org_rows(db)
-        return render(request, db, "operator.html", rows=rows, ocr_total=_ocr_total(rows), plans=features.plan_names(db), open_org=oid,
-                      modules=features.MODULES, me_2fa=has_2fa(me), temp_password={"login": user.login, "password": temp, "org": oid})
+        return _client_page(request, db, oid, temp_password={"login": user.login, "password": temp, "org": oid})
     return back(f"{user.login}: {what}." + (" Link wyjdzie e-mailem w ciągu minuty." if action == "link" else ""))
 
 

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Sprzątanie {{ t.apartment.name }}{% endblock %}
+{% block content %}
+{{ back_nav(base, 'Sprzątanie' if boss else 'Moje sprzątania', t.apartment.name ~ ', ' ~ t.day.strftime('%d.%m')) }}
+<div class="row"><h1 style="margin:0 6px 0 0"><span class="apt-dot" style="background:{{ t.apartment.color }}"></span>{{ t.apartment.name }}</h1>
+<span class="apt-st st-{{ 'ready' if t.is_ready else ('work' if t.status == 'in_progress' else ('alarm' if dl.alarm else 'todo')) }}" id="ct-state">{{ t.status_label }}</span></div>
+<p class="muted" style="margin:2px 0 8px">{{ DAYS_FULL[t.day.weekday()] }} {{ t.day.strftime('%d.%m.%Y') }} · <span class="{{ 'apt-urgent' if dl.urgent }}">{{ dl.label }}</span>{% if t.apartment.address %} · {{ t.apartment.address }}{% endif %}</p>
+{% if dl.alarm %}<div class="flash warn" role="alert">Gość przyjeżdża dziś o {{ t.apartment.checkin_time }}, a apartament nie jest gotowy.</div>{% endif %}
+{% if t.assignee_user_id is none and not boss %}<form method="post" action="/sprzatanie/{{ t.id }}/biore" style="margin:0 0 8px"><button class="btn primary">Biorę to sprzątanie</button></form>{% endif %}
+<div class="row apt-actions">
+  {% if t.status == 'todo' %}<form method="post" action="/sprzatanie/{{ t.id }}/status" style="margin:0"><input type="hidden" name="status" value="in_progress"><button class="btn">Zaczynam</button></form>{% endif %}
+  {% if t.status in ('todo', 'in_progress') %}<form method="post" action="/sprzatanie/{{ t.id }}/status" style="margin:0"><input type="hidden" name="status" value="done"><button class="btn primary">✓ Gotowe</button></form>{% endif %}
+  {% if boss and t.status == 'done' %}<form method="post" action="/sprzatanie/{{ t.id }}/status" style="margin:0"><input type="hidden" name="status" value="checked"><button class="btn primary">Sprawdzone</button></form>{% endif %}
+  {% if t.status != 'todo' %}<form method="post" action="/sprzatanie/{{ t.id }}/status" style="margin:0"><input type="hidden" name="status" value="{{ 'in_progress' if t.is_ready else 'todo' }}"><button class="btn">Cofnij</button></form>{% endif %}
+</div>
+{% if t.note %}<div class="card"><b>Uwagi:</b> {{ t.note }}</div>{% endif %}
+{% set items = t.apartment.checklist_items %}
+{% if items %}<form method="post" action="/sprzatanie/{{ t.id }}/lista" class="card apt-check" id="ct-list" data-url="/sprzatanie/{{ t.id }}/lista"><h2 style="margin-top:0">Lista kontrolna <span class="muted" id="ct-count">{{ done|length }}/{{ items|length }}</span></h2>
+  {% for it in items %}<label class="apt-ci"><input type="checkbox" name="item" value="{{ it }}" {{ 'checked' if it in done }}> {{ it }}</label>{% endfor %}
+  <noscript><button class="btn small">Zapisz listę</button></noscript>
+</form>{% endif %}
+{% if t.apartment.access_info %}<div class="card"><h2 style="margin-top:0">Dostęp</h2><div class="apt-pre">{{ t.apartment.access_info }}</div></div>{% endif %}
+<form method="post" action="/sprzatanie/{{ t.id }}/problem" enctype="multipart/form-data" class="card" id="zgloszenie"><h2 style="margin-top:0">Usterka albo brak</h2>
+  <textarea name="problem" rows="3" maxlength="5000" placeholder="np. pęknięty kubek, brak papieru, cieknie kran" aria-label="Opis usterki albo braku">{{ t.problem or '' }}</textarea>
+  <div class="row" style="margin-top:6px"><label class="btn small" for="ct-photos">+ Zdjęcie</label><input id="ct-photos" type="file" name="photos" accept="image/*" capture="environment" multiple hidden><span class="muted apt-help" id="ct-photos-n"></span><span class="spacer"></span><button class="btn primary small">Zapisz zgłoszenie</button></div>
+  {% if t.photos %}<div class="apt-photos">{% for p in t.photos %}<a href="/sprzatanie/zdjecie/{{ p.id }}" target="_blank" rel="noopener"><img src="/sprzatanie/zdjecie/{{ p.id }}" alt="{{ p.filename }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+</form>
+{% if boss %}
+<form method="post" action="/apartamenty/sprzatanie/{{ t.id }}/przydziel" class="card"><h2 style="margin-top:0">Kto sprząta</h2><div class="row">
+  <select name="assignee_user_id" aria-label="Kto sprząta" style="max-width:260px"><option value="">— nikt —</option>{% for u in cleaners %}<option value="{{ u.id }}" {{ 'selected' if t.assignee_user_id == u.id }}>{{ u.name or u.login }}</option>{% endfor %}</select>
+  <input type="hidden" name="back" value="/apartamenty/sprzatanie/{{ t.id }}"><button class="btn">Zapisz</button></div>
+  {% if t.done_at %}<p class="muted apt-help" style="margin:6px 0 0">Gotowe {{ t.done_at.strftime('%d.%m %H:%M') }}{{ ' (' ~ t.done_by ~ ')' if t.done_by }}{% if t.checked_by %} · sprawdził(a) {{ t.checked_by }}{% endif %}</p>{% endif %}
+  {% if t.reservation_id %}<p class="apt-help" style="margin:6px 0 0"><a href="/apartamenty/rezerwacje/{{ t.reservation_id }}">Rezerwacja, po której jest sprzątanie</a></p>{% endif %}
+</form>
+{% endif %}
+<script src="/static/aptform.js?v=2" defer></script>
+{% endblock %}

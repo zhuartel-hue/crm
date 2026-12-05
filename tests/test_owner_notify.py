@@ -128,5 +128,5 @@ def test_deleting_test_firm_removes_its_notices(anon, client, monkeypatch):  # n
 
 def test_operator_user_table_scrolls_on_phone(client):
     # Tabela uzytkownikow w karcie firmy jest szersza niz telefon; karta ma overflow:hidden, wiec przewija sie owijka.
-    page = client.get("/operator").text
-    assert ".op-body .tbl-wrap{overflow-x:auto" in page and '<div class="tbl-wrap"><table class="op-users">' in page
+    page = client.get("/operator/klient/1").text
+    assert ".op-sec .tbl-wrap{overflow-x:auto" in page and '<div class="tbl-wrap"><table class="op-users">' in page

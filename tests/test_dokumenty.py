@@ -246,3 +246,34 @@ def test_usage_counts_documents(client):
     with SessionLocal() as db:
         assert storage_usage.by_company(db, [1])[1]["documents"] == len(PDF)
     assert re.search(r"<td>Dokumenty</td><td class=\"n\">", client.get("/ustawienia/plan").text)
+
+
+def test_new_module_reaches_plans_saved_before_it(client):
+    """Plany zapisane w Panelu Sygnavo przed dodaniem modulu Dokumenty dostaja go same od planu Firma;
+    po ponownym zapisie bez modulu (wylaczony recznie) juz nie wraca."""
+    import json
+
+    from app import features
+    from app.db import SessionLocal
+    from app.models import AppSetting
+
+    with SessionLocal() as db:
+        old = [{k: v for k, v in p.items()} for p in features.default_plans()]
+        for p in old:
+            p["modules"] = [m for m in p["modules"] if m not in ("dokumenty", "poprawki_ai", "sms")]
+        db.merge(AppSetting(key=features.PLANS_KEY, value=json.dumps(old, ensure_ascii=False)))
+        db.commit()
+    with SessionLocal() as db:
+        has = {p["key"]: "dokumenty" in p["modules"] for p in features.load_plans(db)}
+        assert has == {"start": False, "faktury": False, "firma": True, "handel": True, "biznes": True}
+        # starsze moduly usuniete z zapisanego wiersza (poprawki_ai, sms) NIE wracaja same
+        assert not any(m in p["modules"] for p in features.load_plans(db) for m in ("poprawki_ai", "sms"))
+        plans = features.load_plans(db)
+        for p in plans:
+            if p["key"] == "handel":
+                p["modules"] = [m for m in p["modules"] if m != "dokumenty"]
+        features.save_plans(db, plans)
+        db.commit()
+    with SessionLocal() as db:
+        has = {p["key"]: "dokumenty" in p["modules"] for p in features.load_plans(db)}
+        assert has["handel"] is False and has["firma"] is True
