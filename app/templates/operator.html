@@ -4,6 +4,7 @@
 {% set o = r.org %}
 {% if r.pay_state == 'probny' %}<span class="badge" title="Okres próbny do {{ (o.trial_ends_at|lokalnie).strftime('%d.%m.%Y') }}: pełna wersja, bez opłat">próbny do {{ (o.trial_ends_at|lokalnie).strftime('%d.%m') }}</span>
 {% elif r.pay_state == 'oplacony' %}<span class="badge ok" title="Opłacony do {{ o.paid_until.strftime('%d.%m.%Y') }}">opłacony do {{ o.paid_until.strftime('%d.%m') }}</span>
+{% elif r.pay_state == 'tester' %}<span class="badge op-free" title="Nie płaci: konto testowe (ustawione w Panelu Sygnavo)">bez opłat</span>
 {% elif r.pay_state == 'darmowy' %}<span class="badge">darmowy</span>
 {% elif r.pay_state == 'zablokowana' %}<span class="badge op-bad">zablokowany</span>
 {% elif r.pay_state == 'nieoplacony' %}<span class="badge op-bad" title="Plan płatny bez opłaconego okresu">nieopłacony</span>
@@ -11,12 +12,14 @@
 {%- endmacro %}
 {% macro money_cell(r) -%}
 {% if r.monthly is none %}<span class="muted">–</span>
+{% elif r.pay_state == 'tester' %}<span class="muted" title="Bez opłat. Plan wart {{ r.worth|money }} zł / mies.">0 zł</span>
 {% elif r.pay_state == 'probny' %}<span class="muted" title="Teraz nic nie płaci. Po okresie próbnym (plan {{ plans[r.org.chosen_plan or r.org.plan][0] if (r.org.chosen_plan or r.org.plan) in plans else '' }}): {{ r.after_trial|money }} zł / mies.">0 zł</span>
 {% else %}<span{% if r.org.billing_period == 'rok' %} title="Płaci rocznie"{% endif %}>{{ r.monthly|money }} zł</span>{% endif %}
 {%- endmacro %}
 {% block content %}
 <style>
 .op-bad{background:var(--danger-weak);color:var(--danger)}
+.op-free{background:var(--accent-weak);color:var(--accent)}
 .op-head{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .op-head h1{margin:0 6px 0 0}
 .op-table tr.op-row{cursor:pointer}
@@ -36,7 +39,7 @@
 <p class="muted" style="margin:0 0 8px;font-size:calc(13px*var(--fs,1))">Tu zarządzasz klientami, którzy kupili Sygnavo. Kliknij klienta, żeby zmienić mu plan, zaznaczyć funkcje dodatkowe albo pomóc jego pracownikom z logowaniem. Klienci tej strony nie widzą.</p>
 
 <div class="grid stats">
-  <div class="card stat"><div class="l">Klienci</div><div class="v" data-testid="stat-clients">{{ stats.clients }}</div></div>
+  <div class="card stat"><div class="l">Klienci{% if stats.free %} (w tym bez opłat: {{ stats.free }}){% endif %}</div><div class="v" data-testid="stat-clients">{{ stats.clients }}</div></div>
   <div class="card stat"><div class="l">Płacący</div><div class="v">{{ stats.paying }}</div></div>
   <div class="card stat"><div class="l">Na okresie próbnym</div><div class="v">{{ stats.trial }}</div></div>
   <div class="card stat"><div class="l">Płacą razem miesięcznie (netto)</div><div class="v">{{ stats.monthly|money }} zł</div></div>

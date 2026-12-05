@@ -102,9 +102,12 @@ def paid_active(org: Organisation) -> bool:
     return bool(org.paid_until and org.paid_until >= today() and org.plan not in (signup.FREE_PLAN, features.INTERNAL))
 
 
+FREE_MSG = "Masz Sygnavo bez opłat. Plan i dodatki ustawia obsługa Sygnavo: napisz do nas, info@sygnavo.com."
+
+
 def options(db: Session, org: Organisation) -> list[dict]:
     """Plany, na ktore klient moze przejsc, z kwota do zaplaty teraz."""
-    if org.plan == features.INTERNAL:
+    if org.plan == features.INTERNAL or features.free_of_charge(org):
         return []
     rank = _rank(db)
     floor = rank.get(org.plan, -1) if paid_active(org) else rank.get(signup.FREE_PLAN, 0)
@@ -166,6 +169,8 @@ def _contractor(db: Session, seller: Company, org: Organisation, company: Compan
 
 def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
     """Przechodzi na wyzszy plan i wystawia fakture w firmie sprzedajacej. Wywolujacy robi commit."""
+    if features.free_of_charge(org):
+        raise services.ServiceError(FREE_MSG)
     allowed = {o["key"]: o for o in options(db, org)}
     if key not in allowed:
         raise services.ServiceError("Tego planu nie można teraz wybrać.")
@@ -262,7 +267,7 @@ def pack_quote(db: Session, org: Organisation, key: str) -> dict:
 
 
 def pack_options(db: Session, org: Organisation) -> list[dict]:
-    if quota.unlimited(org):
+    if quota.unlimited(org) or features.free_of_charge(org):
         return []
     return [pack_quote(db, org, k) for k in quota.PACKS]
 
@@ -273,6 +278,8 @@ def _pack_label(gb: int) -> str:
 
 def buy_pack(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
     """Dokupuje miejsce i wystawia fakture w firmie sprzedajacej."""
+    if features.free_of_charge(org):
+        raise services.ServiceError(FREE_MSG)
     if quota.unlimited(org):
         raise services.ServiceError("Twój plan nie ma limitu miejsca.")
     q = pack_quote(db, org, key)
@@ -330,6 +337,8 @@ DOCS_ITEM = "Sygnavo – moduł Dokumenty"
 def docs_addon(db: Session, org: Organisation) -> dict | None:
     """Oferta modulu Dokumenty jako dodatku (plany Start i Faktury); None, gdy modul juz dziala albo jest w planie.
     Cena: DOCS_ADDON_PRICE za firme (NIP) miesiecznie. Na oplaconym planie doplata za dni do konca okresu."""
+    if features.free_of_charge(org):
+        return None
     if org.plan == features.INTERNAL or features.enabled(org, DOCS):
         return None
     if features.source(org, DOCS) == "recznie":
@@ -350,6 +359,8 @@ def docs_addon(db: Session, org: Organisation) -> dict | None:
 
 def buy_docs(db: Session, org: Organisation, owner: User) -> Invoice:
     """Wlacza modul Dokumenty jako dodatek i wystawia fakture w firmie sprzedajacej."""
+    if features.free_of_charge(org):
+        raise services.ServiceError(FREE_MSG)
     q = docs_addon(db, org)
     if q is None:
         raise services.ServiceError("Moduł Dokumenty już działa w Twoim planie.")
@@ -440,6 +451,7 @@ def plan_page(request: Request, db: Session = Depends(get_db)):
     return render(request, db, "plan.html", org=org, plan_name=names.get(features.effective_plan(org) or "", ("", ""))[0],
                   base_name=names.get(org.plan, ("", ""))[0], chosen_name=names.get(org.chosen_plan or "", ("", ""))[0],
                   in_trial=features.in_trial(org), paid=paid_active(org), options=options(db, org),
+                  free=features.free_of_charge(org),
                   invoices=invoices(db, org), internal=org.plan == features.INTERNAL,
                   seller_ok=signup.seller_company(db) is not None,
                   usage=storage_usage.for_organisation(db, org.id), human_size=storage_usage.human,

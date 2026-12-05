@@ -23,3 +23,11 @@ Strona tylko dla właściciela Sygnavo (`/operator`, link „Panel Sygnavo” w 
 włącz to, co klient chce lub dokupił), **W planie** (funkcje w cenie; wyłącz, gdy klient ich nie chce, „jak w planie”
 cofa ręczne ustawienie), Osoby z dostępem (przywracanie dostępu z kodem 2FA), Funkcje próbne, usunięcie firmy z rejestracji.
 Każda zmiana wraca na tę samą stronę, w to samo miejsce, z komunikatem.
+
+## Klient bez opłat (tester), 5.12.2026
+Na stronie klienta w „Plan i dostęp” pole **Nie płaci (tester)**. Zaznaczone: klient ma swój plan i dodatki bez opłat,
+na liście ma plakietkę „bez opłat” i 0 zł, nie kupuje sam planu ani dodatków (Ustawienia → Plan i płatność pokazuje
+„bez opłat”), nie dostaje przypomnień o końcu okresu próbnego (czekające stają się nieaktualne). Zaznaczenie w okresie
+próbnym kończy okres próbny i zostawia plan, który klient miał (wybrany przy rejestracji). Odznaczenie: od tego dnia
+klient płaci za plan; widzi go do opłacenia w Ustawienia → Plan i płatność, a na liście ma „nieopłacony”, dopóki
+nie zapłaci. Każda zmiana jest w dzienniku Sygnavo. Znacznik: klucz `bez_oplat` w Organisation.features.

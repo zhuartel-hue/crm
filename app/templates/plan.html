@@ -5,6 +5,10 @@
 {% if internal %}
 <div class="card"><p style="margin:0">Twoja organizacja ma plan wewnętrzny ze wszystkimi modułami. Nie ma tu nic do opłacenia.</p></div>
 {% else %}
+{% if free %}
+<div class="card" data-testid="free-plan"><p style="margin:0 0 4px">Teraz działa: <b>{{ plan_name }}</b> <span class="badge ok">bez opłat</span></p>
+  <p class="muted" style="margin:0">Korzystasz z Sygnavo bez opłat. Plan i dodatki ustawia obsługa Sygnavo. Chcesz coś zmienić? Napisz do nas: info@sygnavo.com.</p></div>
+{% else %}
 <div class="card">
   <p style="margin:0 0 4px">Teraz działa: <b>{{ plan_name }}</b>
   {% if in_trial %}<span class="badge">okres próbny do {{ (org.trial_ends_at|lokalnie).strftime('%d.%m.%Y') }}</span>{% endif %}
@@ -34,6 +38,7 @@
 {% endfor %}
 </div>
 <p class="muted" style="font-size:calc(13px*var(--fs,1))">Nowy plan działa od razu. Faktura VAT pojawi się poniżej: zapłacisz ją BLIKIEM, szybkim przelewem, kodem QR w aplikacji banku albo zwykłym przelewem w ciągu 7 dni.</p>
+{% endif %}
 {% endif %}
 
 {% if docs %}
