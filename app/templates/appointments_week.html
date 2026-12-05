@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_appt_nav.html" import appt_switch %}
-{% block title %}Wizyty – tydzień{% endblock %}
+{% block title %}Recepcja – tydzień{% endblock %}
 {% block content %}
 {% set sid = v.staff.id if v.staff else none %}
 {% set q = '&osoba=%d' % sid if sid else '' %}
@@ -16,15 +16,16 @@
 </div>
 <p class="muted appt-sum">{{ v.count }} {{ 'wizyta' if v.count == 1 else ('wizyty' if 2 <= v.count % 10 <= 4 and not 12 <= v.count % 100 <= 14 else 'wizyt') }}{% if v.total %} · razem {{ v.total|money }} zł brutto{% endif %}{% if not sid and people|length > 1 %} · kolor = osoba{% endif %}</p>
 <div class="card appt-wrap">
-  <div class="appt-grid appt-week" style="--cols:7;--colw:120px;--slot:{{ v.slot_px }}px">
+  <div class="appt-grid appt-week" style="--cols:7;--colw:120px;--slot:{{ v.slot_px }}px" data-move-grid data-start="{{ v.start }}" data-slot-min="{{ v.slot_min }}" data-slot-px="{{ v.slot_px }}">
     <div class="appt-head appt-timeh"></div>
-    {% for c in v.cols %}<a class="appt-head{{ ' appt-today' if c.today }}" href="/wizyty?dzien={{ c.day.isoformat() }}" title="Otwórz dzień">{{ c.title }}<span class="muted appt-hours">{{ c.count }} {{ 'wizyta' if c.count == 1 else ('wizyty' if 2 <= c.count % 10 <= 4 and not 12 <= c.count % 100 <= 14 else 'wizyt') }}</span></a>{% endfor %}
+    {% for c in v.cols %}<a class="appt-head{{ ' appt-today' if c.today }}" href="/wizyty?dzien={{ c.day.isoformat() }}" title="Otwórz dzień">{{ c.title }}<span class="muted appt-hours">{{ c.count }} {{ 'wizyta' if c.count == 1 else ('wizyty' if 2 <= c.count % 10 <= 4 and not 12 <= c.count % 100 <= 14 else 'wizyt') }}</span>{% if c.off %}<span class="appt-offtxt appt-hours" title="{{ c.off|join(', ') }}">{{ c.off|join(', ') }}</span>{% endif %}</a>{% endfor %}
     <div class="appt-times" style="height:{{ v.height }}px">{% for s in v.slots %}<div class="appt-tl {{ 'full' if s.full }}">{{ s.label }}</div>{% endfor %}</div>
     {% for c in v.cols %}
-    <div class="appt-col" style="height:{{ v.height }}px">
+    <div class="appt-col" style="height:{{ v.height }}px" data-day="{{ c.day.isoformat() }}" data-label="{{ c.title }}">
+      {% for b in c.bands %}<div class="appt-band" style="top:{{ b.top }}px;height:{{ b.height }}px"><span>{{ b.label }}</span></div>{% endfor %}
       {% for s in v.slots %}<a class="appt-slot {{ 'work' if c.work[loop.index0] }} {{ 'full' if s.full }}" href="/wizyty/nowa?dzien={{ c.day.isoformat() }}&godz={{ s.t.strftime('%H:%M') }}{{ q }}" title="Nowa wizyta {{ c.title }} {{ s.t.strftime('%H:%M') }}" aria-label="Nowa wizyta {{ c.title }} {{ s.t.strftime('%H:%M') }}"></a>{% endfor %}
       {% for x in c['items'] %}{% set a = x.a %}
-      <a class="appt-box st-{{ a.status }}" href="/wizyty/{{ a.id }}" style="top:{{ x.top }}px;height:{{ x.height }}px;left:calc({{ x.left }}% + 2px);width:calc({{ x.width }}% - 4px);right:auto;--c:{{ a.staff.color if a.staff else 'var(--accent)' }}" title="{{ a.start_at.strftime('%H:%M') }}–{{ a.end_at.strftime('%H:%M') }} {{ a.contractor.label if a.contractor else '' }} · {{ a.title }}{{ ' · ' ~ a.staff.name if a.staff }} · {{ a.status_label }}">
+      <a class="appt-box st-{{ a.status }}" href="/wizyty/{{ a.id }}"{% if a.status in MOVABLE and not a.invoice_id %} data-move="{{ a.id }}" data-min="{{ a.minutes }}"{% endif %} style="top:{{ x.top }}px;height:{{ x.height }}px;left:calc({{ x.left }}% + 2px);width:calc({{ x.width }}% - 4px);right:auto;--c:{{ a.staff.color if a.staff else 'var(--accent)' }}" title="{{ a.start_at.strftime('%H:%M') }}–{{ a.end_at.strftime('%H:%M') }} {{ a.contractor.label if a.contractor else '' }} · {{ a.title }}{{ ' · ' ~ a.staff.name if a.staff }} · {{ a.status_label }}">
         <b>{{ a.start_at.strftime('%H:%M') }}</b> {{ a.contractor.label if a.contractor else a.title }}
         <span class="appt-sub">{% if a.contractor %}{{ a.title }}{% endif %}{% if a.staff and not sid %} · {{ a.staff.name }}{% endif %}{% if a.status not in ('planned',) %} · {{ a.status_label }}{% endif %}</span>
       </a>{% endfor %}
@@ -32,6 +33,8 @@
     {% endfor %}
   </div>
 </div>
+<p class="muted appt-help appt-movehint">Wizytę możesz przesunąć: chwyć ją i przeciągnij na inny dzień albo godzinę (na telefonie przytrzymaj palec).</p>
+<script src="/static/apptmove.js?v=1" defer></script>
 <script>
 // Na waskim ekranie (telefon) siatka przewija sie od razu do dzisiejszego dnia (sugestia z testu 4.12.2026).
 (function () {

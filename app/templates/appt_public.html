@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Wizyta · {{ company.short_name or company.name }}</title><link rel="stylesheet" href="/static/app.css?v=111"></head>
+<body><main class="appt-pub">
+<div class="card">
+<div class="muted">{{ company.short_name or company.name }}</div>
+<h1>Twoja wizyta</h1>
+<p class="appt-pub-when"><b>{{ day }} {{ a.start_at.strftime('%d.%m.%Y') }}, godz. {{ a.start_at.strftime('%H:%M') }}</b></p>
+{% if a.title %}<p>{{ a.title }}{% if a.staff %} · {{ a.staff.name }}{% endif %}</p>{% endif %}
+{% if done == 'confirmed' %}<div class="flash">Dziękujemy, wizyta jest potwierdzona. Do zobaczenia!</div>
+{% elif done == 'cancelled' %}<div class="flash warn">Wizyta została odwołana. Jeśli chcesz umówić inny termin, zadzwoń{% if company.phone %}: <a href="tel:{{ company.phone|replace(' ', '') }}">{{ company.phone }}</a>{% endif %}.</div>{% endif %}
+{% if a.status == 'cancelled' and not done %}<p><b>Ta wizyta jest odwołana.</b></p>
+{% elif past and not done %}<p class="muted">Ta wizyta już się odbyła albo właśnie trwa.</p>
+{% elif a.status in ('planned', 'confirmed') and not past %}
+  {% if a.status == 'confirmed' and not done %}<p class="badge ok">Wizyta potwierdzona</p>{% endif %}
+  {% if a.status == 'planned' %}<form method="post"><input type="hidden" name="action" value="potwierdz"><button class="btn primary appt-pub-btn">Potwierdzam wizytę</button></form>{% endif %}
+  <form method="post" onsubmit="return confirm('Na pewno odwołać wizytę?')"><input type="hidden" name="action" value="odwolaj"><button class="btn danger appt-pub-btn">Odwołuję wizytę</button></form>
+{% endif %}
+{% if company.phone %}<p class="muted appt-help">Pytania albo zmiana terminu: <a href="tel:{{ company.phone|replace(' ', '') }}">{{ company.phone }}</a></p>{% endif %}
+</div>
+</main></body></html>

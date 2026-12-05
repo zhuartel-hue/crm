@@ -102,6 +102,11 @@ def _docs_trash(db):
     dokumenty.run_job(db)
 
 
+def _appt_messages(db):
+    from . import appt_messages
+    appt_messages.run(db)
+
+
 def all_jobs() -> list[Job]:
     return [
         Job("mail-sync", config.MAIL_SYNC_SECONDS, 20, _mail),
@@ -118,6 +123,7 @@ def all_jobs() -> list[Job]:
         Job("sync-watch", config.SYNC_WATCH_MINUTES * 60, 900, _sync_watch),
         Job("sms-status", config.SMS_STATUS_MINUTES * 60, 240, _sms_status),
         Job("sms-reminders", config.SMS_STATUS_MINUTES * 60, 300, _sms_reminders),
+        Job("appt-messages", config.SMS_STATUS_MINUTES * 60, 330, _appt_messages),
     ]
 
 

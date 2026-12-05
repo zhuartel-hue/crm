@@ -12,6 +12,7 @@ organizacji nie widzi jej danych.
 | Księgowość | Faktury, koszty, bank, należności, ustawienia firmy. Bez zarządzania użytkownikami. |
 | Handlowiec | Kontrahenci, oferty, faktury, umowy, zadania. Bez banku, kosztów i ustawień. |
 | Magazyn / serwis | Magazyn (WZ/PZ), produkty, sprzęt i serwis, zadania i kalendarz. |
+| Recepcja | Tylko moduł Recepcja: kalendarz wizyt, wolne terminy, klientki przy wizycie, grafik z urlopami. Do wyboru, gdy firma ma moduł Recepcja. |
 
 ## Jak zacząć (krok po kroku)
 1. Zaloguj się jako właściciel i wejdź w **System → Użytkownicy**.

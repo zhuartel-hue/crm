@@ -1161,3 +1161,47 @@ input.ocr-filled,textarea.ocr-filled{background:var(--ok-weak)}
 .prac-day-info{font-size:calc(12px*var(--fs,1));margin-top:2px}
 table.mini.prac-hol td{white-space:normal}table.mini.prac-hol td.t{white-space:nowrap}
 .prac-nav{display:inline-flex;gap:6px;white-space:nowrap}
+/* Pole Klient w wizycie: szybkie dodanie klientki i przelacznik firm */
+.appt-clientbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+.appt-clientbar .appt-chk{gap:5px}
+.appt-newc{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:6px;align-items:center;margin-top:6px;padding:8px;border:1px solid var(--line2);border-radius:6px;background:var(--bg)}
+.appt-newc[hidden]{display:none}
+.appt-newc .appt-help{grid-column:1/-1}
+.appt-newc .appt-help:empty{display:none}
+.appt-newc .err{color:var(--danger)}
+@media (max-width:700px){.appt-newc{grid-template-columns:1fr 1fr}.appt-newc .btn{grid-column:1/-1}}
+/* Recepcja 5.12.2026: przerwy i urlopy na siatce, przesuwanie wizyt, urlopy w Grafiku */
+.appt-band{position:absolute;left:0;right:0;z-index:0;pointer-events:none;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 14%,transparent) 0 6px,transparent 6px 12px);border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);display:flex;align-items:flex-start;justify-content:center}
+.appt-band span{font-size:calc(11px*var(--fs,1));color:var(--muted);background:var(--card);padding:0 5px;margin-top:2px;border-radius:3px}
+.appt-offtxt{color:var(--warn);font-weight:600}
+.appt-head .appt-offtxt{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appt-box[data-move]{cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.appt-box.appt-dragging{opacity:.35}
+.appt-ghost{z-index:5;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.22);outline:2px solid var(--c);opacity:.95}
+.appt-ghost-time{display:block;font-weight:700;font-size:calc(11px*var(--fs,1));color:var(--c)}
+.appt-ghost-wait{opacity:.6}
+html.appt-moving,html.appt-moving *{cursor:grabbing!important;-webkit-user-select:none!important;user-select:none!important}
+.appt-move-toast.err{background:var(--danger);color:#fff}
+.appt-movehint{margin:6px 0 0}
+.appt-abs{width:100%;border-collapse:collapse}.appt-abs td{padding:5px 6px;border-bottom:1px solid var(--line2);font-size:calc(13px*var(--fs,1))}
+.appt-abs td.nowrap{white-space:nowrap}.appt-abs tr.appt-abs-now td:first-child{font-weight:600}
+.appt-absform{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;align-items:end;margin-top:10px}
+.appt-absform label{display:block}
+@media (max-width:700px){.appt-absform{grid-template-columns:1fr 1fr}.appt-absform>div:first-child,.appt-absform>div:nth-child(5),.appt-absbtn{grid-column:1/-1}}
+.picker-list button.picker-add{color:var(--accent);font-weight:600}
+.appt-hrs.wide{min-width:186px}
+/* Recepcja → Wiadomosci (5.12.2026) */
+.appt-msgs td{vertical-align:middle}.appt-msgs tr.appt-off td:not(:first-child){opacity:.6}
+.appt-msg-prev{max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appt-tglf{margin:0}
+.appt-tgl{position:relative;width:36px;height:20px;border-radius:10px;border:0;background:var(--line);cursor:pointer;padding:0;vertical-align:middle}
+.appt-tgl span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.appt-tgl.on{background:var(--ok)}.appt-tgl.on span{left:18px}
+.appt-msgsplit{align-items:flex-start}.appt-msgside{display:flex;flex-direction:column;gap:12px;min-width:0}
+.appt-msgprev{white-space:pre-wrap;font-size:calc(13px*var(--fs,1));background:var(--bg);border:1px solid var(--line2);border-radius:6px;padding:10px;overflow-wrap:anywhere}
+.appt-msgprev b{display:block;margin-bottom:6px}
+.appt-testf{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:end}.appt-testf label{grid-column:1/-1;margin:0}
+.m-tag{margin:2px 0}
+.appt-help.err{color:var(--danger)}
+.appt-pub{max-width:480px;margin:32px auto;padding:0 16px}.appt-pub h1{margin:6px 0}.appt-pub-when{font-size:calc(18px*var(--fs,1));margin:8px 0}
+.appt-pub form{margin:8px 0}.appt-pub-btn{width:100%;min-height:44px}

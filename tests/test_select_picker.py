@@ -73,7 +73,7 @@ def test_cloned_rows_rebuild_the_picker():
             # tylko pliki, ktorych kopiowane wiersze moga zawierac liste
             if p.suffix == ".html" and "<select" not in text:
                 continue
-            if p.suffix == ".js" and not re.search(r"select", text, re.I):
+            if p.suffix == ".js" and not re.search(r"(?<![A-Za-z])select", text, re.I):  # querySelector to nie lista
                 continue
             bad.append(str(p.relative_to(ROOT)))
     assert not bad, "Kopiowanie wierszy bez ponownego wlaczenia pola wyboru: " + ", ".join(bad)

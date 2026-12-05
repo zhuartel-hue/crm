@@ -3,7 +3,7 @@
 {% block title %}{{ 'Wizyta ' ~ a.start_at.strftime('%d.%m %H:%M') if a.id else 'Nowa wizyta' }}{% endblock %}
 {% block content %}
 {% set back = '/wizyty?dzien=' ~ a.start_at.date().isoformat() %}
-{{ back_nav(back, 'Wizyty', ('Wizyta ' ~ a.start_at.strftime('%d.%m %H:%M')) if a.id else 'Nowa wizyta') }}
+{{ back_nav(back, 'Recepcja', ('Wizyta ' ~ a.start_at.strftime('%d.%m %H:%M')) if a.id else 'Nowa wizyta') }}
 <div class="row"><h1>{{ 'Wizyta ' ~ a.start_at.strftime('%d.%m.%Y, %H:%M') if a.id else 'Nowa wizyta' }}</h1>
 {% if a.id %}<span class="badge appt-badge st-{{ a.status }}">{{ a.status_label }}</span>{% endif %}
 <span class="spacer"></span>
@@ -12,7 +12,8 @@
   {% if a.status == 'planned' %}<form method="post" action="/wizyty/{{ a.id }}/status"><input type="hidden" name="status" value="confirmed"><button class="btn">Potwierdzona</button></form>{% endif %}
   <form method="post" action="/wizyty/{{ a.id }}/status"><input type="hidden" name="status" value="done"><button class="btn">✓ Odbyta</button></form>
   {% endif %}
-  {% if a.invoice_id %}<a class="btn" href="/faktury/{{ a.invoice_id }}">Faktura</a>
+  {% if not can_open('/faktury') %}{% if a.invoice_id %}<span class="badge">Zafakturowana</span>{% endif %}
+  {% elif a.invoice_id %}<a class="btn" href="/faktury/{{ a.invoice_id }}">Faktura</a>
   {% elif a.status != 'cancelled' %}<form method="post" action="/wizyty/{{ a.id }}/faktura"><button class="btn primary">Wystaw fakturę</button></form>{% endif %}
 {% endif %}
 </div>
@@ -21,9 +22,18 @@
 <form method="post" action="{{ '/wizyty/%d' % a.id if a.id else '/wizyty/nowa' }}" id="appt-form" data-dn-form>
 <input type="hidden" name="back" value="{{ back if not a.id else '' }}">
 <div class="card"><div class="grid">
-  <div style="grid-column:1/-1"><label for="appt-client">Klient</label><select name="contractor_id" id="appt-client" data-placeholder="wpisz imię, nazwisko, telefon albo NIP"><option value=""></option>
-    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }} {{ c.phone2 }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == a.contractor_id }}>{{ c.name }}</option>{% endfor %}</select>
-    <div class="muted appt-help">Nowy klient? <a href="/kontrahenci/nowy">Dodaj go</a> i wróć do wizyty.</div></div>
+  <div style="grid-column:1/-1"><label for="appt-client">Klient</label><select name="contractor_id" id="appt-client" data-rank data-empty-action data-empty="+ Dodaj nową klientkę" data-placeholder="wpisz imię, nazwisko albo telefon"><option value=""></option>
+    {% for c in contractors if not c.is_company or c.id == a.contractor_id %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }} {{ c.phone2 }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == a.contractor_id }}>{{ c.name }}</option>{% endfor %}</select>
+    {# Wlasciciel 5.12.2026: do gabinetu przychodza osoby, nie firmy. Firmy tylko po zaznaczeniu. #}
+    <template id="appt-firms">{% for c in contractors if c.is_company and c.id != a.contractor_id %}<option data-firm="1" value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }} {{ c.phone2 }}" data-short="{{ c.short_name }}">{{ c.name }}</option>{% endfor %}</template>
+    <div class="appt-help appt-clientbar"><button type="button" class="btn xs" id="appt-newc-btn">+ Nowa klientka</button>
+      <label class="appt-chk muted"><input type="checkbox" id="appt-firms-on"> pokaż też firmy</label></div>
+    <div class="appt-newc" id="appt-newc" hidden>
+      <input id="appt-newc-name" placeholder="Imię i nazwisko" aria-label="Imię i nazwisko nowej klientki" autocomplete="off">
+      <input id="appt-newc-phone" type="tel" inputmode="tel" placeholder="Telefon" aria-label="Telefon nowej klientki" autocomplete="off">
+      <button type="button" class="btn small primary" id="appt-newc-save">Dodaj</button>
+      <span class="appt-help" id="appt-newc-msg" role="status"></span>
+    </div></div>
   <div><label for="appt-day">Dzień</label><input type="date" id="appt-day" name="day" value="{{ a.start_at.date().isoformat() }}" required></div>
   <div><label for="appt-time">Godzina</label><input type="time" id="appt-time" name="time" step="300" value="{{ a.start_at.strftime('%H:%M') }}" required></div>
   <div><label for="appt-dur">Czas (minuty)</label><input type="number" id="appt-dur" name="duration" min="5" max="720" step="5" value="{{ a.minutes if a.id else '' }}" placeholder="{{ a.minutes }}"></div>
@@ -117,6 +127,47 @@
   };
   wireNote();
   pick.addEventListener('change', () => load(pick.value));
+  // Firmy na liscie klientek tylko po zaznaczeniu „pokaż też firmy”.
+  const firms = document.getElementById('appt-firms'), firmsOn = document.getElementById('appt-firms-on');
+  firmsOn.addEventListener('change', () => {
+    if (firmsOn.checked) pick.append(firms.content.cloneNode(true));
+    else pick.querySelectorAll('option[data-firm]').forEach(o => { if (o.value !== pick.value) o.remove(); });
+  });
+  // Nowa klientka bez wychodzenia z wizyty: imie, nazwisko i telefon (wlasciciel 5.12.2026).
+  const nb = document.getElementById('appt-newc-btn'), nbox = document.getElementById('appt-newc');
+  const nname = document.getElementById('appt-newc-name'), nphone = document.getElementById('appt-newc-phone');
+  const nmsg = document.getElementById('appt-newc-msg');
+  // Co recepcja wpisala w pole Klient (pole czysci sie po wyjsciu z niego): imie albo telefon trafia do nowej klientki.
+  let typed = '';
+  const cq = document.getElementById('appt-client-q');
+  if (cq) cq.addEventListener('input', () => { typed = cq.value.trim(); });
+  // Brak osoby na liscie: „+ Dodaj nową klientkę” w podpowiedziach otwiera szybkie dodanie z wpisanym tekstem.
+  pick.addEventListener('picker:empty', e => {
+    typed = (e.detail && e.detail.q || '').trim(); nname.value = ''; nphone.value = '';
+    openNew();
+  });
+  const openNew = () => {
+    nbox.hidden = false;
+    if (typed && !nname.value && !nphone.value) { if (/^[+\d][\d\s-]{5,}$/.test(typed)) nphone.value = typed; else nname.value = typed; }
+    (nname.value ? nphone : nname).focus();
+  };
+  nb.addEventListener('click', () => { if (nbox.hidden) openNew(); else nbox.hidden = true; });
+  const addClient = () => {
+    nmsg.textContent = ''; nmsg.classList.remove('err');
+    if (!nname.value.trim()) { nmsg.textContent = 'Wpisz imię i nazwisko.'; nmsg.classList.add('err'); nname.focus(); return; }
+    const fd = new FormData(); fd.append('name', nname.value); fd.append('phone', nphone.value);
+    fetch('/wizyty/klient-nowy', {method: 'POST', body: fd, credentials: 'same-origin'})
+      .then(r => r.json()).then(d => {
+        if (!d.id) { nmsg.textContent = d.error || 'Nie udało się dodać.'; nmsg.classList.add('err'); return; }
+        let o = pick.querySelector('option[value="' + d.id + '"]');
+        if (!o) { o = document.createElement('option'); o.value = d.id; o.textContent = d.name; o.dataset.search = d.search || ''; pick.append(o); }
+        pick.value = String(d.id); pick.dispatchEvent(new Event('change', {bubbles: true}));
+        nname.value = ''; nphone.value = ''; typed = '';
+        if (d.existing) { nmsg.textContent = 'Ten telefon ma już: ' + d.name + '. Wybrano tę osobę.'; } else nbox.hidden = true;
+      }).catch(() => { nmsg.textContent = 'Nie udało się dodać. Spróbuj jeszcze raz.'; nmsg.classList.add('err'); });
+  };
+  document.getElementById('appt-newc-save').addEventListener('click', addClient);
+  [nname, nphone].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addClient(); } }));
   document.getElementById('appt-add').addEventListener('click', () => {
     const src = rows.querySelector('.appt-row'), r = src.cloneNode(true);
     r.querySelectorAll('input').forEach(i => i.value = i.classList.contains('appt-qty') ? 1 : '');

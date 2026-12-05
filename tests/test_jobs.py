@@ -10,7 +10,7 @@ def test_all_jobs_respect_config():
     assert jobs.start() is None
     names = [j.name for j in jobs.all_jobs()]
     assert names == ["mail-sync", "recurring", "ksef-purchases", "bank-sync", "integrations-sync", "account-mail", "push-send",
-                     "mail-scheduled", "files-sweep", "docs-trash", "storage-quota", "sync-watch", "sms-status", "sms-reminders"]
+                     "mail-scheduled", "files-sweep", "docs-trash", "storage-quota", "sync-watch", "sms-status", "sms-reminders", "appt-messages"]
 
 
 def test_loop_runs_job_and_stops():
