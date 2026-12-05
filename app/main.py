@@ -21,6 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Session, defer, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
@@ -3347,6 +3348,16 @@ def _get_message(db: Session, request: Request, mid: int) -> MailMessage:
     return m
 
 
+def _mail_counted(a: MailAccount) -> bool:
+    """Skrzynka liczy sie do nieprzeczytanych: aktywna (nieaktywna to archiwum). Na panelu testowym wszystkie skrzynki
+    sa celowo wylaczone (kopia danych, bez wysylki): licznik ma tam pokazywac to samo co program (wlasciciel 5.12.2026)."""
+    return bool(a.active) or config.TEST_PANEL
+
+
+def _mail_counted_cond():
+    return sa_true() if config.TEST_PANEL else MailAccount.active.is_(True)
+
+
 def _mail_unread(db: Session, request: Request, companies: list[Company]) -> dict[int, int]:
     """Nieprzeczytane w Odebranych aktywnych skrzynek (archiwa bez synchronizacji pomijamy), osobno dla kazdej firmy."""
     ids = [c.id for c in companies]
@@ -3355,7 +3366,7 @@ def _mail_unread(db: Session, request: Request, companies: list[Company]) -> dic
     rows = db.execute(
         select(MailAccount.company_id, func.count()).select_from(MailMessage)
         .join(MailAccount, MailAccount.id == MailMessage.account_id)
-        .where(MailAccount.company_id.in_(ids), MailAccount.active.is_(True),  # bez archiwow (np. import z Firmao)
+        .where(MailAccount.company_id.in_(ids), _mail_counted_cond(),  # bez archiwow (np. import z Firmao)
                _folder_cond("odebrane"), MailMessage.seen.is_(False), MailMessage.folder != "firmao")
         .group_by(MailAccount.company_id)).all()
     found = {cid: n for cid, n in rows}
@@ -3518,13 +3529,13 @@ def mail_list(request: Request, konto: int | None = None, q: str = "", kierunek:
         for a in accounts:
             meta[a.id]["unread"] = meta[a.id]["counts"].get("odebrane", 0)
         # Licznik "Wszystkie" jak przy nazwie firmy: bez nieaktywnych archiwow, chyba ze wybrano te skrzynke.
-        scope = [a for a in accounts if a.id == konto] if konto else [a for a in accounts if a.active]
+        scope = [a for a in accounts if a.id == konto] if konto else [a for a in accounts if _mail_counted(a)]
         for key in ("odebrane", "robocze", "zaplanowane", "spam"):
             src = scope if key == "odebrane" else [a for a in accounts if a.id in ids]
             counts[key] = sum(meta[a.id]["counts"].get(key, 0) for a in src)
     resp = render(request, db, "mail_list.html", accounts=accounts, rows=rows, konto=konto, q=q, folder=f,
                   FOLDERS=MAIL_FOLDERS, counts=counts, today=clock.today_local(), when_label=mail_schedule.label,
-                  meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if a.active),
+                  meta=meta, all_unread=sum(meta[a.id]["unread"] for a in accounts if _mail_counted(a)),
                   kontr=mail.list_contractors(db, company.id, rows),
                   mail_default=_mail_default_id(db, request, company.id, accounts))
     # Po powrocie z wiadomosci (przycisk Wstecz) przegladarka nie moze pokazac starej listy z pamieci:
