@@ -988,6 +988,28 @@ tr.pv-ok.pv-flash>td{animation:pvflash 1.6s ease-out}
 .mv-head .mv-st{float:right;margin:0 0 6px 12px;text-align:right;max-width:46%}
 .mv-head .mv-st .mst-why{text-align:right}
 @media (max-width:700px){.mv-head .mv-st{float:none;margin:0 0 8px;text-align:left;max-width:none}.mv-head .mv-st .mst-why{text-align:left}}
+/* Cala rozmowa przy mailu (wlasciciel 5.12.2026): odebrane i wysylane po kolei, bez przelaczania na Wyslane */
+.mt-jump{margin-top:6px;font-size:calc(13px*var(--fs,1))}
+.mtalk{padding:12px 14px;scroll-margin-top:calc(72px*var(--fs,1))}
+.mtalk-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:8px}
+.mtalk-h .muted{font-size:calc(12.5px*var(--fs,1))}
+.mt-msg{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--radius);padding:8px 10px;margin-top:8px;min-width:0;background:var(--card)}
+.mt-msg.out{border-left-color:var(--ok);margin-left:28px;background:var(--line2)}
+.mt-msg.cur{box-shadow:0 0 0 2px var(--accent-weak)}
+.mt-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:calc(13px*var(--fs,1));min-width:0}
+.mt-who{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.mt-dir{display:inline-flex;align-items:center;height:calc(19px*var(--fs,1));padding:0 6px;border-radius:4px;font-size:calc(11.5px*var(--fs,1));font-weight:600;white-space:nowrap;background:var(--accent-weak);color:var(--accent)}
+.mt-dir.out{background:var(--ok-weak);color:var(--ok)}
+.mt-when{white-space:nowrap}
+.mt-cur{font-size:calc(12px*var(--fs,1));color:var(--muted);font-style:italic;white-space:nowrap}
+.mt-open{font-size:calc(13px*var(--fs,1));white-space:nowrap}
+.mt-where{font-size:calc(12px*var(--fs,1));margin-top:2px}
+.mt-body{white-space:pre-wrap;word-break:break-word;margin-top:6px;font-size:calc(14px*var(--fs,1))}
+.mt-att{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:calc(13px*var(--fs,1))}
+.mt-q{margin-top:6px;font-size:calc(13px*var(--fs,1))}
+.mt-q summary{cursor:pointer;color:var(--muted)}
+.mt-q div{white-space:pre-wrap;word-break:break-word;color:var(--muted);border-left:2px solid var(--line);padding-left:8px;margin-top:4px}
+@media (max-width:700px){.mt-msg.out{margin-left:12px}.mtalk{padding:10px}}
 
 /* Osoba kontaktowa: Imie, Nazwisko, Firma (2 kolumny) w pierwszym wierszu; telefon: jedna kolumna (wlasciciel 2.12.2026) */
 .grid.k-osoba{grid-template-columns:repeat(4,minmax(0,1fr))}.grid.k-osoba>.k-firma{grid-column:span 2;min-width:0}

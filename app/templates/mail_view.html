@@ -24,6 +24,7 @@
   {% if m.contractor %}<br>Kontrahent: {{ klink(m.contractor_id, m.contractor.name) }}{% endif %}
   {% if m.invoice %}<br>Faktura: <a href="/faktury/{{ m.invoice_id }}">{{ m.invoice.number }}</a>{% endif %}
   {% if m.dsn_for_id %}<br><span class="mst bounced" style="margin-top:4px">Zwrot</span> Serwer poczty odesłał ten mail. Dotyczy: <a href="/poczta/{{ m.dsn_for_id }}">wysłanego maila</a>{% endif %}
+  {% if talk %}{% set n_in = talk|selectattr('m.direction', 'equalto', 'in')|list|length %}<div class="mt-jump"><a href="#rozmowa">💬 Cała rozmowa: {{ talk|length }} wiadomości</a> <span class="muted">(odebrane: {{ n_in }}, wysłane: {{ talk|length - n_in }}) ↓</span></div>{% endif %}
 </div>
 {% if m.firmao_attachment and not m.files %}<div class="card att-card"><div class="row att-head"><span class="muted">Załączniki</span></div>
 <div class="att-row">📎 Ten mail miał załącznik w Firmao. Firmao nie udostępnia plików załączników, więc nie został przeniesiony. Otworzysz go w Firmao: Poczta, mail od {{ m.from_addr }} z {{ m.date.strftime('%d.%m.%Y') if m.date }}.</div></div>{% endif %}
@@ -61,4 +62,22 @@
 <script src="/static/mailframe.js?v=1"></script>
 <script>mailFrame(document.getElementById('mail-frame'));</script>
 {% endif %}
+{% if talk %}{% set tst = mail_statuses(talk|map(attribute='m')|list) %}
+<div class="card mtalk" id="rozmowa">
+  <div class="mtalk-h"><b>Cała rozmowa</b><span class="muted">{{ talk|length }} wiadomości, od najstarszej · odebrane i wysłane ze wszystkich folderów</span></div>
+  {% for t in talk %}{% set r = t.m %}
+  <div class="mt-msg {{ r.direction }}{{ ' cur' if t.current }}" data-mid="{{ r.id }}">
+    <div class="mt-top">
+      <span class="mt-dir {{ r.direction }}">{{ 'Wysłany' if r.direction == 'out' else 'Odebrany' }}</span>
+      <span class="mt-who"><b>{{ r.from_name or r.from_addr }}</b> <span class="muted">do {{ r.to_addrs }}{% if r.cc_addrs %}, dw {{ r.cc_addrs }}{% endif %}</span></span>
+      <span class="mt-when muted">{{ r.date.strftime('%d.%m.%Y %H:%M') if r.date }}</span>
+      {% if tst.get(r.id) %}<span class="mt-st">{{ mstat(tst.get(r.id)) }}</span>{% endif %}
+      {% if t.current %}<span class="mt-cur">ten mail</span>{% else %}<a class="mt-open" href="/poczta/{{ r.id }}">Otwórz</a>{% endif %}
+    </div>
+    {% if r.box == 'archiwum' or r.account_id != m.account_id %}<div class="mt-where muted">{% if r.box == 'archiwum' %}w Archiwum{% endif %}{% if r.account_id != m.account_id %}{{ ' · ' if r.box == 'archiwum' }}skrzynka {{ r.account.email }}{% endif %}</div>{% endif %}
+    <div class="mt-body">{{ t.text or '(bez treści)' }}</div>
+    {% if r.files %}<div class="mt-att">{% for a in r.files %}{% if a.stored %}<a href="/poczta/zalacznik/{{ a.id }}">📎 {{ a.filename }}</a>{% else %}<span class="muted">📎 {{ a.filename }}</span>{% endif %}{% endfor %}</div>{% endif %}
+    {% if t.quote %}<details class="mt-q"><summary>Pokaż cytowany tekst</summary><div>{{ t.quote }}</div></details>{% endif %}
+  </div>{% endfor %}
+</div>{% endif %}
 {% endblock %}

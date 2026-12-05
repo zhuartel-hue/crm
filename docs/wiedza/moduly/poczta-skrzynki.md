@@ -230,6 +230,29 @@ hasło aplikacji), zły serwer albo port.
 - **Czy mogę odpowiedzieć z innego adresu?** Nie. Odpowiedź idzie z adresu, na który klient napisał, żeby nie pomylić marek. Nowego maila z innego adresu wyślesz przez „Nowa wiadomość”.
 - **Gdzie zmienić stopkę?** W Poczta → Szablony, w domyślnym szablonie skrzynki.
 
+## Cała rozmowa przy mailu
+Aktualizacja: 2026-12-05
+
+Po otwarciu maila pod jego treścią jest sekcja **Cała rozmowa**: wszystkie maile tej samej wymiany, odebrane
+(niebieski pasek) i wysłane (zielony pasek, lekko wcięte), od najstarszego. Nie trzeba przełączać się na Wysłane.
+Pod nadawcą jest odnośnik „Cała rozmowa: N wiadomości”, który przewija do tej sekcji. Otwarty mail ma dopisek
+„ten mail”, pozostałe przycisk „Otwórz”. Cytat poprzedniej wiadomości jest schowany pod „Pokaż cytowany tekst”.
+
+Jak program składa rozmowę:
+- odpowiedź z Sygnavo, Gmaila czy telefonu ma w nagłówku odnośnik do maila, na który odpowiada, więc łączy się
+  z nim nawet po zmianie tematu i między skrzynkami tej samej firmy;
+- odpowiedź bez takiego odnośnika („Re:”, „Odp:”, np. stare maile z Firmao) dołącza do najbliższego wcześniejszego
+  maila o tym samym temacie i z tą samą osobą po drugiej stronie;
+- nowy mail bez „Re:” zawsze zaczyna nową rozmowę, nawet gdy temat jest ten sam (dwa osobne „Zapytanie” od tej
+  samej osoby to dwie rozmowy).
+
+W rozmowie są maile z Odebranych, Wysłanych i Archiwum tej firmy. Nie ma w niej spamu, kosza, roboczych
+i zaplanowanych ani maili innej firmy. Mail bez odpowiedzi wygląda jak dotąd, bez tej sekcji.
+
+### FAQ
+- *Wysłałem odpowiedź z telefonu lub Gmaila, czy będzie w rozmowie?* Tak, gdy skrzynka jest podłączona do Sygnavo:
+  program pobiera folder Wysłane z serwera poczty i dołącza odpowiedź do rozmowy przy najbliższym sprawdzeniu poczty.
+
 ## Jak często program sprawdza pocztę
 
 - Program pobiera nowe maile ze wszystkich skrzynek co minutę. Otwarta lista wiadomości sama się odświeża, gdy przyjdzie nowy mail (sprawdza co 30 sekund; nie odświeża, gdy coś zaznaczasz albo wpisujesz).
