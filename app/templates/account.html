@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Konto{% endblock %}
 {% block content %}
-<h1>Konto</h1>
-<form method="post" action="/konto/motyw" class="card" id="motyw" style="max-width:640px">
+<div class="acct-head"><h1>Konto</h1><form method="post" action="/logout"><button class="btn">Wyloguj</button></form></div>
+<div class="acct">
+<form method="post" action="/konto/motyw" class="card acct-wide" id="motyw">
   <h2 style="margin-top:0">Motyw kolorystyczny</h2>
   <p class="muted" style="margin-top:0">Tylko dla Ciebie. Inni użytkownicy wybierają swój. Faktury i PDF zawsze drukują się na biało.</p>
   <div class="theme-pick">
@@ -10,13 +11,13 @@
     <label class="theme-opt{% if key == theme %} on{% endif %}">
       <input type="radio" name="theme" value="{{ key }}"{% if key == theme %} checked{% endif %} onchange="this.form.submit()">
       <span class="theme-sw" style="background:{{ t[2][0] }}">{% if key == 'auto' %}<i style="background:{{ t[2][1] }}"></i>{% endif %}<b style="background:{% if key == 'auto' %}#fff{% else %}{{ t[2][1] }}{% endif %}"><em style="background:{{ t[2][2] }}"></em><s style="background:{{ t[2][3] }}"></s></b></span>
-      <span><b>{{ t[0] }}</b><small class="muted">{{ t[1] }}</small></span>
+      <span class="opt-t"><b>{{ t[0] }}</b><small class="muted">{{ t[1] }}</small></span>
     </label>
   {% endfor %}
   </div>
   <noscript><button class="btn primary" style="margin-top:8px">Zapisz motyw</button></noscript>
 </form>
-<form method="post" action="/konto/litery" class="card" id="litery" style="max-width:640px">
+<form method="post" action="/konto/litery" class="card acct-wide" id="litery">
   <h2 style="margin-top:0">Wielkość liter</h2>
   <p class="muted" style="margin-top:0">Tylko dla Ciebie, na komputerze i telefonie. Układ stron zostaje ten sam, większe są litery. Faktury, PDF i maile do klientów się nie zmieniają.</p>
   <div class="fs-pick">
@@ -24,7 +25,7 @@
     <label class="theme-opt fs-opt{% if key == font_size %} on{% endif %}">
       <input type="radio" name="size" value="{{ key }}"{% if key == font_size %} checked{% endif %} onchange="fsPreview(this)">
       <span class="fs-aa" style="font-size:{{ (15 * s[2])|round(1) }}px">Aa</span>
-      <span><b>{{ s[0] }}</b><small class="muted">{{ s[1] }}</small></span>
+      <span class="opt-t"><b>{{ s[0] }}</b><small class="muted">{{ s[1] }}</small></span>
     </label>
   {% endfor %}
   </div>
@@ -39,7 +40,7 @@ function fsPreview(r) {
   r.form.submit();
 }
 </script>
-<form method="post" action="/konto/haslo" class="card" style="max-width:420px">
+<form method="post" action="/konto/haslo" class="card acct-pass" id="haslo">
   <h2 style="margin-top:0">Zmiana hasła</h2>
   <p class="muted">Login: <b>{{ request.session.get('user') }}</b></p>
   <label>Obecne hasło</label><input type="password" name="old" autocomplete="current-password" required>
@@ -47,7 +48,7 @@ function fsPreview(r) {
   <label style="margin-top:10px">Powtórz nowe hasło</label><input type="password" name="repeat" autocomplete="new-password" minlength="10" required>
   <div class="row" style="margin-top:14px"><button class="btn primary">Zmień hasło</button></div>
 </form>
-<div class="card" id="2fa" style="max-width:420px">
+<div class="card acct-2fa" id="2fa">
   <h2 style="margin-top:0">Weryfikacja dwuetapowa</h2>
   {% if error_2fa %}<div class="error">{{ error_2fa }}</div>{% endif %}
   {% if has_2fa %}
@@ -84,7 +85,7 @@ function fsPreview(r) {
   <form method="post" action="/konto/2fa/start"><button class="btn">Włącz weryfikację dwuetapową</button></form>
   {% endif %}
 </div>
-<form method="post" action="/konto/email-zapasowy" class="card" id="odzyskiwanie" style="max-width:420px">
+<form method="post" action="/konto/email-zapasowy" class="card acct-rec" id="odzyskiwanie">
   <h2 style="margin-top:0">Odzyskiwanie dostępu</h2>
   {% if error_recovery %}<div class="error">{{ error_recovery }}</div>{% endif %}
   <p class="muted" style="margin-top:0">Gdy zapomnisz hasła, na stronie logowania kliknij „Nie pamiętam hasła”. Link przyjdzie na adres konta{% if me and me.recovery_email %} i na zapasowy{% endif %}.</p>
@@ -92,5 +93,5 @@ function fsPreview(r) {
   <input type="email" name="email" value="{{ me.recovery_email if me else '' }}" autocomplete="email" placeholder="np. imie@gmail.com">
   <div class="row" style="margin-top:10px"><button class="btn">Zapisz</button></div>
 </form>
-<form method="post" action="/logout"><button class="btn">Wyloguj</button></form>
+</div>
 {% endblock %}

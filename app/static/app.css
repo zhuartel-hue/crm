@@ -463,19 +463,51 @@ th.n .sort-link{flex-direction:row-reverse}
 .sort-pick{align-items:center;gap:6px;margin:0 0 6px;font-size:calc(13px*var(--fs,1))}
 .sort-pick select{width:auto;max-width:220px;font-size:calc(14px*var(--fs,1));padding:4px 6px}
 /* Wybór motywu (Konto) */
-.theme-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}
-.theme-opt{display:flex;gap:8px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;background:var(--card)}
-.theme-opt:hover{border-color:var(--accent)}.theme-opt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+/* Konto: wybór motywu i wielkości liter. Kafelki równej wysokości w jednym rzędzie; wybrany = niebieska ramka, jasne tło i ✓;
+   najechanie myszą tylko przyciemnia ramkę (dawniej wyglądało jak drugi wybrany kafelek). */
+.theme-pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.fs-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.theme-opt{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:0;padding:8px;border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;background:var(--card);color:var(--text);font-weight:400;transition:border-color .12s,background .12s}
+.theme-opt:hover{border-color:color-mix(in srgb,var(--text) 28%,var(--line))}
+.theme-opt.on,.theme-opt:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-weak)}
+.theme-opt.on::after,.theme-opt:has(input:checked)::after{content:"✓";position:absolute;top:6px;right:6px;width:16px;height:16px;border-radius:50%;background:var(--accent);color:var(--on-accent,#fff);font-size:calc(10px*var(--fs,1));font-weight:700;line-height:16px;text-align:center}
 .theme-opt input{position:absolute;opacity:0;pointer-events:none}
-.fs-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}
-.fs-aa{flex:0 0 46px;height:34px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:4px;font-weight:600;line-height:1}
-.theme-opt small{display:block;font-size:calc(11.5px*var(--fs,1));line-height:1.3}
-.theme-sw{position:relative;flex:0 0 46px;height:34px;border-radius:4px;border:1px solid var(--line);overflow:hidden}
+.theme-opt .opt-t{display:block;min-width:0}
+.theme-opt .opt-t b{display:block;font-size:calc(13px*var(--fs,1));font-weight:600;line-height:1.3;padding-right:16px}
+.theme-opt small{display:block;margin-top:2px;font-size:calc(11.5px*var(--fs,1));line-height:1.35}
+.theme-sw{position:relative;display:block;flex:none;width:100%;height:44px;border-radius:4px;border:1px solid var(--line);overflow:hidden}
 .theme-sw i{position:absolute;right:0;top:0;bottom:0;width:50%}
-.theme-sw b{position:absolute;left:6px;top:6px;right:6px;bottom:0;border-radius:3px 3px 0 0;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
-.theme-sw em{position:absolute;left:4px;top:4px;width:14px;height:5px;border-radius:2px}
-.theme-sw s{position:absolute;left:4px;top:13px;width:22px;height:3px;border-radius:2px;opacity:.6}
+.theme-sw b{position:absolute;left:8px;top:8px;right:8px;bottom:0;border-radius:3px 3px 0 0;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.theme-sw em{position:absolute;left:6px;top:6px;width:22px;height:6px;border-radius:2px}
+.theme-sw s{position:absolute;left:6px;top:17px;width:40px;height:4px;border-radius:2px;opacity:.6}
+.fs-aa{display:flex;flex:none;width:100%;height:44px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:4px;background:var(--card);font-weight:600;line-height:1}
 .theme-opt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+/* Konto: równa siatka kart. Na górze wygląd na całą szerokość, niżej hasło obok weryfikacji i odzyskiwania. */
+.page-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.page-head h1{margin:2px 0 8px}
+.acct-head{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:980px}
+.acct-head h1{margin:2px 0 8px}
+/* Ustawienia: formularz „dodaj” w jednej linii (pola + przycisk), wszystko równo do dołu pól */
+.form-line{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.form-line>div{flex:1 1 200px;min-width:0}.form-line>.fl-wide{flex:2 1 300px}.form-line>.fl-auto{flex:0 0 auto}
+.form-line .fl-chk{display:flex;align-items:center;margin:0;padding-bottom:8px;color:var(--text)}
+/* Ustawienia → Wygląd faktury: logo z lewej, wzory jako kafelki */
+.inv-look{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2fr);gap:14px}
+.inv-tpl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.inv-tpl .opt-t a{display:inline-block;margin-top:2px;font-size:calc(12px*var(--fs,1))}
+@media (max-width:700px){.inv-look{grid-template-columns:minmax(0,1fr)}.inv-tpl{grid-template-columns:minmax(0,1fr);gap:6px}}
+.acct{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"motyw motyw" "litery litery" "haslo fa" "haslo rec";gap:8px;max-width:980px;align-items:stretch}
+.acct>.card{margin:0;min-width:0}
+.acct h2{margin:0 0 2px}
+.acct h2+p.muted,.acct h2+.error+p.muted{margin:0 0 10px;font-size:calc(13px*var(--fs,1))}
+.acct #motyw{grid-area:motyw}.acct #litery{grid-area:litery}.acct .acct-pass{grid-area:haslo}.acct .acct-2fa{grid-area:fa}.acct .acct-rec{grid-area:rec}
+.acct .acct-pass label:not(:first-of-type){margin-top:10px}
+.acct code{word-break:break-all}
+@media (max-width:900px){.acct{grid-template-columns:minmax(0,1fr);grid-template-areas:"motyw" "litery" "haslo" "fa" "rec"}}
+/* telefon: kafelki jako wiersze (podgląd z lewej, opis z prawej), jeden pod drugim */
+@media (max-width:700px){.theme-pick,.fs-pick{grid-template-columns:minmax(0,1fr);gap:6px}
+  .theme-opt{flex-direction:row;align-items:center;padding:6px 8px}
+  .theme-sw,.fs-aa{width:52px;height:38px}
+  .acct-head h1{margin:2px 0 6px}}
 /* Adres w trzech polach: ulica | kod | miejscowosc; na telefonie ulica w osobnym wierszu */
 .addr-grid{display:grid;gap:10px 14px;grid-template-columns:minmax(0,2fr) 110px minmax(0,1.3fr)}
 .addr-grid.with-country{grid-template-columns:minmax(0,2fr) 110px minmax(0,1.3fr) minmax(120px,.9fr)}
