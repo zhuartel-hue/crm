@@ -1053,10 +1053,13 @@ class Delivery(Base):
     signed_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     source_ref: Mapped[str] = mapped_column(String(120), default="", index=True)  # np. "firmao:123"
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    # Marka (logo) na PDF WZ; NULL = jak dotad, WZ bez logo (app/brands.py).
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
 
     company: Mapped[Company] = relationship()
     contractor: Mapped[Contractor | None] = relationship()
     invoice: Mapped[Invoice | None] = relationship()
+    brand: Mapped["CompanyBrand | None"] = relationship()
     items: Mapped[list[DeliveryItem]] = relationship(
         back_populates="delivery", cascade="all, delete-orphan", order_by="DeliveryItem.position"
     )

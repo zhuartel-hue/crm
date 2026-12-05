@@ -184,3 +184,81 @@ def test_brand_from_other_firm_ignored_in_forms(client):
     oid = _offer(client, brand_id=str(bid))
     with SessionLocal() as db:
         assert db.get(Invoice, inv_id).brand_id is None and db.get(Offer, oid).brand_id is None
+
+
+def _wz(client, **extra):
+    data = {"issue_date": "2027-01-20", "contractor_id": "", "recipient_name": "Jan Kowalski",
+            "recipient_address": "ul. Prosta 1\n00-001 Warszawa", "item_name": ["Wtyk RJ45"], "item_qty": ["2"],
+            "item_unit": ["szt."], "item_product": [""], "item_price": ["10,00"], "item_rate": ["23"], "notes": "",
+            "action": "issue"}
+    data.update(extra)
+    r = client.post("/wz/nowa", data=data, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    return int(r.headers["location"].rsplit("/", 1)[1])
+
+
+def test_brand_on_wz_form_view_and_pdf(client):
+    """Wlasciciel 5.12: na WZ tez wybor marki; logo marki na PDF WZ. Bez marki WZ jak dotad bez logo."""
+    import base64
+
+    from app import wz
+    from app.db import SessionLocal
+    from app.models import CompanyBrand, Delivery
+    bid = _brand(client, "Margot Decor")
+    page = client.get("/wz/nowa").text
+    assert 'name="brand_id"' in page and "Marka (logo na WZ)" in page and ">bez logo<" in page
+    assert 'name="brand_id"' not in client.get("/wz/nowa?rodzaj=pz").text  # PZ to przyjecie od dostawcy
+    wid = _wz(client, brand_id=str(bid))
+    plain = _wz(client)
+    with SessionLocal() as db:
+        d = db.get(Delivery, wid)
+        assert d.brand_id == bid
+        logo = base64.b64encode(db.get(CompanyBrand, bid).logo).decode()
+        assert logo in wz.render_html(d)
+        assert "<img class=\"logo\"" not in wz.render_html(db.get(Delivery, plain))
+    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/wz/{wid}").text
+    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/wz/{wid}/edytuj").text
+    client.post(f"/wz/{plain}/marka", data={"brand_id": str(bid)})
+    with SessionLocal() as db:
+        assert db.get(Delivery, plain).brand_id == bid
+        assert wz.render_pdf(db.get(Delivery, plain))[:4] == b"%PDF"
+    client.post(f"/ustawienia/marki/{bid}/usun")
+    with SessionLocal() as db:
+        assert db.get(Delivery, wid).brand_id is None
+
+
+def test_wz_brand_inherited_from_invoice_offer_and_to_invoice(client):
+    from test_offers import _offer
+
+    from app.db import SessionLocal
+    from app.models import Delivery, Invoice
+    bid = _brand(client, "Sygnavo")
+    inv_id = _new_invoice(client, "vat", brand_id=str(bid))
+    assert f'<option value="{bid}" selected>Sygnavo</option>' in client.get(f"/wz/nowa?faktura={inv_id}").text
+    oid = _offer(client, brand_id=str(bid))
+    r = client.post(f"/oferty/{oid}/wz", follow_redirects=False)
+    owz = int(r.headers["location"].split("/")[2])
+    with SessionLocal() as db:
+        assert db.get(Delivery, owz).brand_id == bid
+    # faktura z WZ: wspolna marka przechodzi, rozne marki = logo firmy
+    w1, w2 = _wz(client, brand_id=str(bid)), _wz(client, brand_id=str(bid))
+    r = client.post("/wz/faktura", data={"ids": [str(w1), str(w2)]}, follow_redirects=False)
+    same = int(r.headers["location"].split("/")[2])
+    w3, w4 = _wz(client, brand_id=str(bid)), _wz(client)
+    r = client.post("/wz/faktura", data={"ids": [str(w3), str(w4)]}, follow_redirects=False)
+    mixed = int(r.headers["location"].split("/")[2])
+    with SessionLocal() as db:
+        assert db.get(Invoice, same).brand_id == bid
+        assert db.get(Invoice, mixed).brand_id is None
+
+
+def test_wz_brand_isolation(client):
+    from app.db import SessionLocal
+    from app.models import Delivery
+    bid = _brand(client, "Tylko firma 1")
+    client.post("/firma/2")
+    assert "Tylko firma 1" not in client.get("/wz/nowa").text
+    wid = _wz(client, brand_id=str(bid))
+    client.post(f"/wz/{wid}/marka", data={"brand_id": str(bid)})
+    with SessionLocal() as db:
+        assert db.get(Delivery, wid).brand_id is None

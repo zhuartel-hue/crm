@@ -25,7 +25,8 @@ def from_invoice(inv: Invoice) -> Delivery:
     d = Delivery(company_id=inv.company_id, kind="wz", status="draft", issue_date=clock.today_local(),
                  contractor_id=inv.contractor_id, recipient_name=inv.buyer_name, recipient_address=inv.buyer_address,
                  recipient_country=inv.buyer_country or "PL",
-                 invoice_id=inv.id, notes="", signed_by="", prices_gross=inv.prices_gross)
+                 invoice_id=inv.id, notes="", signed_by="", prices_gross=inv.prices_gross,
+                 brand_id=inv.brand_id)  # ta sama marka (logo) co faktura
     for i, it in enumerate(inv.after_items, start=1):
         d.items.append(DeliveryItem(position=i, product_id=it.product_id, code=it.product.code if it.product else "",
                                     name=it.name, quantity=it.quantity, unit=it.unit, unit_price=it.unit_price,
@@ -274,6 +275,8 @@ def to_invoice_many(db: Session, actor: str, docs: list[Delivery], summary_name:
                                                    notes=basis_note(docs)[:2000]))
     except ServiceError as e:
         raise ValueError(str(e)) from None
+    if len({d.brand_id for d in docs}) == 1:  # wspolna marka WZ przechodzi na fakture; rozne = logo firmy
+        inv.brand_id = first.brand_id
     for d in docs:
         d.invoice_id = inv.id
     db.commit()
@@ -340,10 +343,18 @@ def signature_data_url(d: Delivery) -> str:
     return "data:image/png;base64," + base64.b64encode(d.signature_png).decode() if d.signature_png else ""
 
 
+def render_html(d: Delivery, prices: bool = True) -> str:
+    from .pdf import _env, logo_uri
+
+    # Logo tylko z wybranej marki (bez marki WZ jest bez logo, jak dotad).
+    logo = logo_uri(None, d.brand) if d.brand is not None else ""
+    return _env.get_template("wz_pdf.html").render(d=d, signature=signature_data_url(d), show_prices=prices,
+                                                    logo_uri=logo)
+
+
 def render_pdf(d: Delivery, prices: bool = True) -> bytes:
     from weasyprint import HTML
 
-    from .pdf import HERE, _env
+    from .pdf import HERE
 
-    html = _env.get_template("wz_pdf.html").render(d=d, signature=signature_data_url(d), show_prices=prices)
-    return HTML(string=html, base_url=str(HERE)).write_pdf()
+    return HTML(string=render_html(d, prices), base_url=str(HERE)).write_pdf()

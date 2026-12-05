@@ -19,10 +19,11 @@ table.items th.n { text-align: right; }
 .sign div { width: 42%; text-align: center; }
 .sign .line { border-top: 1px solid #999; padding-top: 1mm; }
 .sign img { height: 22mm; max-width: 100%; object-fit: contain; display: block; margin: 0 auto 1mm; }
+.logo { max-height: 16mm; max-width: 60mm; margin-bottom: 3mm; }
 .draft { color: #b42318; font-weight: bold; }
 </style></head><body>
 <div class="top">
-  <div><h1>{{ 'PZ – przyjęcie zewnętrzne' if d.kind == 'pz' else 'WZ – wydanie zewnętrzne' }}</h1><div class="big"><b>{{ d.number or 'SZKIC' }}</b></div>
+  <div>{% if logo_uri %}<img class="logo" src="{{ logo_uri }}" alt=""><br>{% endif %}<h1>{{ 'PZ – przyjęcie zewnętrzne' if d.kind == 'pz' else 'WZ – wydanie zewnętrzne' }}</h1><div class="big"><b>{{ d.number or 'SZKIC' }}</b></div>
   {% if d.status != 'issued' %}<div class="draft">Szkic – dokument nie został wystawiony</div>{% endif %}</div>
   <div>{{ 'Data przyjęcia' if d.kind == 'pz' else 'Data wydania' }}: <b>{{ d.issue_date|date }}</b>{% if d.invoice and d.invoice.number %}<br>Do faktury: {{ d.invoice.number }}{% endif %}</div>
 </div>

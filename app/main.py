@@ -2800,7 +2800,7 @@ def settings_brand_delete(bid: int, request: Request, db: Session = Depends(get_
     b = brands_mod.own(db, company.id, bid)
     if b is None:
         raise HTTPException(404)
-    for model in (Invoice, Offer, RecurringInvoice, MailAccount):
+    for model in (Invoice, Offer, RecurringInvoice, MailAccount, Delivery):
         db.execute(model.__table__.update().where(model.brand_id == b.id).values(brand_id=None))
     audit(db, web_actor(request), "settings.brand", f"Usunięto markę „{b.name}” (dokumenty wracają do logo firmy)",
           company_id=company.id)
@@ -2857,6 +2857,15 @@ async def invoice_set_brand(iid: int, request: Request, db: Session = Depends(ge
     inv.brand_id = b.id if b else None
     db.commit()
     return redirect(f"/faktury/{iid}")
+
+
+@app.post("/wz/{wid}/marka")
+async def wz_set_brand(wid: int, request: Request, db: Session = Depends(get_db)):
+    d = _get_wz(db, request, wid)
+    b = brands_mod.own(db, d.company_id, (await request.form()).get("brand_id"))
+    d.brand_id = b.id if b else None
+    db.commit()
+    return redirect(f"/wz/{wid}")
 
 
 @app.post("/oferty/{oid}/marka")
@@ -4586,6 +4595,9 @@ async def _wz_save(request: Request, db: Session, d: Delivery):
     if d.id is None and form.get("kind") in DELIVERY_KINDS:
         d.kind = form.get("kind")
     d.prices_gross = form.get("prices_gross") == "1"
+    if "brand_id" in form:  # marka (logo) na WZ; tylko marki tej firmy
+        b = brands_mod.own(db, d.company_id, form.get("brand_id"))
+        d.brand_id = b.id if b else None
     cid = form.get("contractor_id") or ""
     d.contractor_id = int(cid) if cid.isdigit() and _own(db, request, Contractor, int(cid)) else None
     iid = form.get("invoice_id") or ""
