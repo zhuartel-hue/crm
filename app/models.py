@@ -2727,3 +2727,195 @@ class Document(StoredFile, Base):
 
     folder: Mapped[DocFolder | None] = relationship()
     contractor: Mapped["Contractor | None"] = relationship()
+
+
+# ---------------------------------------------------------------- modul Apartamenty (wlasciciel 5.12.2026)
+
+class Apartment(Base):
+    """Apartament (lokal na doby) firmy: dane dla goscia, ceny, domyslna osoba do sprzatania, lista kontrolna."""
+
+    __tablename__ = "apartments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_apartments_company"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    address: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    max_guests: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
+    beds: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    color: Mapped[str] = mapped_column(String(9), default="#2563eb", server_default="#2563eb")
+    # Numer z rejestru CWTON (ustawa o najmie krotkoterminowym); pusty = ostrzezenie przy apartamencie.
+    cwton: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    checkin_time: Mapped[str] = mapped_column(String(5), default="15:00", server_default="15:00")
+    checkout_time: Mapped[str] = mapped_column(String(5), default="11:00", server_default="11:00")
+    # Instrukcja dla goscia: dojazd, kod do drzwi albo skrytki, wifi.
+    access_info: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # Wlasciciel lokalu, gdy firma zarzadza cudzymi apartamentami (kontrahent).
+    owner_contractor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("contractors.id", ondelete="SET NULL", name="fk_apartments_owner"), nullable=True, index=True)
+    # Ceny brutto (za noc, sprzatanie, dodatkowa osoba za noc), VAT uslugi noclegowej domyslnie 8%.
+    base_price: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    weekend_price: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    min_nights: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    cleaning_fee: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    included_guests: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
+    extra_guest_fee: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    long_stay_nights: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    long_stay_pct: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Oplata miejscowa (gmina) za osobe i noc: pokazywana do pobrania, nie wchodzi do faktury.
+    local_fee: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    vat_rate: Mapped[str] = mapped_column(String(5), default="8", server_default="8")
+    cleaner_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_apartments_cleaner"), nullable=True, index=True)
+    # Lista kontrolna sprzatania, jedna rzecz w linii.
+    checklist: Mapped[str] = mapped_column(Text, default="", server_default="")
+    active: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    owner: Mapped["Contractor | None"] = relationship(foreign_keys=[owner_contractor_id])
+    cleaner: Mapped["User | None"] = relationship(foreign_keys=[cleaner_user_id])
+
+    @property
+    def checklist_items(self) -> list[str]:
+        return [ln.strip() for ln in (self.checklist or "").splitlines() if ln.strip()]
+
+
+class ApartmentSeason(Base):
+    """Sezon cenowy: w tych dniach (noce od-do wlacznie) cena za noc jest inna. Bez apartamentu = wszystkie."""
+
+    __tablename__ = "apartment_seasons"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_apartment_seasons_company"), index=True)
+    apartment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("apartments.id", ondelete="CASCADE", name="fk_apartment_seasons_apartment"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    date_from: Mapped[dt.date] = mapped_column(Date)
+    date_to: Mapped[dt.date] = mapped_column(Date)
+    price: Mapped[Decimal] = mapped_column(Money)
+    min_nights: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+    apartment: Mapped[Apartment | None] = relationship()
+
+
+RESERVATION_STATUSES = {"tentative": "wstępna", "confirmed": "potwierdzona", "checked_in": "zameldowany",
+                        "checked_out": "wymeldowany", "cancelled": "odwołana", "no_show": "nie przyjechał"}
+RESERVATION_SOURCES = {"telefon": "telefon", "mail": "e-mail", "strona": "strona", "booking": "Booking.com",
+                       "airbnb": "Airbnb", "inne": "inne"}
+
+
+class Reservation(Base):
+    """Rezerwacja apartamentu: gosc, przyjazd i wyjazd (noce = dni miedzy nimi), cena, zaliczka, faktura."""
+
+    __tablename__ = "reservations"
+    __table_args__ = (Index("ix_reservations_company_dates", "company_id", "date_from", "date_to"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_reservations_company"), index=True)
+    apartment_id: Mapped[int] = mapped_column(
+        ForeignKey("apartments.id", ondelete="CASCADE", name="fk_reservations_apartment"), index=True)
+    contractor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("contractors.id", ondelete="SET NULL", name="fk_reservations_contractor"), nullable=True, index=True)
+    guests: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
+    date_from: Mapped[dt.date] = mapped_column(Date)
+    date_to: Mapped[dt.date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(12), default="confirmed")
+    source: Mapped[str] = mapped_column(String(12), default="telefon", server_default="telefon")
+    price_total: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    deposit: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    paid: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), server_default="0")
+    security_deposit: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    proforma_id: Mapped[int | None] = mapped_column(
+        ForeignKey("invoices.id", ondelete="SET NULL", name="fk_reservations_proforma"), nullable=True)
+    invoice_id: Mapped[int | None] = mapped_column(
+        ForeignKey("invoices.id", ondelete="SET NULL", name="fk_reservations_invoice"), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    apartment: Mapped[Apartment] = relationship()
+    contractor: Mapped["Contractor | None"] = relationship()
+
+    @property
+    def nights(self) -> int:
+        return max(0, (self.date_to - self.date_from).days)
+
+    @property
+    def status_label(self) -> str:
+        return RESERVATION_STATUSES.get(self.status, self.status)
+
+    @property
+    def source_label(self) -> str:
+        return RESERVATION_SOURCES.get(self.source, self.source)
+
+    @property
+    def guest_label(self) -> str:
+        c = self.contractor
+        return (c.short_name or c.name) if c is not None else "bez gościa"
+
+    @property
+    def to_pay(self) -> Decimal:
+        return max(Decimal("0"), (self.price_total or Decimal("0")) - (self.paid or Decimal("0")))
+
+
+CLEANING_STATUSES = {"todo": "do sprzątania", "in_progress": "w trakcie", "done": "gotowe", "checked": "sprawdzone"}
+
+
+class CleaningTask(Base):
+    """Sprzatanie apartamentu po wyjezdzie goscia (jedno na rezerwacje) albo dodane recznie."""
+
+    __tablename__ = "cleaning_tasks"
+    __table_args__ = (Index("ix_cleaning_tasks_company_day", "company_id", "day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_cleaning_tasks_company"), index=True)
+    apartment_id: Mapped[int] = mapped_column(
+        ForeignKey("apartments.id", ondelete="CASCADE", name="fk_cleaning_tasks_apartment"), index=True)
+    reservation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("reservations.id", ondelete="SET NULL", name="fk_cleaning_tasks_reservation"), nullable=True,
+        unique=True)
+    day: Mapped[dt.date] = mapped_column(Date)
+    assignee_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_cleaning_tasks_assignee"), nullable=True, index=True)
+    status: Mapped[str] = mapped_column(String(12), default="todo", server_default="todo")
+    # Odhaczone punkty listy kontrolnej (JSON lista tekstow).
+    checked_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
+    problem: Mapped[str] = mapped_column(Text, default="", server_default="")
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    started_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    done_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    done_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    checked_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    apartment: Mapped[Apartment] = relationship()
+    assignee: Mapped["User | None"] = relationship(foreign_keys=[assignee_user_id])
+    photos: Mapped[list["CleaningPhoto"]] = relationship(cascade="all, delete-orphan", order_by="CleaningPhoto.id")
+
+    @property
+    def status_label(self) -> str:
+        return CLEANING_STATUSES.get(self.status, self.status)
+
+    @property
+    def is_ready(self) -> bool:
+        return self.status in ("done", "checked")
+
+
+class CleaningPhoto(StoredFile, Base):
+    """Zdjecie ze sprzatania (usterka, brak, zniszczenie). Plik w bazie albo w magazynie plikow."""
+
+    __tablename__ = "cleaning_photos"
+    STORAGE_KIND = "sprzatanie"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_cleaning_photos_company"), index=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("cleaning_tasks.id", ondelete="CASCADE", name="fk_cleaning_photos_task"), index=True)
+    filename: Mapped[str] = mapped_column(String(200), default="")
+    content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    added_by: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())

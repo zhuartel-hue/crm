@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_apt_nav.html" import apt_tabs, nights with context %}
+{% block title %}Rezerwacje{% endblock %}
+{% block content %}
+{{ apt_tabs('rezerwacje') }}
+<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Rezerwacje</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button><a class="btn primary small" href="/apartamenty/rezerwacje/nowa">+ Rezerwacja</a>
+  <input type="search" name="q" data-suggest="rezerwacja" value="{{ q }}" placeholder="gość, telefon, e-mail albo apartament" style="max-width:320px" aria-label="Szukaj rezerwacji">
+  <select name="widok" style="width:230px" aria-label="Pokaż" onchange="this.form.submit()">
+    <option value="">nadchodzące i trwające</option>
+    <option value="wszystkie" {{ 'selected' if widok == 'wszystkie' }}>wszystkie</option>
+    <option value="odwolane" {{ 'selected' if widok == 'odwolane' }}>odwołane i nieprzyjazdy</option></select>
+</form>
+<div class="card tbl"><table>
+<tr><th>Przyjazd</th><th>Wyjazd</th><th>Gość</th><th>Apartament</th><th class="n hide-sm">Osoby</th><th class="hide-sm">Źródło</th><th>Status</th><th class="n">Cena</th><th class="n hide-sm">Do zapłaty</th></tr>
+{% for r in rows %}
+<tr><td><a href="/apartamenty/rezerwacje/{{ r.id }}">{{ DAYS_SHORT[r.date_from.weekday()] }} {{ r.date_from.strftime('%d.%m.%Y') }}</a></td>
+<td>{{ r.date_to.strftime('%d.%m.%Y') }} <span class="muted">· {{ nights(r.nights) }}</span></td>
+<td>{% if r.contractor %}<a href="/kontrahenci/{{ r.contractor.id }}">{{ r.guest_label }}</a>{% else %}<span class="muted">bez gościa</span>{% endif %}</td>
+<td><span class="apt-dot" style="background:{{ r.apartment.color }}"></span>{{ r.apartment.name }}</td>
+<td class="n hide-sm">{{ r.guests }}</td><td class="hide-sm">{{ r.source_label }}</td>
+<td><span class="badge apt-badge st-{{ r.status }}">{{ r.status_label }}</span>{% if r.invoice_id %} <span class="badge ok">faktura</span>{% endif %}</td>
+<td class="n">{{ (r.price_total|money ~ ' zł') if r.price_total is not none else '–' }}</td>
+<td class="n hide-sm">{% if r.price_total and r.to_pay %}<b>{{ r.to_pay|money }} zł</b>{% elif r.price_total %}<span class="badge ok">zapłacone</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="9" class="muted">{{ 'Nic nie pasuje.' if q else 'Brak rezerwacji. Dodaj pierwszą przyciskiem „+ Rezerwacja” albo kliknij wolny dzień w kalendarzu.' }}</td></tr>{% endfor %}
+</table></div>
+{% if more %}<p class="muted">Pokazano 500 rezerwacji. Zawęź wyszukiwanie.</p>{% endif %}
+{% endblock %}

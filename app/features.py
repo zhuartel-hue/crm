@@ -100,6 +100,10 @@ MODULES: dict[str, Feature] = {
     # Wlaczany recznie (Panel Sygnavo), takze w planie wewnetrznym: Margot i ARI nie dostaja go same.
     "pracownicy": Feature("Pracownicy (kartoteka, urlopy, czas pracy; 9 zł za pracownika)", "all",
                           ("/pracownicy", "/moj"), "", optin=True),
+    # Wlasciciel 2026-12-05: wynajem apartamentow na doby i sprzatanie; platny dodatek 99 zl za pierwszy apartament
+    # + 39 zl za kazdy kolejny miesiecznie (app/apartamenty.py). Wlaczany recznie, takze w planie wewnetrznym.
+    "apartamenty": Feature("Apartamenty: rezerwacje i sprzątanie (99 zł + 39 zł za kolejny apartament)", "all",
+                           ("/apartamenty", "/sprzatanie"), "", optin=True),
 }
 
 

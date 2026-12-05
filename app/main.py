@@ -377,6 +377,9 @@ app.include_router(online_pay_web.router)
 from . import pracownicy_web  # noqa: E402
 
 app.include_router(pracownicy_web.router)
+from . import apartamenty_web  # noqa: E402
+
+app.include_router(apartamenty_web.router)
 api.install(app)
 
 # SessionMiddleware musi byc dodany po require_login, zeby dzialal przed nim.
@@ -635,7 +638,11 @@ def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_d
     if request.session.get("role") == users_mod.EMPLOYEE_ROLE:
         return redirect("/moj")  # konto pracownika: tylko wlasny panel (modul Pracownicy)
     if request.session.get("role") in users_mod.HOME:  # np. Recepcja: od razu kalendarz wizyt, bez pulpitu z pieniedzmi
-        return redirect(users_mod.HOME[request.session["role"]])
+        home = users_mod.HOME[request.session["role"]]
+        org_home = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
+        if home == "/wizyty" and not features.enabled(org_home, "wizyty") and features.enabled(org_home, "apartamenty"):
+            home = "/apartamenty"  # Recepcja w firmie z samymi apartamentami
+        return redirect(home)
     company = current_company(request, db)
     today = clock.today_local()
     month_start = today.replace(day=1)
@@ -1757,6 +1764,23 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", k
                   "sub": " · ".join(x for x in (e.position, "" if e.active else "zakończona współpraca") if x)}
                  for e in rows]
         model, owner = Employee, Employee.company_id
+    elif typ == "rezerwacja":
+        # Rezerwacje apartamentow (modul Apartamenty): gosc (nazwa, telefon, e-mail) albo nazwa apartamentu.
+        from .models import Apartment, Reservation
+
+        if not _can_open_for(request, db)("/apartamenty"):
+            return JSONResponse({"items": [], "inne": [], "firma": company.short_name})
+        cond = [search.match(q, Contractor.name, Contractor.short_name, Contractor.phone, Contractor.phone2,
+                             Contractor.email, Apartment.name)]
+        rows = db.scalars(select(Reservation).join(Apartment, Apartment.id == Reservation.apartment_id)
+                          .outerjoin(Contractor, Contractor.id == Reservation.contractor_id)
+                          .where(Reservation.company_id == company.id, *cond)
+                          .order_by(Reservation.date_from.desc()).limit(10)).all()
+        items = [{"id": r.id, "label": r.guest_label, "url": f"/apartamenty/rezerwacje/{r.id}", "name": r.guest_label,
+                  "sub": f"{r.apartment.name} · {r.date_from:%d.%m}–{r.date_to:%d.%m.%Y} · {r.status_label}"}
+                 for r in rows]
+        model, owner = Reservation, Reservation.company_id
+        cond = [Reservation.id.in_([r.id for r in rows] or [0])]
     else:
         cond = [search.match(q, Contractor.name, Contractor.short_name, Contractor.city, nip_cols=(Contractor.nip,))]
         rows = db.scalars(select(Contractor).where(Contractor.company_id == company.id, *cond)

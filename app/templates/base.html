@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=111">
+<link rel="stylesheet" href="/static/app.css?v=112">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -39,6 +39,8 @@
   ('Organizacja', [('/moj', 'Mój panel', 'user', p.startswith('/moj')) if role == 'pracownik' or (feature is defined and feature('pracownicy') and my_employee is defined and my_employee()) else ('', '', '', False),
                ('/pracownicy', 'Pracownicy', 'users', p.startswith('/pracownicy')),
                ('/wizyty', 'Recepcja', 'calendar', p.startswith('/wizyty') or p.startswith('/ustawienia/grafik')),
+               ('/apartamenty', 'Apartamenty', 'home', p.startswith('/apartamenty')),
+               ('/sprzatanie', 'Moje sprzątania', 'check', p.startswith('/sprzatanie')) if role == 'sprzatanie' else ('', '', '', False),
                ('/dokumenty', 'Dokumenty', 'folder', p.startswith('/dokumenty')),
                ('/zadania', 'Zadania', 'check', p.startswith('/zadania')),
                ('/kalendarz', 'Kalendarz', 'calendar', p.startswith('/kalendarz')),
@@ -64,7 +66,8 @@
   '/koszty': ('/koszty/nowa', 'Nowy koszt'), '/wz': ('/wz/nowa', 'Nowa WZ'), '/produkty': ('/produkty/nowy', 'Nowy produkt'),
   '/kontrahenci': ('/kontrahenci/nowy', 'Nowy kontrahent'), '/kontakty': ('/kontakty/nowy', 'Nowa osoba kontaktowa'),
   '/auta': ('/auta/nowe', 'Nowe auto'), '/sprzet': ('/sprzet/nowy', 'Nowy sprzęt'), '/poczta': ('/poczta/nowa', 'Nowy mail'),
-  '/zadania': ('/zadania/nowe', 'Nowe zadanie'), '/wizyty': ('/wizyty/nowa', 'Nowa wizyta')} %}
+  '/zadania': ('/zadania/nowe', 'Nowe zadanie'), '/wizyty': ('/wizyty/nowa', 'Nowa wizyta'),
+  '/apartamenty': ('/apartamenty/rezerwacje/nowa', 'Nowa rezerwacja')} %}
 {% set gs_on = can_open is not defined or can_open('/kontrahenci') or can_open('/kontakty') or can_open('/poczta') or can_open('/faktury') or can_open('/oferty') or can_open('/produkty') %}
 <div class="app">
 <aside class="side" id="side">
@@ -122,6 +125,11 @@
   {% if role == 'pracownik' %}<a href="/moj" class="{{ 'on' if p == '/moj' }}">{{ icon('home') }}<span>Mój panel</span></a>
   <a href="/moj/czas" class="{{ 'on' if p.startswith('/moj/czas') }}">{{ icon('calendar') }}<span>Czas pracy</span></a>
   <a href="/moj/wnioski/nowy" class="{{ 'on' if p.startswith('/moj/wnioski') }}">{{ icon('doc') }}<span>Wniosek</span></a>
+  {% elif role == 'sprzatanie' %}<a href="/sprzatanie" class="{{ 'on' if p.startswith('/sprzatanie') }}">{{ icon('check') }}<span>Sprzątania</span></a>
+  <a href="/konto" class="{{ 'on' if p.startswith('/konto') }}">{{ icon('user') }}<span>Konto</span></a>
+  {% elif role == 'recepcja' and feature is defined and not feature('wizyty') %}<a href="/apartamenty" class="{{ 'on' if p == '/apartamenty' }}">{{ icon('calendar') }}<span>Kalendarz</span></a>
+  <a href="/apartamenty/rezerwacje" class="{{ 'on' if p.startswith('/apartamenty/rezerwacje') }}">{{ icon('doc') }}<span>Rezerwacje</span></a>
+  <a href="/apartamenty/sprzatanie" class="{{ 'on' if p.startswith('/apartamenty/sprzatanie') }}">{{ icon('check') }}<span>Sprzątanie</span></a>
   {% elif role == 'recepcja' %}<a href="/wizyty" class="{{ 'on' if p == '/wizyty' }}">{{ icon('calendar') }}<span>Dzień</span></a>
   <a href="/wizyty/tydzien" class="{{ 'on' if p.startswith('/wizyty/tydzien') }}">{{ icon('calendar') }}<span>Tydzień</span></a>
   <a href="/wizyty/wolne" class="{{ 'on' if p.startswith('/wizyty/wolne') }}">{{ icon('check') }}<span>Wolne</span></a>

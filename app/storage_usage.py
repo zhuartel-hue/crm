@@ -9,7 +9,7 @@ from __future__ import annotations
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from .models import (AbsenceFile, Company, ContractFile, ContractorFile, Document, MailAccount, MailAttachment, MailMessage, Product,
+from .models import (AbsenceFile, CleaningPhoto, Company, ContractFile, ContractorFile, Document, MailAccount, MailAttachment, MailMessage, Product,
                      ProductPhoto, PurchaseFile)
 
 CATEGORIES = {
@@ -21,6 +21,7 @@ CATEGORIES = {
     "photos": "Zdjęcia produktów",
     "employee_files": "Pliki pracowników",
     "documents": "Dokumenty",
+    "cleaning_photos": "Zdjęcia ze sprzątania",
 }
 
 
@@ -56,7 +57,7 @@ def by_company(db: Session, company_ids: list[int]) -> dict[int, dict[str, int]]
         .group_by(MailAccount.company_id)).all())
     for cat, model in (("contract_files", ContractFile), ("contractor_files", ContractorFile),
                        ("purchase_files", PurchaseFile), ("employee_files", AbsenceFile),
-                       ("documents", Document)):
+                       ("documents", Document), ("cleaning_photos", CleaningPhoto)):
         add(cat, db.execute(select(model.company_id, func.sum(model.size))
                             .where(model.company_id.in_(company_ids), _stored(model))
                             .group_by(model.company_id)).all())

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% from "_apt_nav.html" import nights with context %}
+{% block title %}{{ ('Rezerwacja ' ~ r.guest_label) if r.id else 'Nowa rezerwacja' }}{% endblock %}
+{% block content %}
+{% set back = back_url %}
+{{ back_nav(back, 'Kalendarz apartamentów', ('Rezerwacja ' ~ r.guest_label) if r.id else 'Nowa rezerwacja') }}
+<div class="row"><h1>{{ ('Rezerwacja: ' ~ r.guest_label) if r.id else 'Nowa rezerwacja' }}</h1>
+{% if r.id %}<span class="badge apt-badge st-{{ r.status }}">{{ r.status_label }}</span>{% endif %}
+<span class="spacer"></span>
+{% if r.id %}
+  {% macro st(code, label, cls='') %}<form method="post" action="/apartamenty/rezerwacje/{{ r.id }}/status" style="margin:0"><input type="hidden" name="status" value="{{ code }}"><button class="btn {{ cls }}">{{ label }}</button></form>{% endmacro %}
+  {% if r.status == 'tentative' %}{{ st('confirmed', 'Potwierdź') }}{% endif %}
+  {% if r.status in ('tentative', 'confirmed') %}{{ st('checked_in', 'Zamelduj') }}{% endif %}
+  {% if r.status == 'checked_in' %}{{ st('checked_out', 'Wymelduj') }}{% endif %}
+  {% if can_invoice %}
+    {% if r.proforma_id %}<a class="btn" href="/faktury/{{ r.proforma_id }}">Proforma zaliczki</a>
+    {% elif r.status not in ('cancelled', 'no_show') and r.deposit %}<form method="post" action="/apartamenty/rezerwacje/{{ r.id }}/zaliczka" style="margin:0"><button class="btn">Proforma na zaliczkę</button></form>{% endif %}
+    {% if r.invoice_id %}<a class="btn" href="/faktury/{{ r.invoice_id }}">Faktura</a>
+    {% elif r.status not in ('cancelled', 'no_show') %}<form method="post" action="/apartamenty/rezerwacje/{{ r.id }}/faktura" style="margin:0"><button class="btn primary">Wystaw fakturę</button></form>{% endif %}
+  {% elif r.invoice_id %}<span class="badge ok">Zafakturowana</span>{% endif %}
+{% endif %}
+</div>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+{% macro m(v) %}{{ v|money if v is not none else '' }}{% endmacro %}
+<div class="split">
+<form method="post" action="{{ '/apartamenty/rezerwacje/%d' % r.id if r.id else '/apartamenty/rezerwacje/nowa' }}" id="apt-form" data-dn-form>
+<div class="card"><h2 style="margin-top:0">Pobyt</h2><div class="grid">
+  <div style="grid-column:1/-1"><label for="ar-apt">Apartament</label><select id="ar-apt" name="apartment_id" required>{% for a in apts %}<option value="{{ a.id }}" data-max="{{ a.max_guests }}" {{ 'selected' if a.id == r.apartment_id }}>{{ a.name }}{{ '' if a.active else ' (wyłączony)' }}</option>{% endfor %}</select></div>
+  <div><label for="ar-from">Przyjazd</label><input id="ar-from" type="date" name="date_from" value="{{ r.date_from.isoformat() if r.date_from }}" required></div>
+  <div><label for="ar-to">Wyjazd</label><input id="ar-to" type="date" name="date_to" value="{{ r.date_to.isoformat() if r.date_to }}" required><div class="muted apt-help" id="ar-nights">{{ nights(r.nights) if r.date_to and r.date_from else '' }}</div></div>
+  <div><label for="ar-g">Liczba osób</label><input id="ar-g" type="number" min="1" max="50" name="guests" value="{{ r.guests or 2 }}"></div>
+  <div><label for="ar-st">Status</label><select id="ar-st" name="status">{% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if r.status == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="ar-src">Skąd rezerwacja</label><select id="ar-src" name="source">{% for k in SOURCES_ORDER %}<option value="{{ k }}" {{ 'selected' if r.source == k }}>{{ SOURCES[k] }}</option>{% endfor %}</select></div>
+</div></div>
+<div class="card"><h2 style="margin-top:0">Gość</h2>
+  <label for="ar-guest">Gość (nabywca na fakturze)</label><select name="contractor_id" id="ar-guest" data-rank data-empty-action data-empty="+ Dodaj nowego gościa" data-placeholder="wpisz imię, nazwisko, telefon albo NIP"><option value=""></option>
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }} {{ c.phone2 }} {{ c.email }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == r.contractor_id }}>{{ c.name }}</option>{% endfor %}</select>
+  <div class="apt-help"><button type="button" class="btn xs" id="ar-newg-btn">+ Nowy gość</button>{% if r.contractor %} <a class="btn xs" href="/kontrahenci/{{ r.contractor.id }}">Karta gościa</a>{% if r.contractor.phone %} <a class="btn xs" href="tel:{{ r.contractor.phone }}">{{ r.contractor.phone }}</a>{% endif %}{% endif %}</div>
+  <div class="apt-newg" id="ar-newg" hidden>
+    <input id="ar-newg-name" placeholder="Imię i nazwisko" aria-label="Imię i nazwisko nowego gościa" autocomplete="off">
+    <input id="ar-newg-phone" type="tel" inputmode="tel" placeholder="Telefon" aria-label="Telefon nowego gościa" autocomplete="off">
+    <input id="ar-newg-email" type="email" placeholder="E-mail" aria-label="E-mail nowego gościa" autocomplete="off">
+    <button type="button" class="btn small primary" id="ar-newg-save">Dodaj</button>
+    <span class="apt-help" id="ar-newg-msg" role="status"></span>
+  </div>
+</div>
+<div class="card"><h2 style="margin-top:0">Płatność (brutto)</h2><div class="grid">
+  <div><label for="ar-price">Cena pobytu</label><input id="ar-price" name="price_total" inputmode="decimal" value="{{ m(r.price_total) if r.id else '' }}" placeholder="{{ m(q.total) if q and q.total is not none else 'wpisz kwotę' }}"><div class="muted apt-help">puste = cena z cennika</div></div>
+  <div><label for="ar-dep">Zaliczka</label><input id="ar-dep" name="deposit" inputmode="decimal" value="{{ m(r.deposit) }}"></div>
+  <div><label for="ar-paid">Wpłacono</label><input id="ar-paid" name="paid" inputmode="decimal" value="{{ m(r.paid) if r.paid else '' }}"></div>
+  <div><label for="ar-sec">Kaucja zwrotna</label><input id="ar-sec" name="security_deposit" inputmode="decimal" value="{{ m(r.security_deposit) }}"></div>
+</div></div>
+<div class="card"><label for="ar-notes">Uwagi</label><textarea id="ar-notes" name="notes" rows="3" maxlength="5000" placeholder="np. przyjazd późnym wieczorem, łóżeczko dla dziecka">{{ r.notes or '' }}</textarea></div>
+<input type="hidden" name="back" value="">
+<div class="row"><button class="btn primary">Zapisz</button><a class="btn" href="{{ back }}">Anuluj</a></div>
+</form>
+<div>
+  <div class="card" id="ar-quote" data-url="/apartamenty/wycena"><h2 style="margin-top:0">Wycena z cennika</h2>
+    <div id="ar-quote-body">{% if q %}
+      {% for t, v in q.lines %}<div class="row apt-ql"><span>{{ t }}</span><span class="spacer"></span><span>{{ v|money }} zł</span></div>{% endfor %}
+      <div class="row apt-ql apt-qt"><b>Razem</b><span class="spacer"></span><b>{{ (q.total|money ~ ' zł') if q.total is not none else '—' }}</b></div>
+      {% if q.local_fee %}<div class="muted apt-help">Opłata miejscowa do pobrania od gościa: {{ q.local_fee|money }} zł (poza fakturą).</div>{% endif %}
+      {% for w in q.warnings %}<div class="flash warn" style="margin:6px 0 0">{{ w }}</div>{% endfor %}
+    {% else %}<span class="muted">Wybierz apartament i daty.</span>{% endif %}</div>
+  </div>
+  {% if r.id %}
+  <div class="card"><h2 style="margin-top:0">Rozliczenie</h2>
+    <div class="row apt-ql"><span>Cena pobytu</span><span class="spacer"></span><span>{{ (r.price_total|money ~ ' zł') if r.price_total is not none else '–' }}</span></div>
+    <div class="row apt-ql"><span>Wpłacono</span><span class="spacer"></span><span>{{ r.paid|money }} zł</span></div>
+    <div class="row apt-ql apt-qt"><b>Do zapłaty</b><span class="spacer"></span><b>{{ r.to_pay|money }} zł</b></div>
+    {% if r.security_deposit %}<div class="muted apt-help">Kaucja zwrotna: {{ r.security_deposit|money }} zł</div>{% endif %}
+  </div>
+  <div class="card"><h2 style="margin-top:0">Sprzątanie po wyjeździe</h2>
+    {% if task %}<a class="apt-li" href="/apartamenty/sprzatanie/{{ task.id }}"><span class="apt-st st-{{ 'ready' if task.is_ready else ('work' if task.status == 'in_progress' else 'todo') }}">{{ task.status_label }}</span> {{ task.day.strftime('%d.%m.%Y') }}{% if task.assignee %} · {{ task.assignee.name or task.assignee.login }}{% else %} · <span class="muted">nikt nie przydzielony</span>{% endif %}</a>
+    {% else %}<span class="muted">{{ 'Brak (rezerwacja odwołana).' if r.status in ('cancelled', 'no_show') else 'Powstanie po zapisaniu.' }}</span>{% endif %}
+  </div>
+  {% if r.apartment.access_info %}<div class="card"><h2 style="margin-top:0">Instrukcja dla gościa</h2><div class="apt-pre">{{ r.apartment.access_info }}</div></div>{% endif %}
+  <form method="post" action="/apartamenty/rezerwacje/{{ r.id }}/status" class="row" style="margin:0 0 8px">
+    {% if r.status in ('cancelled', 'no_show') %}<input type="hidden" name="status" value="confirmed"><button class="btn">Przywróć rezerwację</button>
+    {% else %}<button class="btn" name="status" value="cancelled">Odwołaj</button><button class="btn" name="status" value="no_show">Nie przyjechał</button>{% endif %}
+  </form>
+  {% if not r.invoice_id and not r.proforma_id %}<form method="post" action="/apartamenty/rezerwacje/{{ r.id }}/usun" onsubmit="return confirm('Usunąć tę rezerwację? Zwykle lepiej ją odwołać.')"><button class="btn danger small">Usuń rezerwację</button></form>{% endif %}
+  {% endif %}
+</div>
+</div>
+<script src="/static/aptform.js?v=2" defer></script>
+{% endblock %}

@@ -43,11 +43,12 @@ def today() -> dt.date:
 def people_count(db: Session, org: Organisation) -> int:
     """Konta placace cene planu. Konto "Pracownik" (modul Pracownicy) nie placi ceny planu: pracownik w kartotece
     kosztuje EMPLOYEE_PRICE (employees_count)."""
-    from .users import EMPLOYEE_ROLE
+    from .users import CLEANER_ROLE, EMPLOYEE_ROLE
 
+    # Konto "Sprzatanie" (modul Apartamenty) tez nie placi ceny planu: modul jest liczony od apartamentow.
     return max(1, db.scalar(select(func.count(User.id)).where(User.organisation_id == org.id,
                                                              User.active.is_(True),
-                                                             User.role != EMPLOYEE_ROLE)) or 0)
+                                                             User.role.not_in((EMPLOYEE_ROLE, CLEANER_ROLE)))) or 0)
 
 
 def employees_count(db: Session, org: Organisation) -> int:
@@ -67,6 +68,40 @@ def _employees(db: Session, org: Organisation, yearly: bool, prorated: bool) -> 
     n = employees_count(db, org)
     unit = features.year_price(pracownicy.EMPLOYEE_PRICE) if yearly else pracownicy.EMPLOYEE_PRICE
     return {"employees": n, "emp_unit": unit, "emp_amount": Decimal("0") if prorated else unit * n}
+
+
+def apartments_count(db: Session, org: Organisation) -> int:
+    """Aktywne apartamenty firm organizacji, gdy modul Apartamenty jest wlaczony."""
+    from . import apartamenty
+
+    if not features.enabled(org, apartamenty.FEATURE):
+        return 0
+    return apartamenty.org_apartment_count(db, org.id)
+
+
+def _apartments(db: Session, org: Organisation, yearly: bool, prorated: bool) -> dict:
+    """Pozycja "Apartamenty" do wyceny: pierwszy apartament APT_FIRST, kolejne APT_NEXT (miesiac albo rok z rabatem).
+    Przy doplacie za zmiane planu w trakcie okresu nie liczymy jej drugi raz (zaplacona z abonamentem)."""
+    from . import apartamenty as ap
+
+    n = apartments_count(db, org)
+    first = features.year_price(ap.APT_FIRST) if yearly else ap.APT_FIRST
+    nxt = features.year_price(ap.APT_NEXT) if yearly else ap.APT_NEXT
+    amount = Decimal("0") if n <= 0 else first + nxt * (n - 1)
+    return {"apartments": n, "apt_first": first, "apt_next": nxt, "apt_amount": Decimal("0") if prorated else amount}
+
+
+def _apartment_items(q: dict, label: str) -> list[dict]:
+    """Pozycje faktury/umowy za modul Apartamenty: pierwszy apartament i kolejne osobno (rozne ceny)."""
+    n = q.get("apartments") or 0
+    if n <= 0:
+        return []
+    out = [{"name": f"Sygnavo – moduł Apartamenty, {label} (pierwszy apartament)", "quantity": "1", "unit": "szt.",
+            "unit_price": f"{q['apt_first']:.2f}", "vat_rate": "23"}]
+    if n > 1:
+        out.append({"name": f"Sygnavo – moduł Apartamenty, {label} (kolejny apartament)", "quantity": str(n - 1),
+                    "unit": "szt.", "unit_price": f"{q['apt_next']:.2f}", "vat_rate": "23"})
+    return out
 
 
 def firms_count(db: Session, org: Organisation) -> int:
@@ -117,13 +152,16 @@ def quote(db: Session, org: Organisation, key: str) -> dict:
         left = min((org.paid_until - today()).days + 1, period)
         diff = (_price(new, yearly) - _price(plans[org.plan], yearly)) * users * left / period
         amount = max(Decimal("0"), diff.quantize(Decimal("0.01"), ROUND_HALF_UP))
-        return {**extra, **_employees(db, org, yearly, True), "amount": amount, "users": users, "yearly": yearly,
+        return {**extra, **_employees(db, org, yearly, True), **_apartments(db, org, yearly, True),
+                "amount": amount, "users": users, "yearly": yearly,
                 "prorated": True, "days": left, "until": org.paid_until,
                 "unit": (amount / users).quantize(Decimal("0.01"), ROUND_HALF_UP)}
     until = add_months(today(), 12 if yearly else 1, today().day) - dt.timedelta(days=1)
     unit = _price(new, yearly)
     emp = _employees(db, org, yearly, False)
-    return {**extra, **emp, "amount": unit * users + emp["emp_amount"], "users": users, "yearly": yearly,
+    apt = _apartments(db, org, yearly, False)
+    return {**extra, **emp, **apt, "amount": unit * users + emp["emp_amount"] + apt["apt_amount"], "users": users,
+            "yearly": yearly,
             "prorated": False, "days": 0, "until": until, "unit": unit}
 
 
@@ -171,7 +209,8 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
                 "name": f"Sygnavo – moduł Pracownicy, {period} {today():%d.%m.%Y}–{q['until']:%d.%m.%Y} "
                         "(1 pracownik w kartotece)",
                 "quantity": q["employees"], "unit": "os.", "unit_price": str(q["emp_unit"]), "vat_rate": "23"}]
-                if q["emp_amount"] else []),
+                if q["emp_amount"] else []) + (_apartment_items(q, f"{period} {today():%d.%m.%Y}–{q['until']:%d.%m.%Y}")
+                                               if q["apt_amount"] else []),
         })
         brand = db.scalar(select(CompanyBrand).where(CompanyBrand.company_id == seller.id,
                                                      func.lower(CompanyBrand.name).like("%sygnavo%")))
@@ -191,6 +230,7 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
                 rec.append({"name": f"Sygnavo – moduł Pracownicy ({period}, 1 pracownik w kartotece)",
                             "quantity": str(q["employees"]), "unit": "os.", "unit_price": f"{q['emp_unit']:.2f}",
                             "vat_rate": "23", "product_id": None})
+            rec += [{**it, "product_id": None} for it in _apartment_items(q, period)]
             # Dokupione miejsce zostaje w umowie; dodatek Dokumenty tylko gdy nowy plan go nie ma.
             keep_docs = not features.plan_has(key, DOCS, db)
             for it in json.loads(r.items_json or "[]"):
@@ -418,7 +458,8 @@ def plan_page(request: Request, db: Session = Depends(get_db)):
                   usage=storage_usage.for_organisation(db, org.id), human_size=storage_usage.human,
                   quota=quota.state(db, org, fresh=True), packs=pack_options(db, org),
                   invoice_limit=quota.invoice_limit(db, org), extra_gb=quota.extra_gb(org),
-                  employees=employees_count(db, org), docs=docs_addon(db, org))
+                  employees=employees_count(db, org), docs=docs_addon(db, org),
+                  apartments=apartments_count(db, org))
 
 
 @router.post("/ustawienia/plan/dokumenty")
