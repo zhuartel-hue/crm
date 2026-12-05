@@ -55,6 +55,7 @@ from .mail import service as mail
 from .mail.service import MailError
 from .mail import schedule as mail_schedule
 from .mail import html_view as mail_html_view
+from .mail import thread as mail_thread
 from .bank.mt940 import MT940Error
 from .ksef import ENVIRONMENTS as KSEF_ENVS
 from .ksef import qr as ksef_qr
@@ -4335,8 +4336,14 @@ def mail_view(mid: int, request: Request, db: Session = Depends(get_db)):
     show = trusted or request.query_params.get("obrazy") == "1"
     remote = mail_html_view.count_remote(m.body_html) if has_html else 0
     as_text = not has_html or request.query_params.get("tekst") == "1"
+    convo = mail_thread.conversation(db, m)
+    talk = []
+    if len(convo) > 1:
+        for r in convo:
+            main_txt, quoted = mail_thread.split_quote(mail_thread.body_of(r))
+            talk.append({"m": r, "text": main_txt, "quote": quoted, "current": r.id == m.id})
     return render(request, db, "mail_view.html", m=m, back=back, has_html=has_html, as_text=as_text,
-                  show_images=show, trusted=trusted, remote_images=remote)
+                  show_images=show, trusted=trusted, remote_images=remote, talk=talk)
 
 
 @app.post("/poczta/{mid}/przeczytany")
