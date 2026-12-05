@@ -102,6 +102,11 @@ def _docs_trash(db):
     dokumenty.run_job(db)
 
 
+def _prawo_watch(db):
+    from . import prawo_watch
+    prawo_watch.check(db)
+
+
 def all_jobs() -> list[Job]:
     return [
         Job("mail-sync", config.MAIL_SYNC_SECONDS, 20, _mail),
@@ -118,6 +123,7 @@ def all_jobs() -> list[Job]:
         Job("sync-watch", config.SYNC_WATCH_MINUTES * 60, 900, _sync_watch),
         Job("sms-status", config.SMS_STATUS_MINUTES * 60, 240, _sms_status),
         Job("sms-reminders", config.SMS_STATUS_MINUTES * 60, 300, _sms_reminders),
+        Job("prawo-watch", config.PRAWO_WATCH_HOURS * 3600, 3600, _prawo_watch),
     ]
 
 

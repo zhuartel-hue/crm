@@ -18,10 +18,11 @@ from fastapi.responses import HTMLResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import clock, notify, quota, swieta
+from . import clock, notify, prawo_watch, quota, swieta
 from . import pracownicy as P
 from .db import get_db
-from .models import Absence, AbsenceFile, Company, TimeCorrection, TimeEntry, User, WorkMonth
+from .models import (Absence, AbsenceFile, Company, EmployeeDocument, MonthConfirmation, TimeCorrection, TimeEntry, User,
+                     WorkMonth)
 from .services import audit
 
 router = APIRouter()
@@ -40,7 +41,9 @@ def _actor(request: Request) -> str:
 
 def _ctx() -> dict:
     return {"KINDS": P.KINDS, "STATUSES": P.STATUSES, "CONTRACT_KINDS": P.CONTRACT_KINDS, "hm": P.hm,
-            "MONTHS": P.MONTHS, "DAYS_SHORT": P.DAYS_SHORT}
+            "MONTHS": P.MONTHS, "DAYS_SHORT": P.DAYS_SHORT, "DOC_KINDS": P.DOC_KINDS, "DOC_GROUPS": P.DOC_GROUPS,
+            "doc_state": P.doc_state, "WORK_SYSTEMS": P.WORK_SYSTEMS,
+            "PROOF_KINDS": P.PROOF_KINDS}
 
 
 def _render(request: Request, db: Session, name: str, **ctx):
@@ -126,9 +129,13 @@ def _parse_hours(v: str) -> int:
 def _karta_pdf(db: Session, e: P.Employee, y: int, m: int) -> Response:
     from weasyprint import HTML
 
+    import base64
+
     view = P.month_view(db, e, y, m)
+    conf = P.confirmation(db, e, y, m)
+    sig = ("data:image/png;base64," + base64.b64encode(conf.signature).decode()) if conf and conf.signature else ""
     html = _m().templates.get_template("pracownicy_karta_pdf.html").render(
-        v=view, e=e, company=db.get(Company, e.company_id), now=clock.now_local(),
+        v=view, e=e, company=db.get(Company, e.company_id), now=clock.now_local(), conf=conf, sig=sig,
         changes=P.changes(db, e.company_id, e.id, view["first"], view["last"]), **_ctx())
     name = f"karta-pracy-{e.last_name or 'pracownik'}-{y}-{m:02d}"
     safe = "".join(ch if ch.isascii() and ch.isalnum() or ch in "-_" else "_" for ch in name)
@@ -145,7 +152,9 @@ def _moj_ctx(db: Session, e: P.Employee) -> dict:
             "today_rows": P.entries(db, e, today, today), "bal": P.balance(db, e, today.year) if e.contract_kind == "praca" else None,
             "limits": P.limits(db, e, today.year) if e.contract_kind == "praca" else [],
             "mine": P.absences(db, e.company_id, employee_id=e.id)[:30],
-            "holiday": swieta.holiday_name(today), "workday": swieta.is_workday(today)}
+            "holiday": swieta.holiday_name(today), "workday": swieta.is_workday(today),
+            "holidays": sorted(swieta.holidays(today.year).items()),
+            "terms": P.current_terms(P.documents(db, e.company_id, e.id), today)}
 
 
 @router.get("/moj", response_class=HTMLResponse)
@@ -222,7 +231,48 @@ def moj_month(request: Request, m: str = "", db: Session = Depends(get_db)):
     y, mo = P.month_arg(m)
     return _render(request, db, "pracownicy_moj_czas.html", me=e, v=P.month_view(db, e, y, mo),
                    prev=P.month_shift(y, mo, -1), next=P.month_shift(y, mo, 1), m=f"{y}-{mo:02d}",
-                   today=clock.today_local(), company=db.get(Company, e.company_id))
+                   today=clock.today_local(), company=db.get(Company, e.company_id),
+                   conf=P.confirmation(db, e, y, mo))
+
+
+@router.post("/moj/czas/potwierdz")
+def moj_month_confirm(request: Request, m: str = Form(""), signature: str = Form(""), zgoda: str = Form(""),
+                      db: Session = Depends(get_db)):
+    """Pracownik potwierdza godziny zamknietego miesiaca (wlasciciel 5.12: "podpisywac liste godzin przez telefon")."""
+    e = _need_me(request, db)
+    y, mo = P.month_arg(m)
+    back = f"/moj/czas?m={y}-{mo:02d}#potwierdz"
+    v = P.month_view(db, e, y, mo)
+    if not v["closed"]:
+        _flash(request, "Godziny potwierdzisz, gdy szef zamknie miesiąc.")
+        return _go(back)
+    if zgoda != "1":
+        _flash(request, "Zaznacz, że godziny się zgadzają.")
+        return _go(back)
+    try:
+        png = P.signature_png(signature)
+    except P.EmployeeError as err:
+        _flash(request, str(err))
+        return _go(back)
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0]
+    db.add(MonthConfirmation(company_id=e.company_id, employee_id=e.id, year=y, month=mo, worked=v["tot"]["worked"],
+                             norm=v["tot"]["norm"], signature=png, ip=ip.strip()[:64],
+                             device=(request.headers.get("user-agent") or "")[:300],
+                             by_login=str(request.session.get("user", ""))[:200]))
+    audit(db, _actor(request), "pracownik.potwierdzenie", f"{e.name}: potwierdzono godziny {mo:02d}.{y} "
+          f"({P.hm(v['tot']['worked'])} h)", company_id=e.company_id, entity="employee", entity_id=e.id)
+    db.commit()
+    _flash(request, f"Dziękujemy, godziny za {P.MONTHS[mo - 1]} {y} są potwierdzone.")
+    return _go(back)
+
+
+@router.get("/moj/czas/podpis/{cid}.png")
+def moj_signature(cid: int, request: Request, db: Session = Depends(get_db)):
+    e = _need_me(request, db)
+    c = db.get(MonthConfirmation, cid)
+    if c is None or c.employee_id != e.id or not c.signature:
+        raise HTTPException(404)
+    return Response(c.signature, media_type="image/png", headers={"Cache-Control": "private, max-age=300"})
 
 
 @router.post("/moj/poprawka")
@@ -336,8 +386,11 @@ def staff_list(request: Request, q: str = "", widok: str = "", db: Session = Dep
     rows = P.employees(db, company.id, active, q)
     today = clock.today_local()
     bal = {e.id: P.balance(db, e, today.year) for e in rows if e.contract_kind == "praca" and e.active}
+    terms: dict[int, list] = {}
+    for t in P.expiring(db, company.id, today):
+        terms.setdefault(t["doc"].employee_id, []).append(t)
     db.commit()
-    return _render(request, db, "pracownicy_list.html", rows=rows, q=q, widok=widok, bal=bal,
+    return _render(request, db, "pracownicy_list.html", rows=rows, q=q, widok=widok, bal=bal, terms=terms, year=today.year,
                    status=P.today_status(db, company.id, today), pending=P.pending_count(db, company.id),
                    total=len(P.employees(db, company.id, True)), price=P.EMPLOYEE_PRICE)
 
@@ -381,8 +434,10 @@ def requests_list(request: Request, status: str = "", db: Session = Depends(get_
     corrections = list(db.scalars(select(TimeCorrection).where(TimeCorrection.company_id == company.id,
                                                                TimeCorrection.status == "open")
                                   .order_by(TimeCorrection.created_at)))
+    bal = {(a.employee_id, a.date_from.year): P.balance(db, a.employee, a.date_from.year) for a in pending
+           if a.kind in P.LEAVE_KINDS and a.employee.contract_kind == "praca"}
     return _render(request, db, "pracownicy_wnioski.html", pending=pending, history=history, status=status,
-                   corrections=corrections, pending_n=P.pending_count(db, company.id))
+                   corrections=corrections, pending_n=P.pending_count(db, company.id), bal=bal)
 
 
 def _absence(request: Request, db: Session, aid: int) -> Absence:
@@ -414,6 +469,55 @@ def request_decide(aid: int, request: Request, approve: str = Form(""), answer: 
     db.commit()
     _flash(request, f"{e.name}: wniosek {word}." + (" Pracownik dostał powiadomienie." if e.user_id else ""))
     return _go(back)
+
+
+@router.post("/pracownicy/wnioski/{aid}/zaswiadczenie")
+def request_ask_certificate(aid: int, request: Request, answer: str = Form(""), db: Session = Depends(get_db)):
+    """Krwiodawstwo, L4 itd. (nie mozna odmowic): szef prosi o zaswiadczenie, wniosek dalej czeka."""
+    a = _absence(request, db, aid)
+    e = a.employee
+    if a.status != "pending":
+        _flash(request, "Ten wniosek ma już decyzję.")
+        return _go("/pracownicy/wnioski")
+    text = "Dołącz zaświadczenie (zdjęcie albo skan) w Moim panelu przy tym wniosku." + (
+        f" {answer.strip()[:500]}" if answer.strip() else "")
+    if e.user_id:
+        notify.emit(db, a.company_id, "wniosek_decyzja", "Szef prosi o zaświadczenie", f"{P.describe(a)}. {text}",
+                    url="/moj#wnioski", dedupe_key=f"zaswiadczenie-{a.id}-{clock.now_utc():%Y%m%d%H%M}",
+                    user_id=e.user_id)
+    audit(db, _actor(request), "pracownik.prosba_zaswiadczenie", f"{e.name}: prośba o zaświadczenie – {P.describe(a)}",
+          company_id=a.company_id, entity="employee", entity_id=e.id)
+    db.commit()
+    _flash(request, f"{e.name}: poproszono o zaświadczenie." + ("" if e.user_id else
+                     " Pracownik nie ma konta w panelu, więc powiedz mu to osobiście."))
+    return _go("/pracownicy/wnioski")
+
+
+@router.post("/moj/wnioski/{aid}/pliki")
+async def moj_request_add_file(aid: int, request: Request, db: Session = Depends(get_db)):
+    """Pracownik dolacza zaswiadczenie pozniej (np. krwiodawstwo: zaswiadczenie jest dopiero po oddaniu krwi)."""
+    e = _need_me(request, db)
+    a = db.get(Absence, aid)
+    if a is None or a.employee_id != e.id:
+        raise HTTPException(404)
+    if a.status not in P.ACTIVE_STATUSES:
+        _flash(request, "Ten wniosek jest zamknięty.")
+        return _go("/moj#wnioski")
+    form = await request.form()
+    before = len(a.files)
+    extra = await _files(request, form, db, a)
+    db.flush()
+    db.refresh(a)
+    if len(a.files) == before:
+        _flash(request, "Nie dodano pliku." + extra)
+        return _go("/moj#wnioski")
+    notify.emit(db, a.company_id, "wniosek", f"{e.name}: dołączono zaświadczenie", P.describe(a),
+                url="/pracownicy/wnioski", dedupe_key=f"plik-{a.id}-{len(a.files)}")
+    audit(db, _actor(request), "pracownik.wniosek_plik", f"{e.name}: dołączono plik do {P.describe(a)}",
+          company_id=e.company_id, entity="employee", entity_id=e.id)
+    db.commit()
+    _flash(request, "Dołączono zaświadczenie. Szef dostał powiadomienie." + extra)
+    return _go("/moj#wnioski")
 
 
 @router.post("/pracownicy/wnioski/{aid}/anuluj")
@@ -512,7 +616,7 @@ def staff_settings(request: Request, db: Session = Depends(get_db)):
     return _render(request, db, "pracownicy_ustawienia.html", st=P.settings(db, company.id),
                    holidays=sorted(swieta.holidays(today.year).items()), year=today.year,
                    holidays_next=sorted(swieta.holidays(today.year + 1).items()),
-                   pending=P.pending_count(db, company.id))
+                   law_checked=prawo_watch.status(db), pending=P.pending_count(db, company.id))
 
 
 @router.post("/pracownicy/ustawienia")
@@ -539,7 +643,7 @@ def time_overview(request: Request, m: str = "", db: Session = Depends(get_db)):
     return _render(request, db, "pracownicy_czas.html", rows=P.overview(db, company.id, y, mo), y=y, mo=mo,
                    m=f"{y}-{mo:02d}", prev=P.month_shift(y, mo, -1), next=P.month_shift(y, mo, 1),
                    norm=swieta.month_norm(y, mo), wm=wm if wm and wm.closed_at else None,
-                   pending=P.pending_count(db, company.id))
+                   confs=P.confirmations(db, company.id, y, mo), pending=P.pending_count(db, company.id))
 
 
 @router.get("/pracownicy/czas.csv")
@@ -562,6 +666,13 @@ def time_close(request: Request, m: str = Form(""), closed: str = Form("1"), db:
             _flash(request, f"Nie można zamknąć: {open_n} wpis(y) bez godziny zakończenia. Uzupełnij je najpierw.")
             return _go(f"/pracownicy/czas?m={y}-{mo:02d}")
     P.set_closed(db, company.id, y, mo, shut, _actor(request))
+    if shut:
+        for emp in P.employees(db, company.id):
+            if emp.user_id and not emp.no_hours:
+                notify.emit(db, company.id, "wniosek_decyzja", f"Potwierdź godziny za {P.MONTHS[mo - 1]} {y}",
+                            "Szef zamknął miesiąc. Sprawdź godziny i potwierdź je podpisem w Moim panelu.",
+                            url=f"/moj/czas?m={y}-{mo:02d}#potwierdz", dedupe_key=f"potwierdz-{emp.id}-{y}-{mo}",
+                            user_id=emp.user_id)
     audit(db, _actor(request), "pracownicy.miesiac",
           f"Czas pracy {mo:02d}.{y}: {'zamknięto' if shut else 'otwarto ponownie'}", company_id=company.id)
     db.commit()
@@ -603,6 +714,10 @@ def _card(request: Request, db: Session, e: P.Employee, **extra):
                auto_days=P.auto_leave_days(e, year), staz=P.staz_months(e, today),
                open=P.open_entry(db, e), krew_dni=P.settings(db, e.company_id)["krew_dni"],
                user=db.get(User, e.user_id) if e.user_id else None)
+    docs = P.documents(db, e.company_id, e.id)
+    current = {t["doc"].id for t in P.current_terms(docs, today)}
+    ctx.update(docs=docs, superseded={d.id for d in docs if d.valid_until and d.id not in current},
+               doc_error=False, docf=None)
     db.commit()
     return _render(request, db, "pracownicy_card.html", **{**ctx, **extra})
 
@@ -852,3 +967,105 @@ def staff_pdf(eid: int, request: Request, m: str = "", db: Session = Depends(get
     e = _emp(request, db, eid)
     y, mo = P.month_arg(m)
     return _karta_pdf(db, e, y, mo)
+
+
+# ================================================================== dokumenty pracownika (szef, ksiegowosc)
+
+
+def _doc(request: Request, db: Session, eid: int, did: int) -> tuple[P.Employee, EmployeeDocument]:
+    e = _emp(request, db, eid)
+    d = db.get(EmployeeDocument, did)
+    if d is None or d.employee_id != e.id or d.company_id != e.company_id:
+        raise HTTPException(404)
+    return e, d
+
+
+def _doc_fields(form) -> tuple[dict, str]:
+    f = {k: str(form.get(k) or "").strip() for k in ("kind", "title", "issued_on", "valid_until", "note")}
+    if f["kind"] not in P.DOC_KINDS:
+        return f, "Wybierz rodzaj dokumentu."
+    for k in ("issued_on", "valid_until"):
+        if f[k] and P._date(f[k]) is None:
+            return f, "Zła data."
+    if not P.DOC_KINDS[f["kind"]].expires:
+        f["valid_until"] = ""
+    if f["issued_on"] and f["valid_until"] and f["valid_until"] < f["issued_on"]:
+        return f, "Data ważności jest wcześniejsza niż data wydania."
+    return f, ""
+
+
+@router.post("/pracownicy/{eid}/dokumenty")
+async def staff_doc_add(eid: int, request: Request, db: Session = Depends(get_db)):
+    e = _emp(request, db, eid)
+    form = await request.form()
+    f, err = _doc_fields(form)
+    up = form.get("file")
+    raw, name, ctype = b"", "", "application/octet-stream"
+    if not err and getattr(up, "filename", None):
+        raw = await up.read()
+        name = os.path.basename(up.filename.replace("\\", "/"))[:200]
+        ctype = (up.content_type or "").split(";")[0].strip().lower()[:100] or ctype
+        if raw[:4] == b"%PDF":
+            ctype = "application/pdf"
+        if not raw or len(raw) > P.MAX_FILE:
+            err = "Plik jest pusty albo ma ponad 10 MB."
+        else:
+            space = quota.room(db, e.company_id)
+            if space is not None and len(raw) > space:
+                err = quota.FULL_MSG.format(names=name)
+    if not err and not raw and not f["valid_until"] and not f["issued_on"]:
+        err = "Dodaj plik albo wpisz datę."
+    if err:
+        return _card(request, db, e, error=err, doc_error=True, docf=f)
+    d = EmployeeDocument(company_id=e.company_id, employee_id=e.id, kind=f["kind"], title=f["title"][:200],
+                         issued_on=P._date(f["issued_on"]), valid_until=P._date(f["valid_until"]),
+                         note=f["note"][:500], added_by=str(request.session.get("user", ""))[:100])
+    if raw:
+        d.filename, d.content_type, d.size, d.data = name, ctype, len(raw), raw
+    db.add(d)
+    label = P.DOC_KINDS[d.kind].label
+    audit(db, _actor(request), "pracownik.dokument", f"{e.name}: dodano dokument {label}"
+          + (f", ważny do {d.valid_until:%d.%m.%Y}" if d.valid_until else ""), company_id=e.company_id,
+          entity="employee", entity_id=e.id)
+    db.commit()
+    _flash(request, f"Dodano: {label}.")
+    return _go(f"/pracownicy/{e.id}#dokumenty")
+
+
+@router.get("/pracownicy/{eid}/dokumenty/{did}")
+def staff_doc_file(eid: int, did: int, request: Request, pobierz: int = 0, db: Session = Depends(get_db)):
+    e, d = _doc(request, db, eid, did)
+    if not d.stored:
+        raise HTTPException(404)
+    return _file_response(d, pobierz)
+
+
+@router.post("/pracownicy/{eid}/dokumenty/{did}/edytuj")
+async def staff_doc_edit(eid: int, did: int, request: Request, db: Session = Depends(get_db)):
+    e, d = _doc(request, db, eid, did)
+    form = await request.form()
+    f, err = _doc_fields({**{k: form.get(k) for k in ("title", "issued_on", "valid_until", "note")}, "kind": d.kind})
+    if err:
+        _flash(request, err)
+        return _go(f"/pracownicy/{e.id}#dokumenty")
+    d.title, d.note = f["title"][:200], f["note"][:500]
+    d.issued_on, d.valid_until = P._date(f["issued_on"]), P._date(f["valid_until"])
+    audit(db, _actor(request), "pracownik.dokument_zmiana", f"{e.name}: zmieniono dokument {P.DOC_KINDS[d.kind].label}"
+          + (f", ważny do {d.valid_until:%d.%m.%Y}" if d.valid_until else ""), company_id=e.company_id,
+          entity="employee", entity_id=e.id)
+    db.commit()
+    _flash(request, "Zapisano dokument.")
+    return _go(f"/pracownicy/{e.id}#dokumenty")
+
+
+@router.post("/pracownicy/{eid}/dokumenty/{did}/usun")
+def staff_doc_delete(eid: int, did: int, request: Request, db: Session = Depends(get_db)):
+    """Plik w magazynie bez wiersza w bazie sprzata zadanie files-sweep (jak przy innych plikach)."""
+    e, d = _doc(request, db, eid, did)
+    label = P.DOC_KINDS.get(d.kind, P.DOC_KINDS["inny"]).label
+    db.delete(d)
+    audit(db, _actor(request), "pracownik.dokument_usun", f"{e.name}: usunięto dokument {label}",
+          company_id=e.company_id, entity="employee", entity_id=e.id)
+    db.commit()
+    _flash(request, f"Usunięto: {label}.")
+    return _go(f"/pracownicy/{e.id}#dokumenty")

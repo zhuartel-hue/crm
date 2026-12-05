@@ -13,8 +13,9 @@
 <div class="card cal-month">
   {% for d in cal.DAYS %}<div class="cal-h">{{ d }}</div>{% endfor %}
   {% for week in cal.weeks %}{% for d in week %}
-  <div class="cal-day {{ 'other' if d.month != cal.month }} {{ 'today' if d == today }}">
+  <div class="cal-day {{ 'other' if d.month != cal.month }} {{ 'today' if d == today }} {{ 'off' if d in off }}">
     <a class="cal-num" href="?widok=dzien&dzien={{ d.isoformat() }}">{{ d.day }}</a>
+    {% if d in hol %}<span class="cal-hol" title="{{ hol[d] }}, dzień wolny od pracy">{{ hol[d] }}</span>{% endif %}
     {% for t in cal.by_day.get(d, [])[:4] %}{{ chip(t) }}{% endfor %}
     {% if cal.by_day.get(d, [])|length > 4 %}<a class="muted cal-more" href="?widok=dzien&dzien={{ d.isoformat() }}">+{{ cal.by_day[d]|length - 4 }} więcej</a>{% endif %}
   </div>{% endfor %}{% endfor %}
@@ -22,8 +23,8 @@
 {% else %}
 <div class="cal-list">
 {% for d in cal.days %}
-  <div class="card cal-daycard {{ 'today' if d == today }}">
-    <div class="row"><b>{{ cal.DAYS[d.weekday()] }} {{ d.strftime('%d.%m') }}</b><span class="spacer"></span><a class="muted" href="/zadania/nowe?data={{ d.isoformat() }}">+ dodaj</a></div>
+  <div class="card cal-daycard {{ 'today' if d == today }} {{ 'off' if d in off }}">
+    <div class="row"><b>{{ cal.DAYS[d.weekday()] }} {{ d.strftime('%d.%m') }}</b>{% if d in hol %}<span class="cal-hol">{{ hol[d] }} · dzień wolny od pracy</span>{% endif %}<span class="spacer"></span><a class="muted" href="/zadania/nowe?data={{ d.isoformat() }}">+ dodaj</a></div>
     {% for t in cal.by_day.get(d, []) %}<div class="cal-line">{{ chip(t) }}{% if t.contractor %}<span class="muted"> · {{ klink(t.contractor_id, t.contractor.name) }}</span>{% endif %}{% if t.address and cal.view == 'dzien' %}<span class="muted"> · {{ t.address }}</span>{% endif %}</div>
     {% else %}<div class="muted" style="font-size:calc(13px*var(--fs,1))">wolne</div>{% endfor %}
   </div>

@@ -11,12 +11,17 @@
     <div class="row">{{ pr.kind(a.kind, true) }} <b><a href="/pracownicy/{{ a.employee_id }}">{{ a.employee.name }}</a></b>
       <span>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}, {{ pr.when(a) }} ({{ pr.size(a) }})</span>
       <span class="muted prac-sum">złożony {{ (a.created_at|lokalnie).strftime('%d.%m %H:%M') if a.created_at }}</span></div>
+    {% set b = bal.get((a.employee_id, a.date_from.year)) %}{% if b %}<div class="prac-sum prac-left" style="margin-top:4px">Urlop {{ b.year }}: zostało <b>{{ b.left }}</b> z {{ b.total }} dni, licząc też czekające wnioski ({{ b.pending }} dni){% if b.left < 0 %} <span class="badge due">brakuje dni</span>{% endif %}</div>{% endif %}
     {% if a.comment %}<div class="prac-sum" style="margin-top:4px">„{{ a.comment }}”</div>{% endif %}
     {% if a.files %}<div class="prac-files prac-help">{% for f in a.files %}<a href="/pracownicy/wnioski/{{ a.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.filename }}</a>{% endfor %}</div>{% endif %}
     <form method="post" action="/pracownicy/wnioski/{{ a.id }}/decyzja" class="row" style="margin-top:6px">
       <input name="answer" maxlength="2000" placeholder="odpowiedź dla pracownika (nieobowiązkowa)" style="max-width:360px" aria-label="Odpowiedź dla pracownika">
-      <button class="btn small primary" name="approve" value="1">Akceptuj</button><button class="btn small" name="approve" value="0">Odrzuć</button>
+      {% set kk = KINDS.get(a.kind) %}
+      {% if kk and kk.must_grant %}<button class="btn small primary" name="approve" value="1">Przyjmij</button>
+      {% if not a.files %}<button class="btn small" formaction="/pracownicy/wnioski/{{ a.id }}/zaswiadczenie">Poproś o zaświadczenie</button>{% endif %}
+      {% else %}<button class="btn small primary" name="approve" value="1">Akceptuj</button><button class="btn small" name="approve" value="0">Odrzuć</button>{% endif %}
     </form>
+    {% if kk and kk.must_grant %}<div class="muted prac-help">Tej nieobecności nie można odmówić ({{ kk.must_grant }}).{% if not a.files %} Zaświadczenia jeszcze nie ma.{% endif %}</div>{% endif %}
   </div>
   {% endfor %}
   {% for c in corrections %}

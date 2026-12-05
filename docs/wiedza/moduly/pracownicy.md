@@ -41,7 +41,9 @@ start/stop i wpisy godzin dla tej osoby; urlopy i nieobecności działają norma
   pracownik może anulować; zaakceptowany cofa tylko szef.
 - **Mój czas pracy**: miesiąc dzień po dniu, suma godzin, wymiar, godziny ponad normę, karta PDF.
   Przy dniu jest przycisk **Poprawka**: pracownik pisze, co jest źle, a szef dostaje powiadomienie.
-- Saldo urlopu i limity (na żądanie, opieka nad dzieckiem, siła wyższa, opiekuńczy).
+- **Urlop {rok}: zostało X z Y dni**: pasek na samej górze panelu (pod powitaniem). „Zostało” jest już po odjęciu
+  wniosków, które czekają na decyzję; ile czeka, widać obok. Niżej pełne saldo (przysługuje, zaległy,
+  wykorzystane) i limity (na żądanie, opieka nad dzieckiem, siła wyższa, opiekuńczy).
 
 Pracownik widzi tylko swój panel i swoje konto: żadnych faktur, klientów, wyszukiwarki ani innych pracowników.
 Widzi też tylko firmę, w której ma kartę pracownika: gdy organizacja ma kilka firm, inne firmy nigdzie mu się
@@ -50,7 +52,13 @@ nie pokazują (także w Konto → Powiadomienia).
 ## Wnioski i nieobecności (szef)
 - **Pracownicy → Wnioski**: wnioski czekające na decyzję i prośby o poprawkę czasu. **Akceptuj** albo **Odrzuć**
   (z odpowiedzią dla pracownika). Pracownik dostaje powiadomienie w panelu i na telefonie, jeśli je włączył.
-- Wnioski czekają też na Start, w kafelku „Czeka na Ciebie”.
+- Wnioski czekają też na Start, w kafelku „Czeka na Ciebie”, a w menu przy **Pracownicy** jest czerwona cyfra:
+  tyle wniosków i próśb o poprawkę czasu czeka na decyzję. Widzą ją osoby, które mogą otwierać Pracowników;
+  znika, gdy wszystko jest załatwione.
+- Przy wniosku urlopowym widać saldo: „Urlop {rok}: zostało X z Y dni, licząc też czekające wnioski”. Gdy dni
+  brakuje, jest znaczek „brakuje dni”.
+- Ile urlopu zostało, szef widzi też na liście pracowników (kolumna „Urlop {rok}: zostało”, z liczbą dni
+  czekających na decyzję) i na górze karty pracownika.
 - Na karcie pracownika szef wpisuje nieobecność od razu zaakceptowaną (np. L4, nieobecność nieusprawiedliwiona).
 - Program liczy tylko dni robocze (bez sobót, niedziel i świąt), pilnuje salda urlopu, rocznych limitów
   i nakładania się wpisów.
@@ -60,8 +68,13 @@ do 14 lat (2 dni albo 16 h), siła wyższa (2 dni albo 16 h), urlop opiekuńczy 
 nadgodzin, dzień wolny za święto w sobotę, krwiodawstwo, L4, badania lekarskie, szkolenie, inna usprawiedliwiona,
 nieusprawiedliwiona (tylko szef). Przy L4 wpisuje się tylko daty, bez choroby.
 
-**Krwiodawstwo**: w ustawieniach modułu wybierasz, czy wolny jest tylko dzień oddania krwi, czy też następny
-dzień (domyślnie dwa dni). Źródła podają różnie, więc ustal to z księgową.
+**Krwiodawstwo**: zawsze 2 dni płatnego wolnego, czyli dzień oddania krwi i dzień następny (art. 9 ust. 1 ustawy
+o publicznej służbie krwi, Dz.U. 2024 poz. 281, na stałe od 20.04.2023). Pracodawca nie może odmówić. Dokumentem
+jest zaświadczenie z centrum krwiodawstwa: pracownik robi mu zdjęcie telefonem przy wniosku, także później.
+
+**Czego nie można odmówić**: krwiodawstwo, L4, opieka nad dzieckiem (art. 188 KP), siła wyższa (art. 148¹ KP),
+urlop okolicznościowy, urlop opiekuńczy (art. 173¹ KP). Przy nich szef ma **Przyjmij** i **Poproś o zaświadczenie**
+zamiast **Odrzuć**. Urlopu na żądanie co do zasady trzeba udzielić (odmowa tylko wyjątkowo, wyrok SN II PK 123/09).
 
 ## Czas pracy (szef)
 - **Pracownicy → Czas pracy**: miesiąc wszystkich pracowników: przepracowane godziny, wymiar, ponad normę,
@@ -75,6 +88,40 @@ dzień (domyślnie dwa dni). Źródła podają różnie, więc ustal to z księg
 Jak liczymy: wymiar = dni robocze × norma dzienna (święto w sobotę też obniża wymiar o jeden dzień).
 Godziny ponad normę liczymy dzień po dniu (powyżej normy dziennej albo w dniu wolnym). Pora nocna to 8 godzin
 od 22:00 (albo od 21:00, w ustawieniach). To podsumowanie do kontroli; wypłaty i nadgodziny rozlicza księgowa.
+
+## System czasu pracy
+Na karcie pracownika (Edytuj dane) wybierasz system:
+- **Podstawowy** (art. 129 KP): 8 h dziennie, przeciętnie 40 h tygodniowo; każda godzina ponad normę dnia to nadgodzina.
+- **Równoważny** (art. 135 KP): w jedne dni do 12 h, w inne krócej; nadgodziny program liczy w miesiącu (ponad wymiar
+  miesiąca) oraz ponad 12 h w dniu.
+- **Ruchomy rozkład** (art. 140¹ KP): różne godziny rozpoczęcia; liczenie jak w podstawowym.
+- **Zadaniowy** (art. 140 KP): bez ewidencji godzin (art. 149 § 2 KP).
+„Nienormowany czas pracy” nie jest pojęciem z Kodeksu pracy; zwykle chodzi o system zadaniowy.
+Pracownik sam zapisuje start i koniec pracy w Moim panelu; po zapisaniu nie może tego zmienić, zmienia tylko szef
+(ręcznie albo na prośbę o poprawkę), z powodem w historii.
+
+## Potwierdzenie godzin przez pracownika
+Po zamknięciu miesiąca pracownik dostaje powiadomienie i w Mój czas pracy potwierdza godziny: zaznacza, że się
+zgadzają, i podpisuje się palcem na ekranie (telefon) albo myszką. Program zapisuje datę, godzinę, urządzenie i podpis;
+podpis jest na karcie PDF, a w Czas pracy kolumna **Potwierdził**. Gdy szef zmieni godziny po potwierdzeniu, program
+prosi o ponowne potwierdzenie. To potwierdzenie w Sygnavo, nie kwalifikowany podpis elektroniczny.
+
+## Dokumenty pracownika
+Na karcie pracownika sekcja **Dokumenty**: CV, badania lekarskie (wstępne, okresowe, kontrolne), szkolenia BHP,
+umowa i aneksy, uprawnienia (SEP, UDT, prawo jazdy, sanepid) i inne, pogrupowane według części akt osobowych
+(rozporządzenie w sprawie dokumentacji pracowniczej, Dz.U. 2024 poz. 535, § 3). Przy dokumentach z terminem wpisujesz
+**Ważny do**: program pokazuje „kończy się” (30 dni przed) i „po terminie”, na liście pracowników i na Start
+w „Czeka na Ciebie”. Nowszy dokument tego samego rodzaju zastępuje starszy. Plik (zdjęcie albo PDF do 10 MB) jest
+nieobowiązkowy. Dokumenty widzi szef i księgowość; pracownik w Moim panelu widzi tylko **Moje terminy** (rodzaj
+i datę ważności), bez plików.
+Okresowe BHP: stanowiska robotnicze co najmniej co 3 lata (szczególnie niebezpieczne co rok), kierownicy
+i inżynieryjno-techniczni co 5 lat, administracyjno-biurowi co 6 lat. Termin badań wpisuje lekarz w orzeczeniu.
+
+## Święta i zmiany w przepisach
+Święta program liczy z art. 1 ustawy o dniach wolnych od pracy (Dz.U. 2025 poz. 296), w tym Wigilię od 2025 r.
+Lista jest w Pracownicy → Ustawienia i w Moim panelu. Raz w tygodniu program sprawdza w wyszukiwarce aktów Sejmu
+(API ELI), czy pojawiła się zmiana ustawy o dniach wolnych od pracy albo ustawy o publicznej służbie krwi, i wysyła
+alarm do Sygnavo.
 
 ## Kalendarz urlopów
 **Pracownicy → Kalendarz urlopów**: cały zespół w miesiącu, kto kiedy jest nieobecny. Obramowany znak oznacza
@@ -103,9 +150,6 @@ Lista jest w Pracownicy → Ustawienia.
 
 **Czy mogę wpisać urlop wstecz?** Szef tak. Pracownik może złożyć wniosek wstecz, ale nie urlop na żądanie.
 
-**Jak dodać urlop?** Szef: Pracownicy → Kalendarz urlopów → **+ Dodaj nieobecność** albo klik w dzień w wierszu
+**Gdzie wpisuje się urlop?** Szef: Pracownicy → Kalendarz urlopów → **+ Dodaj nieobecność** albo klik w dzień w wierszu
 pracownika (albo na karcie pracownika ramka „Wpisz nieobecność”). Pracownik: Mój panel → **+ Urlop** (wniosek czeka
 na decyzję szefa).
-
-**Dlaczego pracownik widział dwie firmy?** Konto należy do organizacji, a ekran Powiadomienia pokazywał wszystkie
-jej firmy. Od 5.12.2026 pracownik widzi tylko firmę ze swoją kartą.

@@ -4,7 +4,8 @@
 <div class="kstats">
   <span class="kstat"><span class="l">przepracowano</span><b>{{ hm(t.worked) }}</b> h</span>
   <span class="kstat" title="Wymiar po odjęciu nieobecności. Pełny wymiar miesiąca: {{ v.norm_month.workdays }} dni, {{ hm(v.norm_month.minutes) }} h"><span class="l">wymiar</span><b>{{ hm(t.norm) }}</b> h</span>
-  <span class="kstat"><span class="l">ponad normę</span><b>{{ hm(t.over) }}</b> h</span>
+  <span class="kstat"{% if v.equiv %} title="System równoważny: nadgodziny to godziny ponad wymiar miesiąca (i ponad 12 h w dniu)"{% endif %}><span class="l">{{ 'nadgodziny (rozliczenie miesięczne)' if v.equiv else 'ponad normę' }}</span><b>{{ hm(t.over) }}</b> h</span>
+  {% if t.norm > t.worked %}<span class="kstat" title="Wymiar minus przepracowane godziny. W bieżącym miesiącu to godziny, które zostały do przepracowania."><span class="l">do wymiaru brakuje</span><b>{{ hm(t.norm - t.worked) }}</b> h</span>{% endif %}
   {% if t.night %}<span class="kstat"><span class="l">pora nocna ({{ v.night_from }}–{{ (v.night_from + 8) % 24 }})</span><b>{{ hm(t.night) }}</b> h</span>{% endif %}
   {% if t.holiday %}<span class="kstat"><span class="l">niedziele i święta</span><b>{{ hm(t.holiday) }}</b> h</span>{% endif %}
   {% if t.absent_days %}<span class="kstat"><span class="l">nieobecności</span><b>{{ t.absent_days }}</b> dni rob.</span>{% endif %}

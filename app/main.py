@@ -30,7 +30,7 @@ from . import dashboard as dash
 from . import doc_items
 from . import offer_statuses as ost
 from . import calls, font_size, global_search, orders, reports, search, start_panel, themes
-from . import ai_text, assistant, features, jobs, koszty_ai, quota, tenancy
+from . import ai_text, assistant, features, jobs, koszty_ai, quota, swieta, tenancy
 from . import storage as storage_mod
 from . import operator_panel as operator_mod
 from . import invoice_delete as invoice_delete_mod
@@ -447,7 +447,17 @@ def render(request: Request, db: Session, name: str, **ctx) -> HTMLResponse:
     ctx.setdefault("mail_unread", lambda: _mail_unread(db, request, ctx["companies"]) if ctx["can_open"]("/poczta") else {})
     ctx.setdefault("doc_nav_ctr", lambda cid, nip=None: _doc_nav_contractor(db, request, cid, nip))
     ctx.setdefault("my_employee", lambda: _my_employee(db, request))
+    ctx.setdefault("nav_count", lambda href: _nav_count(db, ctx, href))
     return templates.TemplateResponse(request, name, ctx)
+
+
+def _nav_count(db: Session, ctx: dict, href: str) -> int:
+    """Licznik przy pozycji menu: wnioski i prosby o poprawke czasu czekajace na decyzje (Pracownicy)."""
+    if href != "/pracownicy" or not ctx["feature"]("pracownicy") or not ctx["can_open"]("/pracownicy"):
+        return 0
+    from . import pracownicy
+
+    return pracownicy.pending_count(db, ctx["company"].id)
 
 
 def _my_employee(db: Session, request: Request):
@@ -5332,7 +5342,13 @@ def task_calendar(request: Request, widok: str = "miesiac", dzien: str = "", db:
     except ValueError:
         day = clock.today_local()
     cal = tasks_mod.calendar_view(db, company.id, widok, day)
-    return render(request, db, "calendar.html", cal=cal, today=clock.today_local(), now=clock.now_local())
+    shown = cal["days"]
+    hol: dict = {}
+    for y in {d.year for d in shown}:
+        hol.update(swieta.holidays(y))
+    off = {d for d in shown if d in hol or d.weekday() >= 5}
+    return render(request, db, "calendar.html", cal=cal, today=clock.today_local(), now=clock.now_local(),
+                  hol=hol, off=off)
 
 
 # ---------------------------------------------------------------- Wizyty i grafik (modul "wizyty")

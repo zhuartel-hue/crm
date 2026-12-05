@@ -2447,6 +2447,8 @@ class Employee(Base):
     prior_months: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Art. 149 par. 2 KP (zadaniowy czas pracy, kadra zarzadzajaca, ryczalt): bez ewidencji godzin.
     no_hours: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    # System czasu pracy (KP art. 129, 135, 140, 140^1): podstawowy | rownowazny | ruchomy | zadaniowy.
+    work_system: Mapped[str] = mapped_column(String(20), default="podstawowy", server_default="podstawowy")
     notes: Mapped[str] = mapped_column(Text, default="", server_default="")  # tylko dla szefa
     active: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
     ended_on: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
@@ -2596,6 +2598,56 @@ class WorkMonth(Base):
     month: Mapped[int] = mapped_column(Integer)
     closed_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     closed_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+
+
+class EmployeeDocument(StoredFile, Base):
+    """Dokument z akt pracownika (CV, badania lekarskie, BHP, uprawnienia...) z data waznosci. Widzi szef i ksiegowosc;
+    pracownik w Moim panelu widzi tylko rodzaj i date waznosci (wlasciciel 5.12.2026), bez pliku."""
+
+    __tablename__ = "employee_documents"
+    STORAGE_KIND = "pracownicy"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_employee_documents_company"),
+                                            index=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE", name="fk_employee_documents_employee"), index=True)
+    kind: Mapped[str] = mapped_column(String(30), default="inny")
+    title: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    issued_on: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    valid_until: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    filename: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
+    size: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    blob: Mapped[bytes | None] = mapped_column("data", LargeBinary, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    added_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    employee: Mapped[Employee] = relationship()
+
+
+class MonthConfirmation(Base):
+    """Pracownik potwierdza godziny z zamknietego miesiaca w przegladarce (telefon): data, urzadzenie, podpis palcem.
+    To potwierdzenie w programie, nie kwalifikowany podpis elektroniczny. Kolejne potwierdzenie = nowy wiersz."""
+
+    __tablename__ = "month_confirmations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_month_confirmations_company"),
+                                            index=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE", name="fk_month_confirmations_employee"), index=True)
+    year: Mapped[int] = mapped_column(Integer)
+    month: Mapped[int] = mapped_column(Integer)
+    worked: Mapped[int] = mapped_column(Integer, default=0)  # minuty w chwili potwierdzenia
+    norm: Mapped[int] = mapped_column(Integer, default=0)
+    signature: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)  # PNG z podpisu palcem
+    ip: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    device: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    by_login: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class DocFolder(Base):

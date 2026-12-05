@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=109">
+<link rel="stylesheet" href="/static/app.css?v=110">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -82,7 +82,7 @@
     {% set ns = namespace(any=can_open is not defined) %}{% for l in links if not ns.any and l[0] and can_open(l[0]) %}{% set ns.any = true %}{% endfor %}
     {% if title and ns.any %}<div class="nav-h">{{ title }}</div>{% endif %}
     {% for href, label, ic, on in links %}{% if href and can_open is defined and not can_open(href) %}{% elif href and NEW_LINKS.get(href) and (can_open is not defined or can_open(NEW_LINKS[href][0])) %}<div class="nav-i"><a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span></a><a class="nav-plus" href="{{ NEW_LINKS[href][0] }}" title="{{ NEW_LINKS[href][1] }}" aria-label="{{ NEW_LINKS[href][1] }}">+</a></div>
-    {%- elif href %}<a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span></a>
+    {%- elif href %}<a href="{{ href }}" class="{{ 'on' if on }}">{{ icon(ic) }}<span>{{ label }}</span>{% set nc = nav_count(href) if nav_count is defined else 0 %}{% if nc %}<span class="mbadge sm nav-n" title="Czeka na decyzję: {{ nc }}" aria-label="czeka na decyzję: {{ nc }}">{{ '99+' if nc > 99 else nc }}</span>{% endif %}</a>
     {%- elif label %}<span class="soon" title="W budowie">{{ icon(ic) }}<span>{{ label }}</span><em>wkrótce</em></span>{% endif %}{% endfor %}
   {% endfor %}
   </nav>
