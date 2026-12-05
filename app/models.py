@@ -527,9 +527,11 @@ class NumberSequence(Base):
 # --- dostep dla Claude (OAuth, klucze API) i dziennik zmian -----------------
 
 SCOPES = {
-    "read": "Odczyt faktur, aut i kontrahentów",
+    # Opisy musza mowic wszystko, co daje uprawnienie (5.12.2026: odczyt obejmuje tez poczte i produkty,
+    # a "issue" takze wysylke do KSeF i wysylke maili).
+    "read": "Odczyt faktur, kontrahentów, produktów, aut i poczty",
     "write": "Szkice faktur, nowe auta i kontrahenci, płatności",
-    "issue": "Wystawianie faktur (nadanie numeru)",
+    "issue": "Wystawianie faktur (nadanie numeru), wysyłka do KSeF i wysyłka maili",
 }
 
 

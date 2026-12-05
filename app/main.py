@@ -260,6 +260,7 @@ async def lifespan(_app: FastAPI):
     with SessionLocal() as db:
         seed(db)
         users_mod.ensure_default_org(db)
+        auth.backfill_token_orgs(db)  # tokeny bez organizacji: authenticate() je odrzuca (izolacja klientow)
     # Zadania w tle w tym procesie (BACKGROUND_JOBS=app) albo w osobnym workerze (off), app/jobs.py.
     stop = jobs.start() if config.BACKGROUND_JOBS == "app" and not config.TEST_PANEL else None
     yield

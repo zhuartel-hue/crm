@@ -81,19 +81,58 @@ def revoke_grant(db: Session, grant_id: str) -> None:
     db.commit()
 
 
+PLAN_MSG = ("Połączenie z Claude i API nie jest włączone w planie Sygnavo tej firmy. "
+            "Właściciel może zmienić plan w Ustawienia → Plan i płatność.")
+READONLY_MSG = ("W obecnym planie połączenie z Claude i API działa tylko do odczytu. "
+                "Żeby coś dodać lub zmienić, zmień plan w Ustawienia → Plan i płatność.")
+
+
+def api_mode(org: Organisation | None) -> str | None:
+    """Co wolno przez Claude/API wedlug planu organizacji (modul "api", app/features.py):
+    "full" = modul wlaczony, "read" = modul tylko do odczytu (po okresie probnym), None = brak modulu.
+    Wczesniej /mcp i /api/v1 nie sprawdzaly planu: klient bez modulu mogl polaczyc Claude, wpisujac adres."""
+    from . import features
+
+    if org is None:
+        return None
+    if features.enabled(org, "api"):
+        return "full"
+    if "api" in features.readonly_keys(org):
+        return "read"
+    return None
+
+
 class Principal:
-    def __init__(self, token: ApiToken, organisation_id: int | None = None):
+    def __init__(self, token: ApiToken, organisation_id: int | None = None, org: Organisation | None = None,
+                 mode: str | None = "full"):
         self.token = token
         self.organisation_id = organisation_id
+        self.org = org
+        self.mode = mode
         self.scopes = set(token.scope_list)
         who = token.name or "API"
         self.actor = f"Claude ({who})" if token.kind != "key" else f"API ({who})"
 
     def require(self, scope: str) -> None:
+        if self.mode is None:
+            raise PermissionError(PLAN_MSG)
         if scope not in self.scopes:
             raise PermissionError(
                 f"Brak uprawnienia „{scope}” ({SCOPES[scope]}). Właściciel może je nadać, łącząc konektor ponownie."
             )
+        if self.mode == "read" and scope != "read":
+            raise PermissionError(READONLY_MSG)
+
+    def require_module(self, key: str, scope: str) -> None:
+        """Narzedzie modulu (np. Auta, Poczta): modul musi byc wlaczony w planie; modul tylko do odczytu = tylko odczyt."""
+        from . import features
+
+        if self.org is None or features.enabled(self.org, key):
+            return
+        label = features.get(key).label if features.get(key) else key
+        if scope == "read" and key in features.readonly_keys(self.org):
+            return
+        raise PermissionError(f"Moduł „{label}” nie jest włączony w planie Sygnavo tej firmy.")
 
 
 def authenticate(db: Session, request: Request) -> Principal | None:
@@ -107,9 +146,12 @@ def authenticate(db: Session, request: Request) -> Principal | None:
     if row.expires_at is not None and row.expires_at < now():
         return None
     org_id = row.organisation_id
-    if org_id is None:  # token sprzed etapu B: pierwsza organizacja
-        org_id = db.scalar(select(Organisation.id).order_by(Organisation.id))
-    org = db.get(Organisation, org_id) if org_id is not None else None
+    # Token bez organizacji nie nalezy do nikogo: odmowa. Wczesniej dostawal pierwsza organizacje (wlasciciela
+    # platformy), czyli kazdy taki token widzialby dane Margot/ARI. Stare tokeny dostaja organizacje przy starcie
+    # programu (backfill_token_orgs), zanim to sprawdzenie zacznie dzialac.
+    if org_id is None:
+        return None
+    org = db.get(Organisation, org_id)
     if org is None or org.status != "active":
         return None
     if row.last_used_at is None or now() - row.last_used_at > dt.timedelta(minutes=5):
@@ -117,7 +159,23 @@ def authenticate(db: Session, request: Request) -> Principal | None:
         db.commit()
     # Reszta tego zapytania widzi tylko firmy organizacji tokenu (app/tenancy.py).
     tenancy.set_scope(db.scalars(select(Company.id).where(Company.organisation_id == org.id)).all())
-    return Principal(row, org.id)
+    return Principal(row, org.id, org, api_mode(org))
+
+
+def backfill_token_orgs(db: Session) -> int:
+    """Tokeny sprzed etapu B (bez organizacji) dostaja pierwsza organizacje, tak jak dotad przy kazdym uzyciu.
+    Po tym kolumna nie ma pustych wartosci, a authenticate() odrzuca token bez organizacji."""
+    first = db.scalar(select(Organisation.id).order_by(Organisation.id))
+    if first is None:
+        return 0
+    n = 0
+    for model in (ApiToken, AuthCode):
+        for t in db.scalars(select(model).where(model.organisation_id.is_(None))):
+            t.organisation_id = first
+            n += 1
+    if n:
+        db.commit()
+    return n
 
 
 def unauthorized(request: Request) -> JSONResponse:
@@ -219,21 +277,67 @@ def authorize_form(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(400, "Nieznana aplikacja albo niezgodny adres powrotu.")
     if p.get("response_type") != "code" or p.get("code_challenge_method") != "S256" or not p.get("code_challenge"):
         return _oauth_error_redirect(redirect_uri, p.get("state"), "invalid_request")
-    if not request.session.get("user"):
+    if not request.session.get("user") or not _session_valid(request, db):
         request.session["next"] = str(request.url.path) + "?" + str(request.url.query)
         return RedirectResponse("/login", status_code=303)
     if request.session.get("role", "wlasciciel") != "wlasciciel":
-        raise HTTPException(403, "Połączenie z Claude zatwierdza właściciel organizacji.")
+        return _refusal("Połączenie z Claude zatwierdza właściciel konta. Poproś właściciela, żeby połączył Claude.")
+    mode = _session_api_mode(request, db)
+    if mode is None:
+        return _refusal(PLAN_MSG)
     requested = normalize_scopes(p.get("scope") or "read write")
-    return render(request, db, "oauth_consent.html", client=client, params=dict(p), scopes=SCOPES, requested=requested)
+    # Strona zgody jest poza middleware (sciezka /oauth/ jest publiczna), wiec zakres organizacji ustawiamy tu:
+    # menu i naglowek strony pokazuja tylko firmy zalogowanej organizacji.
+    token = tenancy.set_scope(db.scalars(select(Company.id).where(
+        Company.organisation_id == request.session.get("org_id"))).all())
+    try:
+        return render(request, db, "oauth_consent.html", client=client, params=dict(p), scopes=SCOPES,
+                      requested=requested, readonly_plan=(mode == "read"))
+    finally:
+        tenancy.reset_scope(token)
+
+
+def _refusal(text: str) -> HTMLResponse:
+    """Czytelna strona odmowy w przegladarce (zamiast surowego JSON-a), bez zadnych danych firmy."""
+    import html
+
+    return HTMLResponse(
+        "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+        "<title>Połączenie z Claude</title><body style='font-family:system-ui;max-width:36em;margin:3em auto;"
+        "padding:0 1em'><h1 style='font-size:22px'>Nie można połączyć Claude</h1>"
+        f"<p>{html.escape(text)}</p><p><a href='/'>← Wróć do Sygnavo</a></p>", status_code=403)
+
+
+def _session_valid(request: Request, db: Session) -> bool:
+    """/oauth/ jest poza middleware logowania, wiec konto sprawdzamy tu jak na kazdej stronie: wylaczone konto
+    albo zablokowana organizacja nie zatwierdzi polaczenia, a rola i organizacja sa wziete z bazy, nie z ciasteczka."""
+    from . import users
+
+    if users.refresh_session(db, request):
+        return True
+    request.session.clear()
+    return False
+
+
+def _session_api_mode(request: Request, db: Session) -> str | None:
+    org_id = request.session.get("org_id")
+    if not org_id:
+        return None
+    org = db.get(Organisation, org_id)
+    if org is None or org.status != "active":
+        return None
+    return api_mode(org)
 
 
 @router.post("/oauth/authorize")
 async def authorize_decide(request: Request, db: Session = Depends(get_db)):
-    if not request.session.get("user"):
+    if not request.session.get("user") or not _session_valid(request, db):
         raise HTTPException(401)
     if request.session.get("role", "wlasciciel") != "wlasciciel":
         raise HTTPException(403, "Połączenie z Claude zatwierdza właściciel organizacji.")
+    mode = _session_api_mode(request, db)
+    if mode is None:
+        raise HTTPException(403, PLAN_MSG)
     form = await request.form()
     client = _client(db, form.get("client_id", ""))
     redirect_uri = form.get("redirect_uri", "")
@@ -245,6 +349,10 @@ async def authorize_decide(request: Request, db: Session = Depends(get_db)):
     scopes = [s for s in form.getlist("scope") if s in SCOPES] or ["read"]
     if "issue" in scopes and "write" not in scopes:
         scopes.append("write")
+    if mode == "read":
+        scopes = ["read"]
+    if not request.session.get("org_id"):
+        raise HTTPException(403, PLAN_MSG)
     code = secrets.token_urlsafe(32)
     db.add(AuthCode(code_hash=sha(code), client_id=client.client_id, redirect_uri=redirect_uri,
                     code_challenge=form.get("code_challenge", ""), scopes=" ".join(scopes),
