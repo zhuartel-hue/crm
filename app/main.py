@@ -1083,6 +1083,9 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     inv.due_date = date("due_date", required=False)
     inv.issue_place = form.get("issue_place", "").strip()
     inv.payment_method = form.get("payment_method", "transfer")
+    if "brand_id" in form:  # marka (logo) wybrana w formularzu; tylko marki tej firmy
+        b = brands_mod.own(db, inv.company_id, form.get("brand_id"))
+        inv.brand_id = b.id if b else None
     if "bank_account_id" in form:
         bank_acc.choose(db, inv, inv.company_id, form.get("bank_account_id"))
     if inv.kind != "correction":  # korekta liczy ceny tak jak faktura korygowana
@@ -5790,6 +5793,9 @@ async def _offer_save(request: Request, db: Session, o: Offer):
         o.valid_until = dt.date.fromisoformat(form.get("valid_until") or "")
     except ValueError:
         o.valid_until = None
+    if "brand_id" in form:  # marka (logo) wybrana w formularzu; tylko marki tej firmy
+        b = brands_mod.own(db, o.company_id, form.get("brand_id"))
+        o.brand_id = b.id if b else None
     if "bank_account_id" in form:
         bank_acc.choose(db, o, o.company_id, form.get("bank_account_id"))
     if ost.find(db, o.company_id, form.get("status") or "") is not None:
