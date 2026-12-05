@@ -65,6 +65,7 @@ from .sorting import col as scol, text as stext
 from .services import ServiceError, audit, car_item_name
 from .db import SessionLocal, get_db
 from .models import (
+    Document,
     APPOINTMENT_STATUSES,
     Appointment,
     AppointmentItem,
@@ -347,6 +348,9 @@ app.include_router(site_contact.router)
 from . import plan_change  # noqa: E402
 
 app.include_router(plan_change.router)
+from . import dokumenty as dokumenty_mod  # noqa: E402
+
+app.include_router(dokumenty_mod.router)
 app.include_router(mcp_server.router)
 app.include_router(assistant.router)
 app.include_router(ai_text.router)
@@ -1084,6 +1088,9 @@ def _apply_form(db: Session, inv: Invoice, form) -> None:
     inv.due_date = date("due_date", required=False)
     inv.issue_place = form.get("issue_place", "").strip()
     inv.payment_method = form.get("payment_method", "transfer")
+    if "brand_id" in form:  # marka (logo) wybrana w formularzu; tylko marki tej firmy
+        b = brands_mod.own(db, inv.company_id, form.get("brand_id"))
+        inv.brand_id = b.id if b else None
     if "bank_account_id" in form:
         bank_acc.choose(db, inv, inv.company_id, form.get("bank_account_id"))
     if inv.kind != "correction":  # korekta liczy ceny tak jak faktura korygowana
@@ -1868,6 +1875,9 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
                                        ContractFile.company_id == company_id)
                                 .order_by(ContractFile.id.desc())).all() if contracts else []
     mail_files = [(m, a) for m in mails for a in m.attachments]
+    doc_files = db.scalars(select(Document).options(defer(Document.blob))
+                           .where(Document.contractor_id == cid, Document.company_id == company_id,
+                                  Document.deleted_at.is_(None)).order_by(Document.id.desc()).limit(200)).all()
     accounts = [a for a in _company_accounts(db, company_id) if a.active]
     phones = [x for x in [c.phone] + [p.phone for p in c.contacts] if x]
     emails = [x for x in [c.email, c.invoice_email] + [p.email for p in c.contacts] if x]
@@ -1880,7 +1890,7 @@ def contractor_edit(cid: int, request: Request, db: Session = Depends(get_db)):
     return render(request, db, "contractor_form.html", c=c, invoices=invoices, mails=mails, offers=offer_rows,
                   visits=visits, OFFER_ST=ost.visible(db, company_id), ORDER_ST=ost.visible(db, company_id, kind="order"),
                   CSTATUSES=ost.visible(db, company_id, kind="contract"), totals={r.id: recurring.totals(r) for r in contracts},
-                  reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files, CONTRACT_FILE_KINDS=CONTRACT_FILE_KINDS,
+                  reg=reg, fmt_account=nip_lookup.fmt_account, mail_count=mail_count, sms_rows=sms_rows, files=files, contract_files=contract_files, doc_files=doc_files, CONTRACT_FILE_KINDS=CONTRACT_FILE_KINDS,
                   mail_files=mail_files, timeline=timeline, accounts=accounts, phones=phones,
                   mail_default=_mail_default_id(db, request, company_id, accounts),
                   emails=emails, CUSTOMER_TYPES=CUSTOMER_TYPES, sms_ready=sms_mod.provider_configured(db, c.company_id),
@@ -5801,6 +5811,9 @@ async def _offer_save(request: Request, db: Session, o: Offer):
         o.valid_until = dt.date.fromisoformat(form.get("valid_until") or "")
     except ValueError:
         o.valid_until = None
+    if "brand_id" in form:  # marka (logo) wybrana w formularzu; tylko marki tej firmy
+        b = brands_mod.own(db, o.company_id, form.get("brand_id"))
+        o.brand_id = b.id if b else None
     if "bank_account_id" in form:
         bank_acc.choose(db, o, o.company_id, form.get("bank_account_id"))
     if ost.find(db, o.company_id, form.get("status") or "") is not None:

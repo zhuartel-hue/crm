@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sygnavo i Allegro REST API · Sygnavo</title>
+<meta name="description" content="Dokumentacja techniczna integracji Sygnavo z Allegro. Aktualizacja: 2026-12-05.">
+<link rel="canonical" href="https://sygnavo.com/allegro-api">
+<meta property="og:title" content="Sygnavo i Allegro REST API · Sygnavo">
+<meta property="og:description" content="Dokumentacja techniczna integracji Sygnavo z Allegro. Aktualizacja: 2026-12-05.">
+<meta property="og:image" content="https://sygnavo.com/img/og-sygnavo-2.jpg?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sygnavo. Cała firma w jednym miejscu.">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sygnavo">
+<meta property="og:url" content="https://sygnavo.com/allegro-api">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0d12">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="stylesheet" href="/styl.css?v=10">
+
+</head>
+<body>
+<header class="top" id="top">
+ <div class="wrap">
+  <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
+  <nav>
+   <a href="/#funkcje">Funkcje</a>
+   <a href="/#cennik">Cennik</a>
+   <a href="/blog">Blog</a>
+   <a href="/pomoc">Pomoc</a>
+   <a href="https://app.sygnavo.com/login">Zaloguj się</a>
+  </nav>
+  <div class="act">
+   <a class="btn sm login" href="https://app.sygnavo.com/login">Zaloguj</a>
+   <a class="btn sm ink" href="https://app.sygnavo.com/rejestracja">Wypróbuj za darmo</a>
+   <button class="btn menu-btn" aria-label="Menu" onclick="document.getElementById('top').classList.toggle('open')">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+   </button>
+  </div>
+ </div>
+</header>
+<article class="doc">
+ <div class="eyebrow">Dokumentacja techniczna</div>
+ <h1>Sygnavo i Allegro REST API</h1>
+ <p class="sub">Dokumentacja techniczna integracji Sygnavo z Allegro. Aktualizacja: 2026-12-05.</p>
+ <nav class="toc"></nav>
+ <h3 id="opis-i-cel-aplikacji">1. Opis i cel aplikacji</h3>
+<p>Sygnavo (app.sygnavo.com) to program w abonamencie dla małych firm:
+faktury z KSeF, klienci (CRM), oferty, magazyn i zamówienia. Dostawcą
+jest ARI ERDMANN WORLDS sp. z o.o.</p>
+<p>Aplikacja Allegro „Sygnavo” jest przeznaczona do <strong>obsługi kont
+innych sprzedawców</strong>, czyli klientów Sygnavo. Każdy klient łączy
+w Sygnavo swoje własne konto Allegro. Sygnavo pobiera jego zamówienia z
+Allegro do modułu Zamówienia, łączy oferty z produktami w magazynie i na
+wyraźne kliknięcie użytkownika ustawia w ofercie stan magazynowy. Dzięki
+temu sprzedawca wystawia fakturę i wydanie z magazynu do zamówienia z
+Allegro bez przepisywania.</p>
+<h3 id="zakres-funkcjonalny">2. Zakres funkcjonalny</h3>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Funkcja</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Połączenie konta Allegro (OAuth, przekierowanie do Allegro)</td>
+<td>dostępna</td>
+</tr>
+<tr class="even">
+<td>Pobieranie zamówień (opłacone i gotowe do realizacji) co ok. 10
+minut i przyciskiem „Pobierz teraz”</td>
+<td>dostępna</td>
+</tr>
+<tr class="odd">
+<td>Pobieranie listy ofert i łączenie z produktami w magazynie (po
+sygnaturze oferty = kod produktu)</td>
+<td>dostępna</td>
+</tr>
+<tr class="even">
+<td>Dodanie produktu do magazynu z oferty Allegro</td>
+<td>dostępna (bez zapisu na Allegro)</td>
+</tr>
+<tr class="odd">
+<td>Ustawienie stanu (liczby sztuk) w ofercie przyciskiem „Wyślij
+stan”</td>
+<td>dostępna, tylko po kliknięciu użytkownika</td>
+</tr>
+<tr class="even">
+<td>Przesyłki „Wysyłam z Allegro”</td>
+<td>planowana, jeszcze niedostępna</td>
+</tr>
+</tbody>
+</table></div>
+<p>Sygnavo nie tworzy, nie zamyka i nie zmienia ofert w inny sposób niż
+stan magazynowy, nie zmienia cen, nie pisze do kupujących i nie zmienia
+statusów zamówień.</p>
+<h3 id="sposób-połączenia-z-allegro">3. Sposób połączenia z Allegro</h3>
+<p>Authorization Code flow z PKCE
+(<code>code_challenge_method=S256</code>) i parametrem
+<code>state</code>.</p>
+<ol type="1">
+<li>Użytkownik Sygnavo otwiera <strong>Ustawienia → Integracje →
+Allegro</strong> i klika <strong>Połącz z Allegro</strong>.</li>
+<li>Sygnavo przekierowuje go na
+<code>https://allegro.pl/auth/oauth/authorize</code>. Użytkownik loguje
+się na swoje konto Allegro i zatwierdza dostęp dla aplikacji
+„Sygnavo”.</li>
+<li>Allegro wraca na adres
+<code>https://app.sygnavo.com/ustawienia/integracje/allegro/powrot</code>.
+Sygnavo sprawdza <code>state</code>, wymienia kod na token (z
+<code>code_verifier</code>), pobiera login konta (<code>GET /me</code>)
+i pokazuje status „działa”.</li>
+<li>Po połączeniu użytkownik nic więcej nie musi robić. Zamówienia
+pobierają się same. Oferty pobiera przyciskiem <strong>Oferty i produkty
+→ Pobierz oferty</strong>.</li>
+</ol>
+<p>Użytkownik nie podaje żadnego Client ID ani Client Secret. Wszyscy
+klienci używają jednej aplikacji Sygnavo. Token dostępu jest odświeżany
+automatycznie refresh tokenem. Dostęp odwołuje się w Sygnavo przyciskiem
+<strong>Usuń integrację</strong> albo na Allegro w ustawieniach konta
+(powiązane aplikacje).</p>
+<h3 id="wykorzystanie-allegro-api-i-uprawnienia">4. Wykorzystanie
+Allegro API i uprawnienia</h3>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Scope</th>
+<th>Funkcja w Sygnavo</th>
+<th>Wykorzystanie</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>allegro:api:profile:read</code></td>
+<td>Połączenie konta</td>
+<td><code>GET /me</code>: login konta, pokazywany w Sygnavo jako nazwa
+połączenia</td>
+</tr>
+<tr class="even">
+<td><code>allegro:api:orders:read</code></td>
+<td>Zamówienia</td>
+<td><code>GET /order/checkout-forms</code>: zamówienia, kupujący, adres
+dostawy, dane do faktury, pozycje i płatność</td>
+</tr>
+<tr class="odd">
+<td><code>allegro:api:sale:offers:read</code></td>
+<td>Oferty i produkty</td>
+<td><code>GET /sale/offers</code>: id, nazwa, sygnatura, cena, stan i
+status ofert do powiązania z magazynem</td>
+</tr>
+<tr class="even">
+<td><code>allegro:api:sale:offers:write</code></td>
+<td>Wyślij stan</td>
+<td><code>PATCH /sale/product-offers/{offerId}</code> z polem
+<code>stock.available</code>, tylko po kliknięciu użytkownika</td>
+</tr>
+</tbody>
+</table></div>
+<p>Każde zapytanie ma nagłówek
+<code>User-Agent: Sygnavo/1.0 (+https://sygnavo.com/allegro-api)</code>.
+Sygnavo przestrzega limitów: zamówienia pobiera przyrostowo (od
+ostatniego pobrania), a po odpowiedzi 429 czeka zgodnie z
+<code>Retry-After</code>.</p>
+<h3 id="dostęp-i-bezpieczeństwo-danych">5. Dostęp i bezpieczeństwo
+danych</h3>
+<ul>
+<li>Dostęp do Sygnavo: konto użytkownika z hasłem, opcjonalnie logowanie
+dwuskładnikowe, połączenie wyłącznie HTTPS. Integracje może ustawiać
+tylko użytkownik danej firmy z dostępem do ustawień.</li>
+<li>Tokeny OAuth (access i refresh) oraz klucz aplikacji są
+przechowywane w bazie <strong>zaszyfrowane</strong> (Fernet, AES-128 +
+HMAC) i nie trafiają do logów.</li>
+<li><strong>Rozdzielenie klientów:</strong> każde połączenie Allegro
+należy do jednej firmy w Sygnavo. Tokeny, zamówienia i oferty są
+zapisane z identyfikatorem tej firmy, a każdy adres w programie
+sprawdza, czy rekord należy do firmy zalogowanego użytkownika.
+Automatyczny test po każdej zmianie sprawdza, że firma A nie widzi
+danych firmy B na żadnym adresie programu.</li>
+<li>Serwery w Unii Europejskiej (Hetzner, Niemcy), kopie zapasowe
+szyfrowane.</li>
+</ul>
+<h3 id="status-aplikacji-i-ograniczenia">6. Status aplikacji i
+ograniczenia</h3>
+<p>Sygnavo działa produkcyjnie. Integracja z Allegro jest w pilotażu:
+używa jej pierwsza grupa klientów. Przesyłki „Wysyłam z Allegro” nie są
+jeszcze dostępne. Do Sygnavo trafiają tylko zamówienia opłacone i gotowe
+do realizacji (status <code>READY_FOR_PROCESSING</code>), zamówienia
+anulowane są oznaczane jako anulowane.</p>
+<h3 id="jak-uzyskać-dostęp-do-aplikacji">7. Jak uzyskać dostęp do
+aplikacji</h3>
+<ol type="1">
+<li>Załóż bezpłatne konto firmy na <a
+href="https://app.sygnavo.com/rejestracja"
+class="uri">https://app.sygnavo.com/rejestracja</a>. Przez 14 dni okresu
+próbnego dostępne są wszystkie moduły, także Integracje. Nie trzeba
+podawać karty.</li>
+<li>Zespołowi Allegro możemy też przygotować gotowe konto testowe z
+przykładowymi produktami w magazynie. Napisz na adres z punktu 10.</li>
+</ol>
+<h3 id="scenariusze-weryfikacji">8. Scenariusze weryfikacji</h3>
+<p><strong>Połączenie i zamówienia</strong></p>
+<ol type="1">
+<li>Zaloguj się w Sygnavo i otwórz <strong>Ustawienia →
+Integracje</strong>, dodaj <strong>Allegro</strong>.</li>
+<li>Kliknij <strong>Połącz z Allegro</strong>, zaloguj się kontem
+sprzedawcy i zatwierdź dostęp.</li>
+<li>Po powrocie status integracji to „działa”, a w nazwie widać login
+konta Allegro.</li>
+<li>Kliknij <strong>Pobierz teraz</strong>. Zamówienia pojawią się w
+menu <strong>Zamówienia</strong>.</li>
+</ol>
+<p><strong>Oferty i stan magazynowy</strong></p>
+<ol type="1">
+<li>W integracji Allegro kliknij <strong>Oferty i produkty → Pobierz
+oferty</strong>.</li>
+<li>Oferta z sygnaturą równą kodowi produktu w magazynie łączy się sama.
+Inną ofertę dodaj do magazynu przyciskiem.</li>
+<li>Przy powiązanej ofercie kliknij <strong>Wyślij stan</strong> i
+potwierdź. Liczba sztuk w ofercie zmieni się na stan z magazynu
+Sygnavo.</li>
+</ol>
+<h3 id="wymagania-do-weryfikacji">9. Wymagania do weryfikacji</h3>
+<ul>
+<li>Konto sprzedawcy Allegro z co najmniej jedną aktywną ofertą (do
+scenariusza ofert).</li>
+<li>Do scenariusza zamówień: co najmniej jedno opłacone zamówienie na
+tym koncie.</li>
+<li>Do automatycznego łączenia oferty z produktem: sygnatura oferty
+(pole „Sygnatura” / <code>external.id</code>) taka sama jak kod produktu
+w magazynie Sygnavo.</li>
+</ul>
+<h3 id="kontakt">10. Kontakt</h3>
+<p>ARI ERDMANN WORLDS sp. z o.o., KRS 0001179031, NIP 5552144076. E-mail
+w sprawach integracji z Allegro: <strong>info@sygnavo.com</strong>.</p>
+
+</article>
+<footer>
+ <div class="wrap cols">
+  <div>
+   <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
+   <p>Cała firma w jednym miejscu.</p>
+   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031 · e-mail: info&#64;sygnavo&#46;com</p>
+  </div>
+  <div>
+   <h4>Program</h4>
+   <a href="/#funkcje">Funkcje</a>
+   <a href="/cennik">Cennik</a>
+   <a href="/pomoc">Centrum pomocy</a>
+   <a href="/narzedzia/kalkulator-vat">Kalkulator VAT</a>
+   <a href="/blog">Blog</a>
+   <a href="/porownanie/firmao">Sygnavo czy Firmao</a>
+   <a href="/porownanie/fakturownia">Sygnavo czy Fakturownia</a>
+   <a href="/o-nas">O nas</a>
+   <a href="/kontakt">Kontakt</a>
+   <a href="https://app.sygnavo.com/login">Zaloguj się</a>
+  </div>
+  <div>
+   <h4>Funkcje</h4>
+   <a href="/funkcje/faktury-ksef">Faktury i KSeF</a>
+   <a href="/funkcje/koszty-ksef">Faktury kosztowe z KSeF</a>
+   <a href="/funkcje/crm">CRM i karta klienta</a>
+   <a href="/funkcje/magazyn">Magazyn, WZ i PZ</a>
+   <a href="/funkcje/oferty-zamowienia">Oferty i zamówienia</a>
+   <a href="/przejscie-z-firmao">Przejście z Firmao</a>
+  </div>
+  <div>
+   <h4>Integracje</h4>
+   <a href="/integracje/ksef">KSeF</a>
+   <a href="/integracje/gus-biala-lista">GUS i biała lista VAT</a>
+   <a href="/integracje/shopify">Shopify</a>
+   <a href="/integracje/allegro">Allegro</a>
+   <a href="/integracje/apaczka">Kurierzy (Apaczka)</a>
+   <a href="/integracje/poczta">Poczta e-mail (Gmail, IMAP)</a>
+   <h4 style="margin-top:18px">Branże</h4>
+   <a href="/branze/autokomis">Autokomis i handel autami</a>
+   <a href="/branze/sklep-internetowy">Sklep internetowy</a>
+   <a href="/branze/hurtownia">Hurtownia i dystrybucja</a>
+   <a href="/branze/uslugi">Firma usługowa</a>
+  </div>
+  <div>
+   <h4>Dokumenty</h4>
+   <a href="/regulamin">Regulamin</a>
+   <a href="/polityka-prywatnosci">Polityka prywatności</a>
+   <a href="/umowa-powierzenia">Umowa powierzenia (RODO)</a>
+   <a href="/regulamin-platnosci">Regulamin płatności</a>
+   <a href="/wsparcie-sla">Wsparcie i SLA</a>
+   <a href="/prace-na-zamowienie">Prace na zamówienie</a>
+   <a href="/cookies">Polityka cookies</a>
+  </div>
+ </div>
+</footer>
+<script>document.querySelectorAll('.top nav a').forEach(a=>a.addEventListener('click',()=>document.getElementById('top').classList.remove('open')))</script>
+</body>
+</html>

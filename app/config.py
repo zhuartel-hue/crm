@@ -55,6 +55,14 @@ TEST_PANEL_MSG = "Panel testowy: ta operacja jest wyłączona (bez maili, KSeF i
 # Wersja kodu (skrot commita), ustawiana przez skrypt wdrozenia; widoczna w /health.
 APP_VERSION = os.environ.get("APP_VERSION", "")
 
+# Allegro: jedna wspolna aplikacja Sygnavo (publiczna, konto firmowe ARI). Klient tylko klika „Połącz z Allegro”;
+# Allegro nie pozwala prosic klientow o ich wlasne Client ID i Secret. Puste = tylko stare integracje z wlasnym kluczem.
+ALLEGRO_CLIENT_ID = os.environ.get("ALLEGRO_CLIENT_ID", "").strip()
+ALLEGRO_CLIENT_SECRET = os.environ.get("ALLEGRO_CLIENT_SECRET", "").strip()
+# Naglowek User-Agent wymagany przez regulamin Allegro REST API (art. 3.4(c)): Nazwa/Wersja (+adres dokumentacji).
+# Tresci nie zmieniamy (Allegro uzywa jej do bialej listy); wolno podbic tylko wersje.
+ALLEGRO_USER_AGENT = os.environ.get("ALLEGRO_USER_AGENT", "Sygnavo/1.0 (+https://sygnavo.com/allegro-api)").strip()
+
 # Zadania w tle: "app" - watki w procesie aplikacji (jeden proces), "off" - osobny proces app.worker.
 BACKGROUND_JOBS = os.environ.get("BACKGROUND_JOBS", "app").strip().lower()
 

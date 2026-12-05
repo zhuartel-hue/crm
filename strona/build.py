@@ -284,7 +284,8 @@ def podstrona(p):
 
 
 WIEDZA = ROOT.parent / "docs" / "wiedza"
-# allegro: wstrzymane do decyzji o wspolnej aplikacji Sygnavo na Allegro (2026-11-30)
+# allegro: publikowane, gdy wspolna aplikacja Sygnavo na Allegro przejdzie weryfikacje (wlasciciel 5.12.2026:
+# przygotowania tak; aplikacje zaklada po 17.12 na koncie firmowym ARI). Do tego czasu instrukcja tylko w programie.
 POMOC_POMIN = {"allegro", "strona-sygnavo-com", "claude-wysyla-maile", "dlaczego-stare-polaczenia-bez-numerow"}
 
 
@@ -426,6 +427,27 @@ FAQ_GLOWNA = re.findall(r"<details><summary>(.*?)</summary><p>(.*?)</p></details
                         (ROOT / "src" / "index.html").read_text(encoding="utf-8"))
 
 
+def techniczne():
+    """Dokumentacja techniczna dla partnerow (np. weryfikacja aplikacji Sygnavo w Allegro REST API)."""
+    for f in sorted((ROOT / "techniczne").glob("*.md")):
+        src = f.read_text(encoding="utf-8")
+        meta = dict(re.findall(r'^(title|subtitle): "(.*)"$', src, re.M))
+        body_md = re.sub(r"^---\n.*?\n---\n", "", src, flags=re.S)
+        frag = subprocess.run(["pandoc", "-f", "markdown", "-t", "html5", "--shift-heading-level-by=1"],
+                              input=body_md, capture_output=True, text=True, check=True).stdout
+        frag = re.sub(r"<table", '<div class="tbl"><table', frag).replace("</table>", "</table></div>")
+        heads = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', frag, re.S)
+        toc = "".join(f'<a href="#{i}">{" ".join(t.split())}</a>' for i, t in heads)
+        body = f"""<article class="doc">
+ <div class="eyebrow">Dokumentacja techniczna</div>
+ <h1>{meta['title']}</h1>
+ <p class="sub">{meta.get('subtitle', '')}</p>
+ <nav class="toc">{toc}</nav>
+ {frag}
+</article>"""
+        page(f.stem, meta["title"] + " · Sygnavo", meta.get("subtitle", meta["title"]), body)
+
+
 def main():
     page("", "Sygnavo · Cała firma w jednym miejscu",
          "Faktury z KSeF, klienci, oferty, magazyn i sklep internetowy w jednym prostym programie. "
@@ -453,6 +475,7 @@ def main():
     page("porownanie/fakturownia", "Sygnavo czy Fakturownia? Porównanie planów",
          "Sygnavo i Fakturownia: darmowy plan, KSeF, magazyn, CRM, oferty i zamówienia. Porównanie na podstawie "
          "cennika, ze źródłem.", fill((ROOT / "src" / "porownanie" / "fakturownia.html").read_text(encoding="utf-8")))
+    techniczne()
     huby()
     blog()
     pomoc()

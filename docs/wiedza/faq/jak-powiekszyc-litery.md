@@ -1,8 +1,9 @@
 # Jak powiększyć litery w programie?
-Aktualizacja: 2026-12-01
+Aktualizacja: 2026-12-05
 
 Wejdź w **Konto** (na dole menu) i w sekcji **Wielkość liter** kliknij jeden z kafelków. Zmiana działa od razu,
 na każdej stronie, na komputerze i na telefonie, na każdym urządzeniu, na którym się logujesz.
+Wybrany kafelek ma niebieską ramkę, jasnoniebieskie tło i znaczek ✓.
 
 Do wyboru:
 - **Standardowa** (domyślna): tak jak dotąd, najwięcej informacji na ekranie.

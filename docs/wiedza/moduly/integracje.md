@@ -1,5 +1,5 @@
 # Integracje: sklep, Allegro, kurierzy
-Aktualizacja: 2026-11-29 · wersja: gałąź claude/project-thread-9ysbuu
+Aktualizacja: 2026-12-05
 
 ## Do czego służy
 Zamówienia ze sklepu internetowego (Shopify) i z Allegro wpadają same do **Zamówień** co kilka minut.
@@ -27,10 +27,9 @@ SMS-y do klientów mają osobną stronę **System → SMS**, opis w [SMS do klie
 
 ### Allegro
 1. **Ustawienia → Integracje → + Allegro.**
-2. Na apps.developer.allegro.pl dodaj aplikację „Sygnavo” (z dostępem do przeglądarki) i wklej adres
-   przekierowania podany w Sygnavo (przycisk **Kopiuj**).
-3. Wklej **Client ID** i **Client Secret**, **Zapisz**, potem **Połącz z Allegro** i zatwierdź dostęp na Allegro.
-4. **Oferty i produkty → Pobierz oferty**: oferty łączą się z produktami w magazynie, gdy sygnatura oferty = kod produktu.
+2. Kliknij **Połącz z Allegro**, zaloguj się na Allegro i zatwierdź dostęp dla aplikacji „Sygnavo”.
+   Na Allegro niczego nie zakładasz i nie wklejasz kluczy. Szczegóły: [Jak połączyć Allegro z Sygnavo](allegro.md).
+3. **Oferty i produkty → Pobierz oferty**: oferty łączą się z produktami w magazynie, gdy sygnatura oferty = kod produktu.
    Niepowiązane wybierasz z listy albo dodajesz do magazynu jednym przyciskiem.
 
 Do Sygnavo trafiają tylko zamówienia opłacone/gotowe do realizacji (status Allegro „READY_FOR_PROCESSING”),

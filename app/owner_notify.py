@@ -122,6 +122,17 @@ def pack_text(org: Organisation, label: str, amount, number: str, who: str) -> t
     return f"Sygnavo: {org.name} dokupuje miejsce +{label}", body
 
 
+def addon_text(org: Organisation, label: str, amount, number: str, who: str) -> tuple[str, str]:
+    body = (f"Klient kupił moduł dodatkowy w Sygnavo.\n\n"
+            f"Firma: {org.name}\nKto kupił: {who}\nModuł: {label}\n"
+            f"Faktura: {number or '-'}, {_zl(amount)} netto (klient ma ją też w Ustawienia → Plan i płatność)" + _footer(org.id))
+    return f"Sygnavo: {org.name} kupuje moduł {label}", body
+
+
+def on_addon(db: Session, org: Organisation, label: str, amount, number: str, who: str, client_mail=None) -> None:
+    queue(db, "dodatek", *addon_text(org, label, amount, number, who), org_ref=org.id, client_mail=client_mail)
+
+
 def trial_end_text(db: Session, org: Organisation, email: str) -> tuple[str, str]:
     when = f"{clock.to_local(org.trial_ends_at):%d.%m.%Y}" if org.trial_ends_at else "-"
     body = (f"Okres próbny się skończył, a klient nie wybrał płatnego planu.\n\n"
