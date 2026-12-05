@@ -13,7 +13,7 @@ from __future__ import annotations
 import contextvars
 from contextlib import contextmanager
 
-from sqlalchemy import event, or_
+from sqlalchemy import event
 from sqlalchemy.orm import Session, with_loader_criteria
 
 _company_ids: contextvars.ContextVar[tuple[int, ...] | None] = contextvars.ContextVar("company_ids", default=None)
@@ -70,9 +70,7 @@ def _add_tenant_criteria(state) -> None:
 
     opts = [with_loader_criteria(Company, lambda cls: cls.id.in_(ids), include_aliases=True)]
     for cls, nullable in _CLASSES:
-        if nullable:
-            opts.append(with_loader_criteria(
-                cls, lambda c: or_(c.company_id.is_(None), c.company_id.in_(ids)), include_aliases=True))
-        else:
-            opts.append(with_loader_criteria(cls, lambda c: c.company_id.in_(ids), include_aliases=True))
+        # Wiersze bez firmy (np. stare wpisy dziennika zmian) nie naleza do zadnej organizacji, wiec klient ich
+        # nie widzi. Wczesniej byly widoczne dla wszystkich i nowa firma widziala cudzy dziennik (5.12.2026).
+        opts.append(with_loader_criteria(cls, lambda c: c.company_id.in_(ids), include_aliases=True))
     state.statement = state.statement.options(*opts)

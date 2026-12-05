@@ -97,6 +97,11 @@ def _seed_foreign_org(db) -> dict[str, int]:
             if v is not None:
                 row[col.name] = v
         conn.execute(table.insert().values(**row))
+    # Wpis dziennika BEZ firmy (company_id NULL), jak stare wpisy na produkcji: nie nalezy do nikogo,
+    # wiec zaden klient nie moze go zobaczyc (wyciek 5.12.2026 w /dziennik).
+    conn.execute(Base.metadata.tables["audit_log"].insert().values(
+        id=OBCY_ID + 1, actor="obcy TAJNE", action="x.tajne", summary="TAJNE wpis bez firmy", company_id=None,
+        entity="contractor", entity_id=1))
     db.commit()
     return _counts(db)
 
