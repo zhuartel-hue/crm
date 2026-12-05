@@ -47,6 +47,14 @@
 </details>
 
 {% elif i.kind == 'allegro' %}
+{% if allegro_central and not allegro_own %}
+<h2 style="margin-top:0">Połączenie z Allegro</h2>
+<p class="muted" style="margin-top:0">Sygnavo łączy się z Allegro przez aplikację Sygnavo. Na Allegro niczego nie zakładasz i nie wklejasz żadnych kluczy: kliknij niżej „Połącz z Allegro”, zaloguj się na swoje konto i zatwierdź dostęp.</p>
+<div class="grid">
+  <div><label>Przy pierwszym pobraniu: zamówienia z ostatnich dni</label><input name="first_days" inputmode="numeric" value="{{ s.first_days or 30 }}"></div>
+</div>
+<p><button class="btn">Zapisz</button></p>
+{% else %}
 <h2 style="margin-top:0">Aplikacja Allegro</h2>
 <div class="grid">
   <div><label>Client ID {% if masked.client_id %}<span class="muted">(zapisany {{ masked.client_id }})</span>{% endif %}</label><input name="client_id" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.client_id }}"></div>
@@ -63,6 +71,8 @@
     <div class="copy"><code id="cp-redirect">{{ redirect_url }}</code><button type="button" class="btn small" onclick="navigator.clipboard.writeText(document.getElementById('cp-redirect').textContent)">Kopiuj</button></div></li>
   <li>Skopiuj <b>Client ID</b> i <b>Client Secret</b> tutaj, kliknij Zapisz, potem „Połącz z Allegro”.</li>
 </ol></details>
+
+{% endif %}
 
 {% elif i.kind == 'meta_leads' %}
 <h2 style="margin-top:0">Strona na Facebooku</h2>
@@ -153,7 +163,7 @@
 {% else %}<tr><td colspan="4" class="muted">Jeszcze nie wysłano żadnego SMS-a.</td></tr>{% endfor %}
 </table></div>
 {% endif %}
-{% if i.kind == 'allegro' and masked.client_id %}
+{% if i.kind == 'allegro' and (masked.client_id or allegro_central) %}
 {% if device %}
 <div class="card" id="allegro-device">
   <h2 style="margin-top:0">Zatwierdź dostęp na Allegro</h2>
@@ -183,6 +193,12 @@
   <button class="btn {{ '' if device else 'primary' }}">{{ 'Nowy kod Allegro' if device else ('Połącz ponownie z Allegro' if connected else 'Połącz z Allegro') }}</button>
   <span class="muted">Zalogujesz się na Allegro i zatwierdzisz dostęp. Sygnavo pobiera zamówienia i oferty; stan w ofercie zmienia tylko po Twoim kliknięciu.</span>
 </form>
+{% if allegro_central and allegro_own %}
+<form method="post" action="/ustawienia/integracje/{{ i.id }}/allegro/wspolna" class="card" onsubmit="return confirm('Usunąć własny klucz Allegro? Potem kliknij „Połącz z Allegro” i zatwierdź dostęp dla aplikacji Sygnavo.')">
+  <b>Własny klucz Allegro nie jest już potrzebny.</b> <span class="muted">Możesz przejść na aplikację Sygnavo: usuniemy Twój klucz, a Ty raz zatwierdzisz dostęp na Allegro. Pobrane zamówienia i powiązania ofert zostaną.</span>
+  <p style="margin-bottom:0"><button class="btn small">Przejdź na aplikację Sygnavo</button></p>
+</form>
+{% endif %}
 {% endif %}
 
 {% if i.id %}<div class="card row" style="gap:8px">

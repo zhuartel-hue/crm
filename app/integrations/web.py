@@ -188,7 +188,8 @@ def _view(db: Session, request: Request, integ: Integration):
                     sygnavo_ready=sms_mod.sygnavo_account_ready(),
                     connected=bool(sec.get("refresh_token") or sec.get("admin_token") or sec.get("access_token")
                                    or sec.get("page_token")),
-                    stats=stats, redirect_url=_redirect_allegro(request), device=_device(integ))
+                    stats=stats, redirect_url=_redirect_allegro(request), device=_device(integ),
+                    allegro_central=allegro.central_ready(), allegro_own=allegro.own_keys(sec))
 
 
 @router.post(BASE + "/{iid}/klucze")
@@ -351,6 +352,21 @@ def allegro_start(iid: int, request: Request, db: Session = Depends(get_db)):
         m.flash(request, str(e))
         return m.redirect(f"{BASE}/{iid}")
     return m.redirect(url)
+
+
+@router.post(BASE + "/{iid}/allegro/wspolna")
+def allegro_central(iid: int, request: Request, db: Session = Depends(get_db)):
+    """Usuwa stary wlasny klucz klienta; dalej laczy sie przez wspolna aplikacje Sygnavo."""
+    m = _m()
+    integ = _get(db, request, iid)
+    if integ.kind != "allegro" or not allegro.central_ready():
+        return m.redirect(f"{BASE}/{iid}")
+    allegro.use_central(db, integ)
+    audit(db, m.web_actor(request), "integration.keys", "Allegro: przejście na aplikację Sygnavo",
+          company_id=integ.company_id, entity="integration", entity_id=integ.id)
+    db.commit()
+    m.flash(request, "Usunięto własny klucz. Kliknij „Połącz z Allegro” i zatwierdź dostęp dla aplikacji Sygnavo.")
+    return m.redirect(f"{BASE}/{iid}")
 
 
 @router.post(BASE + "/{iid}/allegro/sprawdz")
