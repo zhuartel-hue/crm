@@ -23,8 +23,8 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from . import clock, swieta
-from .models import (Absence, AppSetting, Company, Employee, LeaveYear, TimeCorrection, TimeEntry, TimeEntryChange,
-                     User, WorkMonth)
+from .models import (Absence, AbsenceChange, AppSetting, Company, Employee, LeaveYear, TimeCorrection, TimeEntry,
+                     TimeEntryChange, User, WorkMonth)
 
 FEATURE = "pracownicy"
 EMPLOYEE_PRICE = Decimal("9")  # zl netto miesiecznie za pracownika w kartotece (decyzja 4.12.2026)
@@ -589,6 +589,90 @@ def cancel(db: Session, a: Absence, actor: str, by_employee: bool) -> None:
     a.decided_by, a.decided_at = actor[:100], clock.now_utc()
 
 
+def _fix_krew(db: Session, a: Absence, start: dt.date, end: dt.date) -> dt.date:
+    if a.kind == "krwiodawstwo" and start == end and not a.hours and settings(db, a.company_id)["krew_dni"] == 2:
+        return start + dt.timedelta(days=1)
+    return end
+
+
+def reschedule(db: Session, a: Absence, start: dt.date, end: dt.date, actor: str, by_employee: bool,
+               note: str = "") -> AbsenceChange:
+    """Nowe daty wniosku, ktory czeka na decyzje (pracownik albo szef, np. w czasie rozmowy). Wniosek dalej czeka;
+    stare i nowe daty zostaja w historii."""
+    if a.status != "pending":
+        raise EmployeeError("Daty zmienia się tylko we wniosku, który czeka na decyzję. Przy zaakceptowanym "
+                            "pracownik prosi o zmianę dat.")
+    end = _fix_krew(db, a, start, end)
+    if (start, end) == (a.date_from, a.date_to):
+        raise EmployeeError("Daty są takie same jak we wniosku.")
+    _check_open(db, a.company_id, a.date_from, a.date_to)
+    days = validate(db, a.employee, a.kind, start, end, a.hours, by_employee, skip_id=a.id)
+    ch = AbsenceChange(company_id=a.company_id, absence_id=a.id, old_from=a.date_from, old_to=a.date_to,
+                       new_from=start, new_to=end, status="done", note=(note or "").strip()[:500], by=actor[:100])
+    a.date_from, a.date_to, a.days = start, end, days
+    a.changes.append(ch)
+    db.flush()
+    return ch
+
+
+def ask_change(db: Session, a: Absence, start: dt.date, end: dt.date, note: str, actor: str) -> None:
+    """Pracownik prosi o zmiane dat zaakceptowanej nieobecnosci. Do decyzji szefa obowiazuja stare daty."""
+    if a.status != "approved":
+        raise EmployeeError("O zmianę dat prosi się przy zaakceptowanej nieobecności; wniosek, który czeka, "
+                            "zmieniasz od razu.")
+    if a.change_from is not None:
+        raise EmployeeError("Prośba o zmianę dat już czeka na decyzję szefa.")
+    end = _fix_krew(db, a, start, end)
+    if (start, end) == (a.date_from, a.date_to):
+        raise EmployeeError("Daty są takie same jak teraz.")
+    _check_open(db, a.company_id, a.date_from, a.date_to)
+    validate(db, a.employee, a.kind, start, end, a.hours, True, skip_id=a.id)
+    a.change_from, a.change_to, a.change_note = start, end, (note or "").strip()[:500]
+    db.flush()
+
+
+def decide_change(db: Session, a: Absence, approve: bool, answer: str, actor: str) -> AbsenceChange:
+    """Szef przyjmuje albo odrzuca prosbe o zmiane dat (odrzucenie: zostaja stare daty)."""
+    if a.change_from is None or a.change_to is None:
+        raise EmployeeError("Nie ma prośby o zmianę dat.")
+    start, end = a.change_from, a.change_to
+    ch = AbsenceChange(company_id=a.company_id, absence_id=a.id, old_from=a.date_from, old_to=a.date_to,
+                       new_from=start, new_to=end, status="done" if approve else "rejected",
+                       note=(a.change_note + (f" · Szef: {answer.strip()}" if answer.strip() else ""))[:500],
+                       by=actor[:100])
+    if approve:
+        if a.status != "approved":
+            raise EmployeeError("Ta nieobecność nie jest już zaakceptowana.")
+        _check_open(db, a.company_id, a.date_from, a.date_to)
+        a.days = validate(db, a.employee, a.kind, start, end, a.hours, False, skip_id=a.id)
+        a.date_from, a.date_to = start, end
+    a.change_from = a.change_to = None
+    a.change_note = ""
+    a.changes.append(ch)
+    db.flush()
+    return ch
+
+
+def withdraw_change(db: Session, a: Absence, actor: str) -> None:
+    if a.change_from is None or a.change_to is None:
+        raise EmployeeError("Nie ma prośby o zmianę dat.")
+    a.changes.append(AbsenceChange(company_id=a.company_id, absence_id=a.id, old_from=a.date_from, old_to=a.date_to,
+                                   new_from=a.change_from, new_to=a.change_to, status="cancelled",
+                                   note=a.change_note, by=actor[:100]))
+    a.change_from = a.change_to = None
+    a.change_note = ""
+    db.flush()
+
+
+def change_requests(db: Session, company_id: int) -> list[Absence]:
+    return list(db.scalars(select(Absence).where(Absence.company_id == company_id, Absence.change_from.is_not(None),
+                                                 Absence.status == "approved").order_by(Absence.date_from)))
+
+
+def span(start: dt.date, end: dt.date) -> str:
+    return f"{start:%d.%m.%Y}" if start == end else f"{start:%d.%m}–{end:%d.%m.%Y}"
+
+
 def describe(a: Absence) -> str:
     k = KINDS.get(a.kind)
     when = (f"{a.date_from:%d.%m.%Y}" if a.date_from == a.date_to else f"{a.date_from:%d.%m}–{a.date_to:%d.%m.%Y}")
@@ -868,11 +952,12 @@ def overview_csv(db: Session, company_id: int, year: int, month: int) -> bytes:
                  "Nieusprawiedliwione (dni)", "Inne nieobecności (dni)"], lines)
 
 
-def team_calendar(db: Session, company_id: int, year: int, month: int) -> dict:
+def team_calendar(db: Session, company_id: int, year: int, month: int, employee_id: int | None = None) -> dict:
+    """Miesiac: siatka tygodni (wlasciciel 5.12: wiersz z 31 dniami byl nieczytelny) i lista nieobecnosci."""
     first, last = swieta.month_bounds(year, month)
     people = [e for e in db.scalars(select(Employee).where(Employee.company_id == company_id, or_(
         Employee.active.is_(True), and_(Employee.ended_on.is_not(None), Employee.ended_on >= first)))
-        .order_by(Employee.last_name, Employee.first_name))]
+        .order_by(Employee.last_name, Employee.first_name)) if not employee_id or e.id == employee_id]
     rows = absences(db, company_id, start=first, end=last)
     grid = []
     for e in people:
@@ -885,8 +970,20 @@ def team_calendar(db: Session, company_id: int, year: int, month: int) -> dict:
                 hit = None
             cells.append(hit)
         grid.append({"e": e, "cells": cells})
-    return {"days": list(swieta.days(first, last)), "grid": grid, "first": first,
-            "holidays": swieta.holidays(year)}
+    days = list(swieta.days(first, last))
+    by_day: dict = {}
+    for g in grid:
+        for d, a in zip(days, g["cells"]):
+            if a is not None:
+                by_day.setdefault(d, []).append((g["e"], a))
+    start = first - dt.timedelta(days=first.weekday())
+    end = last + dt.timedelta(days=6 - last.weekday())
+    span_days = [start + dt.timedelta(days=i) for i in range((end - start).days + 1)]
+    weeks = [span_days[i:i + 7] for i in range(0, len(span_days), 7)]
+    listed = sorted({id(a): a for g in grid for a in g["cells"] if a is not None}.values(),
+                    key=lambda a: (a.date_from, a.employee.last_name, a.id))
+    return {"days": days, "grid": grid, "first": first, "holidays": swieta.holidays(year), "weeks": weeks,
+            "by_day": by_day, "list": listed, "kinds": sorted({a.kind for a in listed})}
 
 
 def year_calendar(db: Session, company_id: int, year: int, employee_id: int | None = None) -> dict:
@@ -919,7 +1016,18 @@ def year_calendar(db: Session, company_id: int, year: int, employee_id: int | No
                     totals[hit.kind] = totals.get(hit.kind, 0) + 1
                 cells.append((d, hit))
             months.append(cells)
-        out.append({"e": e, "months": months, "totals": totals,
+        grids = []
+        for mo in range(1, 13):
+            mfirst, mlast = swieta.month_bounds(year, mo)
+            start = mfirst - dt.timedelta(days=mfirst.weekday())
+            hits = {d: a for d, a in months[mo - 1] if d}
+            weeks, d = [], start
+            while d <= mlast:
+                weeks.append([(x, hits.get(x)) if x.month == mo else (None, None)
+                              for x in (d + dt.timedelta(days=i) for i in range(7))])
+                d += dt.timedelta(days=7)
+            grids.append(weeks)
+        out.append({"e": e, "months": months, "grids": grids, "totals": totals,
                     "hours": sum(a.hours for a in mine if a.hours)})
     return {"people": out, "holidays": swieta.holidays(year)}
 
@@ -950,7 +1058,9 @@ def pending_count(db: Session, company_id: int) -> int:
     return (db.scalar(select(func.count(Absence.id)).where(Absence.company_id == company_id,
                                                           Absence.status == "pending")) or 0) + \
         (db.scalar(select(func.count(TimeCorrection.id)).where(TimeCorrection.company_id == company_id,
-                                                               TimeCorrection.status == "open")) or 0)
+                                                               TimeCorrection.status == "open")) or 0) + \
+        (db.scalar(select(func.count(Absence.id)).where(Absence.company_id == company_id, Absence.status == "approved",
+                                                        Absence.change_from.is_not(None))) or 0)
 
 
 def today_status(db: Session, company_id: int, today: dt.date) -> dict[int, str]:

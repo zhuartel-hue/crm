@@ -72,7 +72,10 @@
   <div class="tbl-scroll"><table class="prac-m">
   {% for a in rows %}<tr><td>{{ pr.kind(a.kind, a.status == 'pending') }}</td>
     <td>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}<br><span class="muted prac-sum">{{ pr.when(a) }} · {{ pr.size(a) }}{% if a.comment %} · {{ a.comment }}{% endif %}</span>
-      {% if a.files %}<div class="prac-files prac-help">{% for f in a.files %}<a href="/pracownicy/wnioski/{{ a.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.filename }}</a>{% endfor %}</div>{% endif %}</td>
+      {% if a.files %}<div class="prac-files prac-help">{% for f in a.files %}<a href="/pracownicy/wnioski/{{ a.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.filename }}</a>{% endfor %}</div>{% endif %}
+      {% if a.change_from %}<div class="prac-help"><a class="badge warn" href="/pracownicy/wnioski">Prośba o zmianę dat na {{ pr.span(a.change_from, a.change_to) }}</a></div>{% endif %}
+      {{ pr.changes(a) }}
+      {% if a.status == 'pending' %}{{ pr.dates_form('/pracownicy/wnioski/' ~ a.id ~ '/daty', a, 'Zmień daty', 'Wniosek dalej czeka; pracownik dostanie powiadomienie.', '/pracownicy/' ~ e.id ~ '#nieobecnosci') }}{% endif %}</td>
     <td>{{ pr.status(a) }}</td>
     <td class="row" style="gap:4px;flex-wrap:nowrap">{% if a.status == 'pending' %}
       <form method="post" action="/pracownicy/wnioski/{{ a.id }}/decyzja"><input type="hidden" name="approve" value="1"><input type="hidden" name="back" value="/pracownicy/{{ e.id }}#nieobecnosci"><button class="btn small primary">Akceptuj</button></form>

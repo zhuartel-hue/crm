@@ -55,10 +55,6 @@ nie pokazują (także w Konto → Powiadomienia).
 - Wnioski czekają też na Start, w kafelku „Czeka na Ciebie”, a w menu przy **Pracownicy** jest czerwona cyfra:
   tyle wniosków i próśb o poprawkę czasu czeka na decyzję. Widzą ją osoby, które mogą otwierać Pracowników;
   znika, gdy wszystko jest załatwione.
-- Przy wniosku urlopowym widać saldo: „Urlop {rok}: zostało X z Y dni, licząc też czekające wnioski”. Gdy dni
-  brakuje, jest znaczek „brakuje dni”.
-- Ile urlopu zostało, szef widzi też na liście (kolumna „Urlop {rok}: zostało”, z liczbą dni czekających
-  na decyzję) i na górze karty osoby.
 - Na karcie pracownika szef wpisuje nieobecność od razu zaakceptowaną (np. L4, nieobecność nieusprawiedliwiona).
 - Program liczy tylko dni robocze (bez sobót, niedziel i świąt), pilnuje salda urlopu, rocznych limitów
   i nakładania się wpisów.
@@ -75,6 +71,17 @@ jest zaświadczenie z centrum krwiodawstwa: pracownik robi mu zdjęcie telefonem
 **Czego nie można odmówić**: krwiodawstwo, L4, opieka nad dzieckiem (art. 188 KP), siła wyższa (art. 148¹ KP),
 urlop okolicznościowy, urlop opiekuńczy (art. 173¹ KP). Przy nich szef ma **Przyjmij** i **Poproś o zaświadczenie**
 zamiast **Odrzuć**. Urlopu na żądanie co do zasady trzeba udzielić (odmowa tylko wyjątkowo, wyrok SN II PK 123/09).
+
+## Zmiana dat wniosku i saldo urlopu
+- **Zmiana dat**: wniosek, który czeka, zmienia pracownik (Mój panel → **Zmień daty**) albo szef przed decyzją,
+  np. w czasie rozmowy (Wnioski → **Zmień daty**); wniosek dalej czeka. Przy zaakceptowanej nieobecności pracownik
+  klika **Poproś o zmianę dat**: do decyzji szefa obowiązują stare daty, w Wnioskach szef ma **Zgadzam się na nowe
+  daty** albo **Zostają stare daty**, a pracownik może prośbę wycofać. Każda zmiana zostaje w historii przy wniosku
+  (stare i nowe daty, kto, kiedy, powód) i jest liczona w licznikach „czeka na decyzję”.
+- Przy wniosku urlopowym widać saldo: „Urlop {rok}: zostało X z Y dni, licząc też czekające wnioski”. Gdy dni
+  brakuje, jest znaczek „brakuje dni”.
+- Ile urlopu zostało, szef widzi też na liście (kolumna „Urlop {rok}: zostało”, z liczbą dni czekających
+  na decyzję) i na górze karty osoby.
 
 ## Czas pracy (szef)
 - **Pracownicy → Czas pracy**: miesiąc wszystkich pracowników: przepracowane godziny, wymiar, ponad normę,
@@ -124,12 +131,16 @@ Lista jest w Pracownicy → Ustawienia i w Moim panelu. Raz w tygodniu program s
 alarm do Sygnavo.
 
 ## Kalendarz urlopów
-**Pracownicy → Kalendarz urlopów**: cały zespół w miesiącu, kto kiedy jest nieobecny. Obramowany znak oznacza
-wniosek, który czeka na decyzję. Weekendy i święta są wyróżnione.
-- **+ Dodaj nieobecność** (u góry) otwiera formularz z wyborem pracownika. Klik w pusty dzień w wierszu pracownika
-  otwiera ten sam formularz z wybraną osobą i datą. Wpis jest od razu zaakceptowany, po zapisie wracasz do kalendarza.
-- **Rok**: cały rok do wglądu. Dla każdej osoby 12 wierszy (miesiące) po 31 dni i suma dni według rodzaju
-  (np. urlop wypoczynkowy, L4). Można wybrać jednego pracownika albo wszystkich; przełącznik **Miesiąc / Rok**.
+**Pracownicy → Kalendarz urlopów** to zwykły kalendarz miesiąca: tygodnie w wierszach, w każdym dniu nieobecności
+z imieniem i nazwiskiem (albo, gdy wybierzesz jedną osobę, z pełną nazwą rodzaju, np. „Urlop wypoczynkowy”).
+Soboty, niedziele i święta są na czerwono, przy święcie jest jego nazwa. Przerywana ramka = wniosek czeka na decyzję.
+Pod kalendarzem lista nieobecności w miesiącu pełnymi słowami (pracownik, rodzaj, kiedy, status) i legenda tylko
+z rodzajami, które w tym miesiącu są. Wszystko mieści się w szerokości okna, także na telefonie.
+- Pole **Pracownik** (wpisz nazwisko): wszyscy albo jedna osoba.
+- **+ Dodaj nieobecność** (u góry) albo klik w numer dnia otwiera formularz z tą datą (i wybraną osobą).
+  Wpis jest od razu zaakceptowany, po zapisie wracasz do kalendarza.
+- **Rok**: dla wybranej osoby 12 małych kalendarzy miesięcy (dni nieobecności w kolorze rodzaju) i suma dni według
+  rodzaju. Dla „Wszyscy” zestawienie: ile dni każdej nieobecności miała każda osoba w roku.
 
 ## Koniec współpracy
 Na karcie pracownika: **Zakończ** z datą. Konto pracownika zostaje wyłączone, a dane i ewidencja zostają do wglądu.

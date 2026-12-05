@@ -48,3 +48,13 @@
 })();
 </script>
 {% endmacro %}
+{# Historia zmian dat wniosku (kto, kiedy, stare -> nowe) i formularz nowych dat. #}
+{% macro span(a1, a2) %}{{ a1.strftime('%d.%m.%Y') if a1 == a2 else a1.strftime('%d.%m') ~ '–' ~ a2.strftime('%d.%m.%Y') }}{% endmacro %}
+{% macro changes(a) %}{% if a.changes %}<div class="prac-help prac-chg">{% for c in a.changes %}<div>{{ {'done': 'Zmiana dat', 'rejected': 'Odrzucona zmiana dat', 'cancelled': 'Wycofana prośba o zmianę dat'}.get(c.status, 'Zmiana dat') }}: {{ span(c.old_from, c.old_to) }} → {{ span(c.new_from, c.new_to) }} · {{ c.by }}{% if c.created_at %}, {{ (c.created_at|lokalnie).strftime('%d.%m %H:%M') }}{% endif %}{% if c.note %} · „{{ c.note }}”{% endif %}</div>{% endfor %}</div>{% endif %}{% endmacro %}
+{% macro dates_form(action, a, label, hint, back='') %}<details class="prac-dates"><summary class="btn small">{{ label }}</summary>
+  <form method="post" action="{{ action }}" class="prac-dates-f">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+    <div><label for="nd-od-{{ a.id }}">Od</label><input type="date" id="nd-od-{{ a.id }}" name="od" value="{{ a.date_from.isoformat() }}" required></div>
+    <div><label for="nd-do-{{ a.id }}">Do</label><input type="date" id="nd-do-{{ a.id }}" name="do" value="{{ a.date_to.isoformat() }}"></div>
+    <div class="wide"><label for="nd-n-{{ a.id }}">Powód (nieobowiązkowy)</label><input id="nd-n-{{ a.id }}" name="note" maxlength="500" placeholder="np. przesunięcie po rozmowie"></div>
+    <div class="wide"><button class="btn small primary">Zapisz nowe daty</button> <span class="muted prac-help">{{ hint }}</span></div>
+  </form></details>{% endmacro %}
