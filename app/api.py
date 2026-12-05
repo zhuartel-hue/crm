@@ -25,9 +25,11 @@ async def principal(request: Request, db: Session = Depends(get_db)) -> Principa
     return p
 
 
-def need(p: Principal, scope: str) -> None:
+def need(p: Principal, scope: str, module: str = "") -> None:
     try:
         p.require(scope)
+        if module:
+            p.require_module(module, scope)
     except PermissionError as e:
         raise HTTPException(403, str(e))
 
@@ -72,13 +74,13 @@ async def contractor_create(request: Request, p: Principal = Depends(principal),
 @router.get("/cars")
 def cars(company: str = "", q: str = "", status: str = "", limit: int = 20,
          p: Principal = Depends(principal), db: Session = Depends(get_db)):
-    need(p, "read")
+    need(p, "read", "auta")
     return {"cars": run(lambda: svc.search_cars(db, company, q, status, limit))}
 
 
 @router.post("/cars", status_code=201)
 async def car_create(request: Request, p: Principal = Depends(principal), db: Session = Depends(get_db)):
-    need(p, "write")
+    need(p, "write", "auta")
     data = await request.json()
     return {"car": run(lambda: svc.create_car(db, p.actor, data))}
 

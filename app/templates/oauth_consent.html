@@ -6,7 +6,8 @@
   {% for k in ["client_id", "redirect_uri", "state", "code_challenge", "resource"] %}
   <input type="hidden" name="{{ k }}" value="{{ params.get(k, '') }}">
   {% endfor %}
-  <p>Aplikacja dostanie dostęp do obu firm. Zaznacz, co może robić:</p>
+  <p>Aplikacja dostanie dostęp tylko do firm Twojej organizacji: <b>{{ companies|map(attribute='short_name')|join(', ') }}</b>. Zaznacz, co może robić:</p>
+  {% if readonly_plan %}<p class="muted">W obecnym planie połączenie działa tylko do odczytu.</p>{% endif %}
   {% for key, label in scopes.items() %}
   <p><label style="color:var(--text);font-size:15px"><input type="checkbox" name="scope" value="{{ key }}" {{ 'checked' if key in requested and key != 'issue' }}> {{ label }}</label></p>
   {% endfor %}
