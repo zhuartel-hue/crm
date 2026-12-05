@@ -1,5 +1,5 @@
 # Plany i moduły
-Aktualizacja: 2026-11-29 · Dla wszystkich planów
+Aktualizacja: 2026-12-05 · Dla wszystkich planów
 
 ## Jak to działa
 Każda firma korzysta z tego samego programu Sygnavo. Plan decyduje, które moduły są włączone.
@@ -19,13 +19,14 @@ cennik jest na sygnavo.com.
 |---|---|
 | Koszty z KSeF | Start |
 | Należności i przypomnienia, Poczta i szablony maili, Raporty | Faktury |
-| Umowy i faktury cykliczne, Oferty, Zamówienia, Magazyn WZ / PZ, Osoby kontaktowe, Zadania, Kalendarz, Sprzęt i serwis, Połączenia | Firma |
+| Umowy i faktury cykliczne, Dokumenty (w Start i Faktury dodatek 19 zł / mies. za firmę), Oferty, Zamówienia, Magazyn WZ / PZ, Osoby kontaktowe, Zadania, Kalendarz, Sprzęt i serwis, Połączenia | Firma |
 | Integracje (sklep, Allegro, kurierzy) | Handel |
 | API i połączenie z Claude | Biznes (w Firma i Handel jako dodatek) |
 | Bank, Auta (komis), Wizyty i grafik (salony, gabinety) | dodatek |
 
 ## Kto włącza moduły
-Plan i moduły ustawia zespół Sygnavo. Napisz do nas, jeśli chcesz włączyć dodatek albo zmienić plan.
+Plan zmienisz sam w Ustawienia → Plan i płatność; tam też włączysz moduł Dokumenty i dokupisz miejsce na dane.
+Pozostałe dodatki włącza zespół Sygnavo: napisz do nas.
 
 ## Najczęstsze pytania
 **Nie widzę modułu w menu.** Ten moduł nie jest w Twoim planie. Napisz do nas, włączymy go.

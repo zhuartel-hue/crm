@@ -191,6 +191,12 @@ def change(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
                 rec.append({"name": f"Sygnavo – moduł Pracownicy ({period}, 1 pracownik w kartotece)",
                             "quantity": str(q["employees"]), "unit": "os.", "unit_price": f"{q['emp_unit']:.2f}",
                             "vat_rate": "23", "product_id": None})
+            # Dokupione miejsce zostaje w umowie; dodatek Dokumenty tylko gdy nowy plan go nie ma.
+            keep_docs = not features.plan_has(key, DOCS, db)
+            for it in json.loads(r.items_json or "[]"):
+                name = str(it.get("name", ""))
+                if name.startswith("Dodatkowe miejsce") or (keep_docs and name.startswith(DOCS_ITEM)):
+                    rec.append(it)
             r.items_json = json.dumps(rec, ensure_ascii=False)
             r.contract_status = "active"
             r.next_date = org.paid_until + dt.timedelta(days=1)
@@ -290,6 +296,84 @@ def buy_pack(db: Session, org: Organisation, key: str, owner: User) -> Invoice:
         return inv
 
 
+DOCS = "dokumenty"
+DOCS_ITEM = "Sygnavo – moduł Dokumenty"
+
+
+def docs_addon(db: Session, org: Organisation) -> dict | None:
+    """Oferta modulu Dokumenty jako dodatku (plany Start i Faktury); None, gdy modul juz dziala albo jest w planie.
+    Cena: DOCS_ADDON_PRICE za firme (NIP) miesiecznie. Na oplaconym planie doplata za dni do konca okresu."""
+    if org.plan == features.INTERNAL or features.enabled(org, DOCS):
+        return None
+    if features.source(org, DOCS) == "recznie":
+        return None  # wylaczony recznie w Panelu Sygnavo
+    firms = firms_count(db, org)
+    yearly = org.billing_period == "rok"
+    unit = features.year_price(features.DOCS_ADDON_PRICE) if yearly else Decimal(features.DOCS_ADDON_PRICE)
+    if paid_active(org):
+        period = 365 if yearly else 30
+        left = min((org.paid_until - today()).days + 1, period)
+        amount = (unit * firms * left / period).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        return {"firms": firms, "unit": unit, "amount": amount, "until": org.paid_until, "prorated": True,
+                "days": left, "yearly": yearly, "month": features.DOCS_ADDON_PRICE}
+    until = add_months(today(), 12 if yearly else 1, today().day) - dt.timedelta(days=1)
+    return {"firms": firms, "unit": unit, "amount": unit * firms, "until": until, "prorated": False, "days": 0,
+            "yearly": yearly, "month": features.DOCS_ADDON_PRICE}
+
+
+def buy_docs(db: Session, org: Organisation, owner: User) -> Invoice:
+    """Wlacza modul Dokumenty jako dodatek i wystawia fakture w firmie sprzedajacej."""
+    q = docs_addon(db, org)
+    if q is None:
+        raise services.ServiceError("Moduł Dokumenty już działa w Twoim planie.")
+    seller = signup.seller_company(db)
+    if seller is None:
+        raise services.ServiceError("Zakup modułu jest chwilowo niedostępny. Napisz do nas: info@sygnavo.com.")
+    with tenancy.scope(None):
+        company = db.scalar(select(Company).where(Company.organisation_id == org.id).order_by(Company.id))
+        k = _contractor(db, seller, org, company, owner)
+        seat = "1 firma (NIP)"
+        if q["prorated"]:
+            what = f"{DOCS_ITEM}, dopłata za {q['days']} dni do {q['until']:%d.%m.%Y} ({seat})"
+            unit_now = (q["amount"] / q["firms"]).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        else:
+            what = (f"{DOCS_ITEM}, {'rok' if q['yearly'] else 'miesiąc'} {today():%d.%m.%Y}–{q['until']:%d.%m.%Y} "
+                    f"({seat})")
+            unit_now = q["unit"]
+        inv = services.create_invoice_draft(db, f"Sygnavo ({owner.login})", {
+            "company": seller.id, "kind": "vat", "payment_method": "transfer", "due_days": DUE_DAYS,
+            "prices_gross": False, "buyer": {"contractor_id": k.id},
+            "items": [{"name": what, "quantity": q["firms"], "unit": "szt.", "unit_price": str(unit_now),
+                       "vat_rate": "23"}],
+        })
+        brand = db.scalar(select(CompanyBrand).where(CompanyBrand.company_id == seller.id,
+                                                     func.lower(CompanyBrand.name).like("%sygnavo%")))
+        inv.brand_id = brand.id if brand else None
+        inv.source_ref = signup.source_ref(org.id)
+        db.flush()
+        features.set_enabled(db, org, DOCS, True)
+        r = db.scalar(select(RecurringInvoice).where(RecurringInvoice.source_ref == signup.source_ref(org.id)))
+        if r is not None:
+            items = [it for it in json.loads(r.items_json or "[]") if not str(it.get("name", "")).startswith(DOCS_ITEM)]
+            items.append({"name": f"{DOCS_ITEM} ({'rok' if q['yearly'] else 'miesiąc'}, {seat})",
+                          "quantity": str(q["firms"]), "unit": "szt.", "unit_price": f"{q['unit']:.2f}",
+                          "vat_rate": "23", "product_id": None})
+            r.items_json = json.dumps(items, ensure_ascii=False)
+        services.audit(db, f"www ({owner.login})", "org.addon",
+                       f"Moduł Dokumenty jako dodatek, faktura za {q['amount']} zł netto",
+                       company_id=company.id if company else None)
+        services.audit(db, f"Sygnavo ({owner.login})", "org.addon",
+                       f"{org.name}: moduł Dokumenty, {q['firms']} firm(a), {q['amount']} zł netto",
+                       company_id=seller.id, entity="invoice", entity_id=inv.id)
+        db.commit()
+        services.issue_invoice(db, f"Sygnavo ({owner.login})", inv.id)
+        m = sygnavo_mails.event(db, "faktura", org, invoice_id=inv.id, **sygnavo_mails.invoice_extra(db, inv))
+        owner_notify.on_addon(db, org, "Dokumenty", q["amount"], inv.number or "", owner.email or owner.login,
+                              client_mail=m)
+        db.commit()
+        return inv
+
+
 def invoices(db: Session, org: Organisation) -> list[dict]:
     """Faktury Sygnavo dla tej organizacji (wystawione), z linkiem do zaplaty."""
     from .online_pay import service as pay
@@ -334,7 +418,21 @@ def plan_page(request: Request, db: Session = Depends(get_db)):
                   usage=storage_usage.for_organisation(db, org.id), human_size=storage_usage.human,
                   quota=quota.state(db, org, fresh=True), packs=pack_options(db, org),
                   invoice_limit=quota.invoice_limit(db, org), extra_gb=quota.extra_gb(org),
-                  employees=employees_count(db, org))
+                  employees=employees_count(db, org), docs=docs_addon(db, org))
+
+
+@router.post("/ustawienia/plan/dokumenty")
+def plan_docs(request: Request, db: Session = Depends(get_db)):
+    org, user = _ctx(request, db)
+    try:
+        inv = buy_docs(db, org, user)
+    except services.ServiceError as e:
+        db.rollback()
+        request.session["flash"] = str(e)
+        return RedirectResponse("/ustawienia/plan#dodatki", status_code=303)
+    request.session["flash"] = (f"Gotowe: moduł Dokumenty działa od razu (menu Organizacja → Dokumenty). Faktura "
+                                f"{inv.number} jest poniżej, zapłać ją w ciągu {DUE_DAYS} dni.")
+    return RedirectResponse("/ustawienia/plan#dodatki", status_code=303)
 
 
 @router.post("/ustawienia/plan/miejsce")
