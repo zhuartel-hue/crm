@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Import danych{% endblock %}
+{% block content %}
+{{ back_nav('/ustawienia', 'Ustawienia', 'Import danych') }}
+<h1>Import danych · {{ company.short_name }}</h1>
+<div class="card tbl"><table>
+<tr><th>Z programu</th><th>Co przenosi</th><th></th></tr>
+{% for s in sources %}
+<tr><td><a href="{{ s.url }}">{{ s.name }}</a></td><td>{{ s.what }}</td>
+<td><a class="btn small" href="{{ s.url }}">Otwórz</a></td></tr>
+{% endfor %}
+</table></div>
+<p class="muted">Import tylko czyta dane z pliku i dopisuje je do tej firmy. Do starego programu nic nie jest wysyłane.</p>
+{% endblock %}

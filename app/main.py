@@ -6682,7 +6682,28 @@ def call_delete(call_id: int, request: Request, db: Session = Depends(get_db)):
 
 # ---------------------------------------------------------------- import z Firmao
 
-@app.get("/import/firmao", response_class=HTMLResponse)
+IMPORT_HOME = "/ustawienia/import"
+IMPORT_FIRMAO = "/ustawienia/import/firmao"
+# Zrodla importu danych z innych programow (Ustawienia -> Import danych). Kolejne zrodla dopisujemy tutaj.
+IMPORT_SOURCES = (
+    {"key": "firmao", "name": "Firmao", "url": IMPORT_FIRMAO,
+     "what": "Klienci, produkty i osoby kontaktowe z plików eksportu Firmao (JSON)."},
+)
+
+
+@app.get(IMPORT_HOME, response_class=HTMLResponse)
+def import_home(request: Request, db: Session = Depends(get_db)):
+    return render(request, db, "import_home.html", sources=IMPORT_SOURCES)
+
+
+@app.get("/import")
+@app.get("/import/firmao")
+def import_old_address(request: Request):
+    # Dawne adresy (menu "Import z Firmao" przed 5.12.2026): import jest teraz w Ustawieniach.
+    return redirect(IMPORT_FIRMAO if request.url.path == "/import/firmao" else IMPORT_HOME)
+
+
+@app.get(IMPORT_FIRMAO, response_class=HTMLResponse)
 def firmao_import_page(request: Request, db: Session = Depends(get_db)):
     cid = current_company(request, db).id
     counts = {"contractors": db.scalar(select(func.count(Contractor.id)).where(Contractor.company_id == cid)),
@@ -6695,7 +6716,8 @@ def firmao_import_page(request: Request, db: Session = Depends(get_db)):
     return render(request, db, "firmao_import.html", counts=counts, result=request.session.pop("firmao_result", None))
 
 
-@app.post("/import/firmao")
+@app.post(IMPORT_FIRMAO)
+@app.post("/import/firmao")  # dawny adres formularza (otwarte karty sprzed przeniesienia)
 async def firmao_import_run(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     result = {}
@@ -6717,9 +6739,9 @@ async def firmao_import_run(request: Request, db: Session = Depends(get_db)):
     except ValueError as e:
         db.rollback()
         flash(request, str(e))
-        return redirect("/import/firmao")
+        return redirect(IMPORT_FIRMAO)
     request.session["firmao_result"] = result
-    return redirect("/import/firmao")
+    return redirect(IMPORT_FIRMAO)
 
 
 # ---------------------------------------------------------------- aplikacja na telefon (PWA)
