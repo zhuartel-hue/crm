@@ -355,7 +355,7 @@ td .picker-sm:has(> input.status-pick){min-width:calc(132px*var(--fs,1))}
 .pz-hl span{position:absolute;left:-13px;top:-13px;width:22px;height:22px;border-radius:50%;background:#e11d48;color:#fff;font:700 calc(12px*var(--fs,1))/22px ui-sans-serif,system-ui,sans-serif;text-align:center}
 @media (max-width:900px){.pz{bottom:calc(70px + env(safe-area-inset-bottom));right:10px}.pz-panel{position:fixed;right:6px;left:6px;width:auto;bottom:calc(66px + env(safe-area-inset-bottom));height:calc(100vh - 140px)}}
 .pz-hist{font-size:calc(13px*var(--fs,1));color:var(--muted);padding:2px 6px}
-.pz-article{max-width:860px;line-height:1.55}.pz-article .pz-fig{max-width:760px}.pz-article h4{font-size:calc(15px*var(--fs,1));margin:14px 0 4px}
+.pz-article{line-height:1.55}.pz-article .pz-fig{max-width:100%}.pz-article h4{font-size:calc(15px*var(--fs,1));margin:14px 0 4px}
 /* GUS + biala lista VAT */
 .wl-line{gap:6px;font-size:calc(13px*var(--fs,1));margin:0 0 6px;align-items:center}
 .wl-acc{font-size:calc(12px*var(--fs,1))}.wl-acc summary{cursor:pointer;color:var(--muted,#667)}.wl-acc div{font-family:ui-monospace,monospace;white-space:nowrap}
@@ -482,9 +482,10 @@ th.n .sort-link{flex-direction:row-reverse}
 .theme-sw s{position:absolute;left:6px;top:17px;width:40px;height:4px;border-radius:2px;opacity:.6}
 .fs-aa{display:flex;flex:none;width:100%;height:44px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:4px;background:var(--card);font-weight:600;line-height:1}
 .theme-opt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
-/* Konto: równa siatka kart. Na górze wygląd na całą szerokość, niżej hasło obok weryfikacji i odzyskiwania. */
+/* ZASADA (właściciel 5.12.2026): każdy ekran i tabela na całą szerokość okna, bez max-width na kartach/siatkach
+   (pilnuje tests/test_full_width.py). Konto: równa siatka kart. Na górze wygląd na całą szerokość, niżej hasło obok weryfikacji i odzyskiwania. */
 .page-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.page-head h1{margin:2px 0 8px}
-.acct-head{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:980px}
+.acct-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .acct-head h1{margin:2px 0 8px}
 /* Ustawienia: formularz „dodaj” w jednej linii (pola + przycisk), wszystko równo do dołu pól */
 .form-line{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
@@ -495,7 +496,7 @@ th.n .sort-link{flex-direction:row-reverse}
 .inv-tpl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .inv-tpl .opt-t a{display:inline-block;margin-top:2px;font-size:calc(12px*var(--fs,1))}
 @media (max-width:700px){.inv-look{grid-template-columns:minmax(0,1fr)}.inv-tpl{grid-template-columns:minmax(0,1fr);gap:6px}}
-.acct{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"motyw motyw" "litery litery" "haslo fa" "haslo rec";gap:8px;max-width:980px;align-items:stretch}
+.acct{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"motyw motyw" "litery litery" "haslo fa" "haslo rec";gap:8px;align-items:stretch}
 .acct>.card{margin:0;min-width:0}
 .acct h2{margin:0 0 2px}
 .acct h2+p.muted,.acct h2+.error+p.muted{margin:0 0 10px;font-size:calc(13px*var(--fs,1))}

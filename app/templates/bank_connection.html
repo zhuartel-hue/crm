@@ -67,7 +67,7 @@ Odnowienie = ponowne „Podłącz” tego samego banku.</p>
   <li>W Enable Banking przy aplikacji kliknij <b>Activate by linking accounts</b> i podłącz swoje rachunki w PKO BP (bez umowy działa tylko na Twoich rachunkach).</li>
   <li>Wgraj plik .pem tutaj:</li>
 </ol>
-<form method="post" action="/bank/polaczenie/konfiguracja" enctype="multipart/form-data" class="grid" style="max-width:520px;gap:8px">
+<form method="post" action="/bank/polaczenie/konfiguracja" enctype="multipart/form-data" class="grid" style="gap:8px">
   <label>Identyfikator aplikacji (Application ID)<input name="app_id" value="{{ app_id }}" placeholder="np. 3f2b…-…" required></label>
   <label>Plik klucza .pem {% if configured %}<span class="muted">(zostaw puste, żeby nie zmieniać)</span>{% endif %}<input type="file" name="key_file" accept=".pem,.key,text/plain" {{ '' if configured else 'required' }}></label>
   <p class="muted" style="margin:0">Klucz zapisujemy zaszyfrowany. Jedna aplikacja obsługuje obie firmy, każdą podłączasz osobno.
