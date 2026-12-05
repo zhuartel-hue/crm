@@ -256,6 +256,76 @@ def test_allegro_device_app(client, fake):
         assert integ.state == "active"  # wczesniejsze polaczenie zostaje
 
 
+def test_allegro_central_app(client, fake, monkeypatch):
+    """Wspolna aplikacja Sygnavo: klient nie wkleja kluczy, laczy sie przekierowaniem z PKCE, User-Agent w kazdym zapytaniu."""
+    import hashlib
+    from urllib.parse import parse_qs, urlparse
+    from app import config
+    from app.db import SessionLocal
+    from app.integrations.common import secrets_of
+    from app.models import Integration
+
+    monkeypatch.setattr(config, "ALLEGRO_CLIENT_ID", "sygnavo-id")
+    monkeypatch.setattr(config, "ALLEGRO_CLIENT_SECRET", "sygnavo-sekret")
+    iid = _new(client, "allegro")
+    page = client.get(f"/ustawienia/integracje/{iid}").text
+    assert 'name="client_id"' not in page and "Połącz z Allegro" in page and "nie wklejasz" in page
+    r = client.post(f"/ustawienia/integracje/{iid}/allegro", follow_redirects=False)
+    loc = urlparse(r.headers["location"])
+    q = parse_qs(loc.query)
+    assert loc.netloc == "allegro.pl" and q["client_id"] == ["sygnavo-id"] and q["code_challenge_method"] == ["S256"]
+    assert q["redirect_uri"][0].endswith("/ustawienia/integracje/allegro/powrot")
+    assert not fake.calls  # bez proby Device: wspolna aplikacja jest "z przegladarka"
+    with SessionLocal() as db:
+        integ = db.get(Integration, iid)
+        state, verifier = integ.auth_state, secrets_of(integ)["pkce"]
+    expect = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    assert q["code_challenge"] == [expect]
+    fake.on("allegro.pl/auth/oauth/token", lambda m, u, kw: {"access_token": "at", "refresh_token": "rt", "expires_in": 43199})
+    fake.on("api.allegro.pl/me", lambda m, u, kw: {"login": "KLIENT_X"})
+    client.get(f"/ustawienia/integracje/allegro/powrot?code=abc&state={state}")
+    tok = [c for c in fake.calls if c[1].endswith("/auth/oauth/token")][-1][2]
+    assert tok["data"]["code_verifier"] == verifier and tok["data"]["grant_type"] == "authorization_code"
+    assert tok["headers"]["Authorization"] == "Basic " + base64.b64encode(b"sygnavo-id:sygnavo-sekret").decode()
+    assert all(c[2]["headers"]["User-Agent"] == config.ALLEGRO_USER_AGENT for c in fake.calls)
+    assert config.ALLEGRO_USER_AGENT.startswith("Sygnavo/") and "(+https://" in config.ALLEGRO_USER_AGENT
+    with SessionLocal() as db:
+        integ = db.get(Integration, iid)
+        sec = secrets_of(integ)
+        assert integ.state == "active" and integ.name == "KLIENT_X" and "pkce" not in sec and "client_id" not in sec
+
+
+def test_allegro_own_key_switch_to_central(client, fake, monkeypatch):
+    """Starsza integracja z wlasnym kluczem dziala dalej; przycisk przenosi ja na aplikacje Sygnavo."""
+    from app import config
+    from app.db import SessionLocal
+    from app.integrations.common import secrets_of, store_secrets
+    from app.models import Integration
+
+    iid = _new(client, "allegro")
+    with SessionLocal() as db:
+        integ = db.get(Integration, iid)
+        store_secrets(integ, {"client_id": "wlasny", "client_secret": "s", "refresh_token": "rt", "access_token": "at",
+                              "expires_at": "2099-01-01T00:00:00Z"})
+        integ.state = "active"
+        db.commit()
+    # bez wspolnej aplikacji: nie ma przycisku przejscia, endpoint nic nie zmienia
+    assert "Przejdź na aplikację Sygnavo" not in client.get(f"/ustawienia/integracje/{iid}").text
+    client.post(f"/ustawienia/integracje/{iid}/allegro/wspolna")
+    with SessionLocal() as db:
+        assert secrets_of(db.get(Integration, iid))["client_id"] == "wlasny"
+    monkeypatch.setattr(config, "ALLEGRO_CLIENT_ID", "sygnavo-id")
+    monkeypatch.setattr(config, "ALLEGRO_CLIENT_SECRET", "sygnavo-sekret")
+    page = client.get(f"/ustawienia/integracje/{iid}").text
+    assert "Przejdź na aplikację Sygnavo" in page and 'name="client_id"' in page
+    client.post(f"/ustawienia/integracje/{iid}/allegro/wspolna")
+    with SessionLocal() as db:
+        integ = db.get(Integration, iid)
+        sec = secrets_of(integ)
+        assert integ.state == "new" and not any(k in sec for k in ("client_id", "client_secret", "refresh_token"))
+    assert 'name="client_id"' not in client.get(f"/ustawienia/integracje/{iid}").text
+
+
 def test_apaczka_signature():
     from app.integrations import apaczka
     import hashlib
