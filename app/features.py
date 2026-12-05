@@ -153,6 +153,23 @@ def _int(v, default: int) -> int:
         return default
 
 
+# Moduly, ktore istnialy, zanim zapis planow zaczal pamietac liste znanych modulow ("known"). Modul dodany pozniej
+# (np. Dokumenty, 5.12.2026) trafia sam do zapisanych planow od swojego Feature.plan; usuniety recznie z planu
+# w Panelu Sygnavo juz nie wraca, bo po zapisie jest na liscie "known".
+_LEGACY_KNOWN = frozenset(MODULES) - {"dokumenty"}
+
+
+def _new_modules(p: dict) -> list[str]:
+    key = str(p.get("key"))
+    if key not in _PLAN_ORDER:
+        return []
+    known = set(p["known"]) if isinstance(p.get("known"), list) else _LEGACY_KNOWN
+    have = set(p.get("modules", []))
+    idx = _PLAN_ORDER.index(key)
+    return [k for k, f in MODULES.items() if k not in known and k not in have and f.plan
+            and f.plan in _PLAN_ORDER and _PLAN_ORDER.index(f.plan) <= idx]
+
+
 def load_plans(db: Session | None) -> list[dict]:
     """Plany do sprzedazy (bez wewnetrznego), w kolejnosci. Odczyt raz na sesje bazy."""
     import json
@@ -170,7 +187,7 @@ def load_plans(db: Session | None) -> list[dict]:
         try:
             data = json.loads(row.value)
             plans = [{"key": str(p["key"]), "name": str(p["name"]), "price": str(p.get("price", "")),
-                      "modules": [m for m in p.get("modules", []) if m in MODULES],
+                      "modules": [m for m in p.get("modules", []) if m in MODULES] + _new_modules(p),
                       "gb": _int(p.get("gb"), PLAN_GB.get(str(p["key"]), 0)),
                       "invoices": _int(p.get("invoices"), PLAN_INVOICES.get(str(p["key"]), 0))}
                      for p in data if p.get("key") and p["key"] != INTERNAL]
@@ -189,7 +206,7 @@ def save_plans(db: Session, plans: list[dict]) -> None:
     if row is None:
         row = AppSetting(key=PLANS_KEY, value="")
         db.add(row)
-    row.value = json.dumps(plans, ensure_ascii=False)
+    row.value = json.dumps([{**p, "known": sorted(MODULES)} for p in plans], ensure_ascii=False)
     db.info[PLANS_KEY] = plans
 
 
