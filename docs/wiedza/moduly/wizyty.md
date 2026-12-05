@@ -30,7 +30,8 @@ jako osobna pozycja „moduł Recepcja”. Konto z rolą „Recepcja” płaci j
 - W widoku dnia kliknij wolne miejsce w kolumnie osoby o wybranej godzinie. Formularz ma już dzień, godzinę i osobę.
 - Albo kliknij **+ Wizyta** (także „+” obok Recepcji w menu albo **+ Wizyta** na karcie klienta).
 - Wybierz klientkę (wpisz fragment imienia, nazwiska albo telefonu) i usługę. Na liście są osoby; najpierw
-  te, których imię lub nazwisko zaczyna się od wpisanych liter. Firmy pokażesz, zaznaczając **pokaż też firmy**.
+  te, których imię lub nazwisko zaczyna się od wpisanych liter. Firmy z NIP pokażesz, zaznaczając **pokaż też firmy**. Wpis bez NIP jest zawsze na liście osób,
+  nawet gdy w Kontrahentach zostało zaznaczone „firma”.
   Nowej klientki nie trzeba dodawać w Kontrahentach: kliknij **+ Nowa klientka**, wpisz imię, nazwisko i telefon,
   **Dodaj**. Gdy ten numer telefonu ma już ktoś w bazie, program wybierze tę osobę zamiast tworzyć duplikat.
 - Usługę wybierz z listy. Cena i czas usługi wpiszą się same,
