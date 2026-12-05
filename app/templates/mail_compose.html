@@ -6,7 +6,10 @@
 <div class="row" style="margin-bottom:8px"><h1 style="margin-bottom:0">{{ 'Zaplanowana wiadomość' if draft.scheduled else 'Wersja robocza' if draft.draft_id else 'Przekaż dalej' if draft.fwd else 'Nowa wiadomość' }}</h1><span class="spacer"></span>
 {% if draft.draft_id and not draft.scheduled %}<form method="post" action="/poczta/robocze/{{ draft.draft_id }}/usun" style="margin:0" onsubmit="return confirm('Usunąć tę wersję roboczą? Tego nie da się cofnąć.')"><button class="btn small del">Usuń roboczą</button></form>{% endif %}</div>
 {% if draft.scheduled %}<div class="sched-note">🕓 Zaplanowana na <b>{{ draft.scheduled }}</b> (czas polski). Po zmianach kliknij „Zaplanuj”, żeby zapisać, albo „Wyślij”, żeby wysłać od razu.</div>{% endif %}
-{% if not accounts %}
+{% if not accounts and TEST_PANEL %}
+{# Panel testowy wylacza wszystkie skrzynki w kopii bazy (zero wysylki), wiec mowimy to wprost, a nie "Brak skrzynki" (5.12.2026). #}
+<div class="card" id="c-test-panel">Panel testowy: tu maile się nie wysyłają (skrzynki są wyłączone w kopii testowej). Żeby wysłać, zrób to w programie: <a href="https://app.sygnavo.com/">app.sygnavo.com</a>.</div>
+{% elif not accounts %}
 <div class="card">Brak aktywnej skrzynki dla {{ company.short_name }}. <a href="/ustawienia/poczta">Dodaj skrzynkę →</a></div>
 {% else %}
 <form method="post" action="/poczta/nowa" enctype="multipart/form-data" class="card compose" data-once data-dn-form>
