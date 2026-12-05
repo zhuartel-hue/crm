@@ -34,6 +34,13 @@ class ServiceError(ValueError):
 
 
 def audit(db: Session, actor: str, action: str, summary: str, *, company_id=None, entity="", entity_id=None) -> None:
+    if company_id is None:
+        # Wpis bez firmy z zapytania zalogowanej osoby trafia do jej organizacji (pierwsza firma z zakresu),
+        # zeby byl widoczny tylko u niej.
+        from .tenancy import current_scope
+        ids = current_scope()
+        if ids:
+            company_id = ids[0]
     db.add(AuditLog(actor=actor, action=action, summary=summary, company_id=company_id, entity=entity, entity_id=entity_id))
 
 

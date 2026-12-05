@@ -11,7 +11,21 @@
 
 {$APP_DOMAIN}{$APP_ALIASES} {
 	encode gzip
-	reverse_proxy app:8000
+	# Przy wgrywaniu nowej wersji kontener app restartuje sie kilka sekund. Caddy czeka wtedy do 45 s
+	# i ponawia polaczenie, zamiast od razu zwracac 502 (wlasciciel 5.12.2026: "nie moze tu byc bledow").
+	reverse_proxy app:8000 {
+		lb_try_duration 45s
+		lb_try_interval 250ms
+	}
+	# Gdyby restart trwal dluzej: zamiast golego 502 strona "Trwa aktualizacja" z odswiezeniem co 5 s.
+	handle_errors 502 503 504 {
+		header Content-Type "text/html; charset=utf-8"
+		header Retry-After 5
+		header Cache-Control no-store
+		respond <<HTML
+			<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="5"><title>Sygnavo – chwila przerwy</title><style>body{font-family:system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#f6f7f9;color:#111827}@media(prefers-color-scheme:dark){body{background:#0f1115;color:#e5e7eb}}div{text-align:center;padding:24px}h1{font-size:20px;margin:0 0 8px}p{margin:0;color:#6b7280;font-size:15px}</style></head><body><div><h1>Sygnavo – trwa aktualizacja</h1><p>To potrwa kilka sekund. Strona odświeży się sama, nic nie musisz robić.</p></div></body></html>
+			HTML 503
+	}
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
