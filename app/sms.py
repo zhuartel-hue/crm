@@ -3,7 +3,8 @@
 Kto wysyla (ustawienie firmy: Ustawienia → Integracje → SMS, integracja kind="sms"):
 - ``mode="sygnavo"``: z konta SMS Sygnavo (ARI ERDMANN WORLDS sp. z o.o.) u dostawcy z konfiguracji serwera
   (``SMS_DOSTAWCA``, klucz ``JUSTSEND_APP_KEY``). Klient niczego nie zaklada; SMS-y rozliczamy w Sygnavo.
-- ``mode="own"``: z wlasnego konta klienta w JustSend (klucz App-Key klienta, zaszyfrowany w integracji).
+- ``mode="own"``: z wlasnego konta klienta u SMSAPI, SerwerSMS.pl albo JustSend (``settings.provider``; token
+  klienta zaszyfrowany w integracji). Decyzja wlasciciela 5.12.2026: „Oba sposoby”, domyslnie konto Sygnavo.
 
 Dostawca jest za jednym interfejsem (``Provider``): zmiana dostawcy = jedno ustawienie (``SMS_DOSTAWCA``) i jedna
 klasa. Na panelu testowym (TRYB_TESTOWY) zawsze dziala dostawca "test": SMS dostaje status „wysłany (test)”,
@@ -195,8 +196,204 @@ class JustSendProvider(Provider):
         return f"{pts} pkt (1 pkt = 1 gr netto)" if pts is not None else "nieznane"
 
 
-PROVIDERS = {"justsend": JustSendProvider}
-MODES = {"sygnavo": "Z konta SMS Sygnavo (najprościej)", "own": "Z mojego konta JustSend (własny klucz)"}
+def _http(name: str, method: str, url: str, **kw):
+    """Wspolne wywolanie HTTP dostawcow: blad sieci jako krotki komunikat, bez kluczy w logach."""
+    from .integrations import http
+    from .integrations.common import IntegrationError
+    try:
+        return http.request(method, url, **kw)
+    except IntegrationError as e:
+        raise SmsError(str(e)) from None
+    except Exception as e:  # noqa: BLE001
+        log.warning("%s %s: %s", name, method, type(e).__name__)
+        raise SmsError("Brak połączenia z dostawcą SMS. Spróbuj ponownie za chwilę.") from None
+
+
+def _json(r) -> dict:
+    try:
+        data = r.json()
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+class SmsapiProvider(Provider):
+    """SMSAPI (LINK Mobility Poland), https://www.smsapi.pl/docs/: naglowek Authorization: Bearer <token OAuth>.
+
+    POST https://api.smsapi.pl/sms.do (to, message, from, encoding=utf-8, format=json) → {count, list:[{id, ...}]}
+    albo {error, message}. Status: GET sms.do?status=<id>&format=json (kody 401–412: DELIVERED, UNDELIVERED,
+    EXPIRED, REJECTED, FAILED...). Punkty: GET /profile → points.
+    """
+
+    name = "smsapi"
+    BASE = "https://api.smsapi.pl"
+    _ERRORS = {
+        101: "SMSAPI odrzuciło token albo token nie ma potrzebnych uprawnień. Wygeneruj nowy token w panelu SMSAPI "
+             "(Ustawienia API → Tokeny API) z uprawnieniami SMS i Profil i wklej go tutaj.",
+        102: "SMSAPI odrzuciło token. Wygeneruj nowy token w panelu SMSAPI i wklej go tutaj.",
+        103: "Brak punktów na koncie SMSAPI. Doładuj konto w panelu SMSAPI.",
+        13: "SMSAPI nie przyjęło numeru telefonu (błędny albo na czarnej liście).",
+        14: "SMSAPI nie przyjęło nazwy nadawcy. Nazwę trzeba najpierw dodać i zatwierdzić w panelu SMSAPI.",
+        11: "SMS jest za długi albo pusty.",
+        105: "SMSAPI blokuje adres serwera (filtr IP w ustawieniach API). Wyłącz filtr IP albo dodaj adres Sygnavo.",
+    }
+    _UNDELIVERED = {"UNDELIVERED", "EXPIRED", "REJECTED", "FAILED", "STOP"}
+
+    def __init__(self, token: str):
+        if not token:
+            raise SmsError("Brak tokenu SMSAPI.")
+        self.token = token
+
+    def _call(self, method: str, path: str, **kw):
+        return _http("SMSAPI", method, self.BASE + path,
+                     headers={"Authorization": f"Bearer {self.token}", "Accept": "application/json"}, **kw)
+
+    def _error(self, r, data: dict) -> SmsError:
+        code = data.get("error")
+        try:
+            code = int(code)
+        except (TypeError, ValueError):
+            code = 101 if r.status_code == 401 else None
+        return SmsError(self._ERRORS.get(code) or f"SMSAPI odrzuciło wiadomość (błąd {code or r.status_code}).")
+
+    def send(self, phone: str, body: str, sender: str) -> Sent:
+        r = self._call("POST", "/sms.do", data={"to": phone.lstrip("+"), "message": body, "from": sender,
+                                                "encoding": "utf-8", "format": "json"})
+        data = _json(r)
+        if r.status_code >= 400 or data.get("error"):
+            raise self._error(r, data)
+        items = data.get("list") or []
+        ref = str((items[0] or {}).get("id") or "") if items else ""
+        if not ref:
+            raise SmsError("SMSAPI nie zwróciło numeru wiadomości.")
+        return Sent(ref=ref)
+
+    def status(self, ref: str):
+        r = self._call("GET", "/sms.do", params={"status": ref, "format": "json"})
+        data = _json(r)
+        if r.status_code != 200 or data.get("error"):
+            return None
+        items = data.get("list") or []
+        st = str((items[0] or {}).get("status") or "").upper() if items else ""
+        if st == "DELIVERED":
+            return "delivered", None
+        if st in self._UNDELIVERED:
+            return "undelivered", None
+        return None
+
+    def balance(self) -> str:
+        r = self._call("GET", "/profile")
+        data = _json(r)
+        if r.status_code >= 400 or data.get("error"):
+            raise self._error(r, data)
+        pts = data.get("points")
+        return f"{pts} pkt" if pts is not None else "nieznane"
+
+
+class SerwerSmsProvider(Provider):
+    """SerwerSMS.pl, HTTPS API v2 (https://dev.serwersms.pl/https-api-v2): naglowek Authorization: Bearer <token>.
+
+    POST https://api2.serwersms.pl/messages/send_sms (phone, text, sender, utf, details=1) → {success, queued,
+    unsent, items:[{id, status queued|unsent, error_code, error_message}]} albo {error:{code, type, message}}.
+    Raporty: POST messages/reports (id) → items[].status delivered|undelivered|sent|unsent. Limity: account/limits.
+    """
+
+    name = "serwersms"
+    BASE = "https://api2.serwersms.pl"
+    _ERRORS = {
+        1001: "SerwerSMS odrzucił dane logowania API. Wygeneruj token w panelu SerwerSMS i wklej go tutaj.",
+        1011: "Token SerwerSMS wygasł. Wygeneruj nowy token w panelu SerwerSMS i wklej go tutaj.",
+        1012: "SerwerSMS odrzucił token. Wygeneruj token w panelu SerwerSMS (Ustawienia interfejsów → HTTPS API → "
+              "Tokeny API) i wklej go tutaj.",
+        1002: "Użytkownik SerwerSMS nie ma uprawnień do API.",
+        1003: "SerwerSMS blokuje adres serwera (filtr IP). Wyłącz filtr IP albo dodaj adres Sygnavo.",
+        1007: "Konto SerwerSMS nie jest jeszcze w pełni aktywne.",
+        3002: "Brak SMS-ów FULL na koncie SerwerSMS. Doładuj konto w panelu SerwerSMS.",
+        3000: "Brak SMS-ów na koncie SerwerSMS. Doładuj konto w panelu SerwerSMS.",
+        3106: "SerwerSMS nie przyjął nazwy nadawcy. Nazwę trzeba najpierw dodać i zatwierdzić w panelu SerwerSMS.",
+        3103: "SerwerSMS nie przyjął numeru telefonu.",
+        2001: "SerwerSMS nie przyjął numeru telefonu.",
+    }
+
+    def __init__(self, token: str):
+        if not token:
+            raise SmsError("Brak tokenu SerwerSMS.")
+        self.token = token
+
+    def _call(self, path: str, data: dict):
+        return _http("SerwerSMS", "POST", f"{self.BASE}/{path}",
+                     headers={"Authorization": f"Bearer {self.token}", "Accept": "application/json"}, data=data)
+
+    def _error(self, code, r) -> SmsError:
+        try:
+            code = int(code)
+        except (TypeError, ValueError):
+            code = 1012 if r.status_code == 401 else None
+        return SmsError(self._ERRORS.get(code) or f"SerwerSMS odrzucił wiadomość (błąd {code or r.status_code}).")
+
+    def send(self, phone: str, body: str, sender: str) -> Sent:
+        unicode = any(ch not in _GSM7 and ch not in _GSM7_EXT for ch in body)  # polskie litery: utf=1
+        r = self._call("messages/send_sms", {"phone": phone, "text": body, "sender": sender,
+                                             "utf": "1" if unicode else "0", "details": "1"})
+        data = _json(r)
+        if r.status_code >= 400 or data.get("error"):
+            raise self._error((data.get("error") or {}).get("code") if isinstance(data.get("error"), dict)
+                              else None, r)
+        items = data.get("items") or []
+        item = items[0] if items else {}
+        if (item.get("status") or "") == "unsent" or not item.get("id"):
+            raise self._error(item.get("error_code"), r)
+        return Sent(ref=str(item["id"]))
+
+    def status(self, ref: str):
+        r = self._call("messages/reports", {"id": ref})
+        data = _json(r)
+        if r.status_code != 200 or data.get("error"):
+            return None
+        items = data.get("items") or []
+        st = str((items[0] or {}).get("status") or "") if items else ""
+        if st == "delivered":
+            when = None
+            try:
+                when = dt.datetime.fromisoformat(str(items[0].get("delivered") or ""))
+            except ValueError:
+                when = None
+            return "delivered", when
+        if st in ("undelivered", "unsent"):
+            return "undelivered", None
+        return None
+
+    def balance(self) -> str:
+        r = self._call("account/limits", {})
+        data = _json(r)
+        if r.status_code >= 400 or data.get("error"):
+            raise self._error((data.get("error") or {}).get("code") if isinstance(data.get("error"), dict)
+                              else None, r)
+        for x in data.get("items") or []:
+            if (x or {}).get("type") == "full":
+                return f"{x.get('value')} SMS FULL"
+        return "nieznane"
+
+
+PROVIDERS = {"justsend": JustSendProvider, "smsapi": SmsapiProvider, "serwersms": SerwerSmsProvider}
+MODES = {"sygnavo": "Z konta SMS Sygnavo (najprościej)", "own": "Z mojego konta u dostawcy SMS"}
+# Wlasne konto klienta: dostawca → (nazwa, pole sekretu w integracji, nazwa klucza w panelu dostawcy)
+OWN_PROVIDERS = {
+    "smsapi": ("SMSAPI", "smsapi_token", "token API (OAuth)"),
+    "serwersms": ("SerwerSMS.pl", "serwersms_token", "token API"),
+    "justsend": ("JustSend", "app_key", "klucz App-Key"),
+}
+
+
+def own_provider(integ: Integration) -> str:
+    v = integ.settings.get("provider") or "justsend"  # wczesniej jedynym wlasnym dostawca byl JustSend
+    return v if v in OWN_PROVIDERS else "justsend"
+
+
+def make_own(provider: str, key: str, variant: str = "") -> Provider:
+    if provider == "justsend":
+        return JustSendProvider(key, variant)
+    return PROVIDERS[provider](key)
 
 
 # --- ustawienia firmy -----------------------------------------------------------------------------------------
@@ -216,8 +413,9 @@ def provider_for(integ: Integration | None) -> Provider | None:
     s = integ.settings
     if s.get("mode") == "own":
         from .integrations.common import secrets_of
-        key = secrets_of(integ).get("app_key") or ""
-        return JustSendProvider(key, s.get("variant") or "") if key else None
+        prov = own_provider(integ)
+        key = secrets_of(integ).get(OWN_PROVIDERS[prov][1]) or ""
+        return make_own(prov, key, s.get("variant") or "") if key else None
     cls = PROVIDERS.get(config.SMS_PROVIDER)
     if cls is None or not config.JUSTSEND_APP_KEY:
         return None

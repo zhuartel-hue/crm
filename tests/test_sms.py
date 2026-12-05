@@ -333,3 +333,101 @@ def test_sms_page_open_on_plan_firma_but_not_start(client, fake, sygnavo_key):
     client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "y"})
     assert _last_sms().status == "waiting"  # bez modulu SMS nic nie wychodzi
     plan("wewnetrzny")
+
+
+def test_own_account_smsapi_send_status_and_errors(client, fake, monkeypatch):
+    """Wlasne konto klienta u SMSAPI (wlasciciel 5.12.2026 „Oba sposoby”): token Bearer, sms.do, status po id."""
+    from app import config, sms
+    from app.db import SessionLocal
+    monkeypatch.setattr(config, "TEST_PANEL", False)
+    monkeypatch.setattr(config, "JUSTSEND_APP_KEY", "klucz-sygnavo-123")
+    fake.on("api.smsapi.pl/profile", lambda m, u, kw: {"points": 120.5, "name": "Salon"})
+    seen = {}
+
+    def send(method, url, kw):
+        if (kw.get("params") or {}).get("status"):
+            return {"count": 1, "list": [{"id": "sx-1", "status": "DELIVERED"}]}
+        seen.update(kw)
+        return {"count": 1, "list": [{"id": "sx-1", "points": 0.17, "status": "QUEUE"}]}
+    fake.on("api.smsapi.pl/sms.do", send)
+    iid, page = _sms_setup(client, mode="own", provider="smsapi", smsapi_token="tok-smsapi-777")
+    assert "Konto SMSAPI odpowiada" in page
+    view = client.get("/ustawienia/sms").text
+    assert "tok-smsapi-777" not in view and "120.5 pkt" in view and 'value="smsapi" checked' in view
+    cid = _contractor(client)
+    client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600 100 200", "body": "Zapraszamy jutro"})
+    assert seen["headers"]["Authorization"] == "Bearer tok-smsapi-777"
+    assert seen["data"] == {"to": "48600100200", "message": "Zapraszamy jutro", "from": "Salon Anna",
+                            "encoding": "utf-8", "format": "json"}
+    assert not any("justsend" in u for _, u, _ in fake.calls)  # konto Sygnavo nie jest uzywane
+    x = _last_sms()
+    assert x.status == "sent" and x.provider_ref == "smsapi:sx-1"
+    with SessionLocal() as db:
+        assert sms.poll_statuses(db) == 1
+    assert _last_sms().status == "delivered"
+    # bledy SMSAPI po polsku, bez tokenu
+    fake.on("api.smsapi.pl/sms.do", lambda m, u, kw: {"error": 103, "message": "Not enough points"})
+    client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "x"})
+    x = _last_sms()
+    assert x.status == "error" and "Brak punktów na koncie SMSAPI" in x.error and "tok-" not in x.error
+    fake.on("api.smsapi.pl/profile", lambda m, u, kw: (401, {"error": 101, "message": "Authorization failed"}))
+    r = client.post("/ustawienia/sms", data={"mode": "own", "provider": "smsapi", "sender": "Salon",
+                                             "smsapi_token": "zly"})
+    assert "SMSAPI odrzuciło token" in r.text
+
+
+def test_own_account_serwersms_send_status_and_errors(client, fake, monkeypatch):
+    """Wlasne konto klienta u SerwerSMS.pl (HTTPS API v2, token Bearer)."""
+    from app import config, sms
+    from app.db import SessionLocal
+    monkeypatch.setattr(config, "TEST_PANEL", False)
+    fake.on("api2.serwersms.pl/account/limits", lambda m, u, kw: {"items": [{"type": "eco", "value": 0},
+                                                                            {"type": "full", "value": 340}]})
+    seen = {}
+
+    def send(method, url, kw):
+        seen.update(kw)
+        return {"success": True, "queued": 1, "unsent": 0,
+                "items": [{"id": "1c142d81c7", "phone": "+48600100200", "status": "queued", "parts": 1}]}
+    fake.on("api2.serwersms.pl/messages/send_sms", send)
+    fake.on("api2.serwersms.pl/messages/reports", lambda m, u, kw: {"items": [
+        {"id": "1c142d81c7", "status": "undelivered", "reason": "unknown_number"}]})
+    _sms_setup(client, mode="own", provider="serwersms", serwersms_token="tok-serwer-555")
+    assert "340 SMS FULL" in client.get("/ustawienia/sms").text
+    cid = _contractor(client)
+    client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "Wizyta jutro o 10:00"})
+    assert seen["headers"]["Authorization"] == "Bearer tok-serwer-555"
+    assert seen["data"] == {"phone": "+48600100200", "text": "Wizyta jutro o 10:00", "sender": "Salon Anna",
+                            "utf": "0", "details": "1"}
+    client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "Zażółć"})
+    assert seen["data"]["utf"] == "1"  # polskie litery
+    assert _last_sms().provider_ref == "serwersms:1c142d81c7"
+    with SessionLocal() as db:
+        assert sms.poll_statuses(db) == 2
+    assert _last_sms().status == "undelivered"
+    fake.on("api2.serwersms.pl/messages/send_sms", lambda m, u, kw: {"error": {
+        "code": 3106, "type": "SendError", "message": "Nie można użyć tej nazwy nadawcy"}})
+    client.post(f"/kontrahenci/{cid}/sms", data={"phone": "600100200", "body": "x"})
+    assert "nie przyjął nazwy nadawcy" in _last_sms().error
+
+
+def test_own_key_stays_secret_and_switching_back_uses_sygnavo(client, fake, monkeypatch):
+    from app import config
+    from app.db import SessionLocal
+    from app.integrations.common import secrets_of
+    from app.models import Integration
+    monkeypatch.setattr(config, "TEST_PANEL", True)  # panel testowy: bez sprawdzania salda, nic nie wychodzi
+    iid, page = _sms_setup(client, mode="own", provider="serwersms", serwersms_token="tok-tajny-1")
+    assert "Konto SerwerSMS.pl odpowiada" in page
+    with SessionLocal() as db:
+        integ = db.get(Integration, iid)
+        assert "tok-tajny-1" not in (integ.secret or "") and secrets_of(integ)["serwersms_token"] == "tok-tajny-1"
+        assert integ.settings["provider"] == "serwersms"
+    r = client.post("/ustawienia/sms", data={"mode": "sygnavo", "sender": "Salon Anna"})
+    assert "SMS-y wychodzą z konta Sygnavo" in r.text
+    with SessionLocal() as db:
+        integ = db.get(Integration, iid)
+        assert integ.settings["mode"] == "sygnavo" and secrets_of(integ)["serwersms_token"] == "tok-tajny-1"
+    # brak klucza wybranego dostawcy: jasny komunikat
+    r = client.post("/ustawienia/sms", data={"mode": "own", "provider": "smsapi", "sender": "Salon Anna"})
+    assert "Wklej token API (OAuth) z panelu SMSAPI." in r.text

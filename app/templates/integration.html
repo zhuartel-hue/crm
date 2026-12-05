@@ -120,25 +120,44 @@
 
 {% elif i.kind == 'sms' %}
 <h2 style="margin-top:0">SMS do klientów</h2>
-<p class="muted" style="margin-top:0">SMS-y wysyłasz z karty kontrahenta (zakładka SMS). Nie zakładasz żadnego konta u operatora: SMS-y wychodzą z konta Sygnavo i rozliczasz je w Sygnavo. Twój klient widzi jako nadawcę nazwę wpisaną niżej.</p>
-<div class="grid">
-  {% if s.mode == 'own' %}<div style="grid-column:1/-1"><label>Skąd wysyłać</label>
-    {% for k, label in SMS_MODES.items() %}<label class="row" style="gap:6px;font-weight:normal;margin:2px 0"><input type="radio" name="mode" value="{{ k }}" {{ 'checked' if (s.mode or 'sygnavo') == k }} onchange="document.getElementById('sms-own').hidden=this.value!=='own'"> {{ label }}</label>{% endfor %}
-  </div>{% else %}<input type="hidden" name="mode" value="sygnavo">{% endif %}
-  <div><label>Nazwa nadawcy (do 11 znaków, bez polskich liter)</label><input name="sender" value="{{ s.sender or '' }}" maxlength="11" required placeholder="np. SalonAnna"></div>
+<p class="muted" style="margin-top:0">SMS-y wysyłasz z karty kontrahenta (zakładka SMS). Najprościej z konta SMS Sygnavo: nie zakładasz żadnego konta u operatora, SMS-y rozliczasz w Sygnavo. Jeśli masz już konto u SMSAPI, SerwerSMS.pl albo JustSend, możesz wysyłać z niego. Twój klient widzi jako nadawcę nazwę wpisaną niżej.</p>
+<label>Skąd wysyłać</label>
+<div class="grid" id="sms-mode" style="margin-bottom:8px">
+  {% for k, label in SMS_MODES.items() %}<label class="choice"><input type="radio" name="mode" value="{{ k }}" {{ 'checked' if (s.mode or 'sygnavo') == k }} onchange="document.getElementById('sms-own').hidden=this.value!=='own'"> {{ label }}{% if k == 'sygnavo' %} <span class="muted">· 0,19 zł netto za SMS</span>{% endif %}</label>{% endfor %}
 </div>
 <div id="sms-own" {{ 'hidden' if s.mode != 'own' }}>
-<div class="grid">
-  <div><label>Klucz App-Key z JustSend {% if masked.app_key %}<span class="muted">(zapisany {{ masked.app_key }})</span>{% endif %}</label><input name="app_key" type="password" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.app_key }}"></div>
+<label>Dostawca</label>
+<div class="grid" id="sms-provider" style="margin-bottom:8px">
+  {% for k, p in SMS_OWN.items() %}<label class="choice"><input type="radio" name="provider" value="{{ k }}" {{ 'checked' if sms_provider == k }} onchange="document.querySelectorAll('[data-sms-key]').forEach(function(e){e.hidden=e.dataset.smsKey!==this.value},this)"> <b>{{ p[0] }}</b></label>{% endfor %}
 </div>
-<details><summary><b>Jak zdobyć klucz (konto JustSend, raz)</b></summary>
+{% for k, p in SMS_OWN.items() %}<div data-sms-key="{{ k }}" {{ 'hidden' if sms_provider != k }}>
+<div class="grid">
+  <div><label>{{ p[2][:1]|upper }}{{ p[2][1:] }} z {{ p[0] }} {% if masked[p[1]] %}<span class="muted">(zapisany {{ masked[p[1]] }})</span>{% endif %}</label><input name="{{ p[1] }}" type="password" autocomplete="off" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked[p[1]] else 'wklej ' ~ p[2] }}"></div>
+</div>
+<details><summary><b>Jak zdobyć {{ p[2] }} w {{ p[0] }} (raz)</b></summary>
 <ol style="line-height:1.7">
+{% if k == 'smsapi' %}
+  <li>Zaloguj się na <a href="https://ssl.smsapi.pl" target="_blank" rel="noopener">ssl.smsapi.pl</a> (konto firmowe SMSAPI).</li>
+  <li>Dodaj nazwę nadawcy (np. nazwę salonu) i poczekaj na jej zatwierdzenie przez SMSAPI. Tę samą nazwę wpisz wyżej w polu „Nazwa nadawcy”.</li>
+  <li>W menu po lewej wejdź w <b>Ustawienia API → Tokeny API</b> i kliknij <b>Generuj token</b>. Wpisz nazwę (np. Sygnavo), zaznacz uprawnienia <b>SMS</b> i <b>Profil</b> (Profil pozwala Sygnavo sprawdzić połączenie i pokazać saldo punktów).</li>
+  <li>Skopiuj token od razu (SMSAPI pokazuje go tylko raz) i wklej go tutaj.</li>
+{% elif k == 'serwersms' %}
+  <li>Zaloguj się do panelu klienta na <a href="https://serwersms.pl" target="_blank" rel="noopener">serwersms.pl</a>.</li>
+  <li>Dodaj nazwę nadawcy i poczekaj na jej zatwierdzenie. Tę samą nazwę wpisz wyżej w polu „Nazwa nadawcy”.</li>
+  <li>Wejdź w <b>Ustawienia interfejsów → HTTPS API → Tokeny API</b>, wygeneruj token, skopiuj go i wklej tutaj.</li>
+{% else %}
   <li>Załóż konto firmowe na <a href="https://justsend.pl/register" target="_blank" rel="noopener">justsend.pl/register</a>: imię i nazwisko osoby reprezentującej firmę, e-mail (login), telefon (kod przy logowaniu), dane do faktury.</li>
   <li>Podpisz regulamin Profilem Zaufanym albo podpisem kwalifikowanym (wymaga tego JustSend). Weryfikacja trwa do 5 dni roboczych.</li>
-  <li>W panelu JustSend skopiuj klucz <b>App-Key</b> i wklej go tutaj, potem kliknij Zapisz.</li>
+  <li>W panelu JustSend skopiuj klucz <b>App-Key</b> i wklej go tutaj.</li>
+{% endif %}
+  <li>Kliknij <b>Zapisz</b>. Sygnavo sprawdzi połączenie i pokaże saldo konta.</li>
 </ol>
-<p class="muted">Za SMS-y płacisz wtedy bezpośrednio JustSend według jego cennika.</p>
+<p class="muted">Za SMS-y płacisz wtedy bezpośrednio {{ p[0] }} według jego cennika. Sygnavo nie dolicza nic za te SMS-y.</p>
 </details>
+</div>{% endfor %}
+</div>
+<div class="grid">
+  <div><label>Nazwa nadawcy (do 11 znaków, bez polskich liter)</label><input name="sender" value="{{ s.sender or '' }}" maxlength="11" required placeholder="np. SalonAnna"></div>
 </div>
 {% if remind and remind.moved %}<h2>Przypomnienia o wizytach</h2>
 <p>Przypomnienia SMS i e-mail ustawiasz teraz w <a href="/wizyty/wiadomosci">Recepcja → Wiadomości</a> (treść, kiedy, komu, włączanie).</p>
