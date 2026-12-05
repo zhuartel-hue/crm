@@ -14,6 +14,7 @@
   <div><label>Status</label><select name="status" class="searchable" data-placeholder="szukaj statusu">{% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if z.status == k }}>{{ v }}</option>{% endfor %}</select></div>
   <div><label>Data zamówienia</label><input type="date" name="issue_date" value="{{ z.issue_date.isoformat() if z.issue_date }}"></div>
   <div><label>Termin realizacji</label><input type="date" name="due_date" value="{{ z.due_date.isoformat() if z.due_date }}"></div>
+  {% with doc=z, brand_doc='zamówieniu' %}{% include "_brand_pick.html" %}{% endwith %}
   <div><label>Nr zamówienia klienta (opcjonalnie)</label><input name="customer_ref" value="{{ z.customer_ref }}" placeholder="np. PO/123/2026"></div>
   <div style="grid-column:1/-1"><label>Kontrahent z bazy</label><select name="contractor_id" id="contractor">
     <option value="">—</option>
