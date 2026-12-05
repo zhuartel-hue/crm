@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 from zoneinfo import ZoneInfo
 from decimal import Decimal, InvalidOperation
 
@@ -14,7 +15,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from .models import (APPOINTMENT_STATUSES, RESOURCE_COLORS, Appointment, AppointmentItem, Contractor, Product,
-                     Resource)
+                     Resource, ResourceAbsence)
 
 DAYS = ["pon", "wt", "śr", "czw", "pt", "sob", "nd"]
 DAYS_FULL = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
@@ -22,13 +23,15 @@ DEFAULT_MINUTES = 30
 SLOT = 15  # minuty jednej kratki w widoku dnia
 SLOT_PX = 22  # wysokosc kratki
 ACTIVE = ("planned", "confirmed", "done", "no_show")  # odwolane nie blokuja terminu
+MOVABLE = ("planned", "confirmed")  # przeciaganie w kalendarzu (odbyte, nieobecnosci i odwolane zostaja na miejscu)
 WARSAW = ZoneInfo("Europe/Warsaw")
 
 
 def now_local() -> dt.datetime:
     """Teraz w czasie polskim (bez strefy, jak godziny wizyt). Serwer moze dzialac w UTC (blad z 4.12.2026:
     Wolne terminy proponowaly godziny, ktore juz minely)."""
-    return dt.datetime.now(WARSAW).replace(tzinfo=None, microsecond=0)
+    from . import clock  # jedno zrodlo czasu w programie (testy podmieniaja clock.now_local)
+    return clock.now_local().replace(microsecond=0)
 
 
 def today_local() -> dt.date:
@@ -65,11 +68,63 @@ def hours_of(r: Resource) -> dict[int, str]:
     return {int(k): str(v) for k, v in data.items() if str(k).isdigit() and v}
 
 
-def day_hours(r: Resource, day: dt.date) -> tuple[dt.time, dt.time] | None:
+def parse_ranges(v: str) -> list[tuple[dt.time, dt.time]]:
+    """'9:00-13:00, 14:00-17:00' -> dwa zakresy (miedzy nimi przerwa); puste = wolne. ValueError przy bledzie."""
+    parts = [x for x in re.split(r"[,;]", (v or "").replace("–", "-")) if x.strip()]
+    out = sorted(r for r in (parse_range(x) for x in parts) if r)
+    for (a0, a1), (b0, b1) in zip(out, out[1:]):
+        if b0 < a1:
+            raise ValueError(f"Godziny w jednym dniu nachodzą na siebie ({v}). Przerwę zapisz jak 9:00-13:00, 14:00-17:00.")
+    return out
+
+
+def day_ranges(r: Resource, day: dt.date) -> list[tuple[dt.time, dt.time]]:
+    """Godziny pracy osoby w dniu tygodnia (kilka zakresow = przerwy miedzy nimi), bez urlopow."""
     try:
-        return parse_range(hours_of(r).get(day.weekday(), ""))
+        return parse_ranges(hours_of(r).get(day.weekday(), ""))
     except ValueError:
-        return None
+        return []
+
+
+def day_hours(r: Resource, day: dt.date) -> tuple[dt.time, dt.time] | None:
+    """Poczatek i koniec dnia pracy (od pierwszego do ostatniego zakresu)."""
+    rs = day_ranges(r, day)
+    return (rs[0][0], rs[-1][1]) if rs else None
+
+
+def breaks_of(ranges: list[tuple[dt.time, dt.time]]) -> list[tuple[dt.time, dt.time]]:
+    return [(a[1], b[0]) for a, b in zip(ranges, ranges[1:])]
+
+
+def absences(db: Session, company_id: int, start: dt.date, end: dt.date) -> dict[int, list[ResourceAbsence]]:
+    """Urlopy i nieobecnosci osob w dniach [start, end] (wlacznie), wg osoby."""
+    rows = db.scalars(select(ResourceAbsence).where(ResourceAbsence.company_id == company_id,
+                                                    ResourceAbsence.date_from <= end, ResourceAbsence.date_to >= start)
+                      .order_by(ResourceAbsence.date_from, ResourceAbsence.id))
+    out: dict[int, list[ResourceAbsence]] = {}
+    for x in rows:
+        out.setdefault(x.resource_id, []).append(x)
+    return out
+
+
+def absence_on(absent: dict[int, list[ResourceAbsence]], rid: int | None, day: dt.date) -> ResourceAbsence | None:
+    return next((x for x in absent.get(rid or 0, []) if x.date_from <= day <= x.date_to), None)
+
+
+def available(r: Resource, day: dt.date, absent: dict[int, list[ResourceAbsence]]) -> list[tuple[dt.time, dt.time]]:
+    """Kiedy osoba naprawde przyjmuje w tym dniu: godziny z grafiku bez przerw, pusto w urlopie."""
+    return [] if absence_on(absent, r.id, day) else day_ranges(r, day)
+
+
+def absence_list(db: Session, company_id: int, from_day: dt.date) -> list[ResourceAbsence]:
+    """Urlopy w Grafiku: trwajace i przyszle (starsze nie sa potrzebne recepcji)."""
+    return list(db.scalars(select(ResourceAbsence).where(ResourceAbsence.company_id == company_id,
+                                                         ResourceAbsence.date_to >= from_day)
+                           .order_by(ResourceAbsence.date_from, ResourceAbsence.id)))
+
+
+def _hm_range(a: tuple[dt.time, dt.time]) -> str:
+    return f"{a[0]:%H:%M}–{a[1]:%H:%M}"
 
 
 def resources(db: Session, company_id: int, kind: str, active_only: bool = True) -> list[Resource]:
@@ -114,8 +169,8 @@ def save_resources(db: Session, company_id: int, form, kind: str) -> list[str]:
             hours = {}
             for d in range(7):
                 v = (form.get(f"{kind}_h_{rid or 'new' + str(i)}_{d}") or "").strip()
-                if parse_range(v):
-                    hours[str(d)] = v.replace(" ", "")
+                if parse_ranges(v):
+                    hours[str(d)] = ", ".join(x.strip().replace(" ", "") for x in re.split(r"[,;]", v) if x.strip())
             r.hours = json.dumps(hours) if hours else ""
     return added
 
@@ -223,15 +278,24 @@ def conflict_message(rows: list[Appointment], a: Appointment) -> str:
             "Zmień godzinę, osobę albo gabinet.")
 
 
-def outside_hours(a: Appointment) -> str:
-    """Ostrzezenie (bez blokady), gdy wizyta wypada poza godzinami pracy osoby."""
+def outside_hours(a: Appointment, db: Session | None = None) -> str:
+    """Ostrzezenie (bez blokady), gdy wizyta wypada poza godzinami pracy osoby, w przerwie albo w urlopie."""
     if not a.staff or a.status == "cancelled":
         return ""
-    h = day_hours(a.staff, a.start_at.date())
-    if h is None:
+    day = a.start_at.date()
+    if db is not None:
+        x = absence_on(absences(db, a.company_id, day, day), a.staff_id, day)
+        if x is not None:
+            return f"{a.staff.name} ma wtedy {x.kind_label} ({x.date_from:%d.%m}–{x.date_to:%d.%m})."
+    rs = day_ranges(a.staff, day)
+    if not rs:
         return f"{a.staff.name} nie pracuje w {DAYS_FULL[a.start_at.weekday()]} wg grafiku."
+    h = (rs[0][0], rs[-1][1])
     if a.start_at.time() < h[0] or a.end_at.time() > h[1] or a.end_at.date() != a.start_at.date():
         return f"Wizyta wychodzi poza godziny pracy: {a.staff.name} pracuje {h[0]:%H:%M}–{h[1]:%H:%M}."
+    if not any(r0 <= a.start_at.time() and a.end_at.time() <= r1 for r0, r1 in rs):
+        gap = ", ".join(_hm_range(b) for b in breaks_of(rs))
+        return f"Wizyta wypada w przerwie: {a.staff.name} ma przerwę {gap}."
     return ""
 
 
@@ -271,18 +335,31 @@ def day_view(db: Session, company_id: int, day: dt.date) -> dict:
         top = (s - t0).total_seconds() / 60 / SLOT * SLOT_PX
         height = max(SLOT_PX, (e - s).total_seconds() / 60 / SLOT * SLOT_PX - 2)
         by_staff.setdefault(a.staff_id, []).append(dict(a=a, top=round(top), height=round(height)))
-    cols = [dict(r=p, hours=day_hours(p, day), items=by_staff.get(p.id, [])) for p in people]
+    absent = absences(db, company_id, day, day)
+
+    def band(a: dt.time, b: dt.time, label: str) -> dict:  # pasek przerwy/urlopu na kolumnie osoby
+        top = (dt.datetime.combine(day, a) - t0).total_seconds() / 60 / SLOT * SLOT_PX
+        return dict(top=max(0, round(top)), height=round((dt.datetime.combine(day, b) - dt.datetime.combine(day, a))
+                                                         .total_seconds() / 60 / SLOT * SLOT_PX), label=label)
+
+    cols = []
+    for p in people:
+        rs, off = day_ranges(p, day), absence_on(absent, p.id, day)
+        bands = ([dict(top=0, height=total // SLOT * SLOT_PX, label=off.kind_label)] if off else
+                 [band(a, b, "przerwa") for a, b in breaks_of(rs)])
+        cols.append(dict(r=p, hours=(rs[0][0], rs[-1][1]) if rs else None, ranges=[] if off else rs,
+                         breaks=breaks_of(rs), absence=off, bands=bands, items=by_staff.get(p.id, [])))
     if by_staff.get(None) or not people:
-        cols.append(dict(r=None, hours=None, items=by_staff.get(None, [])))
+        cols.append(dict(r=None, hours=None, ranges=[], breaks=[], absence=None, bands=[], items=by_staff.get(None, [])))
     # Kratki: (godzina, czy pelna godzina, czy w godzinach pracy dla kazdej kolumny)
     slots = []
     for i in range(total // SLOT):
         t = (t0 + dt.timedelta(minutes=i * SLOT)).time()
         slots.append(dict(t=t, label=t.strftime("%H:%M") if t.minute == 0 else "", full=t.minute == 0))
     for c in cols:
-        h = c["hours"]
-        c["work"] = [bool(h and h[0] <= s["t"] < h[1]) for s in slots]
+        c["work"] = [any(a <= s["t"] < b for a, b in c["ranges"]) for s in slots]
     return dict(day=day, prev=day - dt.timedelta(days=1), next=day + dt.timedelta(days=1), cols=cols, slots=slots,
+                start=f"{start_h:02d}:00", slot_min=SLOT,
                 height=len(slots) * SLOT_PX, slot_px=SLOT_PX, title=f"{DAYS_FULL[day.weekday()]} {day:%d.%m.%Y}",
                 count=sum(1 for a in rows if a.status != "cancelled"),
                 total=sum((a.total_gross for a in rows if a.status in ("done", "confirmed", "planned")), Decimal("0")))
@@ -321,25 +398,25 @@ def free_slots(db: Session, company_id: int, people: list[Resource], room: Resou
     Proponujemy pelne i polowki godzin oraz godzine konca kazdej wizyty (zeby nie bylo dziur w grafiku)."""
     now = now or now_local()
     rows = in_range(db, company_id, start, start + dt.timedelta(days=days))
+    absent = absences(db, company_id, start, start + dt.timedelta(days=days))
     length = dt.timedelta(minutes=minutes)
     out = []
     for i in range(days):
         day = start + dt.timedelta(days=i)
         per = []
         for p in people:
-            h = day_hours(p, day)
-            if not h:
-                continue
-            w0, w1 = dt.datetime.combine(day, h[0]), dt.datetime.combine(day, h[1])
             busy = _busy(rows, p.id) + (_busy(rows, None, room.id) if room else [])
-            cand = set()
-            t = w0
-            while t < w1:
-                cand.add(t)
-                t += dt.timedelta(minutes=FREE_STEP)
-            cand.update(e for _, e in busy if w0 <= e < w1)
-            times = [t for t in sorted(cand) if t >= now and t + length <= w1
-                     and not any(s < t + length and e > t for s, e in busy)]
+            times = []
+            for h in available(p, day, absent):  # kazdy zakres osobno: wizyta nie wchodzi w przerwe ani urlop
+                w0, w1 = dt.datetime.combine(day, h[0]), dt.datetime.combine(day, h[1])
+                cand = set()
+                t = w0
+                while t < w1:
+                    cand.add(t)
+                    t += dt.timedelta(minutes=FREE_STEP)
+                cand.update(e for _, e in busy if w0 <= e < w1)
+                times += [t for t in sorted(cand) if t >= now and t + length <= w1
+                          and not any(s < t + length and e > t for s, e in busy)]
             if times:
                 per.append(dict(r=p, times=[t.time() for t in times]))
         out.append(dict(day=day, title=f"{DAYS_FULL[day.weekday()]} {day:%d.%m}", rows=per))
@@ -383,6 +460,7 @@ def week_view(db: Session, company_id: int, day: dt.date, staff: Resource | None
     rows = [a for a in in_range(db, company_id, mon, mon + dt.timedelta(days=7))
             if staff is None or a.staff_id == staff.id]
     days = [mon + dt.timedelta(days=i) for i in range(7)]
+    absent = absences(db, company_id, mon, mon + dt.timedelta(days=6))
     start_h, end_h = 8, 18
     for d in days:
         for p in people:
@@ -411,12 +489,24 @@ def week_view(db: Session, company_id: int, day: dt.date, staff: Resource | None
             items.append(dict(a=a, top=round((s - t0).total_seconds() / 60 / SLOT * SLOT_PX),
                               height=round(max(SLOT_PX, (e - s).total_seconds() / 60 / SLOT * SLOT_PX - 2))))
         _lanes(items)
-        hours = [h for h in (day_hours(p, d) for p in people) if h]
+        hours = [h for p in people for h in available(p, d, absent)]
+        off = [(p, x) for p in people if (x := absence_on(absent, p.id, d))]
+        bands = []
+        if staff is not None:  # grafik jednej osoby: przerwy i urlop widac na siatce
+            if off:
+                bands = [dict(top=0, height=len(slots) * SLOT_PX, label=off[0][1].kind_label)]
+            else:
+                for a, b in breaks_of(day_ranges(staff, d)):
+                    top = (dt.datetime.combine(d, a) - t0).total_seconds() / 60 / SLOT * SLOT_PX
+                    hgt = (dt.datetime.combine(d, b) - dt.datetime.combine(d, a)).total_seconds() / 60 / SLOT * SLOT_PX
+                    bands.append(dict(top=max(0, round(top)), height=round(hgt), label="przerwa"))
         cols.append(dict(day=d, title=f"{DAYS[d.weekday()]} {d:%d.%m}", today=d == today, items=items,
-                         count=sum(1 for x in items if x["a"].status != "cancelled"),
+                         count=sum(1 for x in items if x["a"].status != "cancelled"), bands=bands,
+                         off=[f"{p.name}: {x.kind_label}" for p, x in off],
                          work=[any(h[0] <= s["t"] < h[1] for h in hours) for s in slots]))
     sun = mon + dt.timedelta(days=6)
     return dict(day=day, mon=mon, prev=mon - dt.timedelta(days=7), next=mon + dt.timedelta(days=7), cols=cols,
+                start=f"{start_h:02d}:00", slot_min=SLOT,
                 slots=slots, height=len(slots) * SLOT_PX, slot_px=SLOT_PX, staff=staff,
                 title=f"Tydzień {mon:%d.%m} – {sun:%d.%m.%Y}",
                 count=sum(1 for a in rows if a.status != "cancelled" and mon <= a.start_at.date() <= sun),

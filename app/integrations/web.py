@@ -297,6 +297,9 @@ def _remind(db: Session, request: Request, integ: Integration) -> dict | None:
     org = db.get(Organisation, company.organisation_id) if company and company.organisation_id else None
     if not features.enabled(org, "wizyty"):
         return None
+    from .. import appt_messages
+    if appt_messages.moved(db, integ.company_id):  # przypomnienia sa teraz w Recepcja → Wiadomosci
+        return {"moved": True}
     st = sms_reminders.settings_of(integ)
     return {**st, "choices": sms_reminders.HOURS_CHOICES, "default": sms_reminders.DEFAULT_TEXT,
             "parts": sms_mod.parts(st["text"].replace("{data}", "24.12").replace("{godzina}", "10:30")

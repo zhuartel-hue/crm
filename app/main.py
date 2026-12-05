@@ -45,6 +45,7 @@ from . import recipient as recipient_mod
 from . import products as prod
 from . import tasks as tasks_mod
 from . import appointments as appt
+from . import appt_messages as appt_msgs
 from .bank import service as bank
 from .bank import connect as bank_connect
 from .bank import enablebanking
@@ -69,6 +70,11 @@ from .models import (
     Appointment,
     AppointmentItem,
     Resource,
+    ResourceAbsence,
+    ABSENCE_KINDS,
+    AppointmentMessageRule,
+    APPT_MSG_CHANNELS,
+    APPT_MSG_TRIGGERS,
     CALL_DIRECTIONS,
     CALL_STATUSES,
     PhoneCall,
@@ -263,7 +269,8 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Sygnavo", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
-PUBLIC_PATHS = ("/logo/", "/polityka-prywatnosci", "/regulamin", "/login", "/rejestracja", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/", "/zaplac/", "/strona/kontakt")
+PUBLIC_PATHS = ("/logo/", "/polityka-prywatnosci", "/regulamin", "/login", "/rejestracja", "/static", "/health", "/sw.js", "/api/", "/mcp", "/oauth/", "/.well-known/", "/zaplac/", "/strona/kontakt",
+                "/wizyta/")
 
 
 def _no_transform(response):
@@ -627,6 +634,8 @@ def switch_company(company_id: int, request: Request, db: Session = Depends(get_
 def dashboard(request: Request, okres: str = "dzis", db: Session = Depends(get_db)):
     if request.session.get("role") == users_mod.EMPLOYEE_ROLE:
         return redirect("/moj")  # konto pracownika: tylko wlasny panel (modul Pracownicy)
+    if request.session.get("role") in users_mod.HOME:  # np. Recepcja: od razu kalendarz wizyt, bez pulpitu z pieniedzmi
+        return redirect(users_mod.HOME[request.session["role"]])
     company = current_company(request, db)
     today = clock.today_local()
     month_start = today.replace(day=1)
@@ -5373,7 +5382,7 @@ def appt_day(request: Request, dzien: str = "", db: Session = Depends(get_db)):
     company = current_company(request, db)
     day = _appt_day(dzien)
     view = appt.day_view(db, company.id, day)
-    return render(request, db, "appointments_day.html", v=view, today=appt.today_local(),
+    return render(request, db, "appointments_day.html", v=view, today=appt.today_local(), MOVABLE=appt.MOVABLE,
                   has_people=bool(appt.resources(db, company.id, "person")))
 
 
@@ -5383,7 +5392,7 @@ def appt_week(request: Request, dzien: str = "", osoba: str = "", db: Session = 
     company = current_company(request, db)
     staff = appt.own_resource(db, company.id, osoba, "person") if osoba else None
     view = appt.week_view(db, company.id, _appt_day(dzien), staff)
-    return render(request, db, "appointments_week.html", v=view, today=appt.today_local(),
+    return render(request, db, "appointments_week.html", v=view, today=appt.today_local(), MOVABLE=appt.MOVABLE,
                   people=appt.resources(db, company.id, "person"))
 
 
@@ -5426,7 +5435,7 @@ def _appt_form(request: Request, db: Session, a: Appointment, error: str | None 
             (people if r.kind == "person" else rooms).append(r)
     return render(request, db, "appointment_form.html", a=a, contractors=_contractors(db, company.id), people=people,
                   rooms=rooms, products=appt.products_for_sale(db, company.id), STATUSES=APPOINTMENT_STATUSES,
-                  error=error, warning=warning or (appt.outside_hours(a) if a.id else ""),
+                  error=error, warning=warning or (appt.outside_hours(a, db) if a.id else ""),
                   history=[h for h in appt.for_contractor(db, company.id, a.contractor_id, 7) if h.id != a.id][:6]
                   if a.contractor_id else [],
                   stats=appt.client_stats(db, company.id, a.contractor_id, a.id) if a.contractor_id else None)
@@ -5464,6 +5473,233 @@ async def appt_client_note(cid: int, request: Request, pomin: int = 0, db: Sessi
         flash(request, "Dodano notatkę." if text else "Notatka była pusta.")
         return redirect(f"/wizyty/{pomin}" if pomin else f"/wizyty/nowa?kontrahent={c.id}")
     return _appt_client_panel(request, db, cid, pomin)
+
+
+def _phone_tail(phone: str) -> str:
+    """Ostatnie 9 cyfr numeru: 600 100 200, +48600100200 i 0048 600-100-200 to ten sam telefon."""
+    return re.sub(r"\D", "", phone or "")[-9:]
+
+
+@app.post("/wizyty/klient-nowy")
+async def appt_client_quick_add(request: Request, db: Session = Depends(get_db)):
+    """Szybkie dodanie klientki (osoby prywatnej) z formularza wizyty: imię i nazwisko + telefon.
+    Gdy ten numer ma już ktoś w firmie, zwracamy tę osobę zamiast tworzyć duplikat."""
+    company = current_company(request, db)
+    form = await request.form()
+    name = " ".join((form.get("name") or "").split())[:300]
+    phone = " ".join((form.get("phone") or "").split())[:40]
+    if not name:
+        return JSONResponse({"error": "Wpisz imię i nazwisko."}, status_code=400)
+    tail = _phone_tail(phone)
+    if phone and len(tail) < 9:
+        return JSONResponse({"error": "Telefon ma za mało cyfr (np. 600 100 200)."}, status_code=400)
+    existing = None
+    if tail:
+        for c in db.scalars(select(Contractor).where(Contractor.company_id == company.id)):
+            if tail in (_phone_tail(c.phone), _phone_tail(c.phone2)):
+                existing = c
+                break
+    c = existing
+    if c is None:
+        c = Contractor(company_id=company.id, name=name, is_company=False, phone=phone, notes="",
+                       ksef_auto=False)
+        db.add(c)
+        db.flush()
+        audit(db, web_actor(request), "contractor.create", f"Nowa klientka z formularza wizyty: {c.name}",
+              company_id=company.id, entity="contractor", entity_id=c.id)
+        db.commit()
+    return JSONResponse({"id": c.id, "name": c.name, "existing": existing is not None,
+                         "search": f"{c.nip or ''} {c.city or ''} {c.phone or ''} {c.phone2 or ''}".strip()})
+
+
+# ---------------------------------------------------------------- klientka: potwierdzam / odwoluje (link z wiadomosci)
+
+def _appt_public(request: Request, db: Session, a: Appointment, done: str = ""):
+    company = db.get(Company, a.company_id)
+    now = appt.now_local()
+    return templates.TemplateResponse(request, "appt_public.html", {
+        "a": a, "company": company, "done": done, "past": a.start_at <= now,
+        "day": appt.DAYS_FULL[a.start_at.weekday()]})
+
+
+@app.get("/wizyta/{token}", response_class=HTMLResponse)
+def appt_public(token: str, request: Request, db: Session = Depends(get_db)):
+    a = appt_msgs.by_token(db, token)
+    if a is None:
+        raise HTTPException(404)
+    return _appt_public(request, db, a)
+
+
+@app.post("/wizyta/{token}", response_class=HTMLResponse)
+async def appt_public_action(token: str, request: Request, db: Session = Depends(get_db)):
+    """Klientka potwierdza albo odwoluje wizyte z linku w przypomnieniu. Status widac od razu w Recepcji."""
+    a = appt_msgs.by_token(db, token)
+    if a is None:
+        raise HTTPException(404)
+    action = (await request.form()).get("action") or ""
+    now = appt.now_local().replace(microsecond=0)
+    done = ""
+    if a.start_at > now and a.status in ("planned", "confirmed"):
+        who = a.contractor.label if a.contractor else "klientka"
+        if action == "potwierdz":
+            a.status, done = "confirmed", "confirmed"
+            what = "potwierdziła"
+        elif action == "odwolaj":
+            a.status, done = "cancelled", "cancelled"
+            a.notes = ((a.notes or "").rstrip() + f"\nOdwołana przez klientkę (link w wiadomości) {now:%d.%m %H:%M}.").strip()
+            what = "odwołała"
+        else:
+            what = ""
+        if what:
+            audit(db, f"klientka ({who})"[:100], "appointment.client", f"Klientka {what} wizytę {a.start_at:%d.%m.%Y %H:%M}",
+                  company_id=a.company_id, entity="appointment", entity_id=a.id)
+            db.commit()
+    return _appt_public(request, db, a, done)
+
+
+# ---------------------------------------------------------------- Recepcja → Wiadomosci (wlasciciel 5.12.2026)
+
+def _msg_rule(db: Session, request: Request, rid: int) -> AppointmentMessageRule:
+    r = db.get(AppointmentMessageRule, rid)
+    if r is None or r.company_id != current_company(request, db).id:
+        raise HTTPException(404)
+    return r
+
+
+def _msg_ready(db: Session, company: Company) -> dict:
+    """Czy e-mail i SMS moga wychodzic: skrzynka firmy, modul SMS z dzialajacym kontem."""
+    from . import sms as sms_mod
+    org = db.get(users_mod.Organisation, company.organisation_id or 0)
+    has_mail = db.scalar(select(MailAccount.id).where(MailAccount.company_id == company.id, MailAccount.active)
+                         .limit(1)) is not None
+    sms_on = features.enabled(org, "sms")
+    sms_ok = sms_on and sms_mod.provider_for(sms_mod.integration(db, company.id)) is not None
+    return dict(email=has_mail, sms=sms_ok, sms_module=sms_on)
+
+
+@app.get("/wizyty/wiadomosci", response_class=HTMLResponse)
+def appt_messages_list(request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    rows = appt_msgs.ensure_defaults(db, company.id)
+    db.commit()
+    return render(request, db, "appt_messages.html", rules=rows, log=appt_msgs.recent(db, company.id),
+                  ready=_msg_ready(db, company), when_label=appt_msgs.when_label, who_label=appt_msgs.who_label,
+                  CHANNELS=APPT_MSG_CHANNELS)
+
+
+def _msg_form(request: Request, db: Session, r: AppointmentMessageRule, error: str | None = None):
+    company = current_company(request, db)
+    ctx = appt_msgs.sample(company)
+    return render(request, db, "appt_message_form.html", r=r, error=error, TRIGGERS=APPT_MSG_TRIGGERS,
+                  CHANNELS=APPT_MSG_CHANNELS, HOURS=appt_msgs.HOURS_CHOICES, TAGS=appt_msgs.TAGS,
+                  people=appt.resources(db, company.id, "person"), services=appt.services(db, company.id),
+                  accounts=list(db.scalars(select(MailAccount).where(MailAccount.company_id == company.id,
+                                                                     MailAccount.active).order_by(MailAccount.id))),
+                  ready=_msg_ready(db, company), sample=ctx,
+                  preview_subject=appt_msgs.render(r.subject, ctx, r.channel),
+                  preview_body=appt_msgs.render(r.body, ctx, r.channel).replace("[logo firmy]", "[logo]"),
+                  sms_parts=__import__("app.sms", fromlist=["parts"]).parts(appt_msgs.render(r.body, ctx, "sms"))
+                  if r.channel == "sms" else 0)
+
+
+@app.get("/wizyty/wiadomosci/nowa", response_class=HTMLResponse)
+def appt_message_new(request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    r = AppointmentMessageRule(company_id=company.id, name="", channel="email", trigger="before", hours=24,
+                               subject="", body="Dzień dobry {imie},\n\n\n\nPozdrawiamy\n{firma}", active=False)
+    return _msg_form(request, db, r)
+
+
+async def _msg_save(request: Request, db: Session, r: AppointmentMessageRule):
+    company = current_company(request, db)
+    form = await request.form()
+    is_new = r.id is None
+    try:
+        with db.no_autoflush:
+            appt_msgs.apply_form(db, r, form, company.id)
+    except ValueError as e:
+        if not is_new:
+            db.rollback()
+            r = _msg_rule(db, request, r.id)
+            for k in ("name", "channel", "trigger", "subject", "body"):
+                setattr(r, k, form.get(k) or "")
+        return _msg_form(request, db, r, str(e))
+    if is_new:
+        r.position = len(appt_msgs.rules(db, company.id))
+        db.add(r)
+    db.flush()
+    audit(db, web_actor(request), "appt_message.save", f"{'Nowa' if is_new else 'Zmieniona'} wiadomość: {r.name}",
+          company_id=company.id, entity="appointment_message_rule", entity_id=r.id)
+    db.commit()
+    flash(request, f"Zapisano: {r.name}." + ("" if r.active else " Wiadomość jest wyłączona: włącz ją na liście."))
+    return redirect("/wizyty/wiadomosci")
+
+
+@app.post("/wizyty/wiadomosci/nowa")
+async def appt_message_create(request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    return await _msg_save(request, db, AppointmentMessageRule(company_id=company.id, active=False))
+
+
+@app.get("/wizyty/wiadomosci/{rid}", response_class=HTMLResponse)
+def appt_message_edit(rid: int, request: Request, db: Session = Depends(get_db)):
+    return _msg_form(request, db, _msg_rule(db, request, rid))
+
+
+@app.post("/wizyty/wiadomosci/{rid}")
+async def appt_message_update(rid: int, request: Request, db: Session = Depends(get_db)):
+    return await _msg_save(request, db, _msg_rule(db, request, rid))
+
+
+@app.post("/wizyty/wiadomosci/{rid}/wlacz")
+async def appt_message_toggle(rid: int, request: Request, db: Session = Depends(get_db)):
+    """Wlacz/wylacz wiadomosc. Odpowiedz JSON dla przelacznika na liscie (bez przeladowania strony)."""
+    r = _msg_rule(db, request, rid)
+    on = (await request.form()).get("on") == "1"
+    appt_msgs.set_active(db, r, on)
+    audit(db, web_actor(request), "appt_message.toggle", f"Wiadomość „{r.name}”: {'włączona' if on else 'wyłączona'}",
+          company_id=r.company_id, entity="appointment_message_rule", entity_id=r.id)
+    db.commit()
+    msg = f"„{r.name}”: {'włączona' if on else 'wyłączona'}."
+    if "application/json" in (request.headers.get("accept") or ""):
+        return JSONResponse({"ok": True, "on": r.active, "message": msg})
+    flash(request, msg)
+    return redirect("/wizyty/wiadomosci")
+
+
+@app.post("/wizyty/wiadomosci/{rid}/usun")
+def appt_message_delete(rid: int, request: Request, db: Session = Depends(get_db)):
+    r = _msg_rule(db, request, rid)
+    audit(db, web_actor(request), "appt_message.delete", f"Usunięto wiadomość: {r.name}", company_id=r.company_id,
+          entity="appointment_message_rule", entity_id=r.id)
+    db.delete(r)
+    db.commit()
+    flash(request, f"Usunięto wiadomość: {r.name}.")
+    return redirect("/wizyty/wiadomosci")
+
+
+@app.post("/wizyty/wiadomosci/{rid}/probna")
+async def appt_message_test(rid: int, request: Request, db: Session = Depends(get_db)):
+    """Wiadomosc probna z przykladowymi danymi na adres albo telefon wpisany przez recepcje (np. wlasny)."""
+    r = _msg_rule(db, request, rid)
+    company = current_company(request, db)
+    to = ((await request.form()).get("to") or "").strip()[:200]
+    if not to:
+        flash(request, "Wpisz swój e-mail albo telefon, na który ma przyjść wiadomość próbna.")
+        return redirect(f"/wizyty/wiadomosci/{rid}")
+    ctx = appt_msgs.sample(company)
+    try:
+        sent_to = appt_msgs.send_one(db, r, company, to, "[Próbna] " + appt_msgs.render(r.subject, ctx, r.channel),
+                                     appt_msgs.render(r.body, ctx, r.channel), actor="wiadomość próbna")
+    except ValueError as e:
+        db.rollback()
+        flash(request, f"Wiadomość próbna nie wyszła: {e}")
+        return redirect(f"/wizyty/wiadomosci/{rid}")
+    audit(db, web_actor(request), "appt_message.test", f"Wiadomość próbna „{r.name}” do {sent_to}",
+          company_id=company.id, entity="appointment_message_rule", entity_id=r.id)
+    db.commit()
+    flash(request, f"Wysłano wiadomość próbną do {sent_to}.")
+    return redirect(f"/wizyty/wiadomosci/{rid}")
 
 
 @app.get("/wizyty/nowa", response_class=HTMLResponse)
@@ -5534,7 +5770,7 @@ async def _appt_save(request: Request, db: Session, a: Appointment):
           f"{'Nowa' if is_new else 'Zmieniona'} wizyta {a.start_at:%d.%m.%Y %H:%M}: {who}",
           company_id=a.company_id, entity="appointment", entity_id=a.id)
     db.commit()
-    warn = appt.outside_hours(a)
+    warn = appt.outside_hours(a, db)
     flash(request, f"Zapisano wizytę: {a.start_at:%d.%m %H:%M}, {who}." + (f" Uwaga: {warn}" if warn else ""))
     return redirect(_safe_back(form.get("back") or "", f"/wizyty?dzien={a.start_at.date().isoformat()}"))
 
@@ -5579,10 +5815,55 @@ async def appt_status(aid: int, request: Request, db: Session = Depends(get_db))
     return redirect(_safe_back(form.get("back") or "", f"/wizyty/{aid}"))
 
 
+@app.post("/wizyty/{aid}/przesun")
+async def appt_move(aid: int, request: Request, db: Session = Depends(get_db)):
+    """Przesuniecie wizyty przeciagnieciem w kalendarzu (wlasciciel 5.12.2026): nowy dzien i godzina, w widoku dnia
+    takze inna osoba. Czas trwania zostaje. Kolizja blokuje; poza godzinami/przerwa/urlop tylko ostrzega.
+    Odpowiedz JSON z danymi do „Cofnij” (poprzedni dzien, godzina i osoba)."""
+    a = _get_appt(db, request, aid)
+    form = await request.form()
+    if a.status not in appt.MOVABLE or a.invoice_id:
+        return JSONResponse({"error": "Przesuwać można tylko zaplanowane i potwierdzone wizyty bez faktury. "
+                                      "Tę zmień w formularzu wizyty."}, status_code=409)
+    try:
+        day = dt.date.fromisoformat(form.get("day") or "")
+        t = dt.time.fromisoformat(form.get("time") or "")
+    except ValueError:
+        return JSONResponse({"error": "Nieprawidłowy dzień albo godzina."}, status_code=400)
+    company = current_company(request, db)
+    undo = dict(day=a.start_at.date().isoformat(), time=a.start_at.strftime("%H:%M"), staff=str(a.staff_id or 0))
+    length = a.end_at - a.start_at
+    with db.no_autoflush:
+        if "staff" in form:  # widok dnia: kolumna osoby (0 = bez osoby)
+            v = form.get("staff") or "0"
+            staff = None if v == "0" else appt.own_resource(db, company.id, v, "person")
+            if v != "0" and staff is None:
+                return JSONResponse({"error": "Nie ma takiej osoby w grafiku."}, status_code=400)
+            a.staff_id, a.staff = (staff.id, staff) if staff else (None, None)
+        a.start_at = dt.datetime.combine(day, t.replace(second=0, microsecond=0))
+        a.end_at = a.start_at + length
+        clash = appt.overlapping(db, a)
+    if clash:
+        msg = appt.conflict_message(clash, a)
+        db.rollback()
+        return JSONResponse({"error": msg}, status_code=409)
+    who = a.contractor.label if a.contractor else a.title
+    where = f"{a.start_at:%d.%m %H:%M}" + (f", {a.staff.name}" if a.staff else "")
+    audit(db, web_actor(request), "appointment.move", f"Przesunięto wizytę „{who}” z {undo['day']} {undo['time']} "
+          f"na {a.start_at:%Y-%m-%d %H:%M}" + (f" ({a.staff.name})" if a.staff else ""),
+          company_id=a.company_id, entity="appointment", entity_id=a.id)
+    db.commit()
+    return JSONResponse({"ok": True, "message": f"Przesunięto: {who} → {where}.", "warn": appt.outside_hours(a, db),
+                         "undo": undo})
+
+
 @app.post("/wizyty/{aid}/faktura")
 def appt_invoice(aid: int, request: Request, db: Session = Depends(get_db)):
     """Szkic faktury z wizyty (nabywca i uslugi). Wizyta zapamietuje fakture; druga faktura nie powstaje."""
     a = _get_appt(db, request, aid)
+    if not _can_open_for(request, db)("/faktury"):  # rola Recepcja nie wystawia faktur
+        flash(request, "Fakturę z wizyty wystawia osoba z dostępem do faktur.")
+        return redirect(f"/wizyty/{aid}")
     if a.invoice_id:
         return redirect(f"/faktury/{a.invoice_id}")
     if not a.contractor_id:
@@ -5626,7 +5907,58 @@ def schedule_settings(request: Request, db: Session = Depends(get_db), error: st
     return render(request, db, "schedule_settings.html",
                   people=appt.resources(db, company.id, "person", active_only=False),
                   rooms=appt.resources(db, company.id, "room", active_only=False), hours_of=appt.hours_of,
-                  DAYS=appt.DAYS, error=error, services=appt.services(db, company.id))
+                  DAYS=appt.DAYS, error=error, services=appt.services(db, company.id),
+                  absences=appt.absence_list(db, company.id, appt.today_local()), ABSENCE_KINDS=ABSENCE_KINDS,
+                  today=appt.today_local())
+
+
+@app.post("/ustawienia/grafik/urlop")
+async def schedule_absence_add(request: Request, db: Session = Depends(get_db)):
+    """Urlop albo nieobecnosc osoby z grafiku (od-do). Ostrzega o wizytach, ktore trzeba przelozyc."""
+    company = current_company(request, db)
+    form = await request.form()
+    person = appt.own_resource(db, company.id, form.get("resource_id"), "person")
+    try:
+        d0 = dt.date.fromisoformat(form.get("date_from") or "")
+        d1 = dt.date.fromisoformat(form.get("date_to") or "") if form.get("date_to") else d0
+    except ValueError:
+        d0 = d1 = None
+    kind = form.get("kind") if form.get("kind") in ABSENCE_KINDS else "urlop"
+    error = ("Wybierz osobę." if person is None else "Podaj dzień początku urlopu." if d0 is None
+             else "Koniec nie może być przed początkiem." if d1 < d0
+             else "Urlop może trwać najwyżej rok." if (d1 - d0).days > 366 else None)
+    if error:
+        return schedule_settings(request, db, error=error)
+    x = ResourceAbsence(company_id=company.id, resource_id=person.id, date_from=d0, date_to=d1, kind=kind,
+                        note=(form.get("note") or "").strip()[:200])
+    db.add(x)
+    db.flush()
+    audit(db, web_actor(request), "schedule.absence",
+          f"{person.name}: {x.kind_label} {d0:%d.%m.%Y}–{d1:%d.%m.%Y}", company_id=company.id,
+          entity="resource", entity_id=person.id)
+    db.commit()
+    busy = [a for a in appt.in_range(db, company.id, d0, d1 + dt.timedelta(days=1))
+            if a.staff_id == person.id and a.status in ("planned", "confirmed")]
+    flash(request, f"Zapisano: {person.name}, {x.kind_label} {d0:%d.%m}–{d1:%d.%m}."
+          + (f" Uwaga: w tym czasie ma {len(busy)} "
+             f"{'wizytę' if len(busy) == 1 else 'wizyty' if 2 <= len(busy) % 10 <= 4 and not 12 <= len(busy) % 100 <= 14 else 'wizyt'}"
+             f" (pierwsza {busy[0].start_at:%d.%m %H:%M}). Przełóż je." if busy else ""))
+    return redirect("/ustawienia/grafik#urlopy")
+
+
+@app.post("/ustawienia/grafik/urlop/{xid}/usun")
+def schedule_absence_delete(xid: int, request: Request, db: Session = Depends(get_db)):
+    x = _own(db, request, ResourceAbsence, xid)
+    if x is None:
+        raise HTTPException(404)
+    who = x.resource.name if x.resource else ""
+    audit(db, web_actor(request), "schedule.absence.delete",
+          f"Usunięto: {who}, {x.kind_label} {x.date_from:%d.%m.%Y}–{x.date_to:%d.%m.%Y}", company_id=x.company_id,
+          entity="resource", entity_id=x.resource_id)
+    db.delete(x)
+    db.commit()
+    flash(request, f"Usunięto {x.kind_label}: {who}.")
+    return redirect("/ustawienia/grafik#urlopy")
 
 
 @app.post("/ustawienia/grafik")

@@ -76,6 +76,9 @@ def run(db: Session) -> int:
     for integ in rows:
         if not settings_of(integ)["on"]:
             continue
+        from . import appt_messages
+        if appt_messages.moved(db, integ.company_id):
+            continue  # firma ma Recepcja → Wiadomosci: tam jest przypomnienie SMS (bez podwojnych SMS-ow)
         company = db.get(Company, integ.company_id)
         org = db.get(Organisation, company.organisation_id) if company and company.organisation_id else None
         if company is None or not features.enabled(org, "wizyty") or not features.enabled(org, "sms"):

@@ -5,6 +5,7 @@
 // - select[name=contractor_id]: szukanie po nazwie, NIP albo miescie, lista dopiero po wpisaniu.
 // - select.searchable: maly wariant (np. status w tabeli).
 // - pozostale: po kliknieciu pokazuje wszystkie opcje, wpisywanie zaweza.
+// - data-rank: wyniki zaczynajace sie od wpisanych liter na gorze; data-empty: wlasny tekst, gdy nic nie pasuje.
 (function () {
   const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l')
     .replace(/[-\s]+/g, ' ');
@@ -61,8 +62,13 @@
       // Telefon wpisany z +48 / 0048 znajduje tez numer zapisany bez prefiksu (i odwrotnie dziala samo).
       const qd0 = input.value.replace(/\D/g, ''), qd = qd0.length > 9 ? qd0.replace(/^(00)?48/, '') : qd0;
       const os = opts();
-      items = !q ? (all ? os : []) : os.filter(o => words.every(w => o.key.includes(w)) || (qd.length >= 3 && (o.digits.includes(qd) || o.digits.includes(qd0))))
-        .slice(0, all ? 100 : 15);
+      items = !q ? (all ? os : []) : os.filter(o => words.every(w => o.key.includes(w)) || (qd.length >= 3 && (o.digits.includes(qd) || o.digits.includes(qd0))));
+      if (q && 'rank' in sel.dataset) {  // data-rank: najpierw nazwy zaczynajace sie od wpisanych liter, potem slowa
+        const lab = o => norm(o.label), w0 = words[0] || '';
+        const score = o => lab(o).startsWith(q) ? 0 : lab(o).split(' ').some(w => w.startsWith(w0)) ? 1 : 2;
+        items = items.map((o, i) => [score(o), i, o]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+      }
+      items = items.slice(0, all ? 100 : 15);
       list.innerHTML = '';
       items.forEach((o, i) => {
         const b = document.createElement('button');
@@ -72,10 +78,24 @@
         b.addEventListener('mousedown', e => { e.preventDefault(); choose(o); });
         list.append(b);
       });
-      if (q && !items.length) {
+      if (q && !items.length && 'emptyAction' in sel.dataset) {
+        // data-empty-action: brak wyniku = przycisk (np. „+ Nowa klientka” z wpisanym tekstem), zdarzenie picker:empty
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'picker-add';
+        b.textContent = sel.dataset.empty || 'Dodaj';
+        b.addEventListener('mousedown', e => {
+          e.preventDefault();
+          const typed = input.value;
+          list.hidden = true;
+          input.blur();
+          sel.dispatchEvent(new CustomEvent('picker:empty', { detail: { q: typed } }));
+        });
+        list.append(b);
+      } else if (q && !items.length) {
         const p = document.createElement('div');
         p.className = 'muted';
-        p.textContent = all ? 'Brak takiej pozycji.' : 'Nie ma w bazie: ' + (empty ? 'wpisz dane ręcznie poniżej albo pobierz po NIP.' : 'dodaj go w Kontrahentach.');
+        p.textContent = sel.dataset.empty || all ? sel.dataset.empty || 'Brak takiej pozycji.' : 'Nie ma w bazie: ' + (empty ? 'wpisz dane ręcznie poniżej albo pobierz po NIP.' : 'dodaj go w Kontrahentach.');
         list.append(p);
       }
       list.hidden = !q && !all;
