@@ -2977,3 +2977,26 @@ class CleaningPhoto(StoredFile, Base):
     storage_key: Mapped[str] = mapped_column(String(120), default="", server_default="")
     added_by: Mapped[str] = mapped_column(String(100), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class DataMigration(Base):
+    """Przeniesienie danych z innego programu (Ustawienia -> Przeniesienie danych), np. z iFirma.
+    Tylko w jedna strone: Sygnavo czyta dane starego programu, niczego w nim nie zmienia. Prace robi zadanie
+    w tle "data-migrations" (app/migracje.py). Klucz dostepu jest zaszyfrowany i kasowany po zakonczeniu."""
+
+    __tablename__ = "data_migrations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_data_migrations_company"), index=True)
+    source: Mapped[str] = mapped_column(String(20))  # "ifirma"
+    login: Mapped[str] = mapped_column(String(200), default="")
+    secret: Mapped[str] = mapped_column(Text, default="")  # app/secretbox.seal; "" po zakonczeniu
+    date_from: Mapped[dt.date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(10), default="queued")  # queued / running / done / error
+    progress: Mapped[str] = mapped_column(String(300), default="")
+    result: Mapped[str] = mapped_column(Text, default="")  # JSON z licznikami
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    started_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)

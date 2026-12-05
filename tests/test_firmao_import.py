@@ -26,14 +26,14 @@ def _post(client, customers=None, products=None):
         files["customers"] = ("customers.json", json.dumps(customers).encode(), "application/json")
     if products is not None:
         files["products"] = ("products.json", json.dumps(products).encode(), "application/json")
-    return client.post("/import/firmao", files=files)
+    return client.post("/ustawienia/import/firmao", files=files)
 
 
 def test_import_and_reimport(client):
     from app.db import SessionLocal
     from app.models import Contractor, Product
 
-    assert client.get("/import/firmao").status_code == 200
+    assert client.get("/ustawienia/import/firmao").status_code == 200
     r = _post(client, CUSTOMERS, PRODUCTS)
     assert "Klienci:</b> 3 nowych" in r.text and "Produkty:</b> 2 nowych" in r.text
     with SessionLocal() as db:

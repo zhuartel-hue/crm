@@ -177,19 +177,21 @@ PODSTRONY = [
         slug="przejscie-z-firmao",
         menu="Przejście z Firmao",
         title="Przejście z Firmao do Sygnavo: import danych · Sygnavo",
-        desc="Przenosisz się z Firmao? Przeniesiemy klientów, produkty, faktury, oferty i zamówienia. "
-             "Przy płatności rocznej import jest gratis.",
+        desc="Przenosisz się z Firmao? Klientów, produkty, faktury, oferty i zamówienia przeniesiesz sam, za darmo, "
+             "w kilka minut. Możemy też zrobić to za Ciebie.",
         eyebrow="Przejście z innego programu",
-        h1="Przenosisz się z Firmao? Przeniesiemy dane za Ciebie",
+        h1="Przenosisz się z Firmao? Dane przeniesiesz w kilka minut",
         lead="Sygnavo powstało w firmie, która sama przeszła z Firmao. Dlatego import z Firmao znamy od podszewki.",
         kolor="k4",
         sekcje=[
             ("Co przenosimy", "Klientów i dostawców, produkty, faktury, oferty i zamówienia z numerami, statusami "
              "i pozycjami. Zamówienia zostają powiązane z ofertami.", []),
-            ("Jak to wygląda", "Zakładasz firmę w Sygnavo, my przenosimy dane, a Ty sprawdzasz je na spokojnie. "
-             "Do dnia przejścia możesz dalej pracować w starym programie.", [
-                "Import gratis przy płatności rocznej, w innym wypadku od 299 zł jednorazowo",
-                "Przenosimy też dane z Fakturowni i wFirmy",
+            ("Jak to wygląda", "Zakładasz firmę w Sygnavo i w Ustawieniach, w sekcji Przeniesienie danych, wpisujesz "
+             "dostęp do API Firmao. Sygnavo samo przenosi dane, a Ty sprawdzasz je na spokojnie. W Firmao nic się "
+             "nie zmienia, więc do dnia przejścia możesz dalej w nim pracować.", [
+                "Samodzielne przeniesienie: za darmo, w każdym planie",
+                "Przeniesiemy dane za Ciebie: gratis przy płatności rocznej, w innym wypadku od 299 zł jednorazowo",
+                "Tak samo przeniesiesz dane z iFirma; z Fakturowni i wFirmy przeniesiemy je za Ciebie",
             ]),
         ],
         pytania=[

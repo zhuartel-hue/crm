@@ -54,7 +54,7 @@ ROLE_HINTS = {
 _COMMON = ("/konto", "/logout", "/firma/", "/static", "/zdjecia", "/sw.js", "/pomoc/", "/operator", "/szukaj/")
 # Czego rola NIE moze (prefiksy sciezek). Wlasciciel moze wszystko.
 _DENY = {
-    "ksiegowosc": ("/ustawienia/uzytkownicy", "/dostep", "/import"),
+    "ksiegowosc": ("/ustawienia/uzytkownicy", "/ustawienia/import", "/dostep", "/import"),
     "handlowiec": ("/ustawienia", "/dostep", "/import", "/bank", "/koszty", "/dziennik", "/naleznosci", "/raporty",
                    "/pracownicy"),
     # Recepcja prowadzi rezerwacje i sprzatanie, ale nie zmienia apartamentow ani cennika (to szef).

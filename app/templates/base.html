@@ -52,7 +52,6 @@
               ('/ustawienia/integracje', 'Integracje', 'repeat', p.startswith('/ustawienia/integracje')),
               ('/ustawienia/sms', 'SMS', 'phone', p.startswith('/ustawienia/sms')),
               ('/szablony', 'Szablony maili', 'doc', p.startswith('/szablony')),
-              ('/import/firmao', 'Import z Firmao', 'repeat', p.startswith('/import')),
               ('/dostep', 'Claude', 'spark', p.startswith('/dostep')),
               ('/dziennik', 'Dziennik zmian', 'log', p.startswith('/dziennik')),
               ('/ustawienia/uzytkownicy', 'Użytkownicy', 'user', p.startswith('/ustawienia/uzytkownicy')),
@@ -140,7 +139,7 @@
   <a href="#" id="tab-menu">{{ icon('menu') }}<span>Więcej</span></a>
 </nav>
 <script src="/static/itemrows.js?v=2"></script>
-<script src="/static/docnav.js?v=2" defer></script>
+<script src="/static/docnav.js?v=3" defer></script>
 {% block scripts %}{% endblock %}
 <script src="/static/productpicker.js?v=2" defer></script>
 {% if feature is defined and feature('czytnik_kodow') %}<script src="/static/scanner.js?v=3" defer></script>{% endif %}

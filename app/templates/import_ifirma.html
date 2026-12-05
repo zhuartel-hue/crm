@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Przenieś dane z iFirma{% endblock %}
+{% block content %}
+{{ back_nav('/ustawienia/import', 'Przeniesienie danych', 'iFirma', fixed=True) }}
+<h1>Przenieś dane z iFirma</h1>
+<p class="muted">Sygnavo tylko odczytuje dane z iFirma. W iFirma nic się nie zmienia i nic tam nie jest wysyłane.</p>
+
+{% if m and m.status in ('queued', 'running') %}
+<div class="card" id="mig-state" data-running="1"><h2 style="margin-top:0">Przenoszę dane…</h2>
+<p>{{ m.progress or 'Czeka na start…' }}</p>
+<p class="muted" style="margin-bottom:0">Możesz zamknąć tę stronę: przenoszenie trwa dalej. Strona sama się odświeża.</p></div>
+{% elif m %}
+<div class="card" id="mig-state"><h2 style="margin-top:0">{{ 'Gotowe' if m.status == 'done' else 'Przenoszenie przerwane' }}
+  <span class="muted" style="font-weight:400">· {{ (m.finished_at|lokalnie).strftime('%d.%m.%Y %H:%M') if m.finished_at }}</span></h2>
+{% set i = result.get('ifirma') or {} %}{% set k = result.get('ksef') or {} %}
+{% if m.status == 'error' %}<p class="mig-err">{{ m.error }}</p>{% endif %}
+{% if i or k %}<p>Faktury z iFirma: <b>{{ i.get('added', 0) }}</b> nowych, {{ i.get('updated', 0) }} uzupełnionych (płatność, termin).
+Kontrahenci: <b>{{ i.get('contractors', 0) }}</b>.{% if k %} Faktury z KSeF z pozycjami: <b>{{ k.get('added', 0) }}</b>.{% endif %}</p>
+{% if i.get('no_items') %}<p class="muted">{{ i.no_items }} starszych faktur ma tylko kwotę, bez pozycji.</p>{% endif %}
+{% if i.get('drafts') %}<p class="muted">Pominięte szkice z iFirma: {{ i.drafts }}.</p>{% endif %}{% endif %}
+{% if result.get('ksef_error') %}<p class="muted">KSeF: {{ result.ksef_error }}</p>{% endif %}
+<p class="row" style="margin-bottom:0"><a class="btn" href="/faktury">Faktury</a><a class="btn" href="/kontrahenci">Kontrahenci</a></p>
+</div>
+{% endif %}
+
+<div class="card"><h2 style="margin-top:0">Co przeniesiemy</h2>
+<div class="mig-two">
+  <div><b>Przenosimy</b><ul>
+    <li>faktury sprzedaży i rachunki z numerem, datami i kwotą,</li>
+    <li>to, ile klient zapłacił, i termin płatności (należności zgadzają się od pierwszego dnia),</li>
+    <li>kontrahentów z faktur z pełnymi danymi: adres, NIP, e-mail, telefon, konto,</li>
+    <li>pozycje faktur z KSeF (faktury od lutego 2026 r.){% if not ksef_on %}: najpierw włącz <a href="/ustawienia#ksef">KSeF w Ustawieniach</a>{% endif %}.</li></ul></div>
+  <div><b>Nie przenosimy</b><ul>
+    <li>kosztów sprzed KSeF (koszty z KSeF pobiera zakładka <a href="/koszty">Koszty</a>),</li>
+    <li>księgowości: KPiR, deklaracji i JPK (zostają w iFirma albo u księgowej),</li>
+    <li>szkiców faktur,</li>
+    <li>kontrahentów, którzy nie mają żadnej faktury (dodasz ich w Sygnavo albo napisz do nas).</li></ul></div>
+</div>
+<p class="muted" style="margin-bottom:0">Przeniesienie możesz powtórzyć: nic się nie zdubluje, a dojdą nowe faktury i płatności.</p>
+</div>
+
+<div class="card"><h2 style="margin-top:0">Krok 1. Weź klucz z iFirma</h2>
+<ol class="mig-steps">
+  <li>Zaloguj się do <a href="https://www.ifirma.pl" target="_blank" rel="noopener">ifirma.pl</a> na koncie głównym firmy.</li>
+  <li>Wejdź w <b>Konfiguracja → Rozszerzenia i integracje → API</b>.</li>
+  <li>Kliknij <b>„Aktywuj dostęp podstawowy”</b> (bez opłat przy mniej niż 1000 faktur miesięcznie).</li>
+  <li>Przy kluczu <b>„faktura”</b> kliknij <b>„wygeneruj”</b> i skopiuj klucz.</li>
+</ol></div>
+
+<form method="post" action="/ustawienia/import/ifirma" class="card" autocomplete="off">
+<h2 style="margin-top:0">Krok 2. Wpisz dane i przenieś</h2>
+{% if mig_error %}<p class="mig-err">{{ mig_error }}</p>{% endif %}
+<div class="mig-form">
+  <label>Login do iFirma<input name="login" value="{{ form.get('login', '') }}" required autocomplete="off">
+    <span class="fhint">Ten sam, którym logujesz się do ifirma.pl.</span></label>
+  <label>Klucz „faktura”<input name="key" type="password" required autocomplete="new-password" spellcheck="false">
+    <span class="fhint">Skopiowany w kroku 1. Po przeniesieniu nie zostaje w Sygnavo.</span></label>
+  <label>Od dnia<input name="date_from" type="date" value="{{ form.get('date_from') or default_from.isoformat() }}" required>
+    <span class="fhint">Faktury wystawione od tego dnia.</span></label>
+</div>
+<p style="margin-bottom:0"><button class="btn primary" {{ 'disabled' if m and m.status in ('queued', 'running') }}>Przenieś dane z iFirma</button></p>
+</form>
+<p class="mig-help">Potrzebujesz pomocy przy przenoszeniu? Napisz do nas: <a href="mailto:info@sygnavo.com">info@sygnavo.com</a>. Pomożemy przejść krok po kroku.</p>
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  var s = document.getElementById('mig-state');
+  if (s && s.dataset.running) setTimeout(function () { location.reload(); }, 5000);
+})();
+</script>{% endblock %}

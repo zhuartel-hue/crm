@@ -37,6 +37,7 @@
   // kontrahenta dokumentu. Lista, szukanie, Start albo karta tego samego kontrahenta: tam, skad przyszedl.
   var card = bar.getAttribute('data-card') || '', m = prev && /^\/kontrahenci\/\d+(?=[#?]|$)/.exec(prev.url || '');
   if (card && m && m[0] !== card) prev = null;
+  if (bar.hasAttribute('data-fixed')) prev = null;  // podstrona sekcji: zawsze do jej strony glownej
   if (back && prev && /^\/(?!\/)/.test(prev.url || '') && prev.url.split('#')[0] !== location.pathname + location.search) {
     back.href = prev.url;
     back.title = 'Wróć do: ' + (prev.label || prev.url);
