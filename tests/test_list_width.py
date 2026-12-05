@@ -272,3 +272,56 @@ def test_double_click_on_flex_column_restores_default(live_app, tmp_path):
     saved = c.get("/ustawienia/kolumny", params={"t": "/wz#0"}).json()
     assert not (saved or {}).get("widths") and not (saved or {}).get("flex"), saved
     assert out["reload"]["table"] == out["start"]["table"], out
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_operator_panel_tables_fit_window(live_app, tmp_path):
+    """Panel Sygnavo (wlasciciel 5.12.2026: tabele zawsze na szerokosc okna, wszedzie): lista klientow, rejestracje,
+    Twoje firmy i strona klienta przy 1024/1280/1920 px i na telefonie, ze zwykla i najwieksza wielkoscia liter:
+    strona nie przewija sie w bok, tabela nie wychodzi poza karte, kwoty i statusy nie sa uciete."""
+    import datetime as dt
+
+    import sqlalchemy as sa
+
+    base, c = live_app
+    from sqlalchemy.orm import Session
+
+    from app.models import Company, Organisation, Signup
+
+    eng = sa.create_engine(f"sqlite:///{tmp_path / 'w.db'}")
+    now = dt.datetime.now(dt.UTC).replace(tzinfo=None)
+    with Session(eng) as db:
+        for o in db.scalars(sa.select(Organisation)):
+            o.plan = "wewnetrzny"
+        for i, (name, plan, extra) in enumerate([
+                ("Bardzo Długa Nazwa Firmy Handlowo-Usługowej Spółka z ograniczoną odpowiedzialnością Sp.k.", "handel", "paid"),
+                ("Kwiaciarnia Żaneta", "start", "trial"), ("Auto Komis Nowak", "firma", ""), ("Biuro Łucja", "start", "")]):
+            o = Organisation(name=name, plan=plan, status="active", features="auta,api,bank" if extra == "paid" else "",
+                             trial_ends_at=now + dt.timedelta(days=9) if extra == "trial" else None,
+                             chosen_plan="biznes" if extra == "trial" else "", billing_period="miesiac",
+                             paid_until=dt.date.today() + dt.timedelta(days=20) if extra == "paid" else None)
+            db.add(o)
+            db.flush()
+            db.add(Company(organisation_id=o.id, short_name=name[:20], name=name.upper(), nip=f"52523440{70 + i}"))
+            if extra == "paid":
+                big = o.id
+        db.add(Signup(email="bardzo.dlugi.adres.email.kontaktowy@przyklad-firmy-handlowej.pl", nonce="z" * 32,
+                      password_hash="x", mail_pending=False, expires_at=now + dt.timedelta(days=7),
+                      data_json='{"name": "Piekarnia Złoty Kłos i Wspólnicy Spółka Jawna z Gdańska", "nip": "5260250995", '
+                                '"person": "Anna Maria Kowalska-Wiśniewska", "plan": "firma"}'))
+        db.commit()
+    res = subprocess.run(["node", str(ROOT / "tests" / "js" / "operator_width.js"), base,
+                          f"/operator,/operator/klient/{big},/operator/klient/1"],
+                         cwd=ROOT / "tests" / "js", capture_output=True, text=True, timeout=300)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert len(out) == 4 * 2 * 3
+    bad = []
+    for m in out:
+        if m["page"] > 0 or not m["tables"]:           # strona nie przewija sie w bok
+            bad.append((m["path"], m["size"], m["fs"], "strona", m["page"]))
+        for t in m["tables"]:
+            # tabela miesci sie w karcie, karta sie nie przewija, kwoty/daty/statusy nie sa uciete
+            if t["table"] > t["card"] + 1 or t["scroll"] > 0 or t["truncated"]:
+                bad.append((m["path"], m["size"], m["fs"], t))
+    assert not bad, json.dumps(bad, ensure_ascii=False)
