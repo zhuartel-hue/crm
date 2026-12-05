@@ -318,6 +318,23 @@ def set_enabled(db: Session, org: Organisation, key: str, on: bool | None) -> No
     org.features = ",".join(sorted(keys))
 
 
+# Klient bez oplat (wlasciciel 5.12.2026: "dam kilku klientom za darmo aplikacje, bo bede ja testowal dzieki nim"):
+# znacznik w Organisation.features ustawiany w Panelu Sygnavo. Firma ma swoj plan i dodatki, ale nic nie placi:
+# nie kupuje planu ani dodatkow sama, nie dostaje przypomnien o koncu okresu probnego. Po odznaczeniu placi za plan.
+FREE_KEY = "bez_oplat"
+
+
+def free_of_charge(org: Organisation | None) -> bool:
+    return FREE_KEY in org_keys(org)
+
+
+def set_free_of_charge(org: Organisation, on: bool) -> None:
+    keys = org_keys(org) - {FREE_KEY}
+    if on:
+        keys.add(FREE_KEY)
+    org.features = ",".join(sorted(keys))
+
+
 def trial_ended(org: Organisation | None) -> bool:
     return org is not None and org.trial_ends_at is not None and not in_trial(org)
 

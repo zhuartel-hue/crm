@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import config, features, tenancy
+from . import clock, config, features, tenancy
 from .db import get_db
 from .models import Company, Organisation, User
 from .services import audit
@@ -101,6 +101,8 @@ def _money(db: Session, org: Organisation) -> dict:
 
     if org.status != "active":
         state = "zablokowana"
+    elif features.free_of_charge(org):
+        return {"monthly": Decimal("0"), "after_trial": None, "worth": cost(org.plan), "pay_state": "tester"}
     elif features.in_trial(org):
         state = "probny"
     elif plan_change.paid_active(org):
@@ -201,6 +203,7 @@ def panel(request: Request, org: int | None = None, q: str = "", db: Session = D
     pending = _pending_signups(db)
     stats = {"clients": len(clients), "paying": sum(r["pay_state"] == "oplacony" for r in clients),
              "trial": sum(r["pay_state"] == "probny" for r in clients),
+             "free": sum(r["pay_state"] == "tester" for r in clients),
              "monthly": sum((r["monthly"] or 0) for r in clients if r["pay_state"] == "oplacony"),
              "pending": len(pending)}
     return render(request, db, "operator.html", rows=shown, mine=mine, stats=stats, pending=pending, q=q,
@@ -235,7 +238,8 @@ def _back(oid: int, anchor: str = "") -> RedirectResponse:
 
 @router.post("/operator/{oid}/plan")
 def set_plan(oid: int, request: Request, plan: str = Form(...), status: str = Form("active"),
-             db: Session = Depends(get_db)):
+             bez_oplat: str = Form(""), bez_oplat_pole: str = Form(""), db: Session = Depends(get_db)):
+    """Plan, dostep i "Nie placi (tester)". Znacznik zmienia sie tylko, gdy formularz ma to pole (bez_oplat_pole)."""
     _require(db, request)
     if plan not in features.plan_names(db) or status not in ("active", "blocked"):
         raise HTTPException(400, "Nieznany plan lub status")
@@ -244,12 +248,39 @@ def set_plan(oid: int, request: Request, plan: str = Form(...), status: str = Fo
         if status == "blocked" and org.id == db.get(User, request.session.get("user_id")).organisation_id:
             raise HTTPException(400, "Nie można zablokować własnej organizacji")
         old = (org.plan, org.status)
+        was_free = features.free_of_charge(org)
+        free = bool(bez_oplat) if bez_oplat_pole else was_free
+        if free and org.plan == features.INTERNAL and plan == features.INTERNAL:
+            free = was_free  # plan wewnetrzny i tak nic nie placi
+        notes = []
+        if free and not was_free and features.in_trial(org):
+            # Tester w okresie probnym: zostaje na planie, ktory ma teraz (wybrany przy rejestracji), a okres probny
+            # sie konczy (bez przypomnien i bez przejscia na Start).
+            if plan == org.plan:
+                plan = features.effective_plan(org) or plan
+            notes.append(f"okres próbny do {clock.to_local(org.trial_ends_at):%d.%m.%Y} zakończony")
+            org.trial_ends_at = None
         org.plan, org.status = plan, status
+        if free != was_free:
+            features.set_free_of_charge(org, free)
+            notes.append("nie płaci (tester): " + ("tak" if free else "nie, od dziś płaci za plan"))
+            from . import sygnavo_mails
+
+            sygnavo_mails.expire_stale(db)  # czekajace przypomnienia o koncu okresu probnego nie wyjda
         _log(db, request, "operator.plan",
-              f"Organizacja {org.id} {org.name}: plan {old[0]} → {plan}, status {old[1]} → {status}")
+             f"Organizacja {org.id} {org.name}: plan {old[0]} → {plan}, status {old[1]} → {status}"
+             + "".join(f"; {n}" for n in notes))
         db.commit()
-    request.session["flash"] = f"Zapisano plan i status: {org.name}."
-    return _back(oid, "plan")
+    name = features.plan_names(db).get(plan, (plan,))[0]
+    if free and not was_free:
+        msg = f"{org.name}: nie płaci (tester). Ma plan {name} i dodatki bez opłat, bez przypomnień o płatności."
+    elif was_free and not free:
+        msg = (f"{org.name}: od dziś płaci za plan {name}. Klient opłaca go w Ustawienia → Plan i płatność "
+               "(faktura z linkiem do zapłaty); na liście ma status „nieopłacony”, dopóki nie zapłaci.")
+    else:
+        msg = f"Zapisano plan i status: {org.name}."
+    request.session["flash"] = msg
+    return _back(oid)
 
 
 @router.post("/operator/{oid}/odczyty")
@@ -267,7 +298,7 @@ def set_ocr_extra(oid: int, request: Request, extra: int = Form(0), db: Session 
         _log(db, request, "operator.odczyty_ai", f"Organizacja {org.id} {org.name}: pakiet odczytów AI {old} → {extra}")
         db.commit()
     request.session["flash"] = f"Zapisano pakiet odczytów AI: {org.name}."
-    return _back(oid, "plan")
+    return _back(oid)
 
 
 @router.post("/operator/{oid}/modul")

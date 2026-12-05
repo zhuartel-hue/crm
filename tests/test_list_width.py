@@ -295,8 +295,8 @@ def test_operator_panel_tables_fit_window(live_app, tmp_path):
             o.plan = "wewnetrzny"
         for i, (name, plan, extra) in enumerate([
                 ("Bardzo Długa Nazwa Firmy Handlowo-Usługowej Spółka z ograniczoną odpowiedzialnością Sp.k.", "handel", "paid"),
-                ("Kwiaciarnia Żaneta", "start", "trial"), ("Auto Komis Nowak", "firma", ""), ("Biuro Łucja", "start", "")]):
-            o = Organisation(name=name, plan=plan, status="active", features="auta,api,bank" if extra == "paid" else "",
+                ("Kwiaciarnia Żaneta", "start", "trial"), ("Auto Komis Nowak", "firma", ""), ("Biuro Łucja", "firma", "free")]):
+            o = Organisation(name=name, plan=plan, status="active", features={"paid": "auta,api,bank", "free": "bez_oplat"}.get(extra, ""),
                              trial_ends_at=now + dt.timedelta(days=9) if extra == "trial" else None,
                              chosen_plan="biznes" if extra == "trial" else "", billing_period="miesiac",
                              paid_until=dt.date.today() + dt.timedelta(days=20) if extra == "paid" else None)
