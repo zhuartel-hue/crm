@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Dokumenty{% endblock %}
+{% block content %}
+{% set here = '/dokumenty' ~ ('?f=%d' % folder.id if folder else '') %}
+<form class="row" method="get" action="/dokumenty" style="margin-bottom:6px">
+  <h1 style="margin:0 6px 0 0">Dokumenty</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
+  {% if folder and not q %}<input type="hidden" name="f" value="{{ folder.id }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" placeholder="szukaj: nazwa, plik, opis, kontrahent" style="max-width:280px" aria-label="Szukaj dokumentów">
+  <a class="btn small {{ 'primary' if not trash }}" href="/dokumenty">Wszystkie foldery</a>
+  {% if in_trash or trash %}<a class="btn small {{ 'primary' if trash }}" href="/dokumenty?kosz=1">Kosz</a>{% endif %}
+</form>
+
+{% if trash %}
+<nav class="docnav" aria-label="Nawigacja"><div class="dn-l1"><a class="btn small dn-back" href="/dokumenty">← Wróć</a><span class="dn-crumb"><a href="/dokumenty">Dokumenty</a><span class="sep">›</span><b>Kosz</b></span></div></nav>
+<p class="muted" style="margin:0 0 6px">Pliki z kosza wrócą jednym kliknięciem. Po {{ TRASH_DAYS }} dniach usuwamy je na stałe.</p>
+{% elif q %}
+<nav class="docnav" aria-label="Nawigacja"><div class="dn-l1"><a class="btn small dn-back" href="/dokumenty">← Wróć</a><span class="dn-crumb"><a href="/dokumenty">Dokumenty</a><span class="sep">›</span><b>Wyniki: „{{ q }}”</b></span></div></nav>
+{% else %}
+<nav class="docnav" aria-label="Nawigacja"><div class="dn-l1">
+  {% if folder %}<a class="btn small dn-back" href="{{ '/dokumenty?f=%d' % crumbs[-2].id if crumbs|length > 1 else '/dokumenty' }}">← Wróć</a>{% endif %}
+  <span class="dn-crumb"><a href="/dokumenty">Dokumenty</a>{% for c in crumbs %}<span class="sep">›</span>{% if loop.last %}<b>{{ c.name }}</b>{% else %}<a href="/dokumenty?f={{ c.id }}">{{ c.name }}</a>{% endif %}{% endfor %}</span>
+  {% if folder %}<span class="dn-vsep" aria-hidden="true"></span>
+  <details class="dk-menu"><summary class="btn small">Folder…</summary><div class="card dk-pop">
+    <form method="post" action="/dokumenty/foldery/{{ folder.id }}/nazwa" class="row"><input name="name" value="{{ folder.name }}" maxlength="120" aria-label="Nazwa folderu" style="max-width:220px"><button class="btn small">Zmień nazwę</button></form>
+    <form method="post" action="/dokumenty/foldery/{{ folder.id }}/usun" onsubmit="return confirm('Usunąć folder „{{ folder.name }}”? Usunąć można tylko pusty folder.')"><button class="btn small danger">Usuń folder</button></form>
+  </div></details>{% endif %}
+</div></nav>
+
+<div class="dk-add">
+<form method="post" action="/dokumenty/pliki" enctype="multipart/form-data" class="card row" data-upload>
+  <input type="hidden" name="folder" value="{{ folder.id if folder }}"><input type="hidden" name="back" value="{{ here }}">
+  <input type="file" name="files" multiple required style="max-width:300px" aria-label="Pliki">
+  <input name="title" placeholder="Nazwa (opcjonalnie)" style="max-width:200px" aria-label="Nazwa">
+  <select name="contractor_id" aria-label="Kontrahent" style="max-width:240px"><option value="">Kontrahent (opcjonalnie)</option>{% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}">{{ c.name }}</option>{% endfor %}</select>
+  <button class="btn small primary">Dodaj pliki</button>
+</form>
+<form method="post" action="/dokumenty/foldery" class="card row">
+  <input type="hidden" name="parent" value="{{ folder.id if folder }}">
+  <input name="name" placeholder="Nazwa nowego folderu" maxlength="120" required style="max-width:240px" aria-label="Nazwa nowego folderu"><button class="btn small">+ Folder</button>
+</form>
+</div>
+{% endif %}
+
+<form method="post" action="/dokumenty/zaznaczone" id="dk-form">
+<input type="hidden" name="back" value="{{ request.url.path }}{{ '?' + request.url.query if request.url.query }}">
+<div class="card tbl"><table>
+<tr>{% if not trash %}<th style="width:24px"><input type="checkbox" aria-label="Zaznacz wszystkie" onclick="document.querySelectorAll('#dk-form input[name=ids]').forEach(x=>x.checked=this.checked);dkSel()"></th>{% endif %}<th>Nazwa</th><th class="hide-sm">Kontrahent</th>{% if q %}<th class="hide-sm">Folder</th>{% endif %}<th class="hide-sm">{{ 'Usunięto' if trash else 'Dodano' }}</th><th class="n">Rozmiar</th><th></th></tr>
+{% for f in subfolders %}
+<tr class="dk-folder"><td></td><td colspan="{{ 3 if q else 2 }}"><a href="/dokumenty?f={{ f.id }}">{{ icon('folder') }} <b>{{ f.name }}</b></a> <span class="muted">{{ counts[f.id] }}</span></td><td class="hide-sm"></td><td></td><td></td></tr>
+{% endfor %}
+{% for d in docs %}
+<tr>{% if not trash %}<td><input type="checkbox" name="ids" value="{{ d.id }}" aria-label="Zaznacz {{ d.title }}" onchange="dkSel()"></td>{% endif %}
+<td><a href="/dokumenty/{{ d.id }}">{{ d.title }}</a>{% if d.title != d.filename %} <span class="muted hide-sm">{{ d.filename }}</span>{% endif %}</td>
+<td class="hide-sm">{% if d.contractor_id and d.contractor %}{{ klink(d.contractor_id, d.contractor.short_name or d.contractor.name) }}{% endif %}</td>
+{% if q %}<td class="hide-sm muted">{{ folder_paths.get(d.folder_id, 'folder główny') if d.folder_id else 'folder główny' }}</td>{% endif %}
+<td class="hide-sm muted" style="white-space:nowrap">{% if trash %}{{ (d.deleted_at|lokalnie).strftime('%d.%m.%Y') }} <span title="Usunięcie na stałe">→ {{ (purge_on(d)|lokalnie).strftime('%d.%m.%Y') }}</span>{% else %}{{ (d.created_at|lokalnie).strftime('%d.%m.%Y') if d.created_at }}{% endif %}</td>
+<td class="n muted" style="white-space:nowrap">{{ d.size|rozmiar }}</td>
+<td style="white-space:nowrap">{% if trash %}<button class="btn small" formaction="/dokumenty/{{ d.id }}/przywroc">Przywróć</button>{% if is_owner %}<button class="btn small danger" formaction="/dokumenty/{{ d.id }}/usun-na-zawsze" onclick="return confirm('Usunąć „{{ d.title }}” na stałe? Tego nie da się cofnąć.')">Usuń na stałe</button>{% endif %}{% else %}<a class="btn small" href="/dokumenty/{{ d.id }}/plik?pobierz=1">Pobierz</a>{% endif %}</td></tr>
+{% endfor %}
+{% if not subfolders and not docs %}<tr><td colspan="7" class="muted">{% if trash %}Kosz jest pusty.{% elif q %}Nic nie pasuje.{% elif folder %}Folder jest pusty. Dodaj pliki albo podfolder.{% else %}Nie ma jeszcze dokumentów. Załóż folder (np. „Umowy”, „Faktury kosztowe 2026”, „Kadry”) i dodaj pliki.{% endif %}</td></tr>{% endif %}
+</table></div>
+{% if not trash and docs %}
+<div class="row dk-bulk" id="dk-bulk" hidden>
+  <span class="muted" id="dk-n"></span>
+  <select name="target" aria-label="Folder docelowy" style="max-width:260px"><option value="">Folder główny</option>{% for fid, p in folder_paths.items() %}<option value="{{ fid }}">{{ p }}</option>{% endfor %}</select>
+  <button class="btn small" name="action" value="przenies">Przenieś</button>
+  <button class="btn small danger" name="action" value="usun" onclick="return confirm('Przenieść zaznaczone do kosza?')">Do kosza</button>
+</div>
+{% endif %}
+{% if trash and docs and is_owner %}<p><button class="btn small danger" formaction="/dokumenty/kosz/oproznij" onclick="return confirm('Opróżnić kosz? Wszystkie pliki z kosza zostaną usunięte na stałe.')">Opróżnij kosz</button></p>{% endif %}
+</form>
+<script>function dkSel(){var n=document.querySelectorAll('#dk-form input[name=ids]:checked').length,b=document.getElementById('dk-bulk');if(b){b.hidden=!n;document.getElementById('dk-n').textContent='Zaznaczone: '+n}}</script>
+<style>.dk-add{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:6px}.dk-add .card{margin:0}.dk-folder svg{width:calc(15px*var(--fs,1));height:calc(15px*var(--fs,1));vertical-align:-2px}.dk-menu{position:relative;display:inline-block}.dk-pop{position:absolute;z-index:20;top:110%;left:0;min-width:260px;display:flex;flex-direction:column;gap:6px;padding:8px}.dk-bulk{position:sticky;bottom:0;background:var(--bg);padding:6px 0}@media (max-width:700px){.dk-add{grid-template-columns:1fr}}</style>
+{% endblock %}

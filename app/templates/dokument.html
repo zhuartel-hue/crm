@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ d.title }} · Dokumenty{% endblock %}
+{% block content %}
+{% set list_url = '/dokumenty?kosz=1' if d.deleted_at else ('/dokumenty?f=%d' % d.folder_id if d.folder_id else '/dokumenty') %}
+<nav class="docnav" id="docnav" aria-label="Nawigacja" data-default="{{ list_url }}" data-default-label="Dokumenty">
+  <div class="dn-l1">
+    <a class="btn small dn-back" id="dn-back" href="{{ list_url }}" title="Wróć">← Wróć</a>
+    <span class="dn-crumb"><a href="/dokumenty">Dokumenty</a>{% if d.deleted_at %}<span class="sep">›</span><a href="/dokumenty?kosz=1">Kosz</a>{% else %}{% for c in crumbs %}<span class="sep">›</span><a href="/dokumenty?f={{ c.id }}">{{ c.name }}</a>{% endfor %}{% endif %}<span class="sep">›</span><b>{{ d.title }}</b></span>
+    <span class="dn-vsep" aria-hidden="true"></span>
+    <span class="dn-acts">
+      {% if d.deleted_at %}
+      <form method="post" action="/dokumenty/{{ d.id }}/przywroc" style="display:inline;margin:0"><button class="btn small primary">Przywróć z kosza</button></form>
+      {% if is_owner %}<form method="post" action="/dokumenty/{{ d.id }}/usun-na-zawsze" style="display:inline;margin:0" onsubmit="return confirm('Usunąć na stałe? Tego nie da się cofnąć.')"><button class="btn small danger">Usuń na stałe</button></form>{% endif %}
+      {% else %}
+      <a class="btn small primary" href="/dokumenty/{{ d.id }}/plik?pobierz=1">Pobierz</a>
+      {% if preview %}<a class="btn small" href="/dokumenty/{{ d.id }}/plik" target="_blank" rel="noopener">Otwórz w nowej karcie</a>{% endif %}
+      <form method="post" action="/dokumenty/{{ d.id }}/usun" style="display:inline;margin:0"><button class="btn small danger">Do kosza</button></form>
+      {% endif %}
+    </span>
+  </div>
+</nav>
+{% if d.deleted_at %}<div class="flash warn">Plik jest w koszu od {{ (d.deleted_at|lokalnie).strftime('%d.%m.%Y') }}. Po {{ TRASH_DAYS }} dniach zostanie usunięty na stałe.</div>{% endif %}
+<div class="dk-grid">
+  <div class="card dk-prev">
+    {% if preview and image %}<img src="/dokumenty/{{ d.id }}/plik" alt="{{ d.title }}">
+    {% elif preview %}<iframe src="/dokumenty/{{ d.id }}/plik" title="Podgląd {{ d.title }}"></iframe>
+    {% else %}<p class="muted" style="margin:0">{% if d.deleted_at %}Podgląd niedostępny dla pliku w koszu.{% else %}Tego rodzaju pliku nie da się pokazać w przeglądarce. Kliknij „Pobierz”.{% endif %}</p>{% endif %}
+  </div>
+  <div>
+    <form method="post" action="/dokumenty/{{ d.id }}" class="card dk-form">
+      <h2 style="margin:0">Opis dokumentu</h2>
+      <div><label for="dk-title">Nazwa</label><input id="dk-title" name="title" value="{{ d.title }}" maxlength="200" {{ 'disabled' if d.deleted_at }}></div>
+      <div><label for="dk-folder">Folder</label><select id="dk-folder" name="folder" {{ 'disabled' if d.deleted_at }}><option value="">Folder główny</option>{% for f, p in folders %}<option value="{{ f.id }}" {{ 'selected' if f.id == d.folder_id }}>{{ p }}</option>{% endfor %}</select></div>
+      <div><label for="dk-k">Kontrahent</label><select id="dk-k" name="contractor_id" {{ 'disabled' if d.deleted_at }}><option value="">—</option>{% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == d.contractor_id }}>{{ c.name }}</option>{% endfor %}</select>
+        {% if d.contractor_id and d.contractor %}<p class="hint">Widać go też na karcie: {{ klink(d.contractor_id, d.contractor.name) }}</p>{% endif %}</div>
+      <div><label for="dk-u">Umowa</label><select id="dk-u" name="recurring_id" {{ 'disabled' if d.deleted_at }}><option value="">—</option>{% for r in contracts %}<option value="{{ r.id }}" {{ 'selected' if r.id == d.recurring_id }}>{{ r.name }}{% if r.number %} ({{ r.number }}){% endif %}</option>{% endfor %}</select>
+        {% if contract %}<p class="hint"><a href="/umowy/{{ contract.id }}">Otwórz umowę „{{ contract.name }}”</a></p>{% endif %}</div>
+      <div><label for="dk-note">Opis</label><textarea id="dk-note" name="note" rows="3" maxlength="4000" {{ 'disabled' if d.deleted_at }}>{{ d.note }}</textarea></div>
+      {% if not d.deleted_at %}<div><button class="btn small primary">Zapisz</button></div>{% endif %}
+      <p class="muted hint" style="margin:0">Plik: {{ d.filename }} · {{ d.size|rozmiar }} · dodano {{ (d.created_at|lokalnie).strftime('%d.%m.%Y %H:%M') if d.created_at }}{% if d.added_by %} ({{ d.added_by }}){% endif %}</p>
+    </form>
+    {% if history %}<div class="card tbl" style="margin-top:6px"><table><tr><th>Kiedy</th><th class="hide-sm">Kto</th><th>Zmiana</th></tr>{% for h in history %}<tr><td style="white-space:nowrap">{{ (h.at|lokalnie).strftime('%d.%m.%Y %H:%M') if h.at }}</td><td class="hide-sm muted">{{ h.actor }}</td><td>{{ h.summary }}</td></tr>{% endfor %}</table></div>{% endif %}
+  </div>
+</div>
+<style>.dk-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,2fr);gap:8px;align-items:start}.dk-prev{padding:4px;min-height:200px}.dk-prev iframe{width:100%;height:72vh;border:0;border-radius:4px}.dk-prev img{max-width:100%;display:block;margin:auto}.dk-form{display:flex;flex-direction:column;gap:6px}.dk-form label{display:block}.dk-form .hint{margin:2px 0 0;font-size:calc(12px*var(--fs,1))}@media (max-width:900px){.dk-grid{grid-template-columns:1fr}.dk-prev iframe{height:60vh}}</style>
+{% endblock %}

@@ -170,6 +170,43 @@ async def invoice_payment(invoice_id: int, request: Request, p: Principal = Depe
     return {"invoice": svc.invoice_dict(inv, base_url(request), with_items=False)}
 
 
+def _docs_on(p: Principal, db: Session) -> None:
+    from . import features
+    from .models import Organisation
+    org = db.get(Organisation, p.organisation_id or 0)
+    if org is not None and not features.enabled(org, "dokumenty") and "dokumenty" not in features.readonly_keys(org):
+        raise HTTPException(403, "Moduł Dokumenty nie jest włączony w planie.")
+
+
+@router.get("/documents")
+def documents(request: Request, company: str = "", q: str = "", folder_id: int | None = None,
+              contractor_id: int | None = None, limit: int = 50, p: Principal = Depends(principal),
+              db: Session = Depends(get_db)):
+    """Pliki modulu Dokumenty (bez kosza). Bez q i kontrahenta: pliki folderu (folder_id) albo folderu glownego."""
+    from . import dokumenty
+    need(p, "read")
+    _docs_on(p, db)
+    c = run(lambda: svc.resolve_company(db, company))
+    rows = dokumenty.list_documents(db, c.id, folder_id, q, contractor_id=contractor_id)[:max(1, min(limit, 200))]
+    return {"documents": [dokumenty.as_dict(d, base_url(request)) for d in rows],
+            "folders": [{"id": f.id, "path": path} for f, path in dokumenty.all_folders(db, c.id)]}
+
+
+@router.get("/documents/{document_id}/file")
+def document_file(document_id: int, p: Principal = Depends(principal), db: Session = Depends(get_db)):
+    from fastapi.responses import Response
+    from urllib.parse import quote
+
+    from .models import Document
+    need(p, "read")
+    _docs_on(p, db)
+    d = db.get(Document, document_id)
+    if d is None or d.deleted_at is not None:
+        raise HTTPException(404, "Nie ma takiego dokumentu.")
+    return Response(d.data, media_type="application/octet-stream",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(d.filename)}"})
+
+
 def install(app) -> None:
     app.include_router(router)
 
