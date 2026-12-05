@@ -45,3 +45,19 @@ def test_account_layout_in_browser(live_app):
     assert r["pass_flash"] and r["new_pass_login"], r
     assert r["wyloguj"] == 1, r
     assert not r["phone_overflow"] and r["phone_theme_cols"] == 1, r
+
+
+@pytest.mark.skipif(not _node_playwright(), reason="brak node + playwright")
+def test_settings_layout_in_browser(live_app):
+    """Ustawienia: Wyloguj w naglowku (raz), wzory faktury jako kafelki w jednym rzedzie, przyciski "Dodaj"
+    w linii z polami; zapis wzoru, marki i konta dalej dziala; telefon bez przewijania w bok."""
+    base, _ = live_app
+    out = subprocess.run(["node", str(ROOT / "tests" / "js" / "settings_layout.js"), base], cwd=ROOT / "tests" / "js",
+                         capture_output=True, text=True, timeout=240)
+    assert out.returncode == 0, out.stderr
+    r = json.loads(out.stdout)
+    assert r["wyloguj_head"] == 1 and r["wyloguj_all"] == 1, r
+    assert r["tpl_checked"] == 1 and r["tpl_one_row"] and r["tpl_check_moves"], r
+    assert r["brand_btn_next"] and r["acc_btn_bottom"], r
+    assert r["tpl_saved"] and r["flash_wyglad"] and r["brand_saved"] and r["acc_saved"], r
+    assert not r["phone_overflow"], r
