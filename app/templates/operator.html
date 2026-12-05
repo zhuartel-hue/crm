@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Panel Sygnavo{% endblock %}
+{% macro pay(r) -%}
+{% set o = r.org %}
+{% if r.pay_state == 'probny' %}<span class="badge" title="Okres próbny do {{ (o.trial_ends_at|lokalnie).strftime('%d.%m.%Y') }}: pełna wersja, bez opłat">próbny do {{ (o.trial_ends_at|lokalnie).strftime('%d.%m') }}</span>
+{% elif r.pay_state == 'oplacony' %}<span class="badge ok" title="Opłacony do {{ o.paid_until.strftime('%d.%m.%Y') }}">opłacony do {{ o.paid_until.strftime('%d.%m') }}</span>
+{% elif r.pay_state == 'tester' %}<span class="badge op-free" title="Nie płaci: konto testowe (ustawione w Panelu Sygnavo)">bez opłat</span>
+{% elif r.pay_state == 'darmowy' %}<span class="badge">darmowy</span>
+{% elif r.pay_state == 'zablokowana' %}<span class="badge op-bad">zablokowany</span>
+{% elif r.pay_state == 'nieoplacony' %}<span class="badge op-bad" title="Plan płatny bez opłaconego okresu">nieopłacony</span>
+{% else %}<span class="badge">Twoja firma</span>{% endif %}
+{%- endmacro %}
+{% macro money_cell(r) -%}
+{% if r.monthly is none %}<span class="muted">–</span>
+{% elif r.pay_state == 'tester' %}<span class="muted" title="Bez opłat. Plan wart {{ r.worth|money }} zł / mies.">0 zł</span>
+{% elif r.pay_state == 'probny' %}<span class="muted" title="Teraz nic nie płaci. Po okresie próbnym (plan {{ plans[r.org.chosen_plan or r.org.plan][0] if (r.org.chosen_plan or r.org.plan) in plans else '' }}): {{ r.after_trial|money }} zł / mies.">0 zł</span>
+{% else %}<span{% if r.org.billing_period == 'rok' %} title="Płaci rocznie"{% endif %}>{{ r.monthly|money }} zł</span>{% endif %}
+{%- endmacro %}
+{% block content %}
+<style>
+.op-bad{background:var(--danger-weak);color:var(--danger)}
+.op-free{background:var(--accent-weak);color:var(--accent)}
+.op-head{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.op-head h1{margin:0 6px 0 0}
+.op-table tr.op-row{cursor:pointer}
+.op-table tr.op-row:hover td{background:var(--line2)}
+.op-table .nm a{color:inherit;text-decoration:none}
+.op-table .nm a:hover{font-weight:600}
+@media (max-width:1280px){.op-table .hide-md{display:none}}
+.op-sec{margin:14px 0 6px;font-size:calc(15px*var(--fs,1))}
+.op-sec small{font-weight:400;color:var(--muted);font-size:calc(12px*var(--fs,1))}
+</style>
+<form class="op-head" method="get" action="/operator"><h1>Panel Sygnavo</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
+  <input type="search" name="q" value="{{ q }}" data-suggest="klient" data-suggest-pick="karta" placeholder="klient: nazwa, NIP, login" style="max-width:300px" aria-label="Szukaj klienta">
+  <a class="btn small" href="/operator/plany">Ustaw plany →</a>
+  <a class="btn small" href="/operator/powiadomienia">Powiadomienia →</a>
+  <a class="btn small" href="/operator/maile">Maile do klientów{% if sygnavo_waiting %} ({{ sygnavo_waiting }} do zatwierdzenia){% endif %} →</a>
+</form>
+<p class="muted" style="margin:0 0 8px;font-size:calc(13px*var(--fs,1))">Tu zarządzasz klientami, którzy kupili Sygnavo. Kliknij klienta, żeby zmienić mu plan, zaznaczyć funkcje dodatkowe albo pomóc jego pracownikom z logowaniem. Klienci tej strony nie widzą.</p>
+
+<div class="grid stats">
+  <div class="card stat"><div class="l">Klienci{% if stats.free %} (w tym bez opłat: {{ stats.free }}){% endif %}</div><div class="v" data-testid="stat-clients">{{ stats.clients }}</div></div>
+  <div class="card stat"><div class="l">Płacący</div><div class="v">{{ stats.paying }}</div></div>
+  <div class="card stat"><div class="l">Na okresie próbnym</div><div class="v">{{ stats.trial }}</div></div>
+  <div class="card stat"><div class="l">Płacą razem miesięcznie (netto)</div><div class="v">{{ stats.monthly|money }} zł</div></div>
+  <div class="card stat"><div class="l">Czekają na aktywację</div><div class="v"{% if stats.pending %} style="color:var(--warn,#b45309)"{% endif %}>{{ stats.pending }}</div></div>
+</div>
+
+<h2 class="op-sec">Klienci{% if q %} <small>· szukasz „{{ q }}”: {{ rows|length }}</small>{% endif %}</h2>
+<div class="card tbl"><table class="one-line op-table" data-testid="clients">
+<tr><th>Klient</th><th class="hide-sm hide-md">NIP</th><th class="hide-sm">Plan</th><th>Płatność</th><th class="n hide-sm">Płaci / mies.</th><th class="n hide-sm hide-md">Osoby</th><th class="hide-sm">Funkcje dodatkowe</th><th class="hide-sm hide-md">Ostatnio</th></tr>
+{% for r in rows %}{% set o = r.org %}{% set pn = plans[o.plan][0] if o.plan in plans else o.plan %}
+<tr class="op-row" data-href="/operator/klient/{{ o.id }}">
+  <td class="cut nm" title="{{ o.name }}{% for n, nip in r.firms %} · {{ n }}{% if nip %} NIP {{ nip }}{% endif %}{% endfor %} · plan {{ pn }}"><a href="/operator/klient/{{ o.id }}">{{ o.name }}</a></td>
+  <td class="hide-sm hide-md">{{ r.firms|map(attribute=1)|select|join(', ') or '–' }}</td>
+  <td class="hide-sm"{% if r.pay_state == 'probny' and o.chosen_plan %} title="Wybrany przy rejestracji: {{ plans[o.chosen_plan][0] if o.chosen_plan in plans else o.chosen_plan }}"{% endif %}>{{ pn }}</td>
+  <td>{{ pay(r) }}</td>
+  <td class="n hide-sm">{{ money_cell(r) }}</td>
+  <td class="n hide-sm hide-md">{{ r.users }}</td>
+  <td class="cut hide-sm" title="{{ r.addons|join(', ') }}">{% if r.addons %}{{ r.addons|join(', ') }}{% else %}<span class="muted">–</span>{% endif %}</td>
+  <td class="hide-sm hide-md muted">{{ (r.last_login|lokalnie).strftime('%d.%m.%Y') if r.last_login else 'nigdy' }}</td>
+</tr>
+{% endfor %}
+</table></div>
+{% if not rows %}<p class="muted" style="margin:4px 0 0;font-size:calc(13px*var(--fs,1))">{% if q %}Żaden klient nie pasuje do „{{ q }}”.{% else %}Nie masz jeszcze klientów. Firmy z rejestracji na sygnavo.com pojawią się tutaj po kliknięciu linku z e-maila.{% endif %}</p>{% endif %}
+
+{% if pending %}
+<h2 class="op-sec">Zarejestrowani, jeszcze nieaktywni <small>· nie kliknęli linku z e-maila; po 7 dniach zgłoszenie znika</small></h2>
+<div class="card tbl"><table class="one-line op-table" data-testid="pending">
+<tr><th>Firma</th><th class="hide-sm">NIP</th><th class="hide-sm">Osoba</th><th class="hide-sm hide-md">E-mail</th><th class="hide-sm">Plan</th><th>Kiedy</th><th class="hide-sm hide-md">Link ważny do</th></tr>
+{% for s in pending %}
+<tr><td class="cut" title="{{ s.name }}{% if s.city %}, {{ s.city }}{% endif %} · {{ s.person }} {{ s.email }}">{{ s.name or '–' }}</td>
+  <td class="hide-sm">{{ s.nip or '–' }}</td>
+  <td class="cut hide-sm" title="{{ s.person }} {{ s.email }}">{{ s.person or s.email }}</td>
+  <td class="cut hide-sm hide-md" title="{{ s.email }}">{{ s.email }}</td>
+  <td class="hide-sm">{{ plans[s.plan][0] if s.plan in plans else (s.plan or '–') }}</td>
+  <td>{{ (s.created|lokalnie).strftime('%d.%m, %H:%M') if s.created else '–' }}</td>
+  <td class="hide-sm hide-md muted">{{ (s.expires|lokalnie).strftime('%d.%m.%Y') }}</td></tr>
+{% endfor %}
+</table></div>
+{% endif %}
+
+<h2 class="op-sec">Twoje firmy <small>· Twoje własne konto w Sygnavo (plan wewnętrzny, nie klient)</small></h2>
+<div class="card tbl"><table class="one-line op-table" data-testid="mine">
+<tr><th>Konto</th><th>Firmy</th><th class="n hide-sm">Osoby</th><th class="hide-sm">Ostatnio</th></tr>
+{% for r in mine %}{% set o = r.org %}
+<tr class="op-row" data-href="/operator/klient/{{ o.id }}"><td class="nm"><a href="/operator/klient/{{ o.id }}">{{ o.name }}</a></td>
+  <td class="cut" title="{% for n, nip in r.firms %}{{ n }}{% if not loop.last %}, {% endif %}{% endfor %}">{% for n, nip in r.firms %}{{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+  <td class="n hide-sm">{{ r.users }}</td>
+  <td class="hide-sm muted">{{ (r.last_login|lokalnie).strftime('%d.%m.%Y') if r.last_login else '–' }}</td></tr>
+{% endfor %}
+</table></div>
+
+<p class="muted" style="margin:10px 0 0;font-size:calc(12px*var(--fs,1))" data-testid="ocr-total">Koszt ze zdjęcia (AI) w tym miesiącu: <b>{{ ocr_total.reads }}</b> odczytów, <b>{{ ocr_total.cost|money }} USD</b> (≈ {{ (ocr_total.cost * 4)|money }} zł) · model {{ ocr_total.model }}{% if not ocr_total.key %} · <b>brak klucza ANTHROPIC_API_KEY, odczyt wyłączony</b>{% endif %} · alarm od {{ ocr_total.alert|money }} USD</p>
+<script>
+// Klikniecie w wiersz otwiera klienta. Nasluch na calym dokumencie: wyszukiwarka podmienia tabele w trakcie pisania.
+document.addEventListener('click', function (e) {
+  var tr = e.target.closest('.op-table tr.op-row');
+  if (tr && !e.target.closest('a,button,input,select')) location.href = tr.dataset.href;
+});
+</script>
+{% endblock %}

@@ -1,0 +1,4 @@
+{# Wybor marki w formularzu dokumentu; doc = faktura, oferta, zamowienie albo WZ. Wspolne makro z _brand.html.
+   Krotki napis "Marka" + miniatura logo, ktore pojdzie na PDF (dluzszy napis lamal sie w waskiej kolumnie). #}
+{% from "_brand.html" import brand_select with context %}
+{{ brand_select(doc, label='Marka', no_logo=brand_empty == 'bez logo') }}

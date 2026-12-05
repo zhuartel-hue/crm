@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% import "_prac.html" as pr with context %}
+{% block title %}{{ e.name }}{% endblock %}
+{% block content %}
+{{ back_nav('/pracownicy', 'Pracownicy', e.name) }}
+<div class="row"><h1 style="margin-right:auto">{{ e.name }}{% if not e.active %} <span class="badge">współpraca zakończona {{ e.ended_on.strftime('%d.%m.%Y') if e.ended_on }}</span>{% endif %}</h1>
+  <a class="btn small" href="/pracownicy/{{ e.id }}/czas">Czas pracy</a>
+  <a class="btn small" href="/pracownicy/{{ e.id }}/edytuj">Edytuj dane</a></div>
+<div class="kstats">
+  {% if e.position %}<span class="kstat">{{ e.position }}</span>{% endif %}
+  <span class="kstat">{{ CONTRACT_KINDS.get(e.contract_kind, '') }}{% if e.contract_from %} od {{ e.contract_from.strftime('%d.%m.%Y') }}{% endif %}{% if e.contract_to %} do {{ e.contract_to.strftime('%d.%m.%Y') }}{% endif %}</span>
+  <span class="kstat"><span class="l">etat</span><b>{{ ('%g'|format(e.fte|float))|replace('.', ',') }}</b> · {{ hm(e.daily_minutes) }} h/dzień{% if e.no_hours %} · bez ewidencji godzin{% endif %}</span>
+  <span class="kstat" title="{{ WORK_SYSTEMS.get(e.work_system or 'podstawowy', WORK_SYSTEMS['podstawowy'])[1] }}"><span class="l">system</span><b>{{ WORK_SYSTEMS.get(e.work_system or 'podstawowy', WORK_SYSTEMS['podstawowy'])[0] }}</b></span>
+  {% if bal %}<a class="kstat prac-left" href="#urlop" title="przysługuje {{ bal.days }}{% if bal.carryover %} + {{ bal.carryover }} zaległy{% endif %}, wykorzystane {{ bal.used }}{% if bal.pending %}, czeka na decyzję {{ bal.pending }}{% endif %}"><span class="l">urlop {{ year }}: zostało</span><b>{{ bal.left }}</b> z {{ bal.total }} dni{% if bal.pending %} · {{ bal.pending }} czeka{% endif %}</a>{% endif %}
+  {% if e.contract_kind == 'praca' %}<span class="kstat"><span class="l">staż do urlopu</span><b>{{ staz // 12 }}</b> l. {{ staz % 12 }} mies.</span>{% endif %}
+  {% if open %}<span class="kstat"><span class="l">w pracy od</span><b>{{ open.start_at.strftime('%H:%M') }}</b></span>{% endif %}
+  {% if e.phone %}<a class="kstat" href="tel:{{ e.phone }}">{{ e.phone }}</a>{% endif %}
+  {% if e.email %}<a class="kstat" href="mailto:{{ e.email }}">{{ e.email }}</a>{% endif %}
+</div>
+{% if e.notes %}<div class="card prac-sum" style="white-space:pre-line">{{ e.notes }}</div>{% endif %}
+<section class="card" id="dokumenty">
+  <div class="row"><h2 style="margin:0 auto 0 0">Dokumenty</h2><span class="muted prac-sum">Widzisz Ty i księgowość. Pracownik w swoim panelu widzi tylko rodzaj i datę ważności, bez plików.</span></div>
+  {% if docs %}<div class="tbl-scroll"><table class="prac-m" style="margin-top:6px">
+  <tr><th>Dokument</th><th class="hide-sm">Wydany</th><th>Ważny do</th><th>Plik</th><th></th></tr>
+  {% for d in docs %}{% set dk = DOC_KINDS.get(d.kind, DOC_KINDS['inny']) %}{% set stt = doc_state(d, today) %}{% set old = d.id in superseded %}
+  <tr class="{{ 'muted' if old }}"><td><b>{{ dk.label if d.kind != 'inny' or not d.title else d.title }}</b>{% if d.kind != 'inny' and d.title %}<br><span class="muted prac-sum">{{ d.title }}</span>{% endif %}{% if d.note %}<div class="muted prac-help">{{ d.note }}</div>{% endif %}</td>
+    <td class="t hide-sm">{{ d.issued_on.strftime('%d.%m.%Y') if d.issued_on else '' }}</td>
+    <td class="t">{% if d.valid_until %}{{ d.valid_until.strftime('%d.%m.%Y') }} {% if old %}<span class="badge">zastąpiony</span>{% elif stt == 'over' %}<span class="badge due">po terminie</span>{% elif stt == 'soon' %}<span class="badge warn">kończy się</span>{% else %}<span class="badge ok">ważny</span>{% endif %}{% elif dk.expires %}<span class="muted">bez daty</span>{% endif %}</td>
+    <td>{% if d.stored %}<a href="/pracownicy/{{ e.id }}/dokumenty/{{ d.id }}" target="_blank" rel="noopener" title="{{ d.filename }}">📎 {{ d.filename|truncate(28, true, '…') }}</a>{% else %}<span class="muted">papier</span>{% endif %}</td>
+    <td class="prac-acts"><details class="prac-docedit"><summary class="btn small">Zmień</summary>
+      <form method="post" action="/pracownicy/{{ e.id }}/dokumenty/{{ d.id }}/edytuj" class="prac-grid" style="margin-top:6px">
+        <div class="wide"><label for="dt-{{ d.id }}">Opis</label><input id="dt-{{ d.id }}" name="title" maxlength="200" value="{{ d.title }}"></div>
+        <div><label for="di-{{ d.id }}">Wydany</label><input type="date" id="di-{{ d.id }}" name="issued_on" value="{{ d.issued_on.isoformat() if d.issued_on else '' }}"></div>
+        <div><label for="dv-{{ d.id }}">Ważny do</label><input type="date" id="dv-{{ d.id }}" name="valid_until" value="{{ d.valid_until.isoformat() if d.valid_until else '' }}"></div>
+        <div class="wide"><label for="dn-{{ d.id }}">Uwagi</label><input id="dn-{{ d.id }}" name="note" maxlength="500" value="{{ d.note }}"></div>
+        <div class="wide row"><button class="btn small primary">Zapisz</button>
+          <button class="btn small danger" formaction="/pracownicy/{{ e.id }}/dokumenty/{{ d.id }}/usun" formnovalidate onclick="return confirm('Usunąć ten dokument razem z plikiem?')">Usuń</button></div>
+      </form></details></td></tr>
+  {% endfor %}</table></div>{% else %}<p class="muted prac-sum" style="margin:6px 0">Nie ma jeszcze dokumentów. Dodaj CV, badania lekarskie, szkolenie BHP i uprawnienia; przy dokumentach z terminem program przypomni, gdy będzie się kończył.</p>{% endif %}
+  <details class="prac-docadd"{{ ' open' if doc_error or not docs }}><summary class="btn small primary">+ Dodaj dokument</summary>
+  <form method="post" action="/pracownicy/{{ e.id }}/dokumenty" enctype="multipart/form-data" style="margin-top:8px">
+    <div class="prac-grid">
+      <div class="wide"><label for="dk-kind">Rodzaj</label><select name="kind" id="dk-kind" required>
+        {% for g, gl in DOC_GROUPS.items() %}<optgroup label="{{ gl }}">{% for k, dk in DOC_KINDS.items() if dk.group == g %}<option value="{{ k }}" data-search="{{ gl }}" data-exp="{{ 1 if dk.expires else 0 }}" data-hint="{{ dk.hint }}" {{ 'selected' if docf and docf.kind == k }}>{{ dk.label }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+        <div class="muted prac-help" id="dk-hint"></div></div>
+      <div class="wide"><label for="dk-title">Opis (nieobowiązkowy)</label><input id="dk-title" name="title" maxlength="200" value="{{ docf.title if docf else '' }}" placeholder="np. operator wózka widłowego, kat. C"></div>
+      <div><label for="dk-iss">Wydany</label><input type="date" id="dk-iss" name="issued_on" value="{{ docf.issued_on if docf else '' }}"></div>
+      <div id="dk-vbox"><label for="dk-valid">Ważny do</label><input type="date" id="dk-valid" name="valid_until" value="{{ docf.valid_until if docf else '' }}"></div>
+      <div class="wide"><label for="dk-file">Plik (zdjęcie albo PDF do 10 MB; można zrobić zdjęcie telefonem)</label><input type="file" id="dk-file" name="file" accept="image/*,application/pdf"></div>
+      <div class="wide"><label for="dk-note">Uwagi</label><input id="dk-note" name="note" maxlength="500" value="{{ docf.note if docf else '' }}"></div>
+    </div>
+    <p class="muted prac-help">Bez pliku też można: wtedy program pilnuje tylko terminu (dokument jest w papierowych aktach).</p>
+    <button class="btn primary">Dodaj dokument</button>
+  </form></details>
+  <script>
+  (function () {
+    const k = document.getElementById('dk-kind'), h = document.getElementById('dk-hint'), v = document.getElementById('dk-vbox');
+    function sync() { const o = k.options[k.selectedIndex]; h.textContent = o.dataset.hint || ''; v.hidden = o.dataset.exp !== '1'; if (v.hidden) document.getElementById('dk-valid').value = ''; }
+    k.addEventListener('change', sync); sync();
+  })();
+  </script>
+</section>
+<div class="split">
+<div>
+<section class="card" id="nieobecnosci">
+  <h2 style="margin-top:0">Wpisz nieobecność</h2>
+  {{ pr.absence_form('/pracownicy/%d/nieobecnosc' % e.id, af if af is defined else none, false, krew_dni, 'Wpisz (od razu zaakceptowana)') }}
+</section>
+<section class="card">
+  <h2 style="margin-top:0">Wnioski i nieobecności</h2>
+  <div class="tbl-scroll"><table class="prac-m">
+  {% for a in rows %}<tr><td>{{ pr.kind(a.kind, a.status == 'pending') }}</td>
+    <td>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}<br><span class="muted prac-sum">{{ pr.when(a) }} · {{ pr.size(a) }}{% if a.comment %} · {{ a.comment }}{% endif %}</span>
+      {% if a.files %}<div class="prac-files prac-help">{% for f in a.files %}<a href="/pracownicy/wnioski/{{ a.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.filename }}</a>{% endfor %}</div>{% endif %}
+      {% if a.change_from %}<div class="prac-help"><a class="badge warn" href="/pracownicy/wnioski">Prośba o zmianę dat na {{ pr.span(a.change_from, a.change_to) }}</a></div>{% endif %}
+      {{ pr.changes(a) }}
+      {% if a.status == 'pending' %}{{ pr.dates_form('/pracownicy/wnioski/' ~ a.id ~ '/daty', a, 'Zmień daty', 'Wniosek dalej czeka; pracownik dostanie powiadomienie.', '/pracownicy/' ~ e.id ~ '#nieobecnosci') }}{% endif %}</td>
+    <td>{{ pr.status(a) }}</td>
+    <td class="row" style="gap:4px;flex-wrap:nowrap">{% if a.status == 'pending' %}
+      <form method="post" action="/pracownicy/wnioski/{{ a.id }}/decyzja"><input type="hidden" name="approve" value="1"><input type="hidden" name="back" value="/pracownicy/{{ e.id }}#nieobecnosci"><button class="btn small primary">Akceptuj</button></form>
+      {% if not (KINDS.get(a.kind) and KINDS[a.kind].must_grant) %}<form method="post" action="/pracownicy/wnioski/{{ a.id }}/decyzja"><input type="hidden" name="approve" value="0"><input type="hidden" name="back" value="/pracownicy/{{ e.id }}#nieobecnosci"><button class="btn small">Odrzuć</button></form>{% endif %}
+    {% elif a.status == 'approved' %}<form method="post" action="/pracownicy/wnioski/{{ a.id }}/anuluj" onsubmit="return confirm('Cofnąć tę nieobecność?')"><input type="hidden" name="back" value="/pracownicy/{{ e.id }}#nieobecnosci"><button class="btn small">Cofnij</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td class="muted">Brak wpisów.</td></tr>{% endfor %}
+  </table></div>
+</section>
+</div>
+<div>
+{% if bal %}<section class="card" id="urlop">
+  <h2 style="margin-top:0">Urlop {{ year }}</h2>
+  <div class="kstats"><span class="kstat"><span class="l">zostało</span><b>{{ bal.left }}</b> dni</span><span class="kstat"><span class="l">wykorzystane</span><b>{{ bal.used }}</b></span>{% if bal.pending %}<span class="kstat"><span class="l">czeka</span><b>{{ bal.pending }}</b></span>{% endif %}</div>
+  <form method="post" action="/pracownicy/{{ e.id }}/urlop">
+    <input type="hidden" name="year" value="{{ year }}">
+    <div class="prac-grid">
+      <div><label for="lv-d">Przysługuje w {{ year }} (dni)</label><input id="lv-d" type="number" min="0" max="60" name="days" value="{{ bal.days }}"></div>
+      <div><label for="lv-c">Zaległy z {{ year - 1 }} (dni)</label><input id="lv-c" type="number" min="0" max="120" name="carryover" value="{{ bal.carryover }}"></div>
+    </div>
+    <p class="muted prac-help">{% if bal.auto %}Wyliczone przez program{% else %}Poprawione ręcznie; wyliczenie programu: {{ auto_days }} dni{% endif %}: 20 albo 26 dni (staż), proporcjonalnie do etatu i miesięcy pracy w roku.</p>
+    <p class="row" style="margin:6px 0 0"><button class="btn small primary">Zapisz</button>{% if not bal.auto %}<button class="btn small" name="auto" value="1">Przywróć wyliczenie ({{ auto_days }} dni)</button>{% endif %}</p>
+  </form>
+  <table class="mini" style="margin-top:8px">{% for l in limits %}<tr><td>{{ l.label }}</td><td class="n">zostało {{ l.left }} z {{ l.limit }}</td></tr>{% endfor %}</table>
+</section>{% endif %}
+<section class="card" id="konto">
+  <h2 style="margin-top:0">Panel pracownika</h2>
+  {% if user %}
+    <p class="prac-sum" style="margin:0 0 6px">Login: <b>{{ user.login }}</b> · {% if user.active %}<span class="badge ok">aktywne</span>{% else %}<span class="badge">wyłączone</span>{% endif %}{% if user.last_login_at %} · ostatnio {{ (user.last_login_at|lokalnie).strftime('%d.%m.%Y %H:%M') }}{% endif %}</p>
+    {% if user.role == 'pracownik' %}
+    <form method="post" action="/pracownicy/{{ e.id }}/konto/{{ 'wylacz' if user.active else 'wlacz' }}">{% if user.active %}<button class="btn small" onclick="return confirm('Wyłączyć konto? Pracownik nie zaloguje się do panelu.')">Wyłącz konto</button>{% elif e.active %}<button class="btn small">Włącz konto</button>{% endif %}</form>
+    <p class="muted prac-help">Nowe hasło nadasz w Ustawienia → Użytkownicy.</p>
+    {% else %}<p class="muted prac-help">To konto użytkownika programu (rola z listy użytkowników) połączone z kartą: osoba widzi też „Mój panel”.</p>{% endif %}
+  {% elif e.active %}
+    <p class="muted prac-sum" style="margin:0 0 6px">Pracownik zaloguje się na telefonie albo komputerze i zobaczy tylko swój panel: czas pracy, wnioski o urlop, saldo urlopu. Konto pracownika nie płaci ceny planu.</p>
+    <form method="post" action="/pracownicy/{{ e.id }}/konto">
+      <div class="prac-grid">
+        <div><label for="ac-em">E-mail (login)</label><input id="ac-em" type="email" name="email" value="{{ acc.email if acc is defined else e.email }}" required autocomplete="off"></div>
+        <div><label for="ac-pw">Hasło startowe (min. 10 znaków)</label><input id="ac-pw" type="password" name="password" minlength="10" required autocomplete="new-password"></div>
+      </div>
+      <p class="muted prac-help">Przekaż hasło pracownikowi osobiście. Przy pierwszym logowaniu ustawi własne.</p>
+      <button class="btn small primary">Załóż konto</button>
+    </form>
+  {% else %}<p class="muted prac-sum" style="margin:0">Współpraca zakończona.</p>{% endif %}
+</section>
+<section class="card">
+  {% if e.active %}
+  <form method="post" action="/pracownicy/{{ e.id }}/zakoncz" class="row" onsubmit="return confirm('Zakończyć współpracę? Dane i ewidencja zostają, konto pracownika zostanie wyłączone.')">
+    <label for="end-d" style="margin:0">Koniec współpracy</label><input id="end-d" type="date" name="ended_on" value="{{ today.isoformat() }}" style="max-width:160px"><button class="btn small danger">Zakończ</button>
+  </form>
+  <p class="muted prac-help">Po zakończeniu nie płacisz za tę osobę, a jej ewidencja zostaje do wglądu.</p>
+  {% else %}<form method="post" action="/pracownicy/{{ e.id }}/przywroc"><button class="btn small">Przywróć pracownika</button></form>{% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+[Unit]
+Description=Sygnavo: straz serwera (program, baza, dysk, kopie)
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/bin/bash @SERWER_DIR@/straz.sh
+Nice=5

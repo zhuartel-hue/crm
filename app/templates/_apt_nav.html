@@ -1,0 +1,11 @@
+{# Wspolny pasek modulu Apartamenty: Kalendarz | Rezerwacje | Sprzatanie | Apartamenty | Ceny. #}
+{% macro apt_tabs(active) %}
+<nav class="ktabs apt-tabs" aria-label="Apartamenty">
+  <a class="btn small{{ ' on' if active == 'kalendarz' }}" href="/apartamenty">Kalendarz</a>
+  <a class="btn small{{ ' on' if active == 'rezerwacje' }}" href="/apartamenty/rezerwacje">Rezerwacje</a>
+  <a class="btn small{{ ' on' if active == 'sprzatanie' }}" href="/apartamenty/sprzatanie">Sprzątanie</a>
+  {% if role != 'recepcja' %}<a class="btn small{{ ' on' if active == 'lista' }}" href="/apartamenty/lista">Apartamenty</a>
+  <a class="btn small{{ ' on' if active == 'ceny' }}" href="/apartamenty/ceny">Ceny i sezony</a>{% endif %}
+</nav>
+{% endmacro %}
+{% macro nights(n) %}{{ n }} {{ 'noc' if n == 1 else ('noce' if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else 'nocy') }}{% endmacro %}

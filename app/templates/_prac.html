@@ -1,0 +1,60 @@
+{# Wspolne elementy modulu Pracownicy (app/pracownicy_web.py). #}
+{% macro tabs(active, pending=0) %}
+<nav class="prac-tabs ktabs" aria-label="Pracownicy">
+  <a class="btn small{{ ' on' if active == 'lista' }}" href="/pracownicy">Pracownicy</a>
+  <a class="btn small{{ ' on' if active == 'wnioski' }}" href="/pracownicy/wnioski">Wnioski{% if pending %} <span class="cnt">{{ pending }}</span>{% endif %}</a>
+  <a class="btn small{{ ' on' if active == 'czas' }}" href="/pracownicy/czas">Czas pracy</a>
+  <a class="btn small{{ ' on' if active == 'kalendarz' }}" href="/pracownicy/kalendarz">Kalendarz urlopów</a>
+  <a class="btn small{{ ' on' if active == 'ustawienia' }}" href="/pracownicy/ustawienia">Ustawienia</a>
+</nav>
+{% endmacro %}
+{% macro kind(k, pending=false) %}{% set kk = KINDS.get(k) %}<span class="prac-k{{ ' pend' if pending }}" style="--c:{{ kk.color if kk else '#64748b' }}" title="{{ kk.label if kk else k }}{{ ' (czeka na decyzję)' if pending }}">{{ kk.short if kk else '?' }}</span>{% endmacro %}
+{% macro status(a) %}<span class="badge {{ {'pending': 'warn', 'approved': 'ok', 'rejected': 'due', 'cancelled': 'rej'}[a.status] }}">{{ STATUSES[a.status] }}</span>{% endmacro %}
+{% macro when(a) %}{{ a.date_from.strftime('%d.%m.%Y') if a.date_from == a.date_to else a.date_from.strftime('%d.%m') ~ '–' ~ a.date_to.strftime('%d.%m.%Y') }}{% endmacro %}
+{% macro size(a) %}{{ a.hours ~ ' h' if a.hours else a.days ~ (' dzień rob.' if a.days == 1 else ' dni rob.') }}{% endmacro %}
+{# Formularz nieobecnosci/wniosku. url: dokad wyslac; employee: czy pracownik (bez rodzajow tylko dla szefa). #}
+{% macro absence_form(url, f, employee, krew_dni, submit, people=none) %}
+<form method="post" action="{{ url }}" enctype="multipart/form-data" class="prac-abs" data-dn-form>
+<div class="prac-grid">
+  {% if people is not none %}<div class="wide"><label for="ab-emp">Pracownik</label><select name="employee_id" id="ab-emp" required>
+    <option value="">wybierz pracownika</option>{% for p in people %}<option value="{{ p.id }}" {{ 'selected' if f and f.employee_id|string == p.id|string }}>{{ p.last_name }} {{ p.first_name }}{{ ' · ' ~ p.position if p.position }}</option>{% endfor %}</select></div>{% endif %}
+  <div class="wide"><label for="ab-kind">Rodzaj</label><select name="kind" id="ab-kind">
+    {% for key, k in KINDS.items() if k.employee or not employee %}<option value="{{ key }}" data-hours="{{ 1 if k.hours else 0 }}" data-hint="{{ k.hint }}" {{ 'selected' if f and f.kind == key }}>{{ k.label }}</option>{% endfor %}</select>
+    <div class="muted prac-help" id="ab-hint"></div></div>
+  <div><label for="ab-od">Od</label><input type="date" id="ab-od" name="od" value="{{ f.od if f and f.od else '' }}" required></div>
+  <div><label for="ab-do">Do</label><input type="date" id="ab-do" name="do" value="{{ f.do if f and f.do else '' }}"></div>
+  <div id="ab-hours-box"><label for="ab-hours">Godzin (część dnia)</label><input type="number" id="ab-hours" name="hours" min="0" max="12" value="{{ f.hours if f and f.hours else '' }}" placeholder="cały dzień"></div>
+  <div class="wide"><label for="ab-comment">Komentarz</label><input id="ab-comment" name="comment" maxlength="2000" value="{{ f.comment if f and f.comment else '' }}" placeholder="{{ 'np. z jakiej okazji, zastępstwo' if employee else 'np. numer zaświadczenia' }}"></div>
+  <div class="wide"><label for="ab-files">Załącznik (zaświadczenie, zwolnienie; zdjęcie albo PDF do 10 MB)</label><input type="file" id="ab-files" name="files" multiple accept="image/*,application/pdf"></div>
+</div>
+<div class="muted prac-help" id="ab-days"></div>
+<p class="row" style="margin:8px 0 0"><button class="btn primary">{{ submit }}</button></p>
+</form>
+<script>
+(function () {
+  const k = document.getElementById('ab-kind'), od = document.getElementById('ab-od'), d = document.getElementById('ab-do');
+  const hb = document.getElementById('ab-hours-box'), hint = document.getElementById('ab-hint'), info = document.getElementById('ab-days');
+  const krew = {{ krew_dni|int }};
+  function sync() {
+    const o = k.options[k.selectedIndex];
+    hb.hidden = o.dataset.hours !== '1';
+    if (hb.hidden) document.getElementById('ab-hours').value = '';
+    hint.textContent = o.dataset.hint || '';
+    if (k.value === 'krwiodawstwo') info.textContent = krew === 2 ? 'Wpisz dzień oddania krwi: program doda też następny dzień (ustawienie firmy).' : 'Wpisz dzień oddania krwi.';
+    else info.textContent = 'Program liczy tylko dni robocze: bez sobót, niedziel i świąt.';
+  }
+  od.addEventListener('change', () => { if (!d.value || d.value < od.value) d.value = od.value; });
+  k.addEventListener('change', sync); sync();
+})();
+</script>
+{% endmacro %}
+{# Historia zmian dat wniosku (kto, kiedy, stare -> nowe) i formularz nowych dat. #}
+{% macro span(a1, a2) %}{{ a1.strftime('%d.%m.%Y') if a1 == a2 else a1.strftime('%d.%m') ~ '–' ~ a2.strftime('%d.%m.%Y') }}{% endmacro %}
+{% macro changes(a) %}{% if a.changes %}<div class="prac-help prac-chg">{% for c in a.changes %}<div>{{ {'done': 'Zmiana dat', 'rejected': 'Odrzucona zmiana dat', 'cancelled': 'Wycofana prośba o zmianę dat'}.get(c.status, 'Zmiana dat') }}: {{ span(c.old_from, c.old_to) }} → {{ span(c.new_from, c.new_to) }} · {{ c.by }}{% if c.created_at %}, {{ (c.created_at|lokalnie).strftime('%d.%m %H:%M') }}{% endif %}{% if c.note %} · „{{ c.note }}”{% endif %}</div>{% endfor %}</div>{% endif %}{% endmacro %}
+{% macro dates_form(action, a, label, hint, back='') %}<details class="prac-dates"><summary class="btn small">{{ label }}</summary>
+  <form method="post" action="{{ action }}" class="prac-dates-f">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+    <div><label for="nd-od-{{ a.id }}">Od</label><input type="date" id="nd-od-{{ a.id }}" name="od" value="{{ a.date_from.isoformat() }}" required></div>
+    <div><label for="nd-do-{{ a.id }}">Do</label><input type="date" id="nd-do-{{ a.id }}" name="do" value="{{ a.date_to.isoformat() }}"></div>
+    <div class="wide"><label for="nd-n-{{ a.id }}">Powód (nieobowiązkowy)</label><input id="nd-n-{{ a.id }}" name="note" maxlength="500" placeholder="np. przesunięcie po rozmowie"></div>
+    <div class="wide"><button class="btn small primary">Zapisz nowe daty</button> <span class="muted prac-help">{{ hint }}</span></div>
+  </form></details>{% endmacro %}

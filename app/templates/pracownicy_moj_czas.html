@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Mój czas pracy{% endblock %}
+{% block content %}
+{{ back_nav('/moj', 'Mój panel', 'Czas pracy') }}
+<div class="row"><h1 style="margin-right:auto">Czas pracy: {{ MONTHS[v.month - 1] }} {{ v.year }}</h1>
+  <span class="prac-nav"><a class="btn small" href="?m={{ prev }}" aria-label="Poprzedni miesiąc">←</a><a class="btn small" href="/moj/czas">Ten miesiąc</a><a class="btn small" href="?m={{ next }}" aria-label="Następny miesiąc">→</a></span>
+  <a class="btn small" href="/moj/karta.pdf?m={{ m }}" target="_blank" rel="noopener">Karta PDF</a></div>
+{% set boss = false %}{% set e = me %}{% set edit = 0 %}
+{% include "_prac_month.html" %}
+{% if not me.no_hours %}
+<section class="card" id="potwierdz">
+  <h2 style="margin-top:0">Potwierdzenie godzin</h2>
+  {% set changed = conf and (conf.worked != v.tot.worked or conf.norm != v.tot.norm) %}
+  {% if not v.closed %}<p class="muted prac-sum" style="margin:0">Godziny za ten miesiąc potwierdzisz podpisem, gdy szef zamknie miesiąc. Dostaniesz powiadomienie.</p>
+  {% elif conf and not changed %}<div class="row"><span class="badge ok">potwierdzone</span> <span class="prac-sum">{{ (conf.created_at|lokalnie).strftime('%d.%m.%Y %H:%M') if conf.created_at }} · {{ hm(conf.worked) }} h</span>
+    {% if conf.signature %}<img class="prac-sig" src="/moj/czas/podpis/{{ conf.id }}.png" alt="Twój podpis">{% endif %}</div>
+  {% else %}
+  {% if changed %}<div class="flash warn">Po Twoim potwierdzeniu szef zmienił godziny ({{ hm(conf.worked) }} h → {{ hm(v.tot.worked) }} h). Sprawdź i potwierdź jeszcze raz.</div>{% endif %}
+  <form method="post" action="/moj/czas/potwierdz" id="sig-form">
+    <input type="hidden" name="m" value="{{ m }}"><input type="hidden" name="signature" id="sig-data">
+    <label class="row" style="gap:6px;align-items:flex-start"><input type="checkbox" name="zgoda" value="1" required> <span class="prac-sum">Sprawdziłem godziny za {{ MONTHS[v.month - 1] }} {{ v.year }}: przepracowano <b>{{ hm(v.tot.worked) }} h</b>, wymiar {{ hm(v.tot.norm) }} h. Zgadzają się.</span></label>
+    <div class="prac-sigbox"><canvas id="sig-pad" width="600" height="180" aria-label="Pole na podpis palcem"></canvas><span class="muted prac-help">Podpisz się palcem albo myszką</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary" id="sig-ok">Potwierdzam i podpisuję</button><button type="button" class="btn small" id="sig-clear">Wyczyść podpis</button></div>
+    <p class="muted prac-help">Program zapisze datę, godzinę i urządzenie, a podpis pojawi się na karcie PDF. To potwierdzenie w Sygnavo, nie kwalifikowany podpis elektroniczny.</p>
+  </form>
+  <script>
+  (function () {
+    const c = document.getElementById('sig-pad'), x = c.getContext('2d'), out = document.getElementById('sig-data');
+    let drawing = false, drawn = false;
+    x.lineWidth = 2.5; x.lineCap = 'round'; x.strokeStyle = '#111';
+    const pos = ev => { const r = c.getBoundingClientRect(); return [(ev.clientX - r.left) * c.width / r.width, (ev.clientY - r.top) * c.height / r.height]; };
+    c.addEventListener('pointerdown', ev => { drawing = true; c.setPointerCapture(ev.pointerId); const [a, b] = pos(ev); x.beginPath(); x.moveTo(a, b); ev.preventDefault(); });
+    c.addEventListener('pointermove', ev => { if (!drawing) return; const [a, b] = pos(ev); x.lineTo(a, b); x.stroke(); drawn = true; ev.preventDefault(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => c.addEventListener(t, () => { drawing = false; }));
+    document.getElementById('sig-clear').addEventListener('click', () => { x.clearRect(0, 0, c.width, c.height); drawn = false; });
+    document.getElementById('sig-form').addEventListener('submit', ev => {
+      if (!drawn) { ev.preventDefault(); alert('Podpisz się palcem w ramce.'); return; }
+      out.value = c.toDataURL('image/png');
+    });
+  })();
+  </script>
+  {% endif %}
+</section>
+{% endif %}
+{% if not v.closed %}
+<form method="post" action="/moj/poprawka" class="card" id="poprawka">
+  <h2 style="margin-top:0">Poproś szefa o poprawkę</h2>
+  <div class="prac-grid">
+    <div><label for="fix-day">Dzień</label><input type="date" id="fix-day" name="day" min="{{ v.first.isoformat() }}" max="{{ [v.last, today]|min }}" required></div>
+    <div class="wide"><label for="fix-text">Co poprawić</label><input id="fix-text" name="text" maxlength="2000" required placeholder="np. skończyłem o 16:30, nie o 15:30"></div>
+  </div>
+  <input type="hidden" name="back" value="/moj/czas?m={{ m }}">
+  <p class="muted prac-help">Sam nie zmienisz zapisanego wpisu. Szef dostanie powiadomienie, a poprawka zostanie w historii.</p>
+  <button class="btn primary">Wyślij prośbę</button>
+</form>
+{% endif %}
+<script>
+document.querySelectorAll('.prac-fixday').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.getElementById('fix-day').value = b.dataset.day;
+    document.getElementById('poprawka').scrollIntoView({behavior: 'smooth', block: 'center'});
+    document.getElementById('fix-text').focus({preventScroll: true});
+  });
+});
+</script>
+{% endblock %}

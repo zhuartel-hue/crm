@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Sprzęt i serwis{% endblock %}
+{% block content %}
+<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Sprzęt i serwis</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button><a class="btn primary small" href="/sprzet/nowy">+ Sprzęt</a>
+  <input type="search" name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="nazwa, nr seryjny, inwentarzowy, kod, klient, lokalizacja" style="max-width:320px" aria-label="Szukaj">
+  {% if categories %}<select name="kategoria" style="max-width:160px" aria-label="Rodzaj" onchange="this.form.submit()"><option value="">wszystkie rodzaje</option>
+    {% for c in categories %}<option {{ 'selected' if c == kategoria }}>{{ c }}</option>{% endfor %}</select>{% endif %}
+  <select name="widok" style="max-width:230px" aria-label="Pokaż" onchange="this.form.submit()">
+    <option value="">w użyciu</option>
+    <option value="przeglady" {{ 'selected' if widok == 'przeglady' }}>przeglądy do zrobienia (30 dni)</option>
+    <option value="gwarancje" {{ 'selected' if widok == 'gwarancje' }}>kończące się gwarancje (60 dni)</option>
+    <option value="wycofane" {{ 'selected' if widok == 'wycofane' }}>wycofane</option>
+    <option value="wszystkie" {{ 'selected' if widok == 'wszystkie' }}>wszystkie (z wycofanymi)</option></select>
+  {% if clients %}<select name="kontrahent" style="max-width:200px" aria-label="Klient" onchange="this.form.submit()"><option value="">wszyscy klienci</option>
+    {% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if c.id == kontrahent }}>{{ c.name }}</option>{% endfor %}</select>{% endif %}
+  <label class="muted" style="font-size:calc(12px*var(--fs,1));margin:0">zakup od</label><input type="date" name="od" value="{{ od }}" style="max-width:140px" aria-label="Data zakupu od" onchange="this.form.submit()">
+  <label class="muted" style="font-size:calc(12px*var(--fs,1));margin:0">do</label><input type="date" name="do" value="{{ do }}" style="max-width:140px" aria-label="Data zakupu do" onchange="this.form.submit()">
+  <span class="spacer"></span><a class="btn small" href="{{ csv_url }}">CSV</a>
+</form>
+<div class="muted eq-total" style="font-size:calc(13px*var(--fs,1));margin:0 0 6px">{{ totals.count }} szt.{% if totals.priced %} · wartość zakupu: netto <b>{{ totals.net|money }}</b> zł, brutto <b>{{ totals.gross|money }}</b> zł{% if totals.priced < totals.count %} (z {{ totals.priced }} szt. z wpisaną kwotą){% endif %}{% endif %}</div>
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}<div class="card tbl"><table>
+<tr>{{ sth('nazwa', 'Urządzenie') }}{{ sth('klient', 'Klient') }}{{ sth('seryjny', 'Nr seryjny', 'hide-sm') }}{{ sth('lokalizacja', 'Lokalizacja', 'hide-sm') }}{{ sth('gwarancja', 'Gwarancja', 'hide-sm') }}{{ sth('przeglad', 'Przegląd') }}<th class="hide-sm n">Wartość netto</th></tr>
+{% for e in rows %}
+<tr><td><a href="/sprzet/{{ e.id }}">{{ e.name }}</a>{% if e.category %}<br><span class="muted" style="font-size:calc(12px*var(--fs,1))">{{ e.category }}{% if e.inventory_no %} · {{ e.inventory_no }}{% endif %}</span>{% endif %}
+  <div>{% include "_equipment_badges.html" %}</div></td>
+<td>{% if e.contractor %}{{ klink(e.contractor_id, e.contractor.name) }}{% endif %}</td>
+<td class="hide-sm">{{ e.serial_no }}</td><td class="hide-sm">{{ e.location }}</td>
+<td class="hide-sm">{{ e.warranty_until|date if e.warranty_until }}</td>
+<td>{{ e.next_service|date if e.next_service }}</td>
+<td class="hide-sm n">{{ e.value_net|money if e.value_net is not none }}</td></tr>
+{% else %}<tr><td colspan="7" class="muted">{{ 'Nic nie pasuje.' if q or widok or kategoria or kontrahent or od or do else 'Brak sprzętu. Dodaj pierwsze urządzenie przyciskiem „+ Sprzęt”.' }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

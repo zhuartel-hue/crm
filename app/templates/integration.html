@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}{{ i.kind_label }}{% endblock %}
+{% block content %}
+<div class="row"><h1>{{ i.kind_label }} · {{ i.name }}</h1>
+<span class="badge {{ 'ok' if i.state == 'active' else ('warn' if i.state in ('error', 'new') else '') }}">{{ i.state_label }}</span>
+<span class="spacer"></span>{% if i.kind == 'sms' %}<a class="btn" href="/ustawienia">← Ustawienia</a>{% else %}<a class="btn" href="/ustawienia/integracje">← Integracje</a>{% endif %}</div>
+{% if i.last_error %}<div class="flash warn">{{ i.last_error }}</div>{% endif %}
+
+{% if i.kind in ('shopify', 'allegro') %}
+<div class="card row" style="gap:8px;flex-wrap:wrap;align-items:center">
+  <span class="muted">Ostatnie pobranie: {{ (i.last_sync|lokalnie).strftime('%d.%m.%Y %H:%M') if i.last_sync else 'jeszcze nie' }} · zamówień: <a href="/zamowienia?q={{ ('Allegro' if i.kind == 'allegro' else i.kind_label)|urlencode }}">{{ stats.orders }}</a>
+  · {{ 'ofert' if i.kind == 'allegro' else 'produktów' }}: {{ stats.links }} (powiązanych {{ stats.linked }})</span>
+  <span class="spacer"></span>
+  {% if i.state in ('active', 'error') %}<form method="post" action="/ustawienia/integracje/{{ i.id }}/pobierz"><button class="btn small primary">Pobierz teraz</button></form>{% endif %}
+  {% if connected %}<a class="btn small" href="/ustawienia/integracje/{{ i.id }}/produkty">{{ 'Oferty i produkty' if i.kind == 'allegro' else 'Produkty sklepu' }}</a>{% endif %}
+</div>
+{% endif %}
+
+{% if i.kind == 'meta_leads' %}
+<div class="card row" style="gap:8px;flex-wrap:wrap;align-items:center">
+  <span class="muted">Ostatnie pobranie: {{ (i.last_sync|lokalnie).strftime('%d.%m.%Y %H:%M') if i.last_sync else 'jeszcze nie' }} · formularzy: {{ s.forms or 0 }} · zgłoszeń: {{ stats.leads or 0 }}</span>
+  <span class="spacer"></span>
+  {% if i.state in ('active', 'error') %}<form method="post" action="/ustawienia/integracje/{{ i.id }}/pobierz"><button class="btn small primary">Pobierz teraz</button></form>{% endif %}
+</div>
+{% endif %}
+
+<form method="post" action="{{ '/ustawienia/sms' if i.kind == 'sms' else '/ustawienia/integracje/' ~ i.id ~ '/klucze' }}" class="card" autocomplete="off">
+{% if i.kind == 'shopify' %}
+<h2 style="margin-top:0">Klucze sklepu</h2>
+<div class="grid">
+  <div style="grid-column:1/-1"><label>Adres sklepu w Shopify (….myshopify.com)</label><input name="shop" value="{{ s.shop or '' }}" placeholder="nazwa.myshopify.com" required></div>
+  <div><label>Client ID {% if masked.client_id %}<span class="muted">(zapisany {{ masked.client_id }})</span>{% endif %}</label><input name="client_id" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.client_id }}"></div>
+  <div><label>Client secret {% if masked.client_secret %}<span class="muted">(zapisany)</span>{% endif %}</label><input name="client_secret" type="password" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.client_secret }}"></div>
+  <div style="grid-column:1/-1"><label>albo stary token Admin API (shpat_…) {% if masked.admin_token %}<span class="muted">(zapisany)</span>{% endif %}</label><input name="admin_token" type="password"></div>
+  <div><label>Przy pierwszym pobraniu: zamówienia z ostatnich dni</label><input name="first_days" inputmode="numeric" value="{{ s.first_days or 30 }}"></div>
+</div>
+<p><button class="btn primary">Zapisz i sprawdź połączenie</button></p>
+<details><summary><b>Jak zdobyć klucze (5 minut)</b></summary>
+<ol style="line-height:1.7">
+  <li>Zaloguj się do <a href="https://dev.shopify.com/dashboard/" target="_blank" rel="noopener">dev.shopify.com/dashboard</a> tym samym kontem, co do sklepu.</li>
+  <li><b>Apps → Create app → Start from Dev Dashboard</b>, nazwa <b>Sygnavo</b>.</li>
+  <li>W <b>Versions</b>: App URL zostaw domyślny, w <b>Scopes</b> wpisz <code>read_orders,read_products,read_customers,read_inventory</code>, kliknij <b>Release</b>.</li>
+  <li><b>Install app</b> → wybierz swój sklep → <b>Install</b>.</li>
+  <li>W <b>Settings</b> skopiuj <b>Client ID</b> i <b>Client secret</b> i wklej tutaj.</li>
+</ol>
+<p class="muted">Sygnavo ma tylko odczyt: nie zmieni nic w sklepie. Jeśli Shopify zgłosi „shop_not_permitted”, sklep jest w innej organizacji niż aplikacja: w Dev Dashboard przełącz organizację na tę, w której jest sklep.</p>
+</details>
+
+{% elif i.kind == 'allegro' %}
+{% if allegro_central and not allegro_own %}
+<h2 style="margin-top:0">Połączenie z Allegro</h2>
+<p class="muted" style="margin-top:0">Sygnavo łączy się z Allegro przez aplikację Sygnavo. Na Allegro niczego nie zakładasz i nie wklejasz żadnych kluczy: kliknij niżej „Połącz z Allegro”, zaloguj się na swoje konto i zatwierdź dostęp.</p>
+<div class="grid">
+  <div><label>Przy pierwszym pobraniu: zamówienia z ostatnich dni</label><input name="first_days" inputmode="numeric" value="{{ s.first_days or 30 }}"></div>
+</div>
+<p><button class="btn">Zapisz</button></p>
+{% else %}
+<h2 style="margin-top:0">Aplikacja Allegro</h2>
+<div class="grid">
+  <div><label>Client ID {% if masked.client_id %}<span class="muted">(zapisany {{ masked.client_id }})</span>{% endif %}</label><input name="client_id" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.client_id }}"></div>
+  <div><label>Client Secret {% if masked.client_secret %}<span class="muted">(zapisany)</span>{% endif %}</label><input name="client_secret" type="password" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.client_secret }}"></div>
+  <div><label>Środowisko</label><select name="env"><option value="prod">Allegro (prawdziwe)</option><option value="sandbox" {{ 'selected' if s.env == 'sandbox' }}>Allegro Sandbox (test)</option></select></div>
+  <div><label>Przy pierwszym pobraniu: zamówienia z ostatnich dni</label><input name="first_days" inputmode="numeric" value="{{ s.first_days or 30 }}"></div>
+</div>
+<p><button class="btn">Zapisz</button></p>
+<details {{ 'open' if not masked.client_id }}><summary><b>Jak założyć aplikację (raz)</b></summary>
+<ol style="line-height:1.7">
+  <li>Zaloguj się na <a href="https://apps.developer.allegro.pl/" target="_blank" rel="noopener">apps.developer.allegro.pl</a> kontem sprzedawcy.</li>
+  <li><b>Dodaj nową aplikację</b>, nazwa <b>Sygnavo</b>, typ: aplikacja ma dostęp do przeglądarki.</li>
+  <li>Adres do przekierowania:
+    <div class="copy"><code id="cp-redirect">{{ redirect_url }}</code><button type="button" class="btn small" onclick="navigator.clipboard.writeText(document.getElementById('cp-redirect').textContent)">Kopiuj</button></div></li>
+  <li>Skopiuj <b>Client ID</b> i <b>Client Secret</b> tutaj, kliknij Zapisz, potem „Połącz z Allegro”.</li>
+</ol></details>
+
+{% endif %}
+
+{% elif i.kind == 'meta_leads' %}
+<h2 style="margin-top:0">Strona na Facebooku</h2>
+<p class="muted" style="margin-top:0">Ktoś wypełnia formularz w Twojej reklamie na Facebooku albo Instagramie, a Sygnavo co kilka minut zakłada go jako kontrahenta (albo dopisuje do istniejącego, po e-mailu lub telefonie), dodaje notatkę z odpowiedziami, ustawia „kontakt dziś” i wysyła powiadomienie.</p>
+<div class="grid">
+  <div><label>ID strony na Facebooku</label><input name="page_id" value="{{ s.page_id or '' }}" inputmode="numeric" placeholder="np. 61550000000000" required></div>
+  <div><label>Token strony {% if masked.page_token %}<span class="muted">(zapisany {{ masked.page_token }})</span>{% endif %}</label><input name="page_token" type="password" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.page_token }}" {{ '' if masked.page_token else 'required' }}></div>
+  <div><label>Przy pierwszym pobraniu: zgłoszenia z ostatnich dni (do 90)</label><input name="first_days" inputmode="numeric" value="{{ s.first_days or 30 }}"></div>
+</div>
+<p><button class="btn primary">Zapisz i sprawdź połączenie</button></p>
+<details {{ 'open' if not masked.page_token }}><summary><b>Jak zdobyć token (10 minut, raz)</b></summary>
+<ol style="line-height:1.7">
+  <li>Wejdź na <a href="https://business.facebook.com/settings" target="_blank" rel="noopener">business.facebook.com/settings</a> (Meta Business, konto firmy, do której należy strona).</li>
+  <li><b>Użytkownicy → Użytkownicy systemowi → Dodaj</b>, nazwa <b>Sygnavo</b>, rola: pracownik.</li>
+  <li><b>Przypisz zasoby</b> → Strony → Twoja strona → włącz <b>Zarządzanie stroną</b> (albo przynajmniej leady).</li>
+  <li><b>Wygeneruj token</b> → wybierz aplikację Sygnavo, ważność: <b>nigdy</b>, uprawnienia: <code>leads_retrieval</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_metadata</code>, <code>pages_manage_ads</code>.</li>
+  <li>Skopiuj token tutaj. ID strony jest na stronie: <b>Informacje → Przejrzystość strony</b> albo w adresie strony.</li>
+  <li>W <a href="https://www.facebook.com/business/help/1440176552713521" target="_blank" rel="noopener">ustawieniach dostępu do leadów</a> strony (Narzędzia biznesowe → Dostęp do leadów) upewnij się, że użytkownik systemowy Sygnavo ma dostęp.</li>
+</ol>
+<p class="muted">Sygnavo tylko odczytuje zgłoszenia. Nie publikuje postów, nie odpisuje klientom i nie zmienia reklam. Token jest zaszyfrowany. Formularze z reklam na Instagramie też przyjdą, bo należą do tej samej strony.</p>
+</details>
+
+{% elif i.kind == 'apaczka' %}
+<h2 style="margin-top:0">Klucze Apaczki</h2>
+<div class="grid">
+  <div><label>App ID {% if masked.app_id %}<span class="muted">(zapisany {{ masked.app_id }})</span>{% endif %}</label><input name="app_id" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.app_id }}"></div>
+  <div><label>App Secret {% if masked.app_secret %}<span class="muted">(zapisany)</span>{% endif %}</label><input name="app_secret" type="password" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked.app_secret }}"></div>
+</div>
+<p class="muted">Klucze: <a href="https://panel.apaczka.pl" target="_blank" rel="noopener">panel.apaczka.pl</a> → Ustawienia → API → dodaj aplikację „Sygnavo”.</p>
+{% set sn = s.sender or {} %}{% set pc = s.parcel or {} %}
+<h2>Nadawca</h2>
+<div class="grid">
+  <div><label>Nazwa</label><input name="sender_name" value="{{ sn.name or '' }}" maxlength="50"></div>
+  <div><label>Osoba kontaktowa</label><input name="sender_contact_person" value="{{ sn.contact_person or '' }}"></div>
+  <div><label>Ulica i numer</label><input name="sender_line1" value="{{ sn.line1 or '' }}"></div>
+  <div><label>Kod i miasto</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input name="sender_postal_code" value="{{ sn.postal_code or '' }}" style="max-width:100px"><input name="sender_city" value="{{ sn.city or '' }}"></div></div>
+  <div><label>Telefon</label><input name="sender_phone" value="{{ sn.phone or '' }}"></div>
+  <div><label>E-mail</label><input name="sender_email" value="{{ sn.email or '' }}"></div>
+  <div><label>Odbiór paczek</label><select name="pickup_type"><option value="SELF">Sam nadaję (paczkomat, punkt)</option><option value="COURIER" {{ 'selected' if s.pickup_type == 'COURIER' }}>Kurier przyjeżdża</option></select></div>
+  <div><label>Konto do pobrań (COD)</label><input name="cod_account" value="{{ s.cod_account or '' }}" placeholder="PL..."></div>
+  <div><label>Domyślna paczka: dł. × szer. × wys. (cm), waga (kg)</label><div class="row" style="gap:6px;flex-wrap:nowrap">
+    <input name="parcel_l" value="{{ pc.l or 30 }}" inputmode="numeric"><input name="parcel_w" value="{{ pc.w or 20 }}" inputmode="numeric"><input name="parcel_h" value="{{ pc.h or 10 }}" inputmode="numeric"><input name="parcel_kg" value="{{ pc.kg or 1 }}" inputmode="decimal"></div></div>
+</div>
+<p><button class="btn primary">Zapisz i sprawdź połączenie</button></p>
+
+{% elif i.kind == 'sms' %}
+<h2 style="margin-top:0">SMS do klientów</h2>
+<p class="muted" style="margin-top:0">SMS-y wysyłasz z karty kontrahenta (zakładka SMS). Najprościej z konta SMS Sygnavo: nie zakładasz żadnego konta u operatora, SMS-y rozliczasz w Sygnavo. Jeśli masz już konto u SMSAPI, SerwerSMS.pl albo JustSend, możesz wysyłać z niego. Twój klient widzi jako nadawcę nazwę wpisaną niżej.</p>
+<label>Skąd wysyłać</label>
+<div class="grid" id="sms-mode" style="margin-bottom:8px">
+  {% for k, label in SMS_MODES.items() %}<label class="choice"><input type="radio" name="mode" value="{{ k }}" {{ 'checked' if (s.mode or 'sygnavo') == k }} onchange="document.getElementById('sms-own').hidden=this.value!=='own'"> {{ label }}{% if k == 'sygnavo' %} <span class="muted">· 0,19 zł netto za SMS</span>{% endif %}</label>{% endfor %}
+</div>
+<div id="sms-own" {{ 'hidden' if s.mode != 'own' }}>
+<label>Dostawca</label>
+<div class="grid" id="sms-provider" style="margin-bottom:8px">
+  {% for k, p in SMS_OWN.items() %}<label class="choice"><input type="radio" name="provider" value="{{ k }}" {{ 'checked' if sms_provider == k }} onchange="document.querySelectorAll('[data-sms-key]').forEach(function(e){e.hidden=e.dataset.smsKey!==this.value},this)"> <b>{{ p[0] }}</b></label>{% endfor %}
+</div>
+{% for k, p in SMS_OWN.items() %}<div data-sms-key="{{ k }}" {{ 'hidden' if sms_provider != k }}>
+<div class="grid">
+  <div><label>{{ p[2][:1]|upper }}{{ p[2][1:] }} z {{ p[0] }} {% if masked[p[1]] %}<span class="muted">(zapisany {{ masked[p[1]] }})</span>{% endif %}</label><input name="{{ p[1] }}" type="password" autocomplete="off" placeholder="{{ 'zostaw puste, żeby nie zmieniać' if masked[p[1]] else 'wklej ' ~ p[2] }}"></div>
+</div>
+<details><summary><b>Jak zdobyć {{ p[2] }} w {{ p[0] }} (raz)</b></summary>
+<ol style="line-height:1.7">
+{% if k == 'smsapi' %}
+  <li>Zaloguj się na <a href="https://ssl.smsapi.pl" target="_blank" rel="noopener">ssl.smsapi.pl</a> (konto firmowe SMSAPI).</li>
+  <li>Dodaj nazwę nadawcy (np. nazwę salonu) i poczekaj na jej zatwierdzenie przez SMSAPI. Tę samą nazwę wpisz wyżej w polu „Nazwa nadawcy”.</li>
+  <li>W menu po lewej wejdź w <b>Ustawienia API → Tokeny API</b> i kliknij <b>Generuj token</b>. Wpisz nazwę (np. Sygnavo), zaznacz uprawnienia <b>SMS</b> i <b>Profil</b> (Profil pozwala Sygnavo sprawdzić połączenie i pokazać saldo punktów).</li>
+  <li>Skopiuj token od razu (SMSAPI pokazuje go tylko raz) i wklej go tutaj.</li>
+{% elif k == 'serwersms' %}
+  <li>Zaloguj się do panelu klienta na <a href="https://serwersms.pl" target="_blank" rel="noopener">serwersms.pl</a>.</li>
+  <li>Dodaj nazwę nadawcy i poczekaj na jej zatwierdzenie. Tę samą nazwę wpisz wyżej w polu „Nazwa nadawcy”.</li>
+  <li>Wejdź w <b>Ustawienia interfejsów → HTTPS API → Tokeny API</b>, wygeneruj token, skopiuj go i wklej tutaj.</li>
+{% else %}
+  <li>Załóż konto firmowe na <a href="https://justsend.pl/register" target="_blank" rel="noopener">justsend.pl/register</a>: imię i nazwisko osoby reprezentującej firmę, e-mail (login), telefon (kod przy logowaniu), dane do faktury.</li>
+  <li>Podpisz regulamin Profilem Zaufanym albo podpisem kwalifikowanym (wymaga tego JustSend). Weryfikacja trwa do 5 dni roboczych.</li>
+  <li>W panelu JustSend skopiuj klucz <b>App-Key</b> i wklej go tutaj.</li>
+{% endif %}
+  <li>Kliknij <b>Zapisz</b>. Sygnavo sprawdzi połączenie i pokaże saldo konta.</li>
+</ol>
+<p class="muted">Za SMS-y płacisz wtedy bezpośrednio {{ p[0] }} według jego cennika. Sygnavo nie dolicza nic za te SMS-y.</p>
+</details>
+</div>{% endfor %}
+</div>
+<div class="grid">
+  <div><label>Nazwa nadawcy (do 11 znaków, bez polskich liter)</label><input name="sender" value="{{ s.sender or '' }}" maxlength="11" required placeholder="np. SalonAnna"></div>
+</div>
+{% if remind and remind.moved %}<h2>Przypomnienia o wizytach</h2>
+<p>Przypomnienia SMS i e-mail ustawiasz teraz w <a href="/wizyty/wiadomosci">Recepcja → Wiadomości</a> (treść, kiedy, komu, włączanie).</p>
+{% elif remind %}<input type="hidden" name="remind_form" value="1">
+<h2>Przypomnienia o wizytach</h2>
+<div class="grid">
+  <div style="grid-column:1/-1"><label class="row" style="gap:6px;font-weight:normal"><input type="checkbox" name="remind" value="1" {{ 'checked' if remind.on }}> Wysyłaj klientom SMS z przypomnieniem o wizycie</label></div>
+  <div><label>Kiedy</label><select name="remind_hours">{% for h in remind.choices %}<option value="{{ h }}" {{ 'selected' if h == remind.hours }}>{{ h }} godz. przed wizytą</option>{% endfor %}</select></div>
+  <div style="grid-column:1/-1"><label>Treść (znaczniki: {data}, {godzina}, {firma}, {usluga})</label><textarea name="remind_text" rows="2" maxlength="300">{{ remind.text }}</textarea>
+  <div class="muted" style="font-size:calc(13px*var(--fs,1))">Przykładowe przypomnienie to {{ remind.parts }} SMS{{ '' if remind.parts == 1 else ('-y' if remind.parts < 5 else '-ów') }}. Bez polskich liter mieści się do 160 znaków w jednym SMS-ie, z polskimi literami 70. SMS-y wychodzą tylko między 8:00 a 21:00.</div></div>
+</div>
+{% endif %}
+{% if (s.mode or 'sygnavo') == 'sygnavo' and not sygnavo_ready %}<p class="muted">Konto SMS Sygnavo jest w przygotowaniu. Do jego uruchomienia SMS-y zapisują się w historii i wyjdą później.</p>{% endif %}
+<p><button class="btn primary">Zapisz</button></p>
+{% endif %}
+</form>
+{% if i.kind == 'sms' and i.id %}
+<form method="post" action="/ustawienia/sms/test" class="card row" id="sms-test" style="gap:6px;align-items:flex-end;flex-wrap:wrap">
+  <div><label>Testowy SMS na Twój numer</label><input name="phone" inputmode="tel" placeholder="600 100 200" required></div>
+  <button class="btn">Wyślij test</button>
+</form>
+<div class="card tbl"><table><tr><th>Wysłano</th><th class="hide-sm">Telefon</th><th>Treść</th><th>Status</th></tr>
+{% for x in sms_rows %}<tr><td style="white-space:nowrap">{{ (x.created_at|lokalnie).strftime('%d.%m %H:%M') if x.created_at }}</td><td class="hide-sm" style="white-space:nowrap">{{ x.phone }}</td><td>{{ x.body }}</td><td><span class="badge {{ 'ok' if x.status in ('sent', 'delivered', 'test') else ('warn' if x.status in ('error', 'undelivered') else '') }}" {% if x.error %}title="{{ x.error }}"{% endif %}>{{ x.status_label }}</span></td></tr>
+{% else %}<tr><td colspan="4" class="muted">Jeszcze nie wysłano żadnego SMS-a.</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% if i.kind == 'allegro' and (masked.client_id or allegro_central) %}
+{% if device %}
+<div class="card" id="allegro-device">
+  <h2 style="margin-top:0">Zatwierdź dostęp na Allegro</h2>
+  <p>Kliknij przycisk, zaloguj się na Allegro (konto, które chcesz połączyć) i potwierdź kod <b style="font-size:1.2em;letter-spacing:2px">{{ device.user_code }}</b>. Ta strona sama zauważy zgodę i pokaże „działa”.</p>
+  <p><a class="btn primary" href="{{ device.url }}" target="_blank" rel="noopener">Otwórz Allegro i zatwierdź</a>
+  <span class="muted" id="allegro-wait">Czekam na zgodę na Allegro…</span></p>
+  <p class="muted">Kod jest ważny do {{ device.until_local }}. Jeśli wygaśnie, kliknij „Połącz z Allegro” jeszcze raz.</p>
+</div>
+<script>
+(function () {
+  const every = {{ (device.interval or 5) * 1000 }};
+  let wait = every;
+  async function check() {
+    try {
+      const r = await fetch('/ustawienia/integracje/{{ i.id }}/allegro/sprawdz', {method: 'POST', credentials: 'same-origin'});
+      const b = await r.json();
+      if (b.state === 'ok' || b.state === 'error') { location.reload(); return; }
+      if (b.state === 'slow') wait += 5000;
+    } catch (e) {}
+    setTimeout(check, wait);
+  }
+  setTimeout(check, wait);
+})();
+</script>
+{% endif %}
+<form method="post" action="/ustawienia/integracje/{{ i.id }}/allegro" class="card">
+  <button class="btn {{ '' if device else 'primary' }}">{{ 'Nowy kod Allegro' if device else ('Połącz ponownie z Allegro' if connected else 'Połącz z Allegro') }}</button>
+  <span class="muted">Zalogujesz się na Allegro i zatwierdzisz dostęp. Sygnavo pobiera zamówienia i oferty; stan w ofercie zmienia tylko po Twoim kliknięciu.</span>
+</form>
+{% if allegro_central and allegro_own %}
+<form method="post" action="/ustawienia/integracje/{{ i.id }}/allegro/wspolna" class="card" onsubmit="return confirm('Usunąć własny klucz Allegro? Potem kliknij „Połącz z Allegro” i zatwierdź dostęp dla aplikacji Sygnavo.')">
+  <b>Własny klucz Allegro nie jest już potrzebny.</b> <span class="muted">Możesz przejść na aplikację Sygnavo: usuniemy Twój klucz, a Ty raz zatwierdzisz dostęp na Allegro. Pobrane zamówienia i powiązania ofert zostaną.</span>
+  <p style="margin-bottom:0"><button class="btn small">Przejdź na aplikację Sygnavo</button></p>
+</form>
+{% endif %}
+{% endif %}
+
+{% if i.id %}<div class="card row" style="gap:8px">
+  {% if i.state == 'off' %}<form method="post" action="{{ '/ustawienia/sms/stan' if i.kind == 'sms' else '/ustawienia/integracje/' ~ i.id ~ '/stan' }}"><input type="hidden" name="action" value="on"><button class="btn small">Włącz</button></form>
+  {% elif i.state != 'new' %}<form method="post" action="{{ '/ustawienia/sms/stan' if i.kind == 'sms' else '/ustawienia/integracje/' ~ i.id ~ '/stan' }}"><input type="hidden" name="action" value="off"><button class="btn small">{{ 'Wyłącz SMS' if i.kind == 'sms' else 'Wyłącz pobieranie' }}</button></form>{% endif %}
+  <form method="post" action="{{ '/ustawienia/sms/stan' if i.kind == 'sms' else '/ustawienia/integracje/' ~ i.id ~ '/stan' }}" onsubmit="return confirm({{ ("'Usunąć ustawienia SMS? Historia wysłanych SMS-ów zostanie.'" if i.kind == 'sms' else "'Usunąć integrację? Pobrane zamówienia i przesyłki zostaną.'")|safe }})"><input type="hidden" name="action" value="delete"><button class="btn small danger">{{ 'Usuń ustawienia SMS' if i.kind == 'sms' else 'Usuń integrację' }}</button></form>
+</div>{% endif %}
+{% endblock %}

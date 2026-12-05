@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_apt_nav.html" import apt_tabs with context %}
+{% block title %}Apartamenty{% endblock %}
+{% block content %}
+{{ apt_tabs('lista') }}
+<div class="row" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Apartamenty</h1><a class="btn primary small" href="/apartamenty/nowy">+ Apartament</a></div>
+{% set active = apts|selectattr('active')|list %}
+<div class="muted apt-sum">{{ active|length }} {{ 'apartament' if active|length == 1 else ('apartamenty' if 2 <= active|length % 10 <= 4 and not 12 <= active|length % 100 <= 14 else 'apartamentów') }} · moduł kosztuje 99 zł netto miesięcznie za pierwszy i 39 zł za każdy kolejny aktywny apartament</div>
+<div class="card tbl"><table>
+<tr><th>Apartament</th><th class="hide-sm">Adres</th><th class="n">Osoby</th><th class="n">Cena za noc</th><th class="hide-sm">Sprząta</th><th>CWTON</th></tr>
+{% for a in apts %}
+<tr><td><span class="apt-dot" style="background:{{ a.color }}"></span><a href="/apartamenty/lista/{{ a.id }}">{{ a.name }}</a>{% if not a.active %} <span class="badge">wyłączony</span>{% endif %}</td>
+<td class="hide-sm">{{ a.address }}</td>
+<td class="n">{{ a.max_guests }}</td>
+<td class="n">{% if a.base_price is not none %}{{ a.base_price|money }} zł{% else %}<span class="muted">brak</span>{% endif %}{% if a.weekend_price is not none %} <span class="muted">· weekend {{ a.weekend_price|money }}</span>{% endif %}</td>
+<td class="hide-sm">{{ (a.cleaner.name or a.cleaner.login) if a.cleaner else '–' }}</td>
+<td>{% if a.cwton %}{{ a.cwton }}{% else %}<span class="badge warn">brak numeru</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">Nie ma jeszcze apartamentów. Dodaj pierwszy przyciskiem „+ Apartament”.</td></tr>{% endfor %}
+</table></div>
+<p class="muted apt-help">Numer CWTON to numer z państwowego rejestru najmu krótkoterminowego. Gdy go dostaniesz, wpisz go przy apartamencie: program pokaże go na fakturze.</p>
+{% endblock %}

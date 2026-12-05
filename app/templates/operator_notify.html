@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Powiadomienia · Panel Sygnavo{% endblock %}
+{% block content %}
+<style>
+.nt-mail{border:1px solid var(--line2);border-radius:4px;margin:0 0 12px;background:var(--card)}
+.nt-head{padding:6px 10px;border-bottom:1px solid var(--line2);font-size:calc(13px*var(--fs,1))}
+.nt-head b{font-size:calc(14px*var(--fs,1))}
+.nt-who{display:inline-block;font-size:calc(11px*var(--fs,1));padding:1px 6px;border-radius:3px;background:var(--line2);margin-right:6px}
+.nt-who.k{background:var(--accent);color:#fff}
+.nt-body{white-space:pre-wrap;font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;padding:10px;margin:0;overflow-wrap:anywhere}
+.nt-list{border-collapse:collapse;width:100%;font-size:calc(13px*var(--fs,1))}
+.nt-list td,.nt-list th{padding:4px 6px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
+.nt-err{color:var(--danger)}
+.nt-btn{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
+</style>
+<p class="muted" style="margin:0"><a href="/operator">← Panel Sygnavo</a></p>
+<h1>Powiadomienia</h1>
+<p class="muted">Dostajesz e-mail, gdy nowa firma założy konto, gdy klient zmieni plan albo dokupi miejsce i gdy skończy się okres próbny bez opłaty. Wysyłamy z {{ sender or "skrzynki systemowej" }}. Klient tych maili nie dostaje.</p>
+
+<form method="post" action="/operator/powiadomienia/adresy" class="card">
+<label for="emails"><b>Wysyłaj na adresy</b> <span class="muted" style="font-size:calc(13px*var(--fs,1))">(kilka po przecinku; puste = bez maili)</span></label>
+<input type="text" id="emails" name="emails" value="{{ emails }}" style="width:100%;margin:6px 0" autocomplete="off">
+<button class="btn primary">Zapisz adresy</button>
+</form>
+
+<form method="post" action="/operator/powiadomienia/test" class="card">
+<b>Powiadomienia testowe</b>
+<p class="muted" style="margin:4px 0 8px">Wyślemy {{ samples|selectattr("who", "equalto", "Ty")|list|length }} maile z tematem „[TEST]” na adresy powyżej, żeby zobaczyć, jak wyglądają w skrzynce.{% if test_panel %} Na panelu testowym maile nie wychodzą (zobaczysz błąd na liście niżej).{% endif %}</p>
+<button class="btn">Wyślij powiadomienia testowe</button>
+</form>
+
+<h2>Wzory maili</h2>
+<p class="muted">Na przykładowej firmie. „Ty” to powiadomienia dla Ciebie, „Klient” to maile, które dostaje właściciel firmy klienta.</p>
+{% for m in samples %}
+<div class="nt-mail">
+<div class="nt-head"><span class="nt-who {{ 'k' if m.who == 'Klient' }}">{{ m.who }}</span>{{ m.when }}<br><b>{{ m.subject }}</b></div>
+<pre class="nt-body">{{ m.body }}</pre>
+</div>
+{% endfor %}
+
+<h2>Ostatnie powiadomienia</h2>
+<div class="card" style="overflow-x:auto">
+{% if recent %}
+<table class="nt-list">
+<tr><th>Kiedy</th><th>Temat</th><th>Stan</th></tr>
+{% for n in recent %}
+<tr><td style="white-space:nowrap">{{ (n.created_at|lokalnie).strftime("%d.%m.%Y %H:%M") if n.created_at }}</td><td>{{ n.subject }}</td>
+<td>{% if n.sent_at %}wysłane{% elif n.error %}<span class="nt-err">{{ n.error }}</span> · <form method="post" action="/operator/powiadomienia/{{ n.id }}/ponow" style="display:inline;margin:0"><button class="nt-btn">wyślij ponownie</button></form>{% else %}czeka{% endif %}</td></tr>
+{% endfor %}
+</table>
+{% else %}<p class="muted" style="margin:0">Jeszcze nic.</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}{{ a.name if a.id else 'Nowy apartament' }}{% endblock %}
+{% block content %}
+{{ back_nav('/apartamenty/lista', 'Apartamenty', a.name if a.id else 'Nowy apartament') }}
+<h1>{{ a.name if a.id else 'Nowy apartament' }}</h1>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+{% macro m(v) %}{{ v|money if v is not none else '' }}{% endmacro %}
+<form method="post" action="{{ '/apartamenty/lista/%d' % a.id if a.id else '/apartamenty/nowy' }}" data-dn-form>
+<div class="card"><h2 style="margin-top:0">Apartament</h2><div class="grid">
+  <div><label for="ap-name">Nazwa</label><input id="ap-name" name="name" value="{{ a.name or '' }}" required maxlength="120" placeholder="np. Apartament Morski 12"></div>
+  <div style="grid-column:span 2"><label for="ap-addr">Adres</label><input id="ap-addr" name="address" value="{{ a.address or '' }}" maxlength="300"></div>
+  <div><label for="ap-max">Maks. liczba osób</label><input id="ap-max" type="number" min="1" max="50" name="max_guests" value="{{ a.max_guests or 2 }}"></div>
+  <div><label for="ap-beds">Łóżka</label><input id="ap-beds" name="beds" value="{{ a.beds or '' }}" maxlength="120" placeholder="np. 1 podwójne, sofa"></div>
+  <div><label for="ap-cw">Numer CWTON</label><input id="ap-cw" name="cwton" value="{{ a.cwton or '' }}" maxlength="40"><div class="muted apt-help">z rejestru najmu krótkoterminowego; trafia na fakturę</div></div>
+  <div><label for="ap-in">Zameldowanie od</label><input id="ap-in" type="time" name="checkin_time" value="{{ a.checkin_time or '15:00' }}"></div>
+  <div><label for="ap-out">Wymeldowanie do</label><input id="ap-out" type="time" name="checkout_time" value="{{ a.checkout_time or '11:00' }}"></div>
+  <div><label for="ap-col">Kolor w kalendarzu</label><select id="ap-col" name="color">{% for c in COLORS %}<option value="{{ c }}" {{ 'selected' if a.color == c }}>{{ ['niebieski', 'zielony', 'pomarańczowy', 'czerwony', 'fioletowy', 'morski', 'różowy', 'szary'][loop.index0] }}</option>{% endfor %}</select></div>
+  <div style="grid-column:1/-1"><label for="ap-desc">Opis dla gościa</label><textarea id="ap-desc" name="description" rows="2" maxlength="5000">{{ a.description or '' }}</textarea></div>
+  <div style="grid-column:1/-1"><label for="ap-acc">Instrukcja: dojazd, kod do drzwi lub skrytki, wifi</label><textarea id="ap-acc" name="access_info" rows="2" maxlength="5000">{{ a.access_info or '' }}</textarea><div class="muted apt-help">Widzi ją recepcja i osoba sprzątająca. Gościom wyślesz ją w wiadomości.</div></div>
+</div></div>
+<div class="card"><h2 style="margin-top:0">Ceny (brutto)</h2><div class="grid">
+  <div><label for="ap-bp">Cena za noc</label><input id="ap-bp" name="base_price" inputmode="decimal" value="{{ m(a.base_price) }}" placeholder="np. 300,00"></div>
+  <div><label for="ap-wp">Cena za noc w weekend</label><input id="ap-wp" name="weekend_price" inputmode="decimal" value="{{ m(a.weekend_price) }}"><div class="muted apt-help">noce z piątku i z soboty; puste = zwykła cena</div></div>
+  <div><label for="ap-mn">Minimalny pobyt (noce)</label><input id="ap-mn" type="number" min="1" max="60" name="min_nights" value="{{ a.min_nights or 1 }}"></div>
+  <div><label for="ap-cf">Sprzątanie końcowe</label><input id="ap-cf" name="cleaning_fee" inputmode="decimal" value="{{ m(a.cleaning_fee) }}"></div>
+  <div><label for="ap-ig">Osób w cenie</label><input id="ap-ig" type="number" min="1" max="50" name="included_guests" value="{{ a.included_guests or a.max_guests or 2 }}"></div>
+  <div><label for="ap-eg">Dopłata za osobę ponad to, za noc</label><input id="ap-eg" name="extra_guest_fee" inputmode="decimal" value="{{ m(a.extra_guest_fee) }}"></div>
+  <div><label for="ap-ln">Rabat od liczby nocy</label><input id="ap-ln" type="number" min="0" max="365" name="long_stay_nights" value="{{ a.long_stay_nights or '' }}" placeholder="np. 7"></div>
+  <div><label for="ap-lp">Rabat (%)</label><input id="ap-lp" type="number" min="0" max="90" name="long_stay_pct" value="{{ a.long_stay_pct or '' }}" placeholder="np. 10"></div>
+  <div><label for="ap-lf">Opłata miejscowa za osobę i noc</label><input id="ap-lf" name="local_fee" inputmode="decimal" value="{{ m(a.local_fee) }}"><div class="muted apt-help">gdy gmina ją pobiera; pokazujemy ją osobno, nie na fakturze</div></div>
+  <div><label for="ap-vat">VAT</label><select id="ap-vat" name="vat_rate">{% for v in VAT_RATES %}<option value="{{ v }}" {{ 'selected' if a.vat_rate == v }}>{{ v ~ '%' if v != 'zw' else 'zwolniony' }}</option>{% endfor %}</select><div class="muted apt-help">usługi noclegowe: zwykle 8%</div></div>
+</div><p class="muted apt-help" style="margin:8px 0 0">Inne ceny na wakacje, ferie czy święta ustawisz w zakładce <a href="/apartamenty/ceny">Ceny i sezony</a>.</p></div>
+<div class="card"><h2 style="margin-top:0">Sprzątanie i właściciel</h2><div class="grid">
+  <div><label for="ap-cl">Kto zwykle sprząta</label><select id="ap-cl" name="cleaner_user_id"><option value="">—</option>{% for u in cleaners %}<option value="{{ u.id }}" {{ 'selected' if a.cleaner_user_id == u.id }}>{{ u.name or u.login }}</option>{% endfor %}</select>
+    <div class="muted apt-help">{% if cleaners %}Po każdym wyjeździe gościa sprzątanie trafi do tej osoby.{% else %}Dodaj osobę z rolą „Sprzątanie” w <a href="/ustawienia/uzytkownicy">Użytkownikach</a>: zobaczy swoje sprzątania na telefonie.{% endif %}</div></div>
+  <div><label for="ap-ow">Właściciel lokalu (gdy zarządzasz cudzym)</label><select id="ap-ow" name="owner_contractor_id" data-kontrahent><option value=""></option>{% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }} {{ c.phone }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == a.owner_contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div style="grid-column:1/-1"><label for="ap-chk">Lista kontrolna sprzątania (jedna rzecz w linii)</label><textarea id="ap-chk" name="checklist" rows="6" maxlength="5000">{{ a.checklist or '' }}</textarea></div>
+  <div style="grid-column:1/-1"><label><input type="hidden" name="active" value="0"><input type="checkbox" name="active" value="1" {{ 'checked' if a.active or not a.id }}> Aktywny (widoczny w kalendarzu i liczony w abonamencie)</label></div>
+</div></div>
+<div class="row"><button class="btn primary">Zapisz</button><a class="btn" href="/apartamenty/lista">Anuluj</a><span class="spacer"></span></div>
+</form>
+{% if a.id %}<form method="post" action="/apartamenty/lista/{{ a.id }}/usun" style="margin-top:8px" onsubmit="return confirm('Usunąć apartament {{ a.name|e }}? Gdy ma rezerwacje, zostanie tylko wyłączony.')"><button class="btn danger small">Usuń apartament</button></form>{% endif %}
+{% endblock %}

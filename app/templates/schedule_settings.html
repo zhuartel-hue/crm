@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Grafik<script>
+// Godziny z przerwa („9:00-13:00, 14:00-17:00”) nie moga byc uciete: pole poszerza sie po wpisaniu przecinka.
+document.querySelectorAll('.appt-hrs').forEach(i => i.addEventListener('input', () => i.classList.toggle('wide', i.value.includes(','))));
+</script>
+{% endblock %}
+{% block content %}
+{{ back_nav('/wizyty', 'Recepcja', 'Grafik') }}
+<div class="row"><h1>Grafik</h1><span class="spacer"></span><a class="btn" href="/wizyty">Recepcja</a></div>
+<p class="muted appt-help">Osoby przyjmujące klientów i ich godziny pracy, gabinety i urządzenia oraz czas usług. Godziny wpisz jak <b>9:00-17:00</b>, z przerwą jak <b>9:00-13:00, 14:00-17:00</b>; puste pole = dzień wolny.</p>
+<form method="post" action="/ustawienia/grafik" data-dn-form>
+<div class="card"><h2 class="appt-h2">Osoby</h2>
+  {% if billed and can_open('/ustawienia/plan') %}{% set n = people|selectattr('active')|list|length %}<p class="muted appt-help">Recepcja kosztuje 49 zł netto miesięcznie za pierwszą aktywną osobę i 29 zł za każdą kolejną, najwyżej 299 zł za firmę. Teraz: {{ n }} {{ 'osoba' if n == 1 else ('osoby' if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else 'osób') }} = {{ '%.2f'|format(price(n))|replace('.', ',') }} zł. Gabinety i urządzenia są bez opłat.</p>{% endif %}
+  <div class="tbl-scroll"><table class="appt-staff">
+  <thead><tr><th>Imię i nazwisko</th><th>Kolor</th>{% for d in DAYS %}<th>{{ d }}</th>{% endfor %}<th>Aktywna</th></tr></thead>
+  <tbody>
+  {% for r in people %}{% set h = hours_of(r) %}
+  <tr><td><input type="hidden" name="person_id" value="{{ r.id }}"><input name="person_name" value="{{ r.name }}" aria-label="Imię i nazwisko"></td>
+    <td><input type="color" name="person_color" value="{{ r.color }}" aria-label="Kolor"></td>
+    {% for d in range(7) %}<td><input name="person_h_{{ r.id }}_{{ d }}" value="{{ h.get(d, '') }}" placeholder="wolne" aria-label="{{ DAYS[d] }}" class="appt-hrs{{ ' wide' if ',' in h.get(d, '') }}"></td>{% endfor %}
+    <td><input type="checkbox" name="person_active" value="{{ r.id }}" {{ 'checked' if r.active }} aria-label="Aktywna"></td></tr>
+  {% endfor %}
+  <tr class="appt-new"><td><input type="hidden" name="person_id" value=""><input name="person_name" placeholder="+ nowa osoba, np. Anna Kowalska" aria-label="Nowa osoba"></td>
+    <td><input type="color" name="person_color" value="#2563eb" aria-label="Kolor"></td>
+    {% for d in range(7) %}<td><input name="person_h_new{{ people|length }}_{{ d }}" value="{{ '9:00-17:00' if d < 5 else '' }}" placeholder="wolne" aria-label="{{ DAYS[d] }}" class="appt-hrs"></td>{% endfor %}
+    <td></td></tr>
+  </tbody></table></div>
+</div>
+<div class="card"><h2 class="appt-h2">Gabinety i urządzenia</h2>
+  <p class="muted appt-help">Opcjonalnie. Gdy wybierzesz gabinet przy wizycie, program pilnuje, żeby nie był zajęty dwa razy.</p>
+  <table class="appt-rooms"><tbody>
+  {% for r in rooms %}<tr><td><input type="hidden" name="room_id" value="{{ r.id }}"><input name="room_name" value="{{ r.name }}" aria-label="Nazwa gabinetu"><input type="hidden" name="room_color" value="{{ r.color }}"></td>
+    <td><label class="appt-chk"><input type="checkbox" name="room_active" value="{{ r.id }}" {{ 'checked' if r.active }}>aktywny</label></td></tr>{% endfor %}
+  <tr><td><input type="hidden" name="room_id" value=""><input name="room_name" placeholder="+ nowy gabinet, np. Gabinet 1, Laser" aria-label="Nowy gabinet"><input type="hidden" name="room_color" value=""></td><td></td></tr>
+  </tbody></table>
+</div>
+<div class="card"><h2 class="appt-h2">Czas usług</h2>
+  {% if services %}<table class="appt-svc"><tbody>
+  {% for p in services %}<tr><td>{% if can_open('/produkty') %}<a href="/produkty/{{ p.id }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td><td class="n">{{ p.price_gross|money if p.price_gross is not none }}{{ ' zł' if p.price_gross is not none }}</td>
+    <td class="n"><input type="number" name="svc_{{ p.id }}" min="0" max="720" step="5" value="{{ p.duration_minutes or '' }}" placeholder="min" aria-label="Czas usługi {{ p.name }} w minutach"></td><td class="muted">min</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">Nie ma jeszcze usług. Dodaj je w {% if can_open('/produkty') %}<a href="/produkty/nowy">Produktach</a>{% else %}Produktach (osoba z dostępem do produktów){% endif %} jako „usługa” (np. „Mezoterapia igłowa”, cena brutto), a potem wpisz tu, ile trwają.</p>{% endif %}
+</div>
+<div class="row" style="margin-bottom:16px"><button class="btn primary">Zapisz grafik</button></div>
+</form>
+{% set active_people = people|selectattr('active')|list %}
+<div class="card" id="urlopy"><h2 class="appt-h2">Urlopy i nieobecności</h2>
+  <p class="muted appt-help">W tych dniach osoby nie ma w Wolnych terminach, a Recepcja pokazuje „urlop” zamiast godzin pracy.</p>
+  {% if absences %}<div class="tbl-scroll"><table class="appt-abs"><tbody>
+  {% for x in absences %}<tr{{ ' class=appt-abs-now' if x.date_from <= today }}><td><span class="appt-dot" style="background:{{ x.resource.color }}"></span>{{ x.resource.name }}</td>
+    <td>{{ x.kind_label }}</td><td class="nowrap">{{ x.date_from.strftime('%d.%m.%Y') }}{% if x.date_to != x.date_from %} – {{ x.date_to.strftime('%d.%m.%Y') }}{% endif %}</td>
+    <td class="muted">{{ x.note }}</td>
+    <td class="n"><form method="post" action="/ustawienia/grafik/urlop/{{ x.id }}/usun" style="margin:0"><button class="btn xs danger" title="Usuń" aria-label="Usuń: {{ x.resource.name }}, {{ x.kind_label }} od {{ x.date_from.strftime('%d.%m') }}">Usuń</button></form></td></tr>
+  {% endfor %}</tbody></table></div>{% else %}<p class="muted appt-help">Brak zaplanowanych urlopów.</p>{% endif %}
+  {% if active_people %}<form method="post" action="/ustawienia/grafik/urlop" class="appt-absform">
+    <div><label for="abs-who">Osoba</label><select name="resource_id" id="abs-who" required><option value="">—</option>{% for r in active_people %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}</select></div>
+    <div><label for="abs-kind">Rodzaj</label><select name="kind" id="abs-kind">{% for k, v in ABSENCE_KINDS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div><label for="abs-from">Od</label><input type="date" name="date_from" id="abs-from" value="{{ today.isoformat() }}" required></div>
+    <div><label for="abs-to">Do (włącznie)</label><input type="date" name="date_to" id="abs-to" value="{{ today.isoformat() }}"></div>
+    <div><label for="abs-note">Notatka</label><input name="note" id="abs-note" maxlength="200" placeholder="opcjonalnie"></div>
+    <div class="appt-absbtn"><button class="btn primary">Dodaj</button></div>
+  </form>{% else %}<p class="muted appt-help">Najpierw dodaj osoby w tabeli powyżej.</p>{% endif %}
+</div>
+<script>
+// Godziny z przerwa („9:00-13:00, 14:00-17:00”) nie moga byc uciete: pole poszerza sie po wpisaniu przecinka.
+document.querySelectorAll('.appt-hrs').forEach(i => i.addEventListener('input', () => i.classList.toggle('wide', i.value.includes(','))));
+</script>
+{% endblock %}

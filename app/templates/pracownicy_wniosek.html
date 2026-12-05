@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% import "_prac.html" as pr with context %}
+{% block title %}Wniosek o urlop{% endblock %}
+{% block content %}
+{{ back_nav('/moj', 'Mój panel', 'Nowy wniosek') }}
+<h1>Wniosek o urlop lub nieobecność</h1>
+<div class="split">
+<div class="card">{{ pr.absence_form('/moj/wnioski', form, true, krew_dni, 'Wyślij wniosek') }}</div>
+<div>
+{% if bal %}<div class="card"><h2 style="margin-top:0">Urlop {{ bal.year }}</h2>
+  <div class="kstats"><span class="kstat"><span class="l">zostało</span><b>{{ bal.left }}</b> dni</span>{% if bal.pending %}<span class="kstat"><span class="l">czeka na decyzję</span><b>{{ bal.pending }}</b></span>{% endif %}</div>
+  <p class="muted prac-help">Urlop na żądanie (do 4 dni w roku) też liczy się z tej puli.</p></div>{% endif %}
+<div class="card"><p class="muted prac-sum" style="margin:0">Szef dostanie powiadomienie. Gdy zdecyduje, zobaczysz to w Moim panelu (powiadomienia na telefon włączysz w Konto → Powiadomienia). Wniosek, który czeka, możesz anulować.</p></div>
+</div>
+</div>
+{% endblock %}

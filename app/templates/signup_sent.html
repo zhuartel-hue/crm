@@ -1,0 +1,6 @@
+{% set page_title = "Sprawdź skrzynkę" %}{% include "_signup_head.html" %}
+<h1 class="signup-h">Sprawdź skrzynkę</h1>
+<p>Wysłaliśmy link aktywacyjny na <b>{{ email }}</b>. Kliknij go, żeby założyć konto firmy. Link działa 48 godzin.</p>
+<p class="muted">Nic nie przyszło po 5 minutach? Sprawdź spam albo zarejestruj się jeszcze raz.</p>
+{% if test_link %}<div class="flash">Panel testowy nie wysyła maili. Link aktywacyjny: <a href="{{ test_link }}">aktywuj konto</a></div>{% endif %}
+</div><p class="login-ft"><a href="/login">Wróć do logowania</a></p></main></body></html>

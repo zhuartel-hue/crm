@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_apt_nav.html" import apt_tabs, nights with context %}
+{% block title %}Apartamenty{% endblock %}
+{% block content %}
+{{ apt_tabs('kalendarz') }}
+<div class="row apt-top"><h1 style="margin:0 6px 0 0">Kalendarz</h1>
+  <a class="btn primary" href="/apartamenty/rezerwacje/nowa">+ Rezerwacja</a>
+  <span class="spacer"></span>
+  <a class="btn" href="?od={{ tl.prev.isoformat() }}&dni={{ n }}" aria-label="Wcześniej">‹</a>
+  <a class="btn{{ ' primary' if tl.start <= tl.today < tl.end }}" href="/apartamenty?dni={{ n }}">Dziś</a>
+  <a class="btn" href="?od={{ tl.next.isoformat() }}&dni={{ n }}" aria-label="Później">›</a>
+  <form method="get" style="margin:0" class="row"><input type="date" name="od" value="{{ tl.start.isoformat() }}" aria-label="Pokaż od dnia" onchange="this.form.submit()" style="width:auto"><input type="hidden" name="dni" value="{{ n }}"></form>
+  <nav class="st-seg" aria-label="Okres"><a class="{{ 'on' if n == 14 }}" href="?od={{ tl.start.isoformat() }}&dni=14">2 tygodnie</a><a class="{{ 'on' if n == 31 }}" href="?od={{ tl.start.isoformat() }}&dni=31">miesiąc</a></nav>
+</div>
+{% set alarms = lists.cleaning|selectattr('state', 'equalto', 'alarm')|list %}
+{% if alarms %}<div class="flash warn" role="alert">Nieposprzątane, a gość przyjeżdża dziś: {% for b in alarms %}<b>{{ b.a.name }}</b>{{ ', ' if not loop.last }}{% endfor %}. <a href="/apartamenty/sprzatanie">Sprzątanie</a></div>{% endif %}
+{% if not apts %}<div class="card apt-hint">{% if role == 'recepcja' %}Nie ma jeszcze apartamentów. Doda je właściciel firmy.{% else %}Dodaj pierwszy apartament: nazwę, adres, liczbę osób i cenę za noc. <a class="btn small primary" href="/apartamenty/nowy">+ Apartament</a>{% endif %}</div>
+{% else %}
+<div class="apt-today">
+  <div class="card apt-dcol"><b>Przyjazdy dziś ({{ lists.arrivals|length }})</b>
+    {% for r in lists.arrivals %}<a class="apt-li" href="/apartamenty/rezerwacje/{{ r.id }}"><span class="apt-dot" style="background:{{ r.apartment.color }}"></span>{{ r.guest_label }} <span class="muted">· {{ r.apartment.name }} · {{ r.apartment.checkin_time }} · {{ r.guests }} os.</span></a>{% else %}<div class="muted">nikt</div>{% endfor %}</div>
+  <div class="card apt-dcol"><b>Wyjazdy dziś ({{ lists.departures|length }})</b>
+    {% for r in lists.departures %}<a class="apt-li" href="/apartamenty/rezerwacje/{{ r.id }}"><span class="apt-dot" style="background:{{ r.apartment.color }}"></span>{{ r.guest_label }} <span class="muted">· {{ r.apartment.name }} · do {{ r.apartment.checkout_time }}</span></a>{% else %}<div class="muted">nikt</div>{% endfor %}</div>
+  <div class="card apt-dcol"><b>Sprzątanie dziś</b>
+    {% for b in lists.cleaning if b.t %}<a class="apt-li" href="/apartamenty/sprzatanie/{{ b.t.id }}"><span class="apt-st st-{{ b.state }}">{{ b.label }}</span> {{ b.a.name }}{% if b.t.assignee %} <span class="muted">· {{ b.t.assignee.name or b.t.assignee.login }}</span>{% endif %}</a>{% else %}<div class="muted">nic do sprzątania</div>{% endfor %}</div>
+</div>
+<p class="muted apt-sum">{{ tl.title }} · kliknij wolny dzień, żeby dodać rezerwację; pasek rezerwacji możesz przeciągnąć na inny dzień albo apartament (na telefonie przytrzymaj palec).</p>
+<div class="card apt-wrap">
+  <div class="apt-grid{{ " apt-m" if n > 20 }}" style="grid-template-columns:var(--aptw) repeat({{ 2*n }},minmax(var(--apth),1fr));min-width:calc(var(--aptmin) + {{ 2*n }}*var(--apth))" data-apt-grid data-start="{{ tl.start.isoformat() }}" data-days="{{ n }}">
+    <div class="apt-corner">Apartament</div>
+    {% for d in tl.days %}<div class="apt-dh{{ ' wk' if d.weekday() >= 5 }}{{ ' td' if d == tl.today }}" style="grid-column:{{ 2 + 2*loop.index0 }} / span 2"><span>{{ DAYS_SHORT[d.weekday()] }}</span><b>{{ d.day }}</b>{% if d.day == 1 or loop.first %}<i>{{ '%02d' % d.month }}</i>{% endif %}</div>{% endfor %}
+    {% for lane in tl.lanes %}{% set row = loop.index + 1 %}
+    <a class="apt-name" style="grid-row:{{ row }}" href="{{ ('/apartamenty/lista/%d' % lane.a.id) if role != 'recepcja' else ('/apartamenty/rezerwacje?q=' ~ lane.a.name|urlencode) }}" title="{{ lane.a.name }}{{ ' · ' ~ lane.a.address if lane.a.address }}"><span class="apt-dot" style="background:{{ lane.a.color }}"></span>{{ lane.a.name }}{% if not lane.a.cwton %}<span class="apt-warn" title="Brak numeru CWTON">!</span>{% endif %}</a>
+    {% for d in tl.days %}<a class="apt-cell{{ ' wk' if d.weekday() >= 5 }}{{ ' td' if d == tl.today }}" style="grid-row:{{ row }};grid-column:{{ 2 + 2*loop.index0 }} / span 2" data-apt="{{ lane.a.id }}" data-day="{{ d.isoformat() }}" href="/apartamenty/rezerwacje/nowa?apartament={{ lane.a.id }}&od={{ d.isoformat() }}" aria-label="Nowa rezerwacja {{ lane.a.name }} od {{ d.strftime('%d.%m') }}"></a>{% endfor %}
+    {% for b in lane.bars %}{% set r = b.r %}
+    <a class="apt-bar st-{{ r.status }}{{ ' cut-l' if b.cut_l }}{{ ' cut-r' if b.cut_r }}" href="/apartamenty/rezerwacje/{{ r.id }}" style="grid-row:{{ row }};grid-column:{{ b.c1 }} / {{ b.c2 }};--c:{{ lane.a.color }}"{% if r.status in ('tentative', 'confirmed') and not r.invoice_id %} data-move="{{ r.id }}" data-nights="{{ r.nights }}" data-from="{{ r.date_from.isoformat() }}" data-apt="{{ lane.a.id }}"{% endif %} title="{{ r.guest_label }} · {{ r.date_from.strftime('%d.%m') }}–{{ r.date_to.strftime('%d.%m') }} · {{ nights(r.nights) }} · {{ r.guests }} os. · {{ r.status_label }}{{ ' · ' ~ r.source_label if r.source not in ('telefon', 'mail') }}">
+      <b>{{ r.guest_label }}</b> <span class="apt-sub">{{ r.guests }} os.{% if r.source in ('booking', 'airbnb') %} · {{ r.source_label }}{% endif %}{% if r.status == 'tentative' %} · wstępna{% endif %}{% if r.to_pay and r.price_total %} · do zapłaty {{ r.to_pay|money }} zł{% endif %}</span></a>{% endfor %}
+    {% endfor %}
+  </div>
+</div>
+<div class="row muted apt-legend"><span><i class="apt-lg st-confirmed"></i> potwierdzona</span><span><i class="apt-lg st-tentative"></i> wstępna</span><span><i class="apt-lg st-checked_in"></i> zameldowany</span><span><i class="apt-lg st-checked_out"></i> wymeldowany</span><span><b class="apt-warn">!</b> brak numeru CWTON</span></div>
+<script src="/static/aptmove.js?v=2" defer></script>
+{% endif %}
+{% endblock %}

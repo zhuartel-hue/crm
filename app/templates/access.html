@@ -22,7 +22,7 @@
 {% for g in grants %}
 <tr><td>{{ g.name }}{% if g.kind == 'key' %} <span class="badge">klucz API</span>{% endif %}</td>
 <td>{{ g.scopes|join(', ') }}</td>
-<td class="hide-sm">{{ g.last_used_at.strftime('%d.%m.%Y %H:%M') if g.last_used_at else 'nigdy' }}</td>
+<td class="hide-sm">{{ (g.last_used_at|lokalnie).strftime('%d.%m.%Y %H:%M') if g.last_used_at else 'nigdy' }}</td>
 <td><form method="post" action="/dostep/{{ g.grant_id }}/cofnij" onsubmit="return confirm('Cofnąć dostęp?')"><button class="btn small danger">Cofnij</button></form></td></tr>
 {% else %}<tr><td colspan="4" class="muted">Brak połączeń.</td></tr>{% endfor %}
 </table></div>
@@ -31,7 +31,7 @@
 <form method="post" action="/dostep/klucz" class="card">
   <p><label>Nazwa</label><input name="name" placeholder="np. skrypt księgowej"></p>
   {% for key, label in scopes.items() %}
-  <p><label style="color:var(--text);font-size:15px"><input type="checkbox" name="scope" value="{{ key }}" {{ 'checked' if key == 'read' }}> {{ label }}</label></p>
+  <p><label style="color:var(--text);font-size:calc(15px*var(--fs,1))"><input type="checkbox" name="scope" value="{{ key }}" {{ 'checked' if key == 'read' }}> {{ label }}</label></p>
   {% endfor %}
   <button class="btn">Utwórz klucz</button>
 </form>

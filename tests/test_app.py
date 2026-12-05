@@ -46,7 +46,7 @@ def test_numbering_per_company_and_kind(client):
         assert db.get(Invoice, c).number == "FV/1/01/2027"
     # Link do faktury pierwszej firmy przelacza na nia.
     assert "FV/1/01/2027" in client.get(f"/faktury/{a}").text
-    assert 'class="on">Margot' in client.get("/").text
+    assert 'class="on"><span class="sw-n">Margot' in client.get("/").text
 
 
 def test_car_sale_invoice_and_pdf(client):
@@ -57,7 +57,8 @@ def test_car_sale_invoice_and_pdf(client):
     assert r.status_code == 303
     page = client.get("/faktury/nowa?auto=1").text
     assert "VIN: WF0XXXTTGXKA12345" in page and "przebieg: 184 000 km" in page
-    assert "marż" not in page.lower()
+    # zwykla faktura VAT domyslnie (procedura marzy tylko po wyborze albo ?marza=)
+    assert 'class="is-margin"' not in page and '<option value="">zwykła faktura VAT</option>' in page
 
     inv_id = _new_invoice(client, "vat", car_id="1",
                           item_name=["Samochód Ford Transit 2019, VIN: WF0XXXTTGXKA12345"],
@@ -83,6 +84,13 @@ def test_issued_invoice_is_locked(client):
     inv_id = _new_invoice(client, "vat")
     r = client.get(f"/faktury/{inv_id}/edytuj", follow_redirects=False)
     assert r.status_code == 303
+    # faktury przyjetej w KSeF nie da sie usunac (tylko korekta); reszta zasad w test_invoice_delete.py
+    from app.db import SessionLocal
+    from app.models import Invoice
+
+    with SessionLocal() as db:
+        db.get(Invoice, inv_id).ksef_status = "accepted"
+        db.commit()
     r = client.post(f"/faktury/{inv_id}/usun", follow_redirects=False)
     assert r.status_code == 303
     assert client.get(f"/faktury/{inv_id}").status_code == 200
@@ -106,8 +114,8 @@ def test_pages_render(client):
 def test_settings_change_pattern(client):
     page = client.get("/ustawienia").text
     data = {f: re.search(rf'name="{f}" value="([^"]*)"', page).group(1) for f in
-            ["short_name", "name", "nip", "street", "postal_code", "city", "issue_place", "bank_name",
-             "bank_account", "email", "phone", "default_payment_days"]}
+            ["short_name", "name", "nip", "street", "postal_code", "city", "issue_place",
+             "email", "phone", "default_payment_days"]}
     data.update(pattern_vat="{nr}/{RRRR}", numbering_reset="year")
     assert client.post("/ustawienia", data=data, follow_redirects=False).status_code == 303
     inv_id = _new_invoice(client, "vat")

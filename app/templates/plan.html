@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Plan i płatność{% endblock %}
+{% block content %}
+<h1>Plan i płatność</h1>
+{% if internal %}
+<div class="card"><p style="margin:0">Twoja organizacja ma plan wewnętrzny ze wszystkimi modułami. Nie ma tu nic do opłacenia.</p></div>
+{% else %}
+{% if free %}
+<div class="card" data-testid="free-plan"><p style="margin:0 0 4px">Teraz działa: <b>{{ plan_name }}</b> <span class="badge ok">bez opłat</span></p>
+  <p class="muted" style="margin:0">Korzystasz z Sygnavo bez opłat. Plan i dodatki ustawia obsługa Sygnavo. Chcesz coś zmienić? Napisz do nas: info@sygnavo.com.</p></div>
+{% else %}
+<div class="card">
+  <p style="margin:0 0 4px">Teraz działa: <b>{{ plan_name }}</b>
+  {% if in_trial %}<span class="badge">okres próbny do {{ (org.trial_ends_at|lokalnie).strftime('%d.%m.%Y') }}</span>{% endif %}
+  {% if paid %}<span class="badge ok">opłacony do {{ org.paid_until.strftime('%d.%m.%Y') }}</span>{% endif %}</p>
+  {% if in_trial %}<p class="muted" style="margin:0">Po okresie próbnym konto przejdzie na darmowy plan Start, chyba że wybierzesz plan poniżej. Dane zostają.</p>
+  {% elif not paid %}<p class="muted" style="margin:0">Masz darmowy plan Start. Wybierz plan poniżej, żeby odblokować więcej modułów.</p>{% endif %}
+  <p class="muted" style="margin:4px 0 0">Płatność: {{ 'rocznie (12 miesięcy −10%)' if org.billing_period == 'rok' else 'miesięcznie' }}.</p>
+  {% if feature('pracownicy') %}<p class="muted" style="margin:4px 0 0">Moduł Pracownicy: {{ employees }} {{ 'pracownik' if employees == 1 else 'pracowników' }} w kartotece × 9 zł netto miesięcznie. Konta pracowników do ich panelu nie płacą ceny planu.</p>{% endif %}
+  {% if feature('wizyty') %}<p class="muted" style="margin:4px 0 0">Moduł Recepcja: {{ reception.specialists }} {{ 'specjalista' if reception.specialists == 1 else 'specjalistów' }} w grafiku = {{ '%.2f'|format(reception.rec_month)|replace('.', ',') }} zł netto miesięcznie (49 zł za pierwszego, 29 zł za każdego kolejnego, najwyżej 299 zł za firmę). Gabinety i urządzenia są bez opłat.</p>{% endif %}
+  {% if feature('apartamenty') %}<p class="muted" style="margin:4px 0 0">Moduł Apartamenty: {{ apartments }} {{ 'apartament' if apartments == 1 else 'apartamentów' }} · 99 zł netto miesięcznie za pierwszy i 39 zł za każdy kolejny. Konta osób sprzątających nie płacą ceny planu.</p>{% endif %}
+</div>
+
+<h2>Zmień plan</h2>
+<p class="muted" style="margin:0 0 8px">Cena planu dotyczy każdej osoby w każdej firmie (NIP) Twojego konta. Wszystkie firmy obsługujesz jednym logowaniem.</p>
+{% if not seller_ok %}<p class="muted">Zmiana planu jest chwilowo niedostępna. Napisz do nas: info@sygnavo.com.</p>
+{% elif not options %}<p class="muted">Masz już najwyższy plan. Chcesz zmniejszyć plan? Napisz do nas: info@sygnavo.com.</p>
+{% else %}
+<div class="plan-grid">
+{% for o in options %}
+  <form method="post" action="/ustawienia/plan" class="card plan-opt" onsubmit="return confirm('Przejść na plan {{ o.name }}? Od razu wystawimy fakturę na {{ '%.2f'|format(o.amount)|replace('.', ',') }} zł netto.')">
+    <input type="hidden" name="plan" value="{{ o.key }}">
+    <b style="font-size:calc(16px*var(--fs,1))">{{ o.name }}</b>
+    <span class="muted">{{ o.month }} zł / os. / mies.{% if o.yearly %} · rocznie {{ '%.2f'|format(o.year)|replace('.', ',') }} zł / os.{% endif %}</span>
+    <span>Do zapłaty teraz: <b>{{ '%.2f'|format(o.amount)|replace('.', ',') }} zł netto</b> + VAT</span>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if o.prorated %}Dopłata za {{ o.days }} dni do {{ o.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ o.until.strftime('%d.%m.%Y') }}{% endif %}, {% if o.firms > 1 %}{{ o.people }} {{ 'osoba' if o.people == 1 else 'osoby' }} × {{ o.firms }} firmy = {{ o.users }} {{ 'konta' if o.users % 10 in (2, 3, 4) and o.users % 100 not in (12, 13, 14) else 'kont' }}{% else %}{{ o.users }} {{ 'osoba' if o.users == 1 else 'osoby' }}{% endif %}{% if o.emp_amount %}, w tym moduł Pracownicy: {{ o.employees }} × {{ '%.2f'|format(o.emp_unit)|replace('.', ',') }} zł{% endif %}{% if o.rec_amount %}, w tym moduł Recepcja: {{ '%.2f'|format(o.rec_unit)|replace('.', ',') }} zł{% endif %}{% if o.apt_amount %}, w tym moduł Apartamenty ({{ o.apartments }}): {{ '%.2f'|format(o.apt_amount)|replace('.', ',') }} zł{% endif %}</span>
+    <button class="btn primary">Przejdź na {{ o.name }}</button>
+  </form>
+{% endfor %}
+</div>
+<p class="muted" style="font-size:calc(13px*var(--fs,1))">Nowy plan działa od razu. Faktura VAT pojawi się poniżej: zapłacisz ją BLIKIEM, szybkim przelewem, kodem QR w aplikacji banku albo zwykłym przelewem w ciągu 7 dni.</p>
+{% endif %}
+{% endif %}
+
+{% if docs %}
+<h2 id="dodatki">Moduły dodatkowe</h2>
+<div class="plan-grid">
+  <form method="post" action="/ustawienia/plan/dokumenty" class="card plan-opt" onsubmit="return confirm('Włączyć moduł Dokumenty? Od razu wystawimy fakturę na {{ '%.2f'|format(docs.amount)|replace('.', ',') }} zł netto.')">
+    <b style="font-size:calc(16px*var(--fs,1))">Dokumenty</b>
+    <span class="muted">Foldery firmy, skany i pliki w jednym miejscu, z podglądem, wyszukiwaniem i koszem na 30 dni.</span>
+    <span class="muted">{{ docs.month }} zł / firma / mies.{% if docs.yearly %} · rocznie {{ '%.2f'|format(docs.unit)|replace('.', ',') }} zł / firma{% endif %} · w cenie od planu Firma</span>
+    <span>Do zapłaty teraz: <b>{{ '%.2f'|format(docs.amount)|replace('.', ',') }} zł netto</b> + VAT</span>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if docs.prorated %}Dopłata za {{ docs.days }} dni do {{ docs.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ docs.until.strftime('%d.%m.%Y') }}{% endif %}, {{ docs.firms }} {{ 'firma' if docs.firms == 1 else 'firmy' }}</span>
+    <button class="btn">Włącz Dokumenty</button>
+  </form>
+</div>
+{% endif %}
+
+<h2>Faktury za Sygnavo</h2>
+{% if invoices %}
+<table class="table"><thead><tr><th>Numer</th><th>Data</th><th class="n">Brutto</th><th>Stan</th><th></th></tr></thead><tbody>
+{% for r in invoices %}{% set i = r.inv %}
+<tr><td><a href="/ustawienia/plan/faktura/{{ i.id }}.pdf" target="_blank">{{ i.number }}</a></td><td>{{ i.issue_date.strftime('%d.%m.%Y') }}</td>
+<td class="n">{{ i.total_gross|money }} zł</td>
+<td>{% if i.to_pay <= 0 %}<span class="badge ok">zapłacona</span>{% else %}do zapłaty {{ i.to_pay|money }} zł do {{ i.due_date.strftime('%d.%m.%Y') if i.due_date }}{% endif %}</td>
+<td>{% if i.to_pay > 0 %}{% if r.pay %}<a class="btn small primary" href="{{ r.pay }}" target="_blank">Zapłać BLIK / przelew</a>{% endif %}{% endif %}</td></tr>
+{% if i.to_pay > 0 %}{% set pq = pay_qr_svg(i) %}<tr><td colspan="5" class="muted" style="font-size:calc(12px*var(--fs,1))">Przelew: {{ r.seller }}, konto {{ r.bank }}, tytuł {{ i.number }}{% if pq %}<details style="display:inline-block;margin-left:8px"><summary style="cursor:pointer">kod QR</summary><div style="width:140px">{{ pq|safe }}</div></details>{% endif %}</td></tr>{% endif %}
+{% endfor %}</tbody></table>
+{% else %}<p class="muted">Nie ma jeszcze faktur.</p>{% endif %}
+{% endif %}
+<style>.plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.plan-opt{display:flex;flex-direction:column;gap:4px;margin:0}.plan-opt .btn{margin-top:6px;justify-content:center}</style>
+{% if usage %}
+<h2 id="miejsce">Miejsce na dane</h2>
+<div class="card">
+  {% if quota and quota.limit %}
+  <p style="margin:0 0 4px">Zajęte: <b>{{ human_size(quota.used) }}</b> z {{ human_size(quota.limit) }} ({{ quota.pct }}%){% if extra_gb %}, w tym dokupione {{ extra_gb }} GB do {{ org.storage_extra_until.strftime('%d.%m.%Y') if org.storage_extra_until }}{% endif %}</p>
+  <div class="qbar{% if quota.over %} over{% elif quota.warn %} warn{% endif %}"><i style="width:{{ [quota.pct, 100]|min }}%"></i></div>
+  <p class="muted" style="margin:4px 0;font-size:calc(13px*var(--fs,1))">Miejsce to suma limitów wszystkich osób w planie. Wliczają się treści maili i wszystkie pliki. Gdy miejsce się skończy, nic nie zniknie: poczta dalej przychodzi, tylko nowe pliki nie zostaną dodane, a załączniki nowych maili otworzysz z serwera poczty.</p>
+  {% else %}
+  <p style="margin:0 0 4px">Zajęte: <b>{{ human_size(usage.total) }}</b></p>
+  {% endif %}
+  <table class="table" style="margin:4px 0 0"><tbody>
+  {% for label, n in usage.categories %}<tr><td>{{ label }}</td><td class="n">{{ human_size(n) }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if usage.firms|length > 1 %}<p class="muted" style="margin:6px 0 0;font-size:calc(13px*var(--fs,1))">{% for f in usage.firms %}{{ f.name }}: {{ human_size(f.total) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</div>
+{% if packs %}
+<h3 style="margin:10px 0 4px">Dokup miejsce</h3>
+{% if not seller_ok %}<p class="muted">Zakup miejsca jest chwilowo niedostępny. Napisz do nas: info@sygnavo.com.</p>{% else %}
+<div class="plan-grid">
+{% for p in packs %}
+  <form method="post" action="/ustawienia/plan/miejsce" class="card plan-opt" onsubmit="return confirm('Dokupić {{ '1 TB' if p.gb == 1000 else p.gb ~ ' GB' }}? Od razu wystawimy fakturę na {{ '%.2f'|format(p.amount)|replace('.', ',') }} zł netto.')">
+    <input type="hidden" name="pakiet" value="{{ p.key }}">
+    <b style="font-size:calc(16px*var(--fs,1))">+{{ '1 TB' if p.gb == 1000 else p.gb ~ ' GB' }}</b>
+    <span class="muted">{{ p.month }} zł / mies. netto{% if p.yearly %} · rocznie {{ '%.2f'|format(p.month * 10.8)|replace('.', ',') }} zł{% endif %}</span>
+    <span>Do zapłaty teraz: <b>{{ '%.2f'|format(p.amount)|replace('.', ',') }} zł netto</b> + VAT</span>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if p.prorated %}Dopłata za {{ p.days }} dni do {{ p.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ p.until.strftime('%d.%m.%Y') }}{% endif %}</span>
+    <button class="btn">Dokup</button>
+  </form>
+{% endfor %}
+</div>{% endif %}
+{% endif %}
+{% endif %}
+{% if invoice_limit %}<p class="muted" style="font-size:calc(13px*var(--fs,1))">Twój plan pozwala wystawić {{ invoice_limit }} faktur w miesiącu (z wysyłką do KSeF). Proformy się nie liczą.</p>{% endif %}
+<style>.qbar{height:8px;background:var(--line,#e5e5e5);border-radius:4px;overflow:hidden;margin:4px 0}.qbar i{display:block;height:100%;background:var(--accent)}.qbar.warn i{background:var(--warn)}.qbar.over i{background:var(--danger,#c0392b)}</style>
+{% endblock %}

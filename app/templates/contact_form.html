@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{# Zmienna "osoba", nie "p": base.html używa "p" jako ścieżki strony i nadpisywał nią osobę. #}
+{% block title %}{{ osoba.name if osoba.id else 'Nowa osoba kontaktowa' }}{% endblock %}
+{% block content %}
+<h1>{{ osoba.name if osoba.id else 'Nowa osoba kontaktowa' }}</h1>
+<form method="post" class="card" action="{{ '/kontakty/%d' % osoba.id if osoba.id else '/kontakty/nowy' }}">
+<input type="hidden" name="back" value="{{ 'kontrahent' if osoba.contractor_id else '' }}">
+<div class="grid k-osoba">
+  <div><label>Imię</label><input name="first_name" value="{{ osoba.first_name or '' }}"></div>
+  <div><label>Nazwisko</label><input name="last_name" value="{{ osoba.last_name or '' }}"></div>
+  {# Firma w pierwszym wierszu obok nazwiska (wlasciciel 2.12.2026): nazwa tylko w polu, przy etykiecie link do karty. #}
+  <div id="k-firma" class="k-firma"><label>Firma{% if osoba.contractor_id and osoba.contractor %} · <a href="/kontrahenci/{{ osoba.contractor_id }}" title="{{ osoba.contractor.name }}">karta firmy</a>{% endif %}</label><select name="contractor_id"><option value="">—</option>
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == osoba.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div><label>Stanowisko</label><input name="position" value="{{ osoba.position or '' }}"></div>
+  <div><label>E-mail</label><input name="email" type="email" value="{{ osoba.email or '' }}"></div>
+  <div><label>Telefon</label><input name="phone" type="tel" value="{{ osoba.phone or '' }}"></div>
+  <div><label>Drugi telefon</label><input name="phone2" type="tel" value="{{ osoba.phone2 or '' }}"></div>
+  <div style="grid-column:1/-1"><label>Notatki</label><textarea name="notes">{{ osoba.notes or '' }}</textarea></div>
+</div>
+<div class="row"><button class="btn primary">Zapisz</button>
+{% if osoba.id and osoba.email %}<a class="btn" href="/poczta/nowa?kontakt={{ osoba.id }}">Napisz e-mail</a>{% endif %}
+{% if osoba.id and osoba.phone %}<a class="btn" href="tel:{{ osoba.phone }}">Zadzwoń</a>{% endif %}
+<a class="btn" href="{{ '/kontrahenci/%d' % osoba.contractor_id if osoba.contractor_id else '/kontakty' }}">Anuluj</a></div>
+</form>
+{% if osoba.id %}
+<div class="row" style="margin-top:14px"><h2 id="maile" style="margin:0">Maile z tą osobą{% if mail_count %} ({{ mail_count }}){% endif %}</h2><span class="spacer"></span>
+{% if osoba.contractor_id and osoba.email %}<a class="btn small" href="/kontrahenci/{{ osoba.contractor_id }}/maile?osoba={{ osoba.id }}">Cała historia</a>{% endif %}</div>
+{% if mails %}{% set wroc = "/kontakty/%d" % osoba.id %}{% include "_mail_items.html" %}
+{% elif not osoba.email %}<p class="muted">Dodaj adres e-mail, aby widzieć maile z tą osobą.</p>
+{% else %}<p class="muted">Brak wiadomości z adresu {{ osoba.email }} w podłączonych skrzynkach.</p>{% endif %}
+{% endif %}
+{% if osoba.id %}<form method="post" action="/kontakty/{{ osoba.id }}/usun" onsubmit="return confirm('Usunąć tę osobę?')" style="margin-top:12px"><button class="btn danger">Usuń osobę</button></form>{% endif %}
+{% endblock %}

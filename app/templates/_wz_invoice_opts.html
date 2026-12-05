@@ -1,0 +1,8 @@
+{# Wybor pozycji przy fakturze z WZ. Zmienna: fid = id formularza (pola maja form=fid, wiec moga stac poza nim). #}
+<span class="row wz-opts" style="gap:8px;flex-wrap:wrap;align-items:center">
+  <span class="muted">Na fakturze:</span>
+  <label style="white-space:nowrap"><input type="radio" name="pozycje" value="wszystkie" form="{{ fid }}" checked onchange="this.closest('.wz-opts').querySelector('.wz-sum').hidden=true"> wszystkie pozycje z WZ</label>
+  <label style="white-space:nowrap"><input type="radio" name="pozycje" value="zbiorcza" form="{{ fid }}" onchange="var i=this.closest('.wz-opts').querySelector('.wz-sum');i.hidden=false;i.focus();i.select()"> jedna pozycja zbiorcza</label>
+  <input class="wz-sum" type="text" name="nazwa_zbiorcza" form="{{ fid }}" value="{{ wz_summary_name }}" maxlength="500" hidden
+    aria-label="Nazwa pozycji zbiorczej" title="Nazwa jedynej pozycji na fakturze" style="max-width:300px">
+</span>

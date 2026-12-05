@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "_prac.html" as pr with context %}
+{% block title %}Pracownicy: ustawienia{% endblock %}
+{% block content %}
+{{ pr.tabs('ustawienia', pending) }}
+<h1>Ustawienia modułu Pracownicy</h1>
+<form method="post" action="/pracownicy/ustawienia" class="card">
+  <div class="grid">
+    <div><label>Krwiodawstwo</label><input type="hidden" name="krew_dni" value="2">
+      <div class="prac-sum" style="padding:6px 0">2 dni płatnego wolnego: dzień oddania krwi i następny dzień.</div>
+      <div class="muted prac-help">Art. 9 ust. 1 ustawy o publicznej służbie krwi (Dz.U. 2024 poz. 281), na stałe od 20.04.2023. Pracodawca nie może odmówić; dokumentem jest zaświadczenie z centrum krwiodawstwa. Zwolnienie przysługuje też na okresowe badanie lekarskie dawcy.</div></div>
+    <div><label for="st-n">Pora nocna</label><select id="st-n" name="noc_od">
+      <option value="22" {{ 'selected' if st.noc_od == 22 }}>22:00–6:00</option>
+      <option value="21" {{ 'selected' if st.noc_od == 21 }}>21:00–5:00</option></select>
+      <div class="muted prac-help">8 godzin między 21:00 a 7:00, tak jak w regulaminie pracy (art. 151⁷ KP).</div></div>
+  </div>
+  <p class="row" style="margin:8px 0 0"><button class="btn primary">Zapisz</button></p>
+</form>
+<p class="muted prac-sum" id="swieta" style="margin:12px 0 6px">Dni wolne od pracy według art. 1 ustawy o dniach wolnych od pracy (Dz.U. 2025 poz. 296), w tym Wigilia 24 grudnia od 2025 r.; Wielkanoc i Boże Ciało program wylicza na każdy rok. Raz w tygodniu program sprawdza w wyszukiwarce aktów Sejmu, czy ustawa się nie zmieniła{% if law_checked.swieta %} (ostatnio {{ law_checked.swieta[8:10] }}.{{ law_checked.swieta[5:7] }}.{{ law_checked.swieta[:4] }}){% endif %}, i powiadamia Sygnavo.</p>
+<div class="split">
+<section class="card"><h2 style="margin-top:0">Święta {{ year }}</h2><table class="mini prac-hol">{% for d, n in holidays %}<tr><td class="t">{{ d.strftime('%d.%m') }} {{ DAYS_SHORT[d.weekday()] }}</td><td>{{ n }}{% if d.weekday() == 5 %} <span class="muted">(sobota: inny dzień wolny)</span>{% endif %}</td></tr>{% endfor %}</table></section>
+<section class="card"><h2 style="margin-top:0">Święta {{ year + 1 }}</h2><table class="mini prac-hol">{% for d, n in holidays_next %}<tr><td class="t">{{ d.strftime('%d.%m') }} {{ DAYS_SHORT[d.weekday()] }}</td><td>{{ n }}{% if d.weekday() == 5 %} <span class="muted">(sobota: inny dzień wolny)</span>{% endif %}</td></tr>{% endfor %}</table></section>
+</div>
+{% endblock %}

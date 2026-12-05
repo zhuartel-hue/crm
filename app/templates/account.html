@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Konto{% endblock %}
+{% block content %}
+<div class="acct-head"><h1>Konto</h1><form method="post" action="/logout"><button class="btn">Wyloguj</button></form></div>
+<div class="acct">
+<form method="post" action="/konto/motyw" class="card acct-wide" id="motyw">
+  <h2 style="margin-top:0">Motyw kolorystyczny</h2>
+  <p class="muted" style="margin-top:0">Tylko dla Ciebie. Inni użytkownicy wybierają swój. Faktury i PDF zawsze drukują się na biało.</p>
+  <div class="theme-pick">
+  {% for key, t in THEMES.items() %}
+    <label class="theme-opt{% if key == theme %} on{% endif %}">
+      <input type="radio" name="theme" value="{{ key }}"{% if key == theme %} checked{% endif %} onchange="this.form.submit()">
+      <span class="theme-sw" style="background:{{ t[2][0] }}">{% if key == 'auto' %}<i style="background:{{ t[2][1] }}"></i>{% endif %}<b style="background:{% if key == 'auto' %}#fff{% else %}{{ t[2][1] }}{% endif %}"><em style="background:{{ t[2][2] }}"></em><s style="background:{{ t[2][3] }}"></s></b></span>
+      <span class="opt-t"><b>{{ t[0] }}</b><small class="muted">{{ t[1] }}</small></span>
+    </label>
+  {% endfor %}
+  </div>
+  <noscript><button class="btn primary" style="margin-top:8px">Zapisz motyw</button></noscript>
+</form>
+<form method="post" action="/konto/litery" class="card acct-wide" id="litery">
+  <h2 style="margin-top:0">Wielkość liter</h2>
+  <p class="muted" style="margin-top:0">Tylko dla Ciebie, na komputerze i telefonie. Układ stron zostaje ten sam, większe są litery. Faktury, PDF i maile do klientów się nie zmieniają.</p>
+  <div class="fs-pick">
+  {% for key, s in FONT_SIZES.items() %}
+    <label class="theme-opt fs-opt{% if key == font_size %} on{% endif %}">
+      <input type="radio" name="size" value="{{ key }}"{% if key == font_size %} checked{% endif %} onchange="fsPreview(this)">
+      <span class="fs-aa" style="font-size:{{ (15 * s[2])|round(1) }}px">Aa</span>
+      <span class="opt-t"><b>{{ s[0] }}</b><small class="muted">{{ s[1] }}</small></span>
+    </label>
+  {% endfor %}
+  </div>
+  <noscript><button class="btn primary" style="margin-top:8px">Zapisz wielkość liter</button></noscript>
+</form>
+<script>
+function fsPreview(r) {
+  // od razu pokazuje wybrany rozmiar na tej stronie, potem zapisuje (strona przeładuje się w tym samym miejscu)
+  if (r.value === 'standard') document.documentElement.removeAttribute('data-font');
+  else document.documentElement.setAttribute('data-font', r.value);
+  document.querySelectorAll('.fs-opt').forEach(function (l) { l.classList.toggle('on', l.contains(r)); });
+  r.form.submit();
+}
+</script>
+<form method="post" action="/konto/haslo" class="card acct-pass" id="haslo">
+  <h2 style="margin-top:0">Zmiana hasła</h2>
+  <p class="muted">Login: <b>{{ request.session.get('user') }}</b></p>
+  <label>Obecne hasło</label><input type="password" name="old" autocomplete="current-password" required>
+  <label style="margin-top:10px">Nowe hasło (min. 10 znaków)</label><input type="password" name="new" autocomplete="new-password" minlength="10" required>
+  <label style="margin-top:10px">Powtórz nowe hasło</label><input type="password" name="repeat" autocomplete="new-password" minlength="10" required>
+  <div class="row" style="margin-top:14px"><button class="btn primary">Zmień hasło</button></div>
+</form>
+<div class="card acct-2fa" id="2fa">
+  <h2 style="margin-top:0">Weryfikacja dwuetapowa</h2>
+  {% if error_2fa %}<div class="error">{{ error_2fa }}</div>{% endif %}
+  {% if has_2fa %}
+  <p>Włączona. Przy logowaniu podajesz hasło i kod z aplikacji w telefonie.</p>
+  {% if new_codes %}
+  <div class="flash warn" style="font-weight:400">
+    <p style="margin:0 0 6px"><b>Kody zapasowe: zapisz je teraz.</b> Pokazujemy je tylko raz. Każdy działa jeden raz, zamiast kodu z telefonu (np. gdy zgubisz telefon).</p>
+    <pre style="margin:0 0 8px;font-size:calc(14px*var(--fs,1));line-height:1.6">{% for c in new_codes %}{{ c }}
+{% endfor %}</pre>
+    <a class="btn primary" download="sygnavo-kody-zapasowe.txt" href="data:text/plain;charset=utf-8,{{ codes_txt | urlencode }}">Pobierz kody (.txt)</a>
+  </div>
+  {% else %}
+  <p class="muted">Kody zapasowe: zostało {{ codes_left }} z 10.{% if codes_left < 3 %} <b>Utwórz nowe.</b>{% endif %}</p>
+  {% endif %}
+  <form method="post" action="/konto/2fa/kody" class="row" style="gap:6px;margin-bottom:8px">
+    <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="kod z telefonu" maxlength="7" required style="max-width:160px">
+    <button class="btn">Nowe kody zapasowe</button>
+  </form>
+  <form method="post" action="/konto/2fa/wylacz" class="row" style="gap:6px">
+    <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="kod z telefonu" maxlength="7" required style="max-width:160px">
+    <button class="btn">Wyłącz</button>
+  </form>
+  {% elif totp_qr %}
+  <p>1. W telefonie otwórz aplikację do kodów (np. Google Authenticator, Microsoft Authenticator) i zeskanuj kod:</p>
+  <div style="max-width:220px">{{ totp_qr | safe }}</div>
+  <p class="muted">Albo wpisz ręcznie klucz: <code>{{ totp_secret }}</code></p>
+  <p>2. Wpisz 6 cyfr, które pokazuje aplikacja:</p>
+  <form method="post" action="/konto/2fa/wlacz" class="row" style="gap:6px">
+    <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" maxlength="7" required style="max-width:160px">
+    <button class="btn primary">Włącz</button>
+  </form>
+  {% else %}
+  <p class="muted">Dodatkowa ochrona konta: oprócz hasła kod z telefonu. Zalecane dla właściciela i księgowości.</p>
+  <form method="post" action="/konto/2fa/start"><button class="btn">Włącz weryfikację dwuetapową</button></form>
+  {% endif %}
+</div>
+<form method="post" action="/konto/email-zapasowy" class="card acct-rec" id="odzyskiwanie">
+  <h2 style="margin-top:0">Odzyskiwanie dostępu</h2>
+  {% if error_recovery %}<div class="error">{{ error_recovery }}</div>{% endif %}
+  <p class="muted" style="margin-top:0">Gdy zapomnisz hasła, na stronie logowania kliknij „Nie pamiętam hasła”. Link przyjdzie na adres konta{% if me and me.recovery_email %} i na zapasowy{% endif %}.</p>
+  <label>Zapasowy e-mail (inny niż login, np. prywatny)</label>
+  <input type="email" name="email" value="{{ me.recovery_email if me else '' }}" autocomplete="email" placeholder="np. imie@gmail.com">
+  <div class="row" style="margin-top:10px"><button class="btn">Zapisz</button></div>
+</form>
+</div>
+{% endblock %}

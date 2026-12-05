@@ -1,0 +1,8 @@
+[Unit]
+Description=Sygnavo: kopia magazynu plikow (Object Storage -> Storage Box)
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/bin/bash @SERWER_DIR@/kopia-plikow.sh
+Nice=10
+Environment=HOME=/root

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% import "_prac.html" as pr with context %}
+{% block title %}Wnioski pracowników{% endblock %}
+{% block content %}
+{{ pr.tabs('wnioski', pending_n) }}
+<h1>Wnioski</h1>
+<section class="card">
+  <h2 style="margin-top:0">Czekają na decyzję{% if pending or corrections or changes %} ({{ pending|length + corrections|length + changes|length }}){% endif %}</h2>
+  {% for a in pending %}
+  <div class="prac-edit">
+    <div class="row">{{ pr.kind(a.kind, true) }} <b><a href="/pracownicy/{{ a.employee_id }}">{{ a.employee.name }}</a></b>
+      <span>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}, {{ pr.when(a) }} ({{ pr.size(a) }})</span>
+      <span class="muted prac-sum">złożony {{ (a.created_at|lokalnie).strftime('%d.%m %H:%M') if a.created_at }}</span></div>
+    {% set b = bal.get((a.employee_id, a.date_from.year)) %}{% if b %}<div class="prac-sum prac-left" style="margin-top:4px">Urlop {{ b.year }}: zostało <b>{{ b.left }}</b> z {{ b.total }} dni, licząc też czekające wnioski ({{ b.pending }} dni){% if b.left < 0 %} <span class="badge due">brakuje dni</span>{% endif %}</div>{% endif %}
+    {% if a.comment %}<div class="prac-sum" style="margin-top:4px">„{{ a.comment }}”</div>{% endif %}
+    {{ pr.changes(a) }}
+    {% if a.files %}<div class="prac-files prac-help">{% for f in a.files %}<a href="/pracownicy/wnioski/{{ a.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.filename }}</a>{% endfor %}</div>{% endif %}
+    <form method="post" action="/pracownicy/wnioski/{{ a.id }}/decyzja" class="row" style="margin-top:6px">
+      <input name="answer" maxlength="2000" placeholder="odpowiedź dla pracownika (nieobowiązkowa)" style="max-width:360px" aria-label="Odpowiedź dla pracownika">
+      {% set kk = KINDS.get(a.kind) %}
+      {% if kk and kk.must_grant %}<button class="btn small primary" name="approve" value="1">Przyjmij</button>
+      {% if not a.files %}<button class="btn small" formaction="/pracownicy/wnioski/{{ a.id }}/zaswiadczenie">Poproś o zaświadczenie</button>{% endif %}
+      {% else %}<button class="btn small primary" name="approve" value="1">Akceptuj</button><button class="btn small" name="approve" value="0">Odrzuć</button>{% endif %}
+    </form>
+    {{ pr.dates_form('/pracownicy/wnioski/' ~ a.id ~ '/daty', a, 'Zmień daty', 'Np. po rozmowie z pracownikiem. Wniosek dalej czeka; pracownik dostanie powiadomienie.') }}
+    {% if kk and kk.must_grant %}<div class="muted prac-help">Tej nieobecności nie można odmówić ({{ kk.must_grant }}).{% if not a.files %} Zaświadczenia jeszcze nie ma.{% endif %}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% for a in changes %}
+  <div class="prac-edit">
+    <div class="row">{{ pr.kind(a.kind) }} <span class="badge warn">Zmiana dat</span> <b><a href="/pracownicy/{{ a.employee_id }}">{{ a.employee.name }}</a></b>
+      <span>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}: {{ pr.when(a) }} → <b>{{ pr.span(a.change_from, a.change_to) }}</b></span></div>
+    {% if a.change_note %}<div class="prac-sum" style="margin-top:4px">„{{ a.change_note }}”</div>{% endif %}
+    {{ pr.changes(a) }}
+    <form method="post" action="/pracownicy/wnioski/{{ a.id }}/zmiana" class="row" style="margin-top:6px">
+      <input name="answer" maxlength="500" placeholder="odpowiedź dla pracownika (nieobowiązkowa)" style="max-width:360px" aria-label="Odpowiedź dla pracownika">
+      <button class="btn small primary" name="approve" value="1">Zgadzam się na nowe daty</button><button class="btn small" name="approve" value="0">Zostają stare daty</button>
+    </form>
+  </div>
+  {% endfor %}
+  {% for c in corrections %}
+  <div class="prac-edit">
+    <div class="row"><span class="badge warn">Poprawka czasu</span> <b><a href="/pracownicy/{{ c.employee_id }}">{{ c.employee.name }}</a></b> <span>{{ c.day.strftime('%d.%m.%Y') }}</span></div>
+    <div class="prac-sum" style="margin-top:4px">„{{ c.text }}”</div>
+    <div class="row" style="margin:6px 0 0"><a class="btn small primary" href="/pracownicy/{{ c.employee_id }}/czas?m={{ c.day.strftime('%Y-%m') }}#d{{ c.day.strftime('%d') }}">Popraw czas</a>
+      <form method="post" action="/pracownicy/poprawki/{{ c.id }}/zalatwione"><button class="btn small">Załatwione</button></form></div>
+  </div>
+  {% endfor %}
+  {% if not pending and not corrections and not changes %}<p class="muted" style="margin:0">Nic nie czeka.</p>{% endif %}
+</section>
+<form class="row" method="get" style="margin:12px 0 6px"><h2 style="margin:0 6px 0 0">Historia</h2>
+  <select name="status" style="max-width:200px" aria-label="Status" onchange="this.form.submit()"><option value="">wszystkie</option>
+    {% for k, v in STATUSES.items() if k != 'pending' %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v }}</option>{% endfor %}</select></form>
+<div class="card tbl tbl-scroll"><table class="prac-m">
+<tr><th></th><th>Pracownik</th><th>Rodzaj</th><th>Kiedy</th><th class="hide-sm">Decyzja</th><th>Status</th><th></th></tr>
+{% for a in history %}<tr><td>{{ pr.kind(a.kind) }}</td><td><a href="/pracownicy/{{ a.employee_id }}">{{ a.employee.name }}</a></td>
+  <td>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}{% if a.files %} <span class="prac-files">{% for f in a.files %}<a href="/pracownicy/wnioski/{{ a.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener" title="{{ f.filename }}">📎</a>{% endfor %}</span>{% endif %}</td>
+  <td class="t">{{ pr.when(a) }} <span class="muted">({{ pr.size(a) }})</span></td>
+  <td class="hide-sm muted prac-sum">{{ a.decided_by|replace('www (', '')|replace(')', '') }}{% if a.answer %}: {{ a.answer }}{% endif %}</td>
+  <td>{{ pr.status(a) }}</td>
+  <td>{% if a.status == 'approved' %}<form method="post" action="/pracownicy/wnioski/{{ a.id }}/anuluj" onsubmit="return confirm('Cofnąć tę nieobecność?')"><button class="btn small">Cofnij</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="muted">Brak wpisów.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

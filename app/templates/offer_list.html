@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Oferty{% endblock %}
+{% block content %}
+<form class="row" method="get" style="margin-bottom:6px"><h1 style="margin:0 6px 0 0">Oferty</h1><button type="submit" hidden tabindex="-1" aria-hidden="true"></button><a class="btn primary small" href="/oferty/nowa">+ Oferta</a>{% if offer_templates %}<select style="max-width:200px" aria-label="Nowa ze wzoru" onchange="if(this.value)location.href='/oferty/nowa?wzor='+this.value"><option value="">+ Nowa ze wzoru…</option>
+  {% for t in offer_templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>{% endif %} 
+  <select name="status" style="max-width:180px" onchange="this.form.submit()"><option value="">wszystkie</option>
+    <option value="otwarte" {{ 'selected' if status == 'otwarte' }}>otwarte (czekają na klienta)</option>
+    {% for k, v in ALL_STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v }}</option>{% endfor %}</select>
+  <input name="q" data-suggest="kontrahent" value="{{ q }}" placeholder="Numer, klient albo tytuł" type="search" style="max-width:260px" aria-label="Szukaj">
+</form>
+<div class="kstats">
+  <a class="kstat" href="/oferty?status=otwarte"><span class="l">Otwarte oferty</span><b>{{ stats.open_count }}</b></a>
+  <span class="kstat"><span class="l">Wartość otwartych</span><b>{{ stats.open_gross|money }} zł</b></span>
+</div>
+
+{% if sorter is defined %}{{ sorter.picker() }}{% endif %}{% include "_offer_rows.html" %}
+{% endblock %}

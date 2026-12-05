@@ -1,0 +1,2 @@
+{# Informacja na dokumencie o zaplanowanych mailach. Parametry: sk (invoice/offer/order), sid. #}
+{% for sm in scheduled_mails(sk, sid) %}<div class="sched-note{{ ' err' if sm.send_state == 'error' }}">🕓 E-mail do {{ sm.to_addrs }} {{ 'nie został wysłany: ' ~ sm.send_error if sm.send_state == 'error' else 'zaplanowany na ' ~ sched_label(sm.send_at, True) ~ ' (czas polski)' }} · <a href="/poczta/{{ sm.id }}">Otwórz</a></div>{% endfor %}

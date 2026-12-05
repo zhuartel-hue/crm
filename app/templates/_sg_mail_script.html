@@ -1,0 +1,27 @@
+<script src="/static/htmledit.js?v=4"></script>
+<script>
+(function () {
+  const SAMPLE = {{ sample|tojson }};
+  const subj = document.getElementById('t_subject'), body = document.getElementById('t_body');
+  if (!subj || !body) return;
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const fill = (t) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k in SAMPLE ? SAMPLE[k] : m));
+  const fillHtml = (t) => t.replace(/\{([a-z_]+)\}/g, (m, k) => (k === 'logo' ? '<b style="color:#2563eb">[logo Sygnavo]</b>' : k in SAMPLE ? esc(SAMPLE[k]) : m));
+  let last = body;
+  [subj, body].forEach((el) => el.addEventListener('focus', () => { last = el; }));
+  function upd() {
+    document.getElementById('p_subject').textContent = fill(subj.value);
+    document.getElementById('p_body').srcdoc = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
+      + window.sygnavoHtmlEditor.clean(fillHtml(body.value)) + '</div>';
+  }
+  subj.addEventListener('input', upd); body.addEventListener('input', upd);
+  if (body._hed) body._hed.area.addEventListener('focus', () => { last = body; });
+  document.querySelectorAll('.tag').forEach((b) => { b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', () => {
+    if (last === body && body._hed) { body._hed.insert(b.dataset.tag); upd(); return; }
+    const el = last, a = el.selectionStart ?? el.value.length, z = el.selectionEnd ?? a;
+    el.value = el.value.slice(0, a) + b.dataset.tag + el.value.slice(z); el.focus();
+    el.selectionStart = el.selectionEnd = a + b.dataset.tag.length; upd();
+  }); });
+  upd();
+})();
+</script>

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_prac.html" as pr with context %}
+{% block title %}Kalendarz urlopów{% endblock %}
+{% block content %}
+{# Wlasciciel 5.12: wiersz z 31 waskimi dniami byl nieczytelny -> zwykly kalendarz (tygodnie w wierszach)
+   i lista nieobecnosci pelnymi slowami. Miesci sie w szerokosci okna, takze na telefonie. #}
+{% set back = '/pracownicy/kalendarz?m=' ~ m ~ ('&p=%d'|format(sel) if sel else '') %}
+{% set selp = people|selectattr('id', 'equalto', sel)|first if sel else none %}
+{{ pr.tabs('kalendarz', pending) }}
+<div class="row"><h1 style="margin-right:auto">Kalendarz urlopów: {{ MONTHS[mo - 1] }} {{ y }}</h1>
+  <span class="prac-nav"><a class="btn small" href="?m={{ prev }}{{ '&p=%d'|format(sel) if sel }}" aria-label="Poprzedni miesiąc">←</a><a class="btn small" href="?{{ 'p=%d'|format(sel) if sel }}">Ten miesiąc</a><a class="btn small" href="?m={{ next }}{{ '&p=%d'|format(sel) if sel }}" aria-label="Następny miesiąc">→</a></span>
+  <span class="prac-nav ktabs"><a class="btn small on" href="/pracownicy/kalendarz?m={{ m }}{{ '&p=%d'|format(sel) if sel }}">Miesiąc</a><a class="btn small" href="/pracownicy/kalendarz/rok?r={{ y }}{{ '&p=%d'|format(sel) if sel }}">Rok</a></span>
+  <a class="btn small primary" href="/pracownicy/nieobecnosc/nowa?{{ 'pracownik=%d&'|format(sel) if sel }}od={{ (today if today.year == y and today.month == mo else cal.first).isoformat() }}&amp;back={{ back|urlencode }}">+ Dodaj nieobecność</a></div>
+<form method="get" class="row prac-pick">
+  <input type="hidden" name="m" value="{{ m }}">
+  <label for="kal-p" class="muted prac-sum">Pracownik</label>
+  <select name="p" id="kal-p" onchange="this.form.submit()"><option value="0">Wszyscy</option>{% for p in people %}<option value="{{ p.id }}" {{ 'selected' if p.id == sel }}>{{ p.last_name }} {{ p.first_name }}{{ '' if p.active else ' (zakończona współpraca)' }}</option>{% endfor %}</select>
+  <span class="muted prac-sum">{{ norm.workdays }} dni roboczych. Przerywana ramka = wniosek czeka na decyzję. Kliknij dzień, żeby dodać nieobecność.</span>
+</form>
+<div class="card prac-month">
+  {% for d in DAYS_SHORT %}<div class="pm-h{{ ' off' if loop.index > 5 }}">{{ d }}</div>{% endfor %}
+  {% for week in cal.weeks %}{% for d in week %}
+  {% set out = d.month != mo %}{% set off = d.weekday() >= 5 or d in cal.holidays %}
+  <div class="pm-day{{ ' other' if out }}{{ ' off' if off and not out }}{{ ' today' if d == today }}">
+    {% if out %}<span class="pm-num">{{ d.day }}</span>
+    {% else %}<a class="pm-num" href="/pracownicy/nieobecnosc/nowa?{{ 'pracownik=%d&'|format(sel) if sel }}od={{ d.isoformat() }}&amp;back={{ back|urlencode }}" title="Dodaj nieobecność {{ d.strftime('%d.%m') }}">{{ d.day }}<span class="pm-plus" aria-hidden="true">+</span></a>
+    {% if d in cal.holidays %}<span class="pm-hol" title="{{ cal.holidays[d] }}">{{ cal.holidays[d] }}</span>{% endif %}
+    {% for e, a in cal.by_day.get(d, []) %}{% set kk = KINDS.get(a.kind) %}<a class="pm-abs{{ ' pend' if a.status == 'pending' }}" style="--c:{{ kk.color if kk else '#64748b' }}" href="/pracownicy/{{ e.id }}#nieobecnosci" title="{{ e.first_name }} {{ e.last_name }}: {{ kk.label if kk else a.kind }}, {{ pr.when(a) }}{{ ' (czeka na decyzję)' if a.status == 'pending' }}"><b>{{ kk.short if kk else '?' }}</b> <span>{{ (kk.label if kk else a.kind) if sel else e.first_name ~ ' ' ~ e.last_name }}</span></a>{% endfor %}
+    {% endif %}
+  </div>{% endfor %}{% endfor %}
+</div>
+<section class="card">
+  <h2 style="margin-top:0">Nieobecności: {{ MONTHS[mo - 1] }} {{ y }}{% if selp %} · {{ selp.first_name }} {{ selp.last_name }}{% endif %}</h2>
+  {% if cal.list %}<div class="tbl-scroll"><table class="prac-m prac-mlist">
+  <tr><th></th>{% if not sel %}<th>Pracownik</th>{% endif %}<th>Rodzaj</th><th>Kiedy</th><th class="hide-sm">Status</th></tr>
+  {% for a in cal.list %}<tr><td>{{ pr.kind(a.kind, a.status == 'pending') }}</td>
+    {% if not sel %}<td><a href="/pracownicy/{{ a.employee_id }}">{{ a.employee.last_name }} {{ a.employee.first_name }}</a></td>{% endif %}
+    <td>{{ KINDS[a.kind].label if a.kind in KINDS else a.kind }}</td>
+    <td class="nowrap">{{ pr.when(a) }} <span class="muted hide-sm">({{ pr.size(a) }})</span></td><td class="hide-sm">{{ pr.status(a) }}</td></tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="muted" style="margin:0">W tym miesiącu nie ma nieobecności.</p>{% endif %}
+  {% if cal.kinds %}<div class="prac-legend">{% for k in cal.kinds %}<span>{{ pr.kind(k) }} {{ KINDS[k].label if k in KINDS else k }}</span>{% endfor %}</div>{% endif %}
+</section>
+{% endblock %}
