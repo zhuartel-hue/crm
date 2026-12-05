@@ -103,6 +103,11 @@ def queue(db: Session, company_id: int, today: dt.date, ksef_on: bool = False, e
             items.append({"kind": "staff", "id": a.id, "tag": "Wniosek", "href": "/pracownicy/wnioski",
                           "title": a.employee.name, "cid": None, "amount": None, "currency": "PLN",
                           "sub": pracownicy.describe(a), "since": a.created_at.date() if a.created_at else None})
+        for a in pracownicy.change_requests(db, company_id)[:QUEUE_PER_KIND]:
+            items.append({"kind": "staff", "id": a.id, "tag": "Zmiana dat", "href": "/pracownicy/wnioski",
+                          "title": a.employee.name, "cid": None, "amount": None, "currency": "PLN",
+                          "sub": f"{pracownicy.describe(a)} → {pracownicy.span(a.change_from, a.change_to)}",
+                          "since": None})
         for c in db.scalars(select(TimeCorrection).where(TimeCorrection.company_id == company_id,
                                                          TimeCorrection.status == "open")
                             .order_by(TimeCorrection.created_at, TimeCorrection.id).limit(QUEUE_PER_KIND)):

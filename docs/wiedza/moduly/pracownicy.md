@@ -55,10 +55,6 @@ nie pokazują (także w Konto → Powiadomienia).
 - Wnioski czekają też na Start, w kafelku „Czeka na Ciebie”, a w menu przy **Pracownicy** jest czerwona cyfra:
   tyle wniosków i próśb o poprawkę czasu czeka na decyzję. Widzą ją osoby, które mogą otwierać Pracowników;
   znika, gdy wszystko jest załatwione.
-- Przy wniosku urlopowym widać saldo: „Urlop {rok}: zostało X z Y dni, licząc też czekające wnioski”. Gdy dni
-  brakuje, jest znaczek „brakuje dni”.
-- Ile urlopu zostało, szef widzi też na liście (kolumna „Urlop {rok}: zostało”, z liczbą dni czekających
-  na decyzję) i na górze karty osoby.
 - Na karcie pracownika szef wpisuje nieobecność od razu zaakceptowaną (np. L4, nieobecność nieusprawiedliwiona).
 - Program liczy tylko dni robocze (bez sobót, niedziel i świąt), pilnuje salda urlopu, rocznych limitów
   i nakładania się wpisów.
@@ -75,6 +71,17 @@ jest zaświadczenie z centrum krwiodawstwa: pracownik robi mu zdjęcie telefonem
 **Czego nie można odmówić**: krwiodawstwo, L4, opieka nad dzieckiem (art. 188 KP), siła wyższa (art. 148¹ KP),
 urlop okolicznościowy, urlop opiekuńczy (art. 173¹ KP). Przy nich szef ma **Przyjmij** i **Poproś o zaświadczenie**
 zamiast **Odrzuć**. Urlopu na żądanie co do zasady trzeba udzielić (odmowa tylko wyjątkowo, wyrok SN II PK 123/09).
+
+## Zmiana dat wniosku i saldo urlopu
+- **Zmiana dat**: wniosek, który czeka, zmienia pracownik (Mój panel → **Zmień daty**) albo szef przed decyzją,
+  np. w czasie rozmowy (Wnioski → **Zmień daty**); wniosek dalej czeka. Przy zaakceptowanej nieobecności pracownik
+  klika **Poproś o zmianę dat**: do decyzji szefa obowiązują stare daty, w Wnioskach szef ma **Zgadzam się na nowe
+  daty** albo **Zostają stare daty**, a pracownik może prośbę wycofać. Każda zmiana zostaje w historii przy wniosku
+  (stare i nowe daty, kto, kiedy, powód) i jest liczona w licznikach „czeka na decyzję”.
+- Przy wniosku urlopowym widać saldo: „Urlop {rok}: zostało X z Y dni, licząc też czekające wnioski”. Gdy dni
+  brakuje, jest znaczek „brakuje dni”.
+- Ile urlopu zostało, szef widzi też na liście (kolumna „Urlop {rok}: zostało”, z liczbą dni czekających
+  na decyzję) i na górze karty osoby.
 
 ## Czas pracy (szef)
 - **Pracownicy → Czas pracy**: miesiąc wszystkich pracowników: przepracowane godziny, wymiar, ponad normę,

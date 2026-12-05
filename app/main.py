@@ -5408,8 +5408,38 @@ def task_delete(tid: int, request: Request, db: Session = Depends(get_db)):
     return redirect(back)
 
 
+def _staff_overlay(request: Request, db: Session, company_id: int, prac: str | None, days: list, off: set) -> dict:
+    """Kalendarz firmy: nakladka z nieobecnosciami pracownikow (wlasciciel 5.12: "wyswietl kalendarz pracownika").
+    Tylko dla osob, ktore moga otwierac Pracownikow, i gdy modul jest wlaczony. Wybor zapamietany w sesji."""
+    org = db.get(users_mod.Organisation, request.session.get("org_id") or 0)
+    role = request.session.get("role", "wlasciciel")
+    if not (features.enabled(org, "pracownicy") and users_mod.can_open(role, "/pracownicy")):
+        return {}
+    from . import pracownicy
+
+    people = pracownicy.employees(db, company_id, True)
+    if prac is None:
+        prac = request.session.get("kal_prac", "")
+    if prac not in ("", "wszyscy") and not (prac.isdigit() and any(e.id == int(prac) for e in people)):
+        prac = ""
+    request.session["kal_prac"] = prac
+    by_day: dict = {}
+    if prac and days:
+        ids = [e.id for e in people] if prac == "wszyscy" else [int(prac)]
+        for a in pracownicy.absences(db, company_id, start=days[0], end=days[-1]):
+            if a.employee_id not in ids or a.status not in pracownicy.ACTIVE_STATUSES:
+                continue
+            d = max(a.date_from, days[0])
+            while d <= min(a.date_to, days[-1]):
+                if d not in off:
+                    by_day.setdefault(d, []).append(a)
+                d += dt.timedelta(days=1)
+    return {"people": people, "prac": prac, "by_day": by_day, "kinds": pracownicy.KINDS}
+
+
 @app.get("/kalendarz", response_class=HTMLResponse)
-def task_calendar(request: Request, widok: str = "miesiac", dzien: str = "", db: Session = Depends(get_db)):
+def task_calendar(request: Request, widok: str = "miesiac", dzien: str = "", prac: str | None = None,
+                  db: Session = Depends(get_db)):
     company = current_company(request, db)
     try:
         day = dt.date.fromisoformat(dzien) if dzien else clock.today_local()
@@ -5421,8 +5451,9 @@ def task_calendar(request: Request, widok: str = "miesiac", dzien: str = "", db:
     for y in {d.year for d in shown}:
         hol.update(swieta.holidays(y))
     off = {d for d in shown if d in hol or d.weekday() >= 5}
+    staff = _staff_overlay(request, db, company.id, prac, list(shown), off)
     return render(request, db, "calendar.html", cal=cal, today=clock.today_local(), now=clock.now_local(),
-                  hol=hol, off=off)
+                  hol=hol, off=off, staff=staff)
 
 
 # ---------------------------------------------------------------- Wizyty i grafik (modul "wizyty")

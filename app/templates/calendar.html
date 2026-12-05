@@ -8,7 +8,15 @@
   <a class="btn" href="?widok={{ cal.view }}&dzien={{ cal.next.isoformat() }}" aria-label="Później">›</a></div>
 <div class="row" style="margin-bottom:12px">
   {% for k, v in [('dzien', 'Dzień'), ('tydzien', 'Tydzień'), ('miesiac', 'Miesiąc')] %}<a class="btn {{ 'primary' if cal.view == k }}" href="?widok={{ k }}&dzien={{ cal.day.isoformat() }}">{{ v }}</a>{% endfor %}
+  {% if staff %}<form method="get" class="cal-staff"><input type="hidden" name="widok" value="{{ cal.view }}"><input type="hidden" name="dzien" value="{{ cal.day.isoformat() }}">
+    <label for="cal-prac" class="muted">Nieobecności pracowników</label>
+    <select id="cal-prac" name="prac" onchange="this.form.submit()" style="max-width:240px">
+      <option value="" {{ 'selected' if not staff.prac }}>nie pokazuj</option>
+      <option value="wszyscy" {{ 'selected' if staff.prac == 'wszyscy' }}>wszyscy pracownicy</option>
+      {% for p in staff.people %}<option value="{{ p.id }}" {{ 'selected' if staff.prac == p.id|string }}>{{ p.last_name }} {{ p.first_name }}</option>{% endfor %}
+    </select><noscript><button class="btn small">Pokaż</button></noscript></form>{% endif %}
 </div>
+{% macro absc(a) %}{% set kk = staff.kinds.get(a.kind) %}<a class="cal-abs{{ ' pend' if a.status == 'pending' }}" style="--c:{{ kk.color if kk else '#64748b' }}" href="/pracownicy/{{ a.employee_id }}" title="{{ a.employee.name }}: {{ kk.label if kk else a.kind }}{{ ' (czeka na decyzję)' if a.status == 'pending' }}"><b>{{ kk.short if kk else '?' }}</b> {{ a.employee.first_name }} {{ a.employee.last_name[:1] }}.</a>{% endmacro %}
 {% if cal.view == 'miesiac' %}
 <div class="card cal-month">
   {% for d in cal.DAYS %}<div class="cal-h">{{ d }}</div>{% endfor %}
@@ -16,6 +24,7 @@
   <div class="cal-day {{ 'other' if d.month != cal.month }} {{ 'today' if d == today }} {{ 'off' if d in off }}">
     <a class="cal-num" href="?widok=dzien&dzien={{ d.isoformat() }}">{{ d.day }}</a>
     {% if d in hol %}<span class="cal-hol" title="{{ hol[d] }}, dzień wolny od pracy">{{ hol[d] }}</span>{% endif %}
+    {% set ab = staff.by_day.get(d, []) if staff else [] %}{% for a in ab[:3] %}{{ absc(a) }}{% endfor %}{% if ab|length > 3 %}<a class="muted cal-more" href="?widok=dzien&dzien={{ d.isoformat() }}">+{{ ab|length - 3 }} nieobecnych</a>{% endif %}
     {% for t in cal.by_day.get(d, [])[:4] %}{{ chip(t) }}{% endfor %}
     {% if cal.by_day.get(d, [])|length > 4 %}<a class="muted cal-more" href="?widok=dzien&dzien={{ d.isoformat() }}">+{{ cal.by_day[d]|length - 4 }} więcej</a>{% endif %}
   </div>{% endfor %}{% endfor %}
@@ -25,8 +34,9 @@
 {% for d in cal.days %}
   <div class="card cal-daycard {{ 'today' if d == today }} {{ 'off' if d in off }}">
     <div class="row"><b>{{ cal.DAYS[d.weekday()] }} {{ d.strftime('%d.%m') }}</b>{% if d in hol %}<span class="cal-hol">{{ hol[d] }} · dzień wolny od pracy</span>{% endif %}<span class="spacer"></span><a class="muted" href="/zadania/nowe?data={{ d.isoformat() }}">+ dodaj</a></div>
+    {% set ab = staff.by_day.get(d, []) if staff else [] %}{% if ab %}<div class="cal-line cal-absline"><span class="muted">Nieobecni:</span> {% for a in ab %}{{ absc(a) }}{% endfor %}</div>{% endif %}
     {% for t in cal.by_day.get(d, []) %}<div class="cal-line">{{ chip(t) }}{% if t.contractor %}<span class="muted"> · {{ klink(t.contractor_id, t.contractor.name) }}</span>{% endif %}{% if t.address and cal.view == 'dzien' %}<span class="muted"> · {{ t.address }}</span>{% endif %}</div>
-    {% else %}<div class="muted" style="font-size:calc(13px*var(--fs,1))">wolne</div>{% endfor %}
+    {% else %}<div class="muted" style="font-size:calc(13px*var(--fs,1))">brak zadań</div>{% endfor %}
   </div>
 {% endfor %}
 </div>

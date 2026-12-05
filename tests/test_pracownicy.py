@@ -851,3 +851,127 @@ def test_leave_left_visible_on_list_card_requests_and_own_panel(client):
     assert f"Urlop {year}: zostało" in lst and left in lst and "2 czeka na decyzję" in lst
     req = client.get("/pracownicy/wnioski").text
     assert f"Urlop {year}: zostało {left} z {b['total']} dni" in req
+
+
+def _workday_monday(year, month, day):
+    d = dt.date(year, month, day)
+    while d.weekday():
+        d += dt.timedelta(days=1)
+    return d
+
+
+def test_leave_dates_changed_before_decision_by_employee_and_boss(client):
+    """Wlasciciel 5.12: pracownik poprawia daty urlopu (na wniosek), szef moze je edytowac przed akceptacja."""
+    _enable()
+    eid = _new(client)
+    emp = _login_employee(client, eid)
+    year = dt.date.today().year + 1
+    mon = _workday_monday(year, 3, 1)
+    emp.post("/moj/wnioski", data={"kind": "wypoczynkowy", "od": mon.isoformat(), "do": (mon + dt.timedelta(days=1)).isoformat()})
+    from app.db import SessionLocal
+    from app.models import Absence, AbsenceChange, Notification
+    with SessionLocal() as db:
+        a = db.query(Absence).one()
+    new = mon + dt.timedelta(days=7)
+    r = emp.post(f"/moj/wnioski/{a.id}/daty", data={"od": new.isoformat(), "do": (new + dt.timedelta(days=2)).isoformat(),
+                                                    "note": "inny tydzień"}, follow_redirects=False)
+    assert r.status_code == 303
+    with SessionLocal() as db:
+        a = db.get(Absence, a.id)
+        assert (a.date_from, a.date_to, a.days, a.status) == (new, new + dt.timedelta(days=2), 3, "pending")
+        ch = db.query(AbsenceChange).one()
+        assert (ch.old_from, ch.new_from, ch.status, ch.note) == (mon, new, "done", "inny tydzień")
+        assert db.query(Notification).filter(Notification.title.like("Zmiana dat wniosku%")).count() == 1
+    assert "Zmiana dat: " in client.get("/pracownicy/wnioski").text
+    # szef w czasie rozmowy skraca wniosek do 1 dnia, wniosek dalej czeka
+    client.post(f"/pracownicy/wnioski/{a.id}/daty", data={"od": new.isoformat(), "do": new.isoformat()})
+    with SessionLocal() as db:
+        a = db.get(Absence, a.id)
+        assert (a.date_to, a.days, a.status) == (new, 1, "pending") and db.query(AbsenceChange).count() == 2
+        e_user = db.get(Absence, a.id).employee.user_id
+        assert db.query(Notification).filter_by(user_id=e_user, title="Szef zmienił daty wniosku").count() == 1
+    page = emp.get("/moj").text
+    assert page.count("Zmiana dat: ") == 2 and "Zmień daty" in page
+    # nakladanie sie z innym wpisem jest blokowane
+    emp.post("/moj/wnioski", data={"kind": "wypoczynkowy", "od": mon.isoformat(), "do": mon.isoformat()})
+    r = emp.post(f"/moj/wnioski/{a.id}/daty", data={"od": mon.isoformat(), "do": mon.isoformat()})
+    with SessionLocal() as db:
+        assert db.get(Absence, a.id).date_from == new
+    # obcy wniosek: 404
+    eid2 = _new(client, first_name="Ola", email="ola@example.com")
+    emp2 = _login_employee(client, eid2, "ola@example.com")
+    assert emp2.post(f"/moj/wnioski/{a.id}/daty", data={"od": new.isoformat()}).status_code == 404
+
+
+def test_change_request_for_approved_leave(client):
+    _enable()
+    eid = _new(client)
+    emp = _login_employee(client, eid)
+    year = dt.date.today().year + 1
+    mon = _workday_monday(year, 4, 1)
+    emp.post("/moj/wnioski", data={"kind": "wypoczynkowy", "od": mon.isoformat(), "do": (mon + dt.timedelta(days=4)).isoformat()})
+    from app import pracownicy as P
+    from app.db import SessionLocal
+    from app.models import Absence, AbsenceChange
+    with SessionLocal() as db:
+        a = db.query(Absence).one()
+    client.post(f"/pracownicy/wnioski/{a.id}/decyzja", data={"approve": "1", "answer": ""})
+    new = mon + dt.timedelta(days=14)
+    emp.post(f"/moj/wnioski/{a.id}/daty", data={"od": new.isoformat(), "do": (new + dt.timedelta(days=1)).isoformat(),
+                                               "note": "wesele kolegi"})
+    with SessionLocal() as db:
+        a = db.get(Absence, a.id)
+        assert a.status == "approved" and a.date_from == mon and a.change_from == new  # do decyzji stare daty
+        assert P.pending_count(db, a.company_id) == 1
+        assert P.balance(db, a.employee, year)["used"] == 5
+    w = client.get("/pracownicy/wnioski").text
+    assert "Zgadzam się na nowe daty" in w and "wesele kolegi" in w
+    assert "Zmiana dat" in client.get("/").text  # Start: Czeka na Ciebie
+    assert "Wycofaj prośbę" in emp.get("/moj").text
+    # druga prosba, gdy pierwsza czeka: blad
+    emp.post(f"/moj/wnioski/{a.id}/daty", data={"od": mon.isoformat(), "do": mon.isoformat()})
+    with SessionLocal() as db:
+        assert db.get(Absence, a.id).change_from == new
+    client.post(f"/pracownicy/wnioski/{a.id}/zmiana", data={"approve": "1", "answer": "ok"})
+    with SessionLocal() as db:
+        a = db.get(Absence, a.id)
+        assert (a.date_from, a.days, a.change_from) == (new, 2, None) and a.status == "approved"
+        assert P.balance(db, a.employee, year)["used"] == 2 and P.pending_count(db, a.company_id) == 0
+    # odrzucona prosba: zostaja stare daty; wycofana: tez
+    emp.post(f"/moj/wnioski/{a.id}/daty", data={"od": mon.isoformat(), "do": mon.isoformat()})
+    client.post(f"/pracownicy/wnioski/{a.id}/zmiana", data={"approve": "0", "answer": "nie da się"})
+    emp.post(f"/moj/wnioski/{a.id}/daty", data={"od": mon.isoformat(), "do": mon.isoformat()})
+    emp.post(f"/moj/wnioski/{a.id}/daty/wycofaj")
+    with SessionLocal() as db:
+        a = db.get(Absence, a.id)
+        assert a.date_from == new and a.change_from is None
+        assert [c.status for c in db.query(AbsenceChange).order_by(AbsenceChange.id)] == ["done", "rejected", "cancelled"]
+    card = client.get(f"/pracownicy/{eid}").text
+    assert "Odrzucona zmiana dat" in card and "Wycofana prośba o zmianę dat" in card
+
+
+def test_task_calendar_overlay_with_employee_absences(client):
+    """Wlasciciel 5.12: w kalendarzu firmy "wyswietl kalendarz pracownika" jako nakladka do planowania prac."""
+    assert 'id="cal-prac"' not in client.get("/kalendarz").text  # modul wylaczony: bez nakladki
+    _enable()
+    eid = _new(client)
+    eid2 = _new(client, first_name="Ola", last_name="Nowak", email="ola@example.com")
+    year = dt.date.today().year + 1
+    mon = _workday_monday(year, 5, 4)
+    client.post(f"/pracownicy/{eid}/nieobecnosc", data={"kind": "wypoczynkowy", "od": mon.isoformat(),
+                                                         "do": (mon + dt.timedelta(days=6)).isoformat()})
+    url = f"/kalendarz?widok=miesiac&dzien={mon.isoformat()}"
+    page = client.get(url).text
+    assert 'id="cal-prac"' in page and 'class="cal-abs' not in page  # domyslnie nie pokazuje
+    page = client.get(url + "&prac=wszyscy").text
+    assert page.count("Jan K.</a>") == 5  # pn-pt, bez weekendu
+    assert "Ola N." not in page
+    assert client.get(url).text.count("Jan K.</a>") == 5  # wybor zapamietany
+    assert "Jan K.</a>" not in client.get(url + f"&prac={eid2}").text
+    week = client.get(f"/kalendarz?widok=tydzien&dzien={mon.isoformat()}&prac={eid}").text
+    assert "Nieobecni:" in week and "Jan K." in week
+    assert ">wolne<" not in week and "brak zadań" in week  # "wolne" mylilo sie z dniem wolnym od pracy
+    assert "Jan K." not in client.get(f"/kalendarz?widok=tydzien&dzien={mon.isoformat()}&prac=999999").text
+    # pracownik nie ma kalendarza firmy
+    emp = _login_employee(client, eid)
+    assert emp.get("/kalendarz", follow_redirects=False).status_code in (302, 303, 403, 404)

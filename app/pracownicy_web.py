@@ -9,6 +9,7 @@ swoje dane: kazda strona /moj bierze karte z konta zalogowanej osoby, nigdy z ad
 """
 from __future__ import annotations
 
+import datetime as dt
 import os
 from decimal import Decimal
 from urllib.parse import quote
@@ -359,6 +360,62 @@ def moj_request_cancel(aid: int, request: Request, db: Session = Depends(get_db)
     return _go("/moj")
 
 
+def _new_dates(od: str, do: str) -> tuple[dt.date, dt.date]:
+    start = P._date(od)
+    if start is None:
+        raise P.EmployeeError("Wybierz nową datę „od”.")
+    return start, P._date(do) or start
+
+
+@router.post("/moj/wnioski/{aid}/daty")
+def moj_request_dates(aid: int, request: Request, od: str = Form(""), do: str = Form(""), note: str = Form(""),
+                      db: Session = Depends(get_db)):
+    """Pracownik: wniosek, ktory czeka - nowe daty od razu (dalej czeka); zaakceptowany - prosba o zmiane dat."""
+    e = _need_me(request, db)
+    a = db.get(Absence, aid)
+    if a is None or a.employee_id != e.id:
+        raise HTTPException(404)
+    old = P.describe(a)
+    try:
+        start, end = _new_dates(od, do)
+        if a.status == "pending":
+            P.reschedule(db, a, start, end, _actor(request), by_employee=True, note=note)
+            title, msg = f"Zmiana dat wniosku: {e.name}", f"{old} → {P.span(a.date_from, a.date_to)}"
+            done = f"Zmieniono daty wniosku: {P.describe(a)}. Wniosek dalej czeka na decyzję szefa."
+        else:
+            P.ask_change(db, a, start, end, note, _actor(request))
+            title, msg = f"Prośba o zmianę dat: {e.name}", f"{old} → {P.span(a.change_from, a.change_to)}"
+            done = "Wysłano prośbę o zmianę dat. Do decyzji szefa obowiązują dotychczasowe daty."
+    except P.EmployeeError as err:
+        _flash(request, str(err))
+        return _go("/moj#wnioski")
+    notify.emit(db, e.company_id, "wniosek", title, msg + (f". {note.strip()[:300]}" if note.strip() else ""),
+                url="/pracownicy/wnioski", dedupe_key=f"daty-{a.id}-{clock.now_utc():%Y%m%d%H%M%S}")
+    audit(db, _actor(request), "pracownik.wniosek_daty", f"{e.name}: {title.split(':')[0].lower()} – {msg}",
+          company_id=e.company_id, entity="employee", entity_id=e.id)
+    db.commit()
+    _flash(request, done + " Szef dostał powiadomienie.")
+    return _go("/moj#wnioski")
+
+
+@router.post("/moj/wnioski/{aid}/daty/wycofaj")
+def moj_request_dates_withdraw(aid: int, request: Request, db: Session = Depends(get_db)):
+    e = _need_me(request, db)
+    a = db.get(Absence, aid)
+    if a is None or a.employee_id != e.id:
+        raise HTTPException(404)
+    try:
+        P.withdraw_change(db, a, _actor(request))
+    except P.EmployeeError as err:
+        _flash(request, str(err))
+        return _go("/moj#wnioski")
+    audit(db, _actor(request), "pracownik.wniosek_daty", f"{e.name}: wycofano prośbę o zmianę dat – {P.describe(a)}",
+          company_id=e.company_id, entity="employee", entity_id=e.id)
+    db.commit()
+    _flash(request, "Prośba o zmianę dat wycofana.")
+    return _go("/moj#wnioski")
+
+
 @router.get("/moj/wnioski/{aid}/pliki/{fid}")
 def moj_file(aid: int, fid: int, request: Request, pobierz: int = 0, db: Session = Depends(get_db)):
     e = _need_me(request, db)
@@ -437,7 +494,8 @@ def requests_list(request: Request, status: str = "", db: Session = Depends(get_
     bal = {(a.employee_id, a.date_from.year): P.balance(db, a.employee, a.date_from.year) for a in pending
            if a.kind in P.LEAVE_KINDS and a.employee.contract_kind == "praca"}
     return _render(request, db, "pracownicy_wnioski.html", pending=pending, history=history, status=status,
-                   corrections=corrections, pending_n=P.pending_count(db, company.id), bal=bal)
+                   corrections=corrections, pending_n=P.pending_count(db, company.id), bal=bal,
+                   changes=P.change_requests(db, company.id))
 
 
 def _absence(request: Request, db: Session, aid: int) -> Absence:
@@ -468,6 +526,58 @@ def request_decide(aid: int, request: Request, approve: str = Form(""), answer: 
           company_id=a.company_id, entity="employee", entity_id=e.id)
     db.commit()
     _flash(request, f"{e.name}: wniosek {word}." + (" Pracownik dostał powiadomienie." if e.user_id else ""))
+    return _go(back)
+
+
+@router.post("/pracownicy/wnioski/{aid}/daty")
+def request_dates(aid: int, request: Request, od: str = Form(""), do: str = Form(""), note: str = Form(""),
+                  back: str = Form(""), db: Session = Depends(get_db)):
+    """Szef zmienia daty wniosku przed decyzja (np. po rozmowie z pracownikiem); wniosek dalej czeka."""
+    a = _absence(request, db, aid)
+    back = _safe_back(back, "/pracownicy/wnioski")
+    old = P.describe(a)
+    try:
+        start, end = _new_dates(od, do)
+        P.reschedule(db, a, start, end, _actor(request), by_employee=False, note=note)
+    except P.EmployeeError as err:
+        _flash(request, str(err))
+        return _go(back)
+    e = a.employee
+    msg = f"{old} → {P.span(a.date_from, a.date_to)}"
+    if e.user_id:
+        notify.emit(db, a.company_id, "wniosek_decyzja", "Szef zmienił daty wniosku",
+                    msg + (f". {note.strip()[:300]}" if note.strip() else ""), url="/moj#wnioski",
+                    dedupe_key=f"daty-szef-{a.id}-{clock.now_utc():%Y%m%d%H%M%S}", user_id=e.user_id)
+    audit(db, _actor(request), "pracownik.wniosek_daty", f"{e.name}: szef zmienił daty wniosku – {msg}",
+          company_id=a.company_id, entity="employee", entity_id=e.id)
+    db.commit()
+    _flash(request, f"{e.name}: nowe daty {P.span(a.date_from, a.date_to)}. Wniosek dalej czeka na Twoją decyzję.")
+    return _go(back)
+
+
+@router.post("/pracownicy/wnioski/{aid}/zmiana")
+def request_change_decide(aid: int, request: Request, approve: str = Form(""), answer: str = Form(""),
+                          back: str = Form(""), db: Session = Depends(get_db)):
+    """Szef przyjmuje albo odrzuca prosbe pracownika o zmiane dat zaakceptowanej nieobecnosci."""
+    a = _absence(request, db, aid)
+    back = _safe_back(back, "/pracownicy/wnioski")
+    ok = approve == "1"
+    try:
+        ch = P.decide_change(db, a, ok, answer, _actor(request))
+    except P.EmployeeError as err:
+        _flash(request, str(err))
+        return _go(back)
+    e = a.employee
+    word = "przyjęta" if ok else "odrzucona"
+    msg = f"{P.span(ch.old_from, ch.old_to)} → {P.span(ch.new_from, ch.new_to)}"
+    if e.user_id:
+        notify.emit(db, a.company_id, "wniosek_decyzja", f"Zmiana dat {word}",
+                    msg + (f". {answer.strip()[:300]}" if answer.strip() else ""), url="/moj#wnioski",
+                    dedupe_key=f"zmiana-{ch.id}", user_id=e.user_id)
+    audit(db, _actor(request), "pracownik.decyzja", f"{e.name}: zmiana dat {word} – {msg}",
+          company_id=a.company_id, entity="employee", entity_id=e.id)
+    db.commit()
+    _flash(request, f"{e.name}: zmiana dat {word}." + (" Pracownik dostał powiadomienie." if e.user_id else ""))
     return _go(back)
 
 

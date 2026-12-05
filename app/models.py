@@ -2589,9 +2589,34 @@ class Absence(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
     decided_by: Mapped[str] = mapped_column(String(100), default="", server_default="")
     decided_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    # prosba pracownika o zmiane dat zaakceptowanej nieobecnosci (czeka na decyzje szefa)
+    change_from: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    change_to: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    change_note: Mapped[str] = mapped_column(Text, default="", server_default="")
 
     employee: Mapped[Employee] = relationship()
     files: Mapped[list["AbsenceFile"]] = relationship(cascade="all, delete-orphan", order_by="AbsenceFile.id")
+    changes: Mapped[list["AbsenceChange"]] = relationship(cascade="all, delete-orphan", order_by="AbsenceChange.id")
+
+
+class AbsenceChange(Base):
+    """Historia zmian dat nieobecnosci: kto, kiedy, stare i nowe daty. status: done (zmienione), rejected
+    (szef nie zgodzil sie na prosbe pracownika), cancelled (pracownik wycofal prosbe)."""
+
+    __tablename__ = "absence_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", name="fk_absence_changes_company"), index=True)
+    absence_id: Mapped[int] = mapped_column(
+        ForeignKey("absences.id", ondelete="CASCADE", name="fk_absence_changes_absence"), index=True)
+    old_from: Mapped[dt.date] = mapped_column(Date)
+    old_to: Mapped[dt.date] = mapped_column(Date)
+    new_from: Mapped[dt.date] = mapped_column(Date)
+    new_to: Mapped[dt.date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(10), default="done", server_default="done")
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    by: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class AbsenceFile(StoredFile, Base):
