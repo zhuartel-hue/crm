@@ -1821,6 +1821,9 @@ class Order(Base):
     invoice_requested: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
 
+    # Marka (logo) na PDF i w mailach; NULL = logo firmy (app/brands.py).
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("company_brands.id", ondelete="SET NULL"), nullable=True)
+    brand: Mapped["CompanyBrand | None"] = relationship()
     company: Mapped[Company] = relationship()
     contractor: Mapped[Contractor | None] = relationship()
     offer: Mapped[Offer | None] = relationship()

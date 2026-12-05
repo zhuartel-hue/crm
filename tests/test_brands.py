@@ -262,3 +262,60 @@ def test_wz_brand_isolation(client):
     client.post(f"/wz/{wid}/marka", data={"brand_id": str(bid)})
     with SessionLocal() as db:
         assert db.get(Delivery, wid).brand_id is None
+
+
+def test_brand_on_order_form_view_pdf_and_derived(client):
+    """5.12: marka tez w zamowieniach; bez marki logo firmy jak dotad. Faktura, WZ i kopia biora marke zamowienia."""
+    import base64
+
+    from test_offers import _offer
+    from test_orders import _order
+
+    from app import orders
+    from app.db import SessionLocal
+    from app.models import CompanyBrand, Delivery, Invoice, Order
+    bid = _brand(client, "Margot Decor")
+    page = client.get("/zamowienia/nowe").text
+    assert 'name="brand_id"' in page and "Marka (logo na zamówieniu i w mailu)" in page
+    zid = _order(client, brand_id=str(bid))
+    plain = _order(client)
+    with SessionLocal() as db:
+        z = db.get(Order, zid)
+        assert z.brand_id == bid and db.get(Order, plain).brand_id is None
+        logo = base64.b64encode(db.get(CompanyBrand, bid).logo).decode()
+        assert logo in orders.render_html(z)
+        assert logo not in orders.render_html(db.get(Order, plain))
+    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/zamowienia/{zid}").text
+    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/zamowienia/{zid}/edytuj").text
+    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/zamowienia/nowe?kopia={zid}").text
+    assert client.get(f"/zamowienia/{zid}/pdf").status_code == 200
+    _account(client)
+    mail = client.get(f"/poczta/nowa?zamowienie={zid}").text  # mail z zamowienia: logo marki zamowienia
+    assert f'<option value="{bid}" selected>Margot Decor</option>' in mail
+    client.post(f"/zamowienia/{plain}/marka", data={"brand_id": str(bid)})
+    client.post(f"/zamowienia/{zid}/faktura")
+    client.post(f"/zamowienia/{zid}/wz")
+    oid = _offer(client, brand_id=str(bid))
+    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/zamowienia/nowe?oferta={oid}").text
+    with SessionLocal() as db:
+        z = db.get(Order, zid)
+        assert db.get(Order, plain).brand_id == bid
+        assert db.get(Invoice, z.invoice_id).brand_id == bid
+        assert db.get(Delivery, z.delivery_id).brand_id == bid
+    client.post(f"/ustawienia/marki/{bid}/usun")
+    with SessionLocal() as db:
+        assert db.get(Order, zid).brand_id is None
+
+
+def test_order_brand_isolation(client):
+    from test_orders import _order
+
+    from app.db import SessionLocal
+    from app.models import Order
+    bid = _brand(client, "Tylko firma 1")
+    client.post("/firma/2")
+    assert "Tylko firma 1" not in client.get("/zamowienia/nowe").text
+    zid = _order(client, brand_id=str(bid))
+    client.post(f"/zamowienia/{zid}/marka", data={"brand_id": str(bid)})
+    with SessionLocal() as db:
+        assert db.get(Order, zid).brand_id is None

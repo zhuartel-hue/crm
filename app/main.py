@@ -2807,7 +2807,7 @@ def settings_brand_delete(bid: int, request: Request, db: Session = Depends(get_
     b = brands_mod.own(db, company.id, bid)
     if b is None:
         raise HTTPException(404)
-    for model in (Invoice, Offer, RecurringInvoice, MailAccount, Delivery):
+    for model in (Invoice, Offer, RecurringInvoice, MailAccount, Delivery, Order):
         db.execute(model.__table__.update().where(model.brand_id == b.id).values(brand_id=None))
     audit(db, web_actor(request), "settings.brand", f"Usunięto markę „{b.name}” (dokumenty wracają do logo firmy)",
           company_id=company.id)
@@ -2873,6 +2873,15 @@ async def wz_set_brand(wid: int, request: Request, db: Session = Depends(get_db)
     d.brand_id = b.id if b else None
     db.commit()
     return redirect(f"/wz/{wid}")
+
+
+@app.post("/zamowienia/{zid}/marka")
+async def order_set_brand(zid: int, request: Request, db: Session = Depends(get_db)):
+    z = _get_order(db, request, zid)
+    b = brands_mod.own(db, z.company_id, (await request.form()).get("brand_id"))
+    z.brand_id = b.id if b else None
+    db.commit()
+    return redirect(f"/zamowienia/{zid}")
 
 
 @app.post("/oferty/{oid}/marka")
@@ -3780,6 +3789,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
     if zamowienie:
         order = _get_order(db, request, zamowienie)
         draft["order_id"] = order.id
+        draft["brand_id"] = order.brand_id or ""
         draft["to"] = draft["to"] or order.email.split(",")[0].strip() or \
             (order.contractor.email.split(",")[0].strip() if order.contractor and order.contractor.email else "")
         tpl_kind = "order" if order.direction == "purchase" else "general"
@@ -6047,6 +6057,9 @@ async def _order_save(request: Request, db: Session, z: Order):
     z.notes = (form.get("notes") or "").strip()
     z.internal_notes = (form.get("internal_notes") or "").strip()
     z.prices_gross = form.get("prices_gross") == "1"
+    if "brand_id" in form:  # marka (logo) zamowienia; tylko marki tej firmy
+        b = brands_mod.own(db, z.company_id, form.get("brand_id"))
+        z.brand_id = b.id if b else None
     if form.get("direction") in ORDER_DIRECTIONS:
         z.direction = form.get("direction")
     cid = form.get("contractor_id") or ""

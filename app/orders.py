@@ -54,7 +54,8 @@ def set_status(o: Order, status: str) -> None:
 def from_offer(o: Offer, actor: str = "") -> Order:
     """Nowe zamowienie z pozycji oferty (oferta zostaje, dostaje status 'zamówiona')."""
     z = new(o.company_id, actor)
-    for f in ("contractor_id", "recipient_name", "recipient_address", "recipient_country", "contact_person", "email", "prices_gross"):
+    for f in ("contractor_id", "recipient_name", "recipient_address", "recipient_country", "contact_person", "email", "prices_gross",
+              "brand_id"):
         setattr(z, f, getattr(o, f))
     z.title = o.title or (o.heading or "")
     z.offer_id = o.id
@@ -96,6 +97,7 @@ def to_invoice(db: Session, actor: str, o: Order) -> Invoice:
                                                    + (f" (zamówienie klienta {o.customer_ref})" if o.customer_ref else "")))
     except ServiceError as e:
         raise ValueError(str(e)) from None
+    inv.brand_id = o.brand_id  # marka (logo) z zamowienia
     o.invoice_id = inv.id
     _move_on(o)
     db.commit()
@@ -109,7 +111,7 @@ def to_wz(db: Session, o: Order) -> Delivery:
     d = Delivery(company_id=o.company_id, kind=kind, status="draft", issue_date=clock.today_local(),
                  contractor_id=o.contractor_id, recipient_name=o.recipient_name,
                  recipient_address=o.recipient_address, recipient_country=o.recipient_country, notes=f"Do zamówienia {o.number}", signed_by="",
-                 prices_gross=o.prices_gross)
+                 prices_gross=o.prices_gross, brand_id=o.brand_id if kind == "wz" else None)
     for it in o.items:
         d.items.append(DeliveryItem(position=it.position, product_id=it.product_id, code=it.code, name=it.name,
                                     quantity=it.quantity, unit=it.unit, unit_price=it.unit_price,
@@ -128,7 +130,7 @@ def duplicate(o: Order, actor: str = "") -> Order:
     if o.due_date:
         c.due_date = c.issue_date + (o.due_date - o.issue_date)
     for f in ("direction", "title", "contractor_id", "recipient_name", "recipient_address", "recipient_country", "contact_person", "email",
-              "phone", "prices_gross", "notes"):
+              "phone", "prices_gross", "notes", "brand_id"):
         setattr(c, f, getattr(o, f))
     for it in o.items:
         c.items.append(OrderItem(position=it.position, product_id=it.product_id, code=it.code, name=it.name,
@@ -150,7 +152,7 @@ def due_soon(db: Session, company_id: int, days: int = 3, limit: int = 8) -> lis
 def render_html(o: Order, prices: bool = True) -> str:
     from .pdf import _env, logo_uri
 
-    return _env.get_template("order_pdf.html").render(o=o, prices=prices, logo_uri=logo_uri(o.company))
+    return _env.get_template("order_pdf.html").render(o=o, prices=prices, logo_uri=logo_uri(o.company, o.brand))
 
 
 def render_pdf(o: Order, prices: bool = True) -> bytes:
