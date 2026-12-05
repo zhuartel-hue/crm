@@ -3710,7 +3710,7 @@ def _fwd_attachments(db: Session, request: Request, ids) -> list[MailAttachment]
 def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrahent: int = 0, do: str = "",
                  przypomnienie: int = 0, szablon: int = 0, oferta: int = 0, kontakt: int = 0, robocza: int = 0,
                  zamowienie: int = 0, konto: int = 0, zalaczniki: list[str] = Query([]),
-                 przekaz: int = 0, zal: int = 1, db: Session = Depends(get_db)):
+                 przekaz: int = 0, zal: int = 1, wz: int = 0, db: Session = Depends(get_db)):
     company = current_company(request, db)
     accounts = [a for a in _company_accounts(db, company.id) if a.active]
     fwd_orig = _get_message(db, request, przekaz) if przekaz else None
@@ -3736,7 +3736,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
              "account_id": konto if any(a.id == konto for a in accounts) else
              _mail_default_id(db, request, company.id, accounts),
              "reminder": "", "offer_id": 0, "brand_id": "", "draft_id": 0, "order_id": 0, "reply_id": 0, "fwd": False,
-             "back": request.query_params.get("wroc", "")}
+             "wz_id": 0, "back": request.query_params.get("wroc", "")}
     if fwd:
         import os.path as _osp
         draft["subject"] = ", ".join(dict.fromkeys(_osp.splitext(a.filename)[0] for a in fwd))[:200]
@@ -3751,13 +3751,30 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             draft.update(brand_id=info.get("brand_id") or "", offer_id=int(info.get("offer_id") or 0),
                          order_id=int(info.get("order_id") or 0), reminder=info.get("reminder") or "",
                          reply_id=int(info.get("reply_id") or 0), quote_on=info.get("quote", "1") != "0",
+                         wz_id=int(info.get("wz_id") or 0),
                          fwd=info.get("fwd") == "1")
             if d.direction == "sch" and d.send_at:
                 draft.update(send_date=d.send_at.strftime("%Y-%m-%d"), send_time=d.send_at.strftime("%H:%M"),
                              scheduled=mail_schedule.label(d.send_at, True))
             kept = [a for a in d.attachments if a.stored]
-    inv = offer = order = None
+    inv = offer = order = dlv = None
     tpl_kind, tpls, tpl = "general", [], None
+    if wz:
+        # "Wyslij mailem" z WZ: szablon "Wysylka WZ", PDF WZ w zalaczniku (z cenami albo bez), Do = kontrahent.
+        dlv = _get_wz(db, request, wz)
+        if dlv.status != "issued":
+            flash(request, "Szkic WZ nie wysyła się mailem. Najpierw wystaw dokument.")
+            return redirect(f"/wz/{dlv.id}")
+        draft["wz_id"] = dlv.id
+        draft["brand_id"] = getattr(dlv, "brand_id", None) or ""  # marka WZ (galaz z wyborem marki na WZ)
+        if dlv.contractor is not None:
+            draft["to"] = draft["to"] or next((x for raw in (dlv.contractor.email, dlv.contractor.invoice_email)
+                                               for x in [(raw or "").replace(";", ",").split(",")[0].strip()] if x), "")
+        tpl_kind = "wz"
+    elif draft["wz_id"]:
+        dlv = db.get(Delivery, draft["wz_id"])  # wersja robocza / zaplanowana wysylka WZ
+        if dlv is None or dlv.company_id != company.id:
+            dlv, draft["wz_id"] = None, 0
     if zamowienie:
         order = _get_order(db, request, zamowienie)
         draft["order_id"] = order.id
@@ -3794,16 +3811,16 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         tpls = db.scalars(select(EmailTemplate).where(EmailTemplate.company_id == company.id)
                           .order_by(EmailTemplate.kind, EmailTemplate.is_default.desc(), EmailTemplate.name)).all()
         tpls = [t for t in tpls if t.kind != "podpis"]  # podpisy wybiera sie osobno (pole Podpis)
-        if not (faktura or oferta or zamowienie):
+        if not (faktura or oferta or zamowienie or wz):
             # Bez dokumentu tylko szablony ogolne: w szablonach faktury/oferty znaczniki {numer}, {kwota}
             # zostalyby puste i psulyby tekst.
             tpls = [t for t in tpls if t.kind == "general"]
         acc_id = draft["account_id"] or (accounts[0].id if accounts else 0)
         tpl = next((t for t in tpls if t.id == szablon and t.account_id in (None, acc_id)), None)
-        if tpl is None and not robocza and not (faktura or oferta or zamowienie):
+        if tpl is None and not robocza and not (faktura or oferta or zamowienie or wz):
             # Zwykly mail i odpowiedz: domyslny szablon ogolny tej skrzynki (zaznaczony w Szablonach), inaczej nic.
             tpl = next((t for t in tpls if t.kind == "general" and t.account_id == acc_id and t.is_default), None)
-        if tpl is None and (faktura or oferta or zamowienie):
+        if tpl is None and (faktura or oferta or zamowienie or wz):
             # Domyslny szablon rodzaju: najpierw przypisany do skrzynki, z ktorej wysylamy, potem wspolny.
             acc_id = draft["account_id"] or (accounts[0].id if accounts else 0)
             kinds = [t for t in tpls if t.kind == tpl_kind and t.account_id in (None, acc_id)]
@@ -3811,7 +3828,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             tpl = kinds[0] if kinds else mail_templates.default_for(db, company, tpl_kind)
         db.commit()
         if tpl is not None:
-            ctx = mail_templates.context(company, inv, offer=offer, order=order)
+            ctx = mail_templates.context(company, inv, delivery=dlv, offer=offer, order=order)
             sender = next((a for a in accounts if a.id == acc_id), None)
             if sender is not None:
                 mail_templates.with_account(ctx, company, sender)
@@ -3833,7 +3850,7 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
             draft["brand_id"] = draft["brand_id"] or tpl.brand_id or ""
     # Pole "Do" przy kontrahencie (z karty, osoby, faktury, oferty, zamowienia): po kliknieciu lista jego osob.
     ctr = (inv.contractor_id if inv else None) or (offer.contractor_id if offer else None) \
-        or (order.contractor_id if order else None)
+        or (order.contractor_id if order else None) or (dlv.contractor_id if dlv else None)
     if kontakt:
         p = _own(db, request, Contact, kontakt)
         if p and p.email and not draft["to"]:
@@ -3860,7 +3877,8 @@ def mail_compose(request: Request, faktura: int = 0, odpowiedz: int = 0, kontrah
         draft["subject"] = subj if subj.lower().startswith(("fwd:", "fw:", "pd:")) else f"Fwd: {subj}".strip()
         draft["reply_id"], draft["fwd"] = fwd_orig.id, True
     return _compose(request, db, accounts, draft, inv=inv, offer=offer, tpls=tpls, tpl=tpl,
-                    query=dict(request.query_params), order=order, kept=kept, fwd=fwd, fwd_missing=fwd_missing)
+                    query=dict(request.query_params), order=order, kept=kept, fwd=fwd, fwd_missing=fwd_missing,
+                    dlv=dlv)
 
 
 def _reply_account(orig: MailMessage, accounts: list[MailAccount]) -> MailAccount | None:
@@ -3929,6 +3947,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     draft["offer_id"] = int(form.get("offer_id") or 0)
     draft["draft_id"] = int(form.get("draft_id") or 0)
     draft["order_id"] = int(form.get("order_id") or 0)
+    draft["wz_id"] = int(form.get("wz_id") or 0) if str(form.get("wz_id") or "").isdigit() else 0
     rid = form.get("reply_id") or ""
     draft["reply_id"] = int(rid) if rid.isdigit() else 0
     draft["quote_on"] = form.get("quote_on") == "1"
@@ -3940,6 +3959,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     if not body_html:
         draft["body"] = mail_templates.text_to_html(draft["body"])
     order = _get_order(db, request, draft["order_id"]) if draft["order_id"] else None
+    dlv = _get_wz(db, request, draft["wz_id"]) if draft["wz_id"] else None
     reply_orig = _reply_original(db, request, draft["reply_id"])
     if reply_orig is not None:
         # Odpowiedz zawsze z adresu, na ktory przyszla wiadomosc (pole Od jest zablokowane, tu pilnujemy tego samego).
@@ -3968,6 +3988,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         kept = [a for a in kept if a.id in keep_ids]
     meta = json.dumps({k: v for k, v in {"brand_id": draft["brand_id"], "offer_id": draft["offer_id"],
                                          "order_id": draft["order_id"], "reminder": draft["reminder"],
+                                         "wz_id": draft["wz_id"],
                                          "reply_id": draft["reply_id"], "fwd": "1" if draft["fwd"] else "",
                                          "quote": "" if draft["quote_on"] or not draft["reply_id"] else "0"}.items() if v})
     fwd = _fwd_attachments(db, request, form.getlist("fwd_att"))
@@ -3998,6 +4019,11 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     if order is not None and form.get("attach_order") == "1":
         with_prices = form.get("order_prices") == "1"
         files.append((orders.pdf_name(order, with_prices), "application/pdf", orders.render_pdf(order, with_prices)))
+    if dlv is not None and form.get("attach_wz") == "1":
+        # Jak przyciski "PDF" / "PDF bez cen" na WZ; WZ bez cen w pozycjach ma tylko jedna wersje.
+        with_prices = form.get("wz_prices") != "0" and any(it.unit_price is not None for it in dlv.items)
+        files.append(((dlv.number or f"wz-{dlv.id}").replace("/", "-") + ("" if with_prices else "-bez-cen") + ".pdf",
+                      "application/pdf", wz.render_pdf(dlv, prices=with_prices)))
     if inv is not None and form.get("attach_invoice") == "1":
         name = (inv.number or f"szkic-{inv.id}").replace("/", "-") + ".pdf"
         online_pay.ensure_pdf_link(db, inv)
@@ -4008,7 +4034,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
             if data:
                 files.append((f.filename, f.content_type or "application/octet-stream", data))
     files += [(a.filename, a.content_type, a.data) for a in fwd]
-    ctx = dict(inv=inv, offer=offer, order=order, kept=kept, fwd=fwd)
+    ctx = dict(inv=inv, offer=offer, order=order, kept=kept, fwd=fwd, dlv=dlv)
     if sum(len(d) for _, _, d in files) + sum(len(a.data) for a in kept) > 20 * 1024 * 1024:
         return _compose(request, db, list(accounts.values()), draft,
                         error="Załączniki są za duże (razem ponad 20 MB).", **ctx)
@@ -4055,7 +4081,7 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
         if back.startswith("/kontrahenci/"):
             return redirect(back)
         return redirect(f"/faktury/{inv.id}" if inv else f"/oferty/{offer.id}" if offer
-                        else f"/zamowienia/{order.id}" if order else "/poczta?f=zaplanowane")
+                        else f"/zamowienia/{order.id}" if order else f"/wz/{dlv.id}" if dlv else "/poczta?f=zaplanowane")
     try:
         if acc is None:
             raise MailError("Wybierz skrzynkę, z której wysłać.")
@@ -4071,6 +4097,9 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
             offers.mark_sent(offer)
         if old_draft is not None:
             db.delete(old_draft)
+        if dlv is not None:
+            audit(db, web_actor(request), "wz.mail", f"{dlv.kind_short} {dlv.display_number} wysłana do {draft['to']}",
+                  company_id=company.id, entity="wz", entity_id=dlv.id)
         if order is not None:
             audit(db, web_actor(request), "order.mail", f"Zamówienie {order.display_number} wysłane do {draft['to']}",
                   company_id=company.id, entity="order", entity_id=order.id)
@@ -4085,7 +4114,8 @@ async def mail_send(request: Request, db: Session = Depends(get_db)):
     back = form.get("back") or ""
     if back.startswith("/kontrahenci/"):
         return redirect(back)
-    return redirect(f"/faktury/{inv.id}" if inv else f"/oferty/{offer.id}" if offer else "/poczta?kierunek=out")
+    return redirect(f"/faktury/{inv.id}" if inv else f"/oferty/{offer.id}" if offer
+                    else f"/wz/{dlv.id}" if dlv else "/poczta?kierunek=out")
 
 
 def _scheduled(db: Session, request: Request, mid: int) -> MailMessage | None:
@@ -4635,6 +4665,7 @@ async def wz_create(request: Request, db: Session = Depends(get_db)):
 def wz_view(wid: int, request: Request, db: Session = Depends(get_db)):
     d = _get_wz(db, request, wid)
     return render(request, db, "wz_view.html", d=d, signature=wz.signature_data_url(d),
+                  has_mail=_company_accounts(db, d.company_id) != [],
                   products_json=_products_json(db, d.company_id) if d.status == "draft" else "{}")
 
 
