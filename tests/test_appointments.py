@@ -414,3 +414,288 @@ def test_note_author_shown_without_prefix(client):
     pid, cid = _setup(client)
     r = client.post(f"/wizyty/klient/{cid}/notatka", data={"text": "Uwaga"}, headers={"X-Appt-Panel": "1"})
     assert "· admin</span>" in r.text and "www (" not in r.text.split('class="appt-notes"')[1].split("</div>")[0]
+
+
+# ---------------------------------------------------------------- poprawki wlasciciela 5.12.2026 (Recepcja)
+
+def _visit_id(day, time):
+    from app.db import SessionLocal
+    from app.models import Appointment
+    with SessionLocal() as db:
+        start = dt.datetime.combine(day, dt.time.fromisoformat(time))
+        return db.query(Appointment).filter_by(company_id=1, start_at=start).one().id
+
+
+def test_menu_and_titles_say_recepcja(client):
+    _setup(client)
+    page = client.get("/").text
+    assert '<span>Recepcja</span>' in page and '<span>Wizyty</span>' not in page
+    assert "<title>Recepcja" in client.get("/wizyty").text
+    assert "<title>Recepcja – tydzień" in client.get("/wizyty/tydzien").text
+
+
+def test_client_list_shows_persons_first_firms_on_demand(client):
+    """Wlasciciel 5.12: do gabinetu przychodza osoby; firmy tylko po zaznaczeniu „pokaż też firmy”."""
+    pid, cid = _setup(client)
+    from app.db import SessionLocal
+    from app.models import Contractor
+    with SessionLocal() as db:
+        f = Contractor(company_id=1, name="Pralnia Firma Sp. z o.o.", is_company=True, nip="5555555555")
+        db.add(f)
+        db.commit()
+        fid = f.id
+    page = client.get("/wizyty/nowa").text
+    sel = page.split('id="appt-client"')[1].split("</select>")[0]
+    assert "Joanna Nowak" in sel and "Pralnia Firma" not in sel
+    tpl = page.split('id="appt-firms"')[1].split("</template>")[0]
+    assert "Pralnia Firma" in tpl and "pokaż też firmy" in page and "data-rank" in page
+    # wizyta zapisana z firma nadal pokazuje te firme jako wybrana
+    r = _visit(client, pid, fid, _monday(), "11:00", _res("Anna Kosmetolog"))
+    assert r.status_code == 303
+    page = client.get(f"/wizyty/{_visit_id(_monday(), '11:00')}").text
+    sel = page.split('id="appt-client"')[1].split("</select>")[0]
+    assert "Pralnia Firma" in sel and "selected" in sel
+
+
+def test_quick_add_client_and_duplicate_phone(client):
+    _setup(client)
+    r = client.post("/wizyty/klient-nowy", data={"name": "  Maria   Wiśniewska ", "phone": "501 200 300"})
+    d = r.json()
+    assert r.status_code == 200 and d["name"] == "Maria Wiśniewska" and d["existing"] is False
+    from app.db import SessionLocal
+    from app.models import Contractor
+    with SessionLocal() as db:
+        c = db.get(Contractor, d["id"])
+        assert c.company_id == 1 and c.is_company is False and c.phone == "501 200 300"
+    # ten sam numer z +48: zwraca istniejaca osobe, bez duplikatu
+    d2 = client.post("/wizyty/klient-nowy", data={"name": "Inna", "phone": "+48501200300"}).json()
+    assert d2["id"] == d["id"] and d2["existing"] is True
+    assert client.post("/wizyty/klient-nowy", data={"name": "", "phone": ""}).status_code == 400
+    assert client.post("/wizyty/klient-nowy", data={"name": "X", "phone": "12"}).status_code == 400
+    with SessionLocal() as db:
+        assert db.query(Contractor).filter_by(name="Inna").count() == 0
+
+
+def test_quick_add_does_not_match_other_company_phone(client):
+    """Telefon osoby z innej firmy nie zwraca jej danych (izolacja)."""
+    _setup(client)
+    from app.db import SessionLocal
+    from app.models import Company, Contractor, Organisation
+    with SessionLocal() as db:
+        org = Organisation(name="Obca2", plan="wewnetrzny", status="active", features="wizyty")
+        db.add(org)
+        db.flush()
+        co = Company(name="Obcy2", short_name="Obcy2", nip="2222222222", organisation_id=org.id)
+        db.add(co)
+        db.flush()
+        db.add(Contractor(company_id=co.id, name="TAJNA Klientka", is_company=False, phone="777888999"))
+        db.commit()
+    d = client.post("/wizyty/klient-nowy", data={"name": "Moja Klientka", "phone": "777 888 999"}).json()
+    assert d["name"] == "Moja Klientka" and d["existing"] is False
+
+
+def test_move_visit_time_person_collision_and_undo(client):
+    pid, cid = _setup(client)
+    anna, ewa = _res("Anna Kosmetolog"), _res("Ewa Lekarz")
+    mon = _monday()
+    _visit(client, pid, cid, mon, "10:00", anna)
+    _visit(client, pid, cid, mon, "13:00", ewa)
+    aid = _visit_id(mon, "10:00")
+    page = client.get(f"/wizyty?dzien={mon.isoformat()}").text
+    assert f'data-move="{aid}"' in page and "apptmove.js" in page and f'data-staff="{ewa}"' in page
+    # do Ewy na 12:30: zderzenie z jej wizyta 13:00-14:00
+    r = client.post(f"/wizyty/{aid}/przesun", data={"day": mon.isoformat(), "time": "12:30", "staff": str(ewa)})
+    assert r.status_code == 409 and "Termin zajęty" in r.json()["error"]
+    from app.db import SessionLocal
+    from app.models import Appointment
+    with SessionLocal() as db:
+        a = db.get(Appointment, aid)
+        assert a.staff_id == anna and a.start_at.hour == 10  # nic sie nie zmienilo
+    # do Ewy na 11:15: OK, czas trwania zostaje
+    d = client.post(f"/wizyty/{aid}/przesun", data={"day": mon.isoformat(), "time": "11:15", "staff": str(ewa)}).json()
+    assert d["ok"] and "Ewa Lekarz" in d["message"] and d["undo"] == {"day": mon.isoformat(), "time": "10:00",
+                                                                        "staff": str(anna)}
+    with SessionLocal() as db:
+        a = db.get(Appointment, aid)
+        assert a.staff_id == ewa and a.start_at == dt.datetime.combine(mon, dt.time(11, 15))
+        assert a.end_at - a.start_at == dt.timedelta(minutes=60)
+    # tydzien: inny dzien, osoba bez zmian (brak pola staff)
+    d = client.post(f"/wizyty/{aid}/przesun", data={"day": (mon + dt.timedelta(days=1)).isoformat(),
+                                                    "time": "09:00"}).json()
+    assert d["ok"]
+    with SessionLocal() as db:
+        assert db.get(Appointment, aid).staff_id == ewa
+    # Cofnij = poprzednie wartosci
+    client.post(f"/wizyty/{aid}/przesun", data=d["undo"])
+    client.post(f"/wizyty/{aid}/przesun", data={"day": mon.isoformat(), "time": "10:00", "staff": str(anna)})
+    with SessionLocal() as db:
+        a = db.get(Appointment, aid)
+        assert a.staff_id == anna and a.start_at == dt.datetime.combine(mon, dt.time(10))
+    # poza godzinami: zapis z ostrzezeniem
+    d = client.post(f"/wizyty/{aid}/przesun", data={"day": mon.isoformat(), "time": "07:00", "staff": str(anna)}).json()
+    assert d["ok"] and "poza godziny" in d["warn"]
+    # bledne dane i odbyta wizyta
+    assert client.post(f"/wizyty/{aid}/przesun", data={"day": "x", "time": "10:00"}).status_code == 400
+    client.post(f"/wizyty/{aid}/status", data={"status": "done"})
+    assert client.post(f"/wizyty/{aid}/przesun", data={"day": mon.isoformat(), "time": "10:00"}).status_code == 409
+    assert f'data-move="{aid}"' not in client.get(f"/wizyty?dzien={mon.isoformat()}").text
+
+
+def test_move_other_company_visit_404(client):
+    _setup(client)
+    from app.db import SessionLocal
+    from app.models import Appointment, Company, Organisation
+    with SessionLocal() as db:
+        org = Organisation(name="Obca3", plan="wewnetrzny", status="active", features="wizyty")
+        db.add(org)
+        db.flush()
+        co = Company(name="Obcy3", short_name="Obcy3", nip="3333333333", organisation_id=org.id)
+        db.add(co)
+        db.flush()
+        start = dt.datetime.combine(_monday(), dt.time(10))
+        a = Appointment(company_id=co.id, start_at=start, end_at=start + dt.timedelta(hours=1), status="planned",
+                        notes="", created_by="x")
+        db.add(a)
+        db.commit()
+        aid = a.id
+    r = client.post(f"/wizyty/{aid}/przesun", data={"day": _monday().isoformat(), "time": "12:00"})
+    assert r.status_code == 404
+    with SessionLocal() as db:
+        assert db.get(Appointment, aid).start_at.hour == 10
+
+
+def test_breaks_in_schedule(client):
+    """Przerwa w grafiku: 9:00-13:00, 14:00-17:00. Widoczna w kalendarzu, nie ma jej w wolnych terminach."""
+    pid, cid = _setup(client)
+    anna = _res("Anna Kosmetolog")
+    data = {"person_id": [str(anna)], "person_name": ["Anna Kosmetolog"], "person_color": ["#2563eb"],
+            "person_active": [str(anna)], "room_id": [str(_res("Gabinet 1"))], "room_name": ["Gabinet 1"],
+            "room_color": [""], "room_active": [str(_res("Gabinet 1"))],
+            **{f"person_h_{anna}_{d}": ("9:00-13:00, 14:00-17:00" if d < 5 else "") for d in range(7)}}
+    assert client.post("/ustawienia/grafik", data=data, follow_redirects=False).status_code == 303
+    assert "9:00-13:00, 14:00-17:00" in client.get("/ustawienia/grafik").text
+    mon = _monday()
+    page = client.get(f"/wizyty?dzien={mon.isoformat()}").text
+    assert "przerwa 13:00–14:00" in page and 'class="appt-band"' in page
+    from app import appointments as appt
+    from app.db import SessionLocal
+    from app.models import Resource
+    with SessionLocal() as db:
+        free = appt.free_slots(db, 1, [db.get(Resource, anna)], None, 60, mon, days=1,
+                               now=dt.datetime.combine(mon, dt.time(0)))
+        times = [t.strftime("%H:%M") for t in free[0]["rows"][0]["times"]]
+    assert "12:00" in times and "12:30" not in times and "13:00" not in times and "14:00" in times
+    # wizyta w przerwie: zapis z ostrzezeniem
+    _visit(client, pid, cid, mon, "13:00", anna)
+    assert "w przerwie" in client.get(f"/wizyty/{_visit_id(mon, '13:00')}").text
+    # nachodzace zakresy: blad
+    data[f"person_h_{anna}_0"] = "9:00-13:00, 12:00-17:00"
+    assert "nachodzą" in client.post("/ustawienia/grafik", data=data).text
+
+
+def test_absence_hides_person_and_warns(client):
+    pid, cid = _setup(client)
+    anna = _res("Anna Kosmetolog")
+    mon = _monday()
+    _visit(client, pid, cid, mon + dt.timedelta(days=1), "10:00", anna)
+    r = client.post("/ustawienia/grafik/urlop", data={"resource_id": str(anna), "date_from": mon.isoformat(),
+                                                       "date_to": (mon + dt.timedelta(days=2)).isoformat(),
+                                                       "kind": "urlop", "note": "morze"})
+    page = r.text  # po zapisie wracamy do Grafiku z komunikatem
+    assert "Urlopy i nieobecności" in page and "morze" in page and "w tym czasie ma 1 wizytę" in page
+    day = client.get(f"/wizyty?dzien={mon.isoformat()}").text
+    assert "urlop do" in day
+    assert "Anna Kosmetolog: urlop" in client.get(f"/wizyty/tydzien?dzien={mon.isoformat()}").text
+    from app import appointments as appt
+    from app.db import SessionLocal
+    from app.models import Resource, ResourceAbsence
+    with SessionLocal() as db:
+        free = appt.free_slots(db, 1, [db.get(Resource, anna)], None, 30, mon, days=4,
+                               now=dt.datetime.combine(mon, dt.time(0)))
+        assert [len(d["rows"]) for d in free] == [0, 0, 0, 1]
+        xid = db.query(ResourceAbsence).one().id
+    assert "ma wtedy urlop" in client.get(f"/wizyty/{_visit_id(mon + dt.timedelta(days=1), '10:00')}").text
+    # bledy formularza
+    assert "Koniec nie może" in client.post("/ustawienia/grafik/urlop", data={
+        "resource_id": str(anna), "date_from": mon.isoformat(), "date_to": (mon - dt.timedelta(days=1)).isoformat()}).text
+    assert "Wybierz osobę" in client.post("/ustawienia/grafik/urlop", data={"resource_id": "", "date_from": mon.isoformat()}).text
+    assert "Usunięto urlop" in client.post(f"/ustawienia/grafik/urlop/{xid}/usun").text
+    with SessionLocal() as db:
+        assert db.query(ResourceAbsence).count() == 0
+
+
+def test_absence_other_company_isolation(client):
+    _setup(client)
+    from app.db import SessionLocal
+    from app.models import Company, Organisation, Resource, ResourceAbsence
+    with SessionLocal() as db:
+        org = Organisation(name="Obca4", plan="wewnetrzny", status="active", features="wizyty")
+        db.add(org)
+        db.flush()
+        co = Company(name="Obcy4", short_name="Obcy4", nip="4444444444", organisation_id=org.id)
+        db.add(co)
+        db.flush()
+        r = Resource(company_id=co.id, kind="person", name="TAJNA Osoba", color="#000000", hours="")
+        db.add(r)
+        db.flush()
+        x = ResourceAbsence(company_id=co.id, resource_id=r.id, date_from=_monday(), date_to=_monday(), kind="urlop",
+                            note="TAJNE")
+        db.add(x)
+        db.commit()
+        rid, xid = r.id, x.id
+    assert "TAJN" not in client.get("/ustawienia/grafik").text
+    assert client.post(f"/ustawienia/grafik/urlop/{xid}/usun").status_code == 404
+    assert "Wybierz osobę" in client.post("/ustawienia/grafik/urlop", data={
+        "resource_id": str(rid), "date_from": _monday().isoformat()}).text
+    with SessionLocal() as db:
+        assert db.query(ResourceAbsence).count() == 1
+
+
+def test_reception_role_sees_only_reception(client):
+    """Wlasciciel 5.12: konto Recepcja widzi tylko modul Recepcja; admin wszystko."""
+    pid, cid = _setup(client)
+    import sqlalchemy as sa
+    from app import password as pw
+    from app.db import SessionLocal
+    from app.models import Organisation, User
+    page = client.get("/ustawienia/uzytkownicy").text
+    assert ">Recepcja</option>" in page
+    r = client.post("/ustawienia/uzytkownicy", data={"email": "recepcja@salon.pl", "name": "Recepcja",
+                                                     "role": "recepcja", "password": "haslo-recepcji-1"},
+                    follow_redirects=False)
+    assert r.status_code == 303, r.text
+    with SessionLocal() as db:
+        u = db.scalar(sa.select(User).where(User.login == "recepcja@salon.pl"))
+        u.must_change_password = False
+        db.commit()
+    _visit(client, pid, cid, _monday(), "10:00", _res("Anna Kosmetolog"))
+    aid = _visit_id(_monday(), "10:00")
+    client.get("/logout")
+    client.post("/login", data={"login": "recepcja@salon.pl", "password": "haslo-recepcji-1"})
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/wizyty"
+    page = client.get("/wizyty").text
+    assert 'href="/faktury"' not in page and 'href="/kontrahenci"' not in page and 'href="/bank"' not in page
+    for path in ("/faktury", "/kontrahenci", "/bank", "/ustawienia", "/koszty", "/produkty"):
+        assert client.get(path).status_code == 403, path
+    assert client.get("/wizyty/tydzien").status_code == 200
+    assert client.get("/wizyty/wolne").status_code == 200
+    assert client.get("/ustawienia/grafik").status_code == 200
+    form = client.get(f"/wizyty/{aid}").text
+    assert "Wystaw fakturę" not in form
+    r = client.post(f"/wizyty/{aid}/faktura", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/wizyty/{aid}"
+    assert client.post(f"/wizyty/{aid}/przesun", data={"day": _monday().isoformat(), "time": "11:00"}).json()["ok"]
+    assert client.post("/wizyty/klient-nowy", data={"name": "Nowa Osoba", "phone": "600700800"}).status_code == 200
+    # bez modulu rola nie jest do wyboru
+    client.get("/logout")
+    client.post("/login", data={"login": "admin", "password": "demo-haslo"})
+
+
+def test_reception_role_hidden_without_module(client):
+    _enable(False)
+    page = client.get("/ustawienia/uzytkownicy").text
+    assert ">Recepcja</option>" not in page
+    r = client.post("/ustawienia/uzytkownicy", data={"email": "r@salon.pl", "name": "R", "role": "recepcja",
+                                                     "password": "haslo-recepcji-1"})
+    assert "Wybierz rolę" in r.text

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Wiadomości do klientek{% endblock %}
+{% block content %}
+{{ back_nav('/wizyty', 'Recepcja', 'Wiadomości') }}
+<div class="row appt-top"><h1 style="margin:0 6px 0 0">Wiadomości do klientek</h1>
+  <a class="btn primary" href="/wizyty/wiadomosci/nowa">+ Nowa wiadomość</a>
+  <span class="spacer"></span><a class="btn" href="/wizyty">Recepcja</a></div>
+<p class="muted appt-help">Program sam wysyła te wiadomości do klientek z wizyt, między 8:00 a 21:00. Wiadomość wyłączona nie wychodzi. Każda klientka dostaje daną wiadomość tylko raz na wizytę.</p>
+{% if not ready.email %}<div class="flash warn">E-maile nie wyjdą: firma nie ma skrzynki pocztowej.{% if can_open('/ustawienia/poczta') %} Dodaj ją w <a href="/ustawienia/poczta">Ustawienia → Poczta</a>.{% else %} Poproś właściciela o dodanie skrzynki.{% endif %}</div>{% endif %}
+{% if not ready.sms %}<div class="flash warn">SMS-y nie wyjdą: {% if not ready.sms_module %}moduł SMS nie jest włączony w planie firmy.{% else %}konto SMS nie jest gotowe{% if can_open('/ustawienia/sms') %} (<a href="/ustawienia/sms">Ustawienia → SMS</a>){% endif %}.{% endif %}</div>{% endif %}
+<div class="card tbl appt-msgs"><div class="tbl-scroll"><table>
+  <thead><tr><th>Wł.</th><th>Wiadomość</th><th>Kanał</th><th>Kiedy</th><th class="hide-sm">Komu</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rules %}<tr class="{{ '' if r.active else 'appt-off' }}">
+    <td><form method="post" action="/wizyty/wiadomosci/{{ r.id }}/wlacz" class="appt-tglf"><input type="hidden" name="on" value="{{ '0' if r.active else '1' }}">
+      <button class="appt-tgl{{ ' on' if r.active }}" role="switch" aria-checked="{{ 'true' if r.active else 'false' }}" aria-label="{{ 'Wyłącz' if r.active else 'Włącz' }}: {{ r.name }}" title="{{ 'Włączona: kliknij, aby wyłączyć' if r.active else 'Wyłączona: kliknij, aby włączyć' }}"><span></span></button></form></td>
+    <td><a href="/wizyty/wiadomosci/{{ r.id }}">{{ r.name }}</a><div class="muted appt-help appt-msg-prev">{{ r.subject if r.channel == 'email' else r.body }}</div></td>
+    <td><span class="badge">{{ CHANNELS[r.channel] }}</span></td>
+    <td class="nowrap">{{ when_label(r) }}</td>
+    <td class="hide-sm">{{ who_label(r) }}</td>
+    <td class="n"><a class="btn xs" href="/wizyty/wiadomosci/{{ r.id }}">Edytuj</a></td></tr>
+  {% endfor %}</tbody></table></div></div>
+<h2 class="appt-h2" style="margin-top:16px">Ostatnio wysłane</h2>
+{% if log %}<div class="card tbl"><div class="tbl-scroll"><table>
+  <thead><tr><th>Kiedy</th><th>Klientka</th><th>Wiadomość</th><th class="hide-sm">Do</th><th>Stan</th></tr></thead><tbody>
+  {% for m in log %}<tr><td class="nowrap">{{ m.created_at.strftime('%d.%m %H:%M') }}</td>
+    <td><a href="/wizyty/{{ m.appointment_id }}">{{ m.appointment.contractor.label if m.appointment and m.appointment.contractor else 'wizyta' }}</a><span class="muted appt-help"> · wizyta {{ m.appointment.start_at.strftime('%d.%m %H:%M') if m.appointment }}</span></td>
+    <td>{{ m.rule.name if m.rule }} <span class="muted">({{ CHANNELS.get(m.channel, m.channel) }})</span></td>
+    <td class="hide-sm">{{ m.recipient or '—' }}</td>
+    <td>{% if m.status == 'sent' %}<span class="badge ok">wysłana</span>{% elif m.status == 'skipped' %}<span class="badge" title="{{ m.error }}">pominięta</span> <span class="muted appt-help">{{ m.error }}</span>{% else %}<span class="badge warn" title="{{ m.error }}">błąd</span> <span class="muted appt-help">{{ m.error }}</span>{% endif %}</td></tr>
+  {% endfor %}</tbody></table></div></div>
+{% else %}<p class="muted appt-help">Jeszcze nic nie wysłano.</p>{% endif %}
+<script>
+// Przelacznik wl./wyl. zapisuje sie od razu, wiersz zostaje na miejscu (bez przeladowania strony).
+document.querySelectorAll('.appt-tglf').forEach(f => f.addEventListener('submit', e => {
+  e.preventDefault();
+  const b = f.querySelector('button'), inp = f.querySelector('input[name=on]');
+  b.disabled = true;
+  fetch(f.action, {method: 'POST', body: new FormData(f), credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+    .then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+      b.classList.toggle('on', d.on); b.setAttribute('aria-checked', d.on ? 'true' : 'false');
+      b.title = d.on ? 'Włączona: kliknij, aby wyłączyć' : 'Wyłączona: kliknij, aby włączyć';
+      inp.value = d.on ? '0' : '1'; f.closest('tr').classList.toggle('appt-off', !d.on);
+      let t = document.querySelector('.appt-move-toast'); if (t) t.remove();
+      t = document.createElement('div'); t.className = 'ksef-toast appt-move-toast'; t.setAttribute('role', 'status'); t.textContent = d.message;
+      document.body.append(t); setTimeout(() => t.remove(), 4000);
+    }).catch(() => HTMLFormElement.prototype.submit.call(f)).finally(() => { b.disabled = false; });
+}));
+</script>
+{% endblock %}

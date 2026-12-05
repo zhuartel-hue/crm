@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Sygnavo{% endblock %} · {{ company.short_name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=106">
+<link rel="stylesheet" href="/static/app.css?v=110">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
@@ -38,7 +38,7 @@
                ('/polaczenia', 'Połączenia', 'phone', p.startswith('/polaczenia'))]),
   ('Organizacja', [('/moj', 'Mój panel', 'user', p.startswith('/moj')) if role == 'pracownik' or (feature is defined and feature('pracownicy') and my_employee is defined and my_employee()) else ('', '', '', False),
                ('/pracownicy', 'Pracownicy', 'users', p.startswith('/pracownicy')),
-               ('/wizyty', 'Wizyty', 'calendar', p.startswith('/wizyty') or p.startswith('/ustawienia/grafik')),
+               ('/wizyty', 'Recepcja', 'calendar', p.startswith('/wizyty') or p.startswith('/ustawienia/grafik')),
                ('/zadania', 'Zadania', 'check', p.startswith('/zadania')),
                ('/kalendarz', 'Kalendarz', 'calendar', p.startswith('/kalendarz')),
                ('', 'Projekty', 'folder', False) if role != 'pracownik' else ('', '', '', False),
@@ -121,6 +121,9 @@
   {% if role == 'pracownik' %}<a href="/moj" class="{{ 'on' if p == '/moj' }}">{{ icon('home') }}<span>Mój panel</span></a>
   <a href="/moj/czas" class="{{ 'on' if p.startswith('/moj/czas') }}">{{ icon('calendar') }}<span>Czas pracy</span></a>
   <a href="/moj/wnioski/nowy" class="{{ 'on' if p.startswith('/moj/wnioski') }}">{{ icon('doc') }}<span>Wniosek</span></a>
+  {% elif role == 'recepcja' %}<a href="/wizyty" class="{{ 'on' if p == '/wizyty' }}">{{ icon('calendar') }}<span>Dzień</span></a>
+  <a href="/wizyty/tydzien" class="{{ 'on' if p.startswith('/wizyty/tydzien') }}">{{ icon('calendar') }}<span>Tydzień</span></a>
+  <a href="/wizyty/wolne" class="{{ 'on' if p.startswith('/wizyty/wolne') }}">{{ icon('check') }}<span>Wolne</span></a>
   {% else %}<a href="/" class="{{ 'on' if p == '/' }}">{{ icon('home') }}<span>Start</span></a>
   <a href="/faktury" class="{{ 'on' if p.startswith('/faktury') }}">{{ icon('invoice') }}<span>Faktury</span></a>{% endif %}
   {% if can_open is not defined or can_open('/wz') %}<a href="/wz" class="{{ 'on' if p.startswith('/wz') }}">{{ icon('box') }}<span>Magazyn</span></a>{% endif %}
@@ -147,7 +150,7 @@
 </div>
 <script src="/static/pomoc.js?v=2" defer></script>
 {% endif %}
-<script src="/static/picker.js?v=7"></script>
+<script src="/static/picker.js?v=9"></script>
 <script src="/static/filepick.js?v=1" defer></script>
 <script src="/static/address.js?v=2"></script>
 <script src="/static/clientname.js?v=3" defer></script>

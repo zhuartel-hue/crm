@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}{{ r.name or 'Nowa wiadomość' }}{% endblock %}
+{% block content %}
+{{ back_nav('/wizyty/wiadomosci', 'Wiadomości', r.name or 'Nowa wiadomość') }}
+<div class="row"><h1 style="margin:0">{{ r.name or 'Nowa wiadomość' }}</h1>
+  {% if r.id %}<span class="badge {{ 'ok' if r.active else '' }}">{{ 'włączona' if r.active else 'wyłączona' }}</span>{% endif %}</div>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<div class="split appt-msgsplit">
+<form method="post" action="{{ '/wizyty/wiadomosci/%d' % r.id if r.id else '/wizyty/wiadomosci/nowa' }}" id="msg-form" data-dn-form>
+<div class="card"><h2 class="appt-h2">Wiadomość</h2><div class="grid">
+  <div><label for="m-name">Nazwa</label><input id="m-name" name="name" value="{{ r.name }}" maxlength="120" required placeholder="np. Przypomnienie dzień przed"></div>
+  <div><label for="m-ch">Kanał</label><select id="m-ch" name="channel">{% for k, v in CHANNELS.items() %}<option value="{{ k }}" {{ 'selected' if r.channel == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="m-email"><label for="m-acc">Wysyłaj ze skrzynki</label><select id="m-acc" name="account_id"><option value="">pierwsza skrzynka firmy</option>{% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if r.account_id == a.id }}>{{ a.email }}</option>{% endfor %}</select></div>
+</div>
+{% if r.channel == 'email' and not ready.email %}<p class="appt-help err">Firma nie ma skrzynki pocztowej: e-maile nie wyjdą, dopóki jej nie doda właściciel.</p>{% endif %}
+{% if r.channel == 'sms' and not ready.sms %}<p class="appt-help err">SMS nie jest gotowy w tej firmie: SMS-y nie wyjdą, dopóki właściciel nie włączy SMS.</p>{% endif %}
+</div>
+<div class="card"><h2 class="appt-h2">Kiedy</h2><div class="grid">
+  <div><label for="m-tr">Moment</label><select id="m-tr" name="trigger">{% for k, v in TRIGGERS.items() %}<option value="{{ k }}" {{ 'selected' if r.trigger == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div id="m-hours-box"><label for="m-hours">Ile wcześniej / później</label><select id="m-hours" name="hours"></select></div>
+</div><p class="muted appt-help" id="m-when"></p></div>
+<div class="card"><h2 class="appt-h2">Komu</h2><div class="grid">
+  <div><label for="m-staff">Wizyty u osoby</label><select id="m-staff" name="staff_id"><option value="">wszystkie osoby</option>{% for p in people %}<option value="{{ p.id }}" {{ 'selected' if r.staff_id == p.id }}>{{ p.name }}</option>{% endfor %}</select></div>
+  <div><label for="m-prod">Usługa</label><select id="m-prod" name="product_id"><option value="">wszystkie usługi</option>{% for p in services %}<option value="{{ p.id }}" {{ 'selected' if r.product_id == p.id }}>{{ p.name }}</option>{% endfor %}</select></div>
+</div><p class="muted appt-help">Wiadomość dostaje klientka z wizyty (e-mail albo telefon z jej karty). Bez adresu albo telefonu wiadomość jest pomijana, a na liście „Ostatnio wysłane” widać dlaczego.</p></div>
+<div class="card"><h2 class="appt-h2">Treść</h2>
+  <div class="m-email"><label for="m-subj">Temat e-maila</label><input id="m-subj" name="subject" value="{{ r.subject }}" maxlength="200"></div>
+  <label for="m-body">Treść</label><textarea id="m-body" name="body" rows="9" maxlength="5000">{{ r.body }}</textarea>
+  <p class="muted appt-help m-sms" id="m-smsinfo"></p>
+  <div class="appt-help"><span class="muted">Wstaw (kliknij):</span> {% for k, v in TAGS.items() %}<button type="button" class="btn xs m-tag{{ ' m-email' if k == 'logo' }}" data-tag="{{ '{' ~ k ~ '}' }}" title="{{ v }}">{{ '{' ~ k ~ '}' }}</button> {% endfor %}</div>
+</div>
+<div class="row" style="margin-bottom:16px"><button class="btn primary">Zapisz</button><a class="btn" href="/wizyty/wiadomosci">Anuluj</a></div>
+</form>
+<div class="appt-msgside">
+  <div class="card"><h2 class="appt-h2">Podgląd (przykładowa klientka)</h2>
+    <div class="appt-msgprev"><div class="m-email"><b id="p-subj">{{ preview_subject }}</b></div><div id="p-body">{{ preview_body }}</div></div></div>
+  {% if r.id %}
+  <div class="card"><h2 class="appt-h2">Wiadomość próbna</h2>
+    <form method="post" action="/wizyty/wiadomosci/{{ r.id }}/probna" class="appt-testf">
+      <label for="m-to">{{ 'Twój e-mail' if r.channel == 'email' else 'Twój telefon' }}</label>
+      <input id="m-to" name="to" {{ 'type=email' if r.channel == 'email' else 'type=tel inputmode=tel' }} placeholder="{{ 'np. recepcja@salon.pl' if r.channel == 'email' else 'np. 600 100 200' }}" required>
+      <button class="btn small">Wyślij próbną</button>
+    </form><p class="muted appt-help">Przyjdzie zapisana treść z przykładowymi danymi. Zapisz zmiany przed wysłaniem.</p></div>
+  <form method="post" action="/wizyty/wiadomosci/{{ r.id }}/usun" style="margin:0"><button class="btn small danger" title="Usuń tę wiadomość">Usuń wiadomość</button></form>
+  {% endif %}
+</div>
+</div>
+<script>
+(function () {
+  const HOURS = {{ HOURS|tojson }}, SAMPLE = {{ sample|tojson }}, cur = {{ r.hours|tojson }};
+  const ch = document.getElementById('m-ch'), tr = document.getElementById('m-tr'), hs = document.getElementById('m-hours');
+  const body = document.getElementById('m-body'), subj = document.getElementById('m-subj');
+  const label = (t, h) => {
+    if (t === 'booked') return 'Wiadomość wyjdzie zaraz po umówieniu wizyty (wizyty umówione po włączeniu wiadomości).';
+    const span = h === 0 ? 'od razu' : (h % 24 === 0 ? (h / 24) + (h === 24 ? ' dzień' : ' dni') : h + ' godz.');
+    return t === 'before' ? 'Wiadomość wyjdzie ' + span + ' przed wizytą (wizyty zaplanowane i potwierdzone).'
+      : (h === 0 ? 'Wiadomość wyjdzie zaraz po wizycie' : 'Wiadomość wyjdzie ' + span + ' po wizycie')
+        + ' (bez wizyt odwołanych i nieobecności; tylko wizyty po włączeniu wiadomości).';
+  };
+  const hoursText = (t, h) => t === 'booked' ? 'od razu' : (h === 0 ? 'od razu' : (h % 24 === 0 ? (h / 24) + (h === 24 ? ' dzień' : ' dni') : h + ' godz.')) + (t === 'before' ? ' przed' : t === 'after' && h ? ' po' : '');
+  function fillHours(keep) {
+    const t = tr.value, opts = HOURS[t] || [0], v = keep ? Number(hs.value || cur) : null;
+    hs.innerHTML = '';
+    opts.forEach(h => { const o = document.createElement('option'); o.value = h; o.textContent = hoursText(t, h); hs.append(o); });
+    hs.value = String(opts.includes(v) ? v : (opts.includes(24) && t === 'before' ? 24 : opts.includes(3) && t === 'after' ? 3 : opts[0]));
+    document.getElementById('m-hours-box').hidden = t === 'booked';
+    hs.dispatchEvent(new Event('change'));
+  }
+  function when() { document.getElementById('m-when').textContent = label(tr.value, Number(hs.value)); }
+  function render(s) { return Object.keys(SAMPLE).reduce((a, k) => a.split('{' + k + '}').join(SAMPLE[k]), s || '').replace(/\{logo\}/g, ch.value === 'email' ? '[logo]' : ''); }
+  function preview() {
+    document.getElementById('p-subj').textContent = render(subj.value);
+    document.getElementById('p-body').textContent = render(body.value).trim();
+    const n = render(body.value).trim().length, pl = /[^\x00-\x7F]/.test(render(body.value));
+    const per = pl ? 70 : 160, parts = n <= per ? 1 : Math.ceil(n / (pl ? 67 : 153));
+    document.getElementById('m-smsinfo').textContent = 'Przykładowy SMS: ' + n + ' znaków, ' + parts + ' SMS' + (parts === 1 ? '' : (parts < 5 ? '-y' : '-ów')) + '. Bez polskich liter jeden SMS mieści 160 znaków, z polskimi literami 70.';
+  }
+  function channel() {
+    const email = ch.value === 'email';
+    document.querySelectorAll('.m-email').forEach(e => e.hidden = !email);
+    document.querySelectorAll('.m-sms').forEach(e => e.hidden = email);
+    subj.required = email; preview();
+  }
+  document.querySelectorAll('.m-tag').forEach(b => b.addEventListener('click', () => {
+    const el = lastField || body, s = el.selectionStart ?? el.value.length, e2 = el.selectionEnd ?? el.value.length;
+    el.value = el.value.slice(0, s) + b.dataset.tag + el.value.slice(e2); el.focus();
+    el.selectionStart = el.selectionEnd = s + b.dataset.tag.length; preview();
+  }));
+  let lastField = null;  // znacznik trafia do pola, w ktorym ostatnio byl kursor (temat albo tresc)
+  [subj, body].forEach(el => { el.addEventListener('focus', () => { lastField = el; }); el.addEventListener('input', preview); });
+  tr.addEventListener('change', () => fillHours(false)); hs.addEventListener('change', when); ch.addEventListener('change', channel);
+  fillHours(true); channel();
+})();
+</script>
+{% endblock %}

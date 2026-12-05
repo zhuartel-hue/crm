@@ -130,7 +130,9 @@
 <p class="muted">Za SMS-y płacisz wtedy bezpośrednio JustSend według jego cennika.</p>
 </details>
 </div>
-{% if remind %}<input type="hidden" name="remind_form" value="1">
+{% if remind and remind.moved %}<h2>Przypomnienia o wizytach</h2>
+<p>Przypomnienia SMS i e-mail ustawiasz teraz w <a href="/wizyty/wiadomosci">Recepcja → Wiadomości</a> (treść, kiedy, komu, włączanie).</p>
+{% elif remind %}<input type="hidden" name="remind_form" value="1">
 <h2>Przypomnienia o wizytach</h2>
 <div class="grid">
   <div style="grid-column:1/-1"><label class="row" style="gap:6px;font-weight:normal"><input type="checkbox" name="remind" value="1" {{ 'checked' if remind.on }}> Wysyłaj klientom SMS z przypomnieniem o wizycie</label></div>

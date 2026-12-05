@@ -92,7 +92,7 @@ MODULES: dict[str, Feature] = {
     "bank": Feature("Bank (operacje i dopasowanie wpłat)", "all", ("/bank",), ""),
     "api": Feature("API i połączenie z Claude", "all", ("/dostep",), "biznes"),
     "auta": Feature("Auta (komis)", "all", ("/auta",), ""),
-    "wizyty": Feature("Wizyty i grafik (salony, gabinety)", "all", ("/wizyty", "/ustawienia/grafik"), "", optin=True),
+    "wizyty": Feature("Recepcja: wizyty i grafik (salony, gabinety)", "all", ("/wizyty", "/ustawienia/grafik"), "", optin=True),
     # Wlasciciel 2026-12-04: platny dodatek 9 zl netto miesiecznie za pracownika w kartotece (app/pracownicy.py).
     # Wlaczany recznie (Panel Sygnavo), takze w planie wewnetrznym: Margot i ARI nie dostaja go same.
     "pracownicy": Feature("Pracownicy (kartoteka, urlopy, czas pracy; 9 zł za pracownika)", "all",
