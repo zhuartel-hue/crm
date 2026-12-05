@@ -1206,3 +1206,10 @@ html.appt-moving,html.appt-moving *{cursor:grabbing!important;-webkit-user-selec
 .appt-help.err{color:var(--danger)}
 .appt-pub{max-width:480px;margin:32px auto;padding:0 16px}.appt-pub h1{margin:6px 0}.appt-pub-when{font-size:calc(18px*var(--fs,1));margin:8px 0}
 .appt-pub form{margin:8px 0}.appt-pub-btn{width:100%;min-height:44px}
+/* Wybor marki: miniatura logo, ktore pojdzie na PDF i do maila (app/templates/_brand.html) */
+.brand-pick-row{display:flex;align-items:center;gap:6px;min-width:0}
+.brand-pick-field .brand-pick-row{width:100%}
+.brand-pick-row .picker{flex:1;min-width:0}
+.brand-thumb{height:24px;max-width:72px;object-fit:contain;flex:none;border-radius:3px;background:#fff;padding:1px}
+.brand-pick-label{display:flex;align-items:center;gap:8px}
+.brand-pick-label .brand-thumb{height:16px;max-width:56px;padding:0}

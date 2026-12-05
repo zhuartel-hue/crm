@@ -2,6 +2,7 @@
 {% from "_doc_nav.html" import doc_nav, back_nav with context %}
 {% from "_address.html" import address_fields %}
 {% from "_recipient.html" import recipient_fields with context %}
+{% from "_brand.html" import brand_select with context %}
 {% block title %}{{ r.name or 'Nowa umowa' }}{% endblock %}
 {% block content %}
 {{ doc_nav('contract', r.contractor_id, r.name if r.id else 'Nowa umowa') }}
@@ -88,8 +89,7 @@
     <div class="rec-g">
       <div class="half"><label>Płatność</label><select name="payment_method">{% for k, v in PAYMENT_METHODS.items() %}<option value="{{ k }}" {{ 'selected' if r.payment_method == k }}>{{ v }}</option>{% endfor %}</select></div>
       <div class="half"><label>Termin płatności (dni)</label><input name="due_days" type="number" min="0" value="{{ r.due_days }}"></div>
-      {% if bl %}<div><label>Marka (logo na fakturze i w mailu)</label><select name="brand_id"><option value="">logo firmy</option>
-        {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if r.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
+      {{ brand_select(r, label='Marka') }}
       {% if kb|length > 1 %}<div class="w4"><label>Konto do przelewu</label><select name="bank_account_id">
         <option value="">konto domyślne firmy</option>
         {% for a in kb %}<option value="{{ a.id }}" {{ 'selected' if r.bank_account_id == a.id }}>{{ a.title }}{{ ' (domyślne)' if a.is_default }}</option>{% endfor %}</select></div>{% endif %}

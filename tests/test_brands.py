@@ -13,6 +13,12 @@ def _png(color):
     return buf.getvalue()
 
 
+def _sel(bid, name, page):
+    """Marka zaznaczona w wyborze marki (opcja ma tez miniature logo w data-thumb)."""
+    import re
+    return re.search(rf'<option value="{bid}" data-thumb="[^"]*" selected>{re.escape(name)}</option>', page) is not None
+
+
 def _brand(client, name, color=(200, 20, 20)):
     r = client.post("/ustawienia/marki", data={"name": name}, files={"logo": ("l.png", _png(color), "image/png")},
                     follow_redirects=False)
@@ -127,7 +133,7 @@ def test_brand_chosen_in_new_invoice_form(client):
     from app.models import Invoice
     bid = _brand(client, "Margot Decor")
     page = client.get("/faktury/nowa").text
-    assert 'name="brand_id"' in page and "Marka (logo na fakturze i w mailu)" in page and "Margot Decor" in page
+    assert 'name="brand_id"' in page and '<label for="brand_id" class="brand-pick-label"><span>Marka</span>' in page and "Margot Decor" in page
     inv_id = _new_invoice(client, "vat", brand_id=str(bid))
     with SessionLocal() as db:
         assert db.get(Invoice, inv_id).brand_id == bid
@@ -147,7 +153,7 @@ def test_brand_kept_when_editing_draft(client):
     bid = _brand(client, "IPKAM")
     inv_id = _new_invoice(client, "vat", action="draft", brand_id=str(bid))
     page = client.get(f"/faktury/{inv_id}/edytuj").text
-    assert f'<option value="{bid}" selected>IPKAM</option>' in page
+    assert _sel(bid, "IPKAM", page)
     with SessionLocal() as db:
         assert db.get(Invoice, inv_id).brand_id == bid
 
@@ -159,13 +165,13 @@ def test_brand_chosen_in_new_offer_form_and_carried_to_invoice(client):
     from app.models import Invoice, Offer
     bid = _brand(client, "Sygnavo")
     page = client.get("/oferty/nowa").text
-    assert 'name="brand_id"' in page and "Marka (logo na ofercie i w mailu)" in page
+    assert 'name="brand_id"' in page and '<label for="brand_id" class="brand-pick-label"><span>Marka</span>' in page
     oid = _offer(client, brand_id=str(bid))
     with SessionLocal() as db:
         assert db.get(Offer, oid).brand_id == bid
-    assert f'<option value="{bid}" selected>Sygnavo</option>' in client.get(f"/oferty/{oid}/edytuj").text
+    assert _sel(bid, "Sygnavo", client.get(f"/oferty/{oid}/edytuj").text)
     copy = client.get(f"/oferty/nowa?kopia={oid}").text
-    assert f'<option value="{bid}" selected>Sygnavo</option>' in copy
+    assert _sel(bid, "Sygnavo", copy)
     r = client.post(f"/oferty/{oid}/faktura", follow_redirects=False)
     inv_id = int(r.headers["location"].split("/")[2])
     with SessionLocal() as db:
@@ -206,7 +212,7 @@ def test_brand_on_wz_form_view_and_pdf(client):
     from app.models import CompanyBrand, Delivery
     bid = _brand(client, "Margot Decor")
     page = client.get("/wz/nowa").text
-    assert 'name="brand_id"' in page and "Marka (logo na WZ)" in page and ">bez logo<" in page
+    assert 'name="brand_id"' in page and '<label for="brand_id" class="brand-pick-label"><span>Marka</span>' in page and ">bez logo<" in page
     assert 'name="brand_id"' not in client.get("/wz/nowa?rodzaj=pz").text  # PZ to przyjecie od dostawcy
     wid = _wz(client, brand_id=str(bid))
     plain = _wz(client)
@@ -216,8 +222,8 @@ def test_brand_on_wz_form_view_and_pdf(client):
         logo = base64.b64encode(db.get(CompanyBrand, bid).logo).decode()
         assert logo in wz.render_html(d)
         assert "<img class=\"logo\"" not in wz.render_html(db.get(Delivery, plain))
-    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/wz/{wid}").text
-    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/wz/{wid}/edytuj").text
+    assert _sel(bid, "Margot Decor", client.get(f"/wz/{wid}").text)
+    assert _sel(bid, "Margot Decor", client.get(f"/wz/{wid}/edytuj").text)
     client.post(f"/wz/{plain}/marka", data={"brand_id": str(bid)})
     with SessionLocal() as db:
         assert db.get(Delivery, plain).brand_id == bid
@@ -234,7 +240,7 @@ def test_wz_brand_inherited_from_invoice_offer_and_to_invoice(client):
     from app.models import Delivery, Invoice
     bid = _brand(client, "Sygnavo")
     inv_id = _new_invoice(client, "vat", brand_id=str(bid))
-    assert f'<option value="{bid}" selected>Sygnavo</option>' in client.get(f"/wz/nowa?faktura={inv_id}").text
+    assert _sel(bid, "Sygnavo", client.get(f"/wz/nowa?faktura={inv_id}").text)
     oid = _offer(client, brand_id=str(bid))
     r = client.post(f"/oferty/{oid}/wz", follow_redirects=False)
     owz = int(r.headers["location"].split("/")[2])
@@ -276,7 +282,7 @@ def test_brand_on_order_form_view_pdf_and_derived(client):
     from app.models import CompanyBrand, Delivery, Invoice, Order
     bid = _brand(client, "Margot Decor")
     page = client.get("/zamowienia/nowe").text
-    assert 'name="brand_id"' in page and "Marka (logo na zamówieniu i w mailu)" in page
+    assert 'name="brand_id"' in page and '<label for="brand_id" class="brand-pick-label"><span>Marka</span>' in page
     zid = _order(client, brand_id=str(bid))
     plain = _order(client)
     with SessionLocal() as db:
@@ -285,9 +291,9 @@ def test_brand_on_order_form_view_pdf_and_derived(client):
         logo = base64.b64encode(db.get(CompanyBrand, bid).logo).decode()
         assert logo in orders.render_html(z)
         assert logo not in orders.render_html(db.get(Order, plain))
-    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/zamowienia/{zid}").text
-    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/zamowienia/{zid}/edytuj").text
-    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/zamowienia/nowe?kopia={zid}").text
+    assert _sel(bid, "Margot Decor", client.get(f"/zamowienia/{zid}").text)
+    assert _sel(bid, "Margot Decor", client.get(f"/zamowienia/{zid}/edytuj").text)
+    assert _sel(bid, "Margot Decor", client.get(f"/zamowienia/nowe?kopia={zid}").text)
     assert client.get(f"/zamowienia/{zid}/pdf").status_code == 200
     _account(client)
     mail = client.get(f"/poczta/nowa?zamowienie={zid}").text  # mail z zamowienia: logo marki zamowienia
@@ -296,7 +302,7 @@ def test_brand_on_order_form_view_pdf_and_derived(client):
     client.post(f"/zamowienia/{zid}/faktura")
     client.post(f"/zamowienia/{zid}/wz")
     oid = _offer(client, brand_id=str(bid))
-    assert f'<option value="{bid}" selected>Margot Decor</option>' in client.get(f"/zamowienia/nowe?oferta={oid}").text
+    assert _sel(bid, "Margot Decor", client.get(f"/zamowienia/nowe?oferta={oid}").text)
     with SessionLocal() as db:
         z = db.get(Order, zid)
         assert db.get(Order, plain).brand_id == bid
@@ -319,3 +325,29 @@ def test_order_brand_isolation(client):
     client.post(f"/zamowienia/{zid}/marka", data={"brand_id": str(bid)})
     with SessionLocal() as db:
         assert db.get(Order, zid).brand_id is None
+
+
+def test_default_brand_visible_before_print(client):
+    """Wlasciciel 5.12 12:11: oferta pokazywala "logo firmy", a PDF drukowal IPKAM (logo firmy = logo marki IPKAM).
+    Wybor marki ma od razu pokazywac to, co pojdzie na PDF: nazwe marki przy "logo firmy" i miniature logo."""
+    from test_offers import _offer
+
+    from app.db import SessionLocal
+    from app.models import Company
+    ipkam = _brand(client, "IPKAM", color=(10, 120, 10))
+    _brand(client, "Margot Decor")
+    oid = _offer(client)
+    page = client.get(f"/oferty/{oid}").text
+    assert '<option value="" data-thumb="">logo firmy</option>' in page  # firma bez logo: nic sie nie drukuje
+    from app.models import CompanyBrand
+    with SessionLocal() as db:
+        b = db.get(CompanyBrand, ipkam)
+        c = db.get(Company, b.company_id)
+        c.logo, c.logo_type = b.logo, b.logo_type
+        db.commit()
+    for url in (f"/oferty/{oid}", "/oferty/nowa", "/faktury/nowa", "/zamowienia/nowe"):
+        page = client.get(url).text
+        assert "logo firmy (IPKAM)</option>" in page, url
+        assert 'class="brand-thumb" src="/logo/c' in page, url  # miniatura logo, ktore pojdzie na PDF
+    wz_page = client.get("/wz/nowa").text
+    assert '<option value="" data-thumb="">bez logo</option>' in wz_page  # WZ bez marki: bez logo, jak dotad
