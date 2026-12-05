@@ -260,12 +260,14 @@ def test_new_module_reaches_plans_saved_before_it(client):
     with SessionLocal() as db:
         old = [{k: v for k, v in p.items()} for p in features.default_plans()]
         for p in old:
-            p["modules"] = [m for m in p["modules"] if m != "dokumenty"]
+            p["modules"] = [m for m in p["modules"] if m not in ("dokumenty", "poprawki_ai", "sms")]
         db.merge(AppSetting(key=features.PLANS_KEY, value=json.dumps(old, ensure_ascii=False)))
         db.commit()
     with SessionLocal() as db:
         has = {p["key"]: "dokumenty" in p["modules"] for p in features.load_plans(db)}
         assert has == {"start": False, "faktury": False, "firma": True, "handel": True, "biznes": True}
+        # starsze moduly usuniete z zapisanego wiersza (poprawki_ai, sms) NIE wracaja same
+        assert not any(m in p["modules"] for p in features.load_plans(db) for m in ("poprawki_ai", "sms"))
         plans = features.load_plans(db)
         for p in plans:
             if p["key"] == "handel":
