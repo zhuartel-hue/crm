@@ -183,8 +183,10 @@ def _view(db: Session, request: Request, integ: Integration):
     return m.render(request, db, "integration.html", i=integ, s=integ.settings,
                     masked={k: mask(v) for k, v in sec.items() if k in ("client_id", "client_secret", "admin_token",
                                                                          "app_id", "app_secret", "page_token",
-                                                                         "app_key")},
-                    sms_rows=_sms_rows(db, integ), SMS_MODES=sms_mod.MODES, remind=_remind(db, request, integ),
+                                                                         "app_key", "smsapi_token",
+                                                                         "serwersms_token")},
+                    sms_rows=_sms_rows(db, integ), SMS_MODES=sms_mod.MODES, SMS_OWN=sms_mod.OWN_PROVIDERS,
+                    sms_provider=sms_mod.own_provider(integ) if integ.kind == "sms" else "", remind=_remind(db, request, integ),
                     sygnavo_ready=sms_mod.sygnavo_account_ready(),
                     connected=bool(sec.get("refresh_token") or sec.get("admin_token") or sec.get("access_token")
                                    or sec.get("page_token")),
@@ -202,7 +204,8 @@ async def _keys(iid: int, request: Request, db: Session, sms: bool):
     integ = _get(db, request, iid, sms)
     form = await request.form()
     sec = secrets_of(integ)
-    for k in ("client_id", "client_secret", "admin_token", "app_id", "app_secret", "page_token", "app_key"):
+    for k in ("client_id", "client_secret", "admin_token", "app_id", "app_secret", "page_token", "app_key",
+              "smsapi_token", "serwersms_token"):
         v = (form.get(k) or "").strip()
         if v:
             sec[k] = v
@@ -242,7 +245,10 @@ async def _keys(iid: int, request: Request, db: Session, sms: bool):
             m.flash(request, f"Apaczka działa: {n} usług kurierskich dostępnych.")
         elif integ.kind == "sms":
             mode = "own" if form.get("mode") == "own" else "sygnavo"
-            update_settings(integ, mode=mode, sender=sms_mod.normalize_sender(form.get("sender") or ""))
+            provider = form.get("provider") if form.get("provider") in sms_mod.OWN_PROVIDERS \
+                else sms_mod.own_provider(integ)
+            update_settings(integ, mode=mode, sender=sms_mod.normalize_sender(form.get("sender") or ""),
+                            provider=provider)
             if "remind_form" in form:
                 from .. import sms_reminders
                 text = (form.get("remind_text") or "").strip() or sms_reminders.DEFAULT_TEXT
@@ -257,12 +263,14 @@ async def _keys(iid: int, request: Request, db: Session, sms: bool):
                                 else sms_reminders.DEFAULT_HOURS)
             store_secrets(integ, sec)
             if mode == "own":
-                if not sec.get("app_key"):
-                    raise ValueError("Wklej klucz App-Key z panelu JustSend.")
+                label, field, key_name = sms_mod.OWN_PROVIDERS[provider]
+                if not sec.get(field):
+                    raise ValueError(f"Wklej {key_name} z panelu {label}.")
+                integ.name = f"Własne konto {label}"
                 if not sms_mod.config.TEST_PANEL:
-                    integ.name = "JustSend: saldo " + sms_mod.JustSendProvider(sec["app_key"]).balance()
+                    integ.name = f"{label}: saldo " + sms_mod.make_own(provider, sec[field]).balance()
                 integ.state = "active"
-                m.flash(request, "Zapisano. Konto JustSend odpowiada. Wyślij testowy SMS na swój numer.")
+                m.flash(request, f"Zapisano. Konto {label} odpowiada. Wyślij testowy SMS na swój numer.")
             elif sms_mod.sygnavo_account_ready():
                 integ.name, integ.state = "Konto SMS Sygnavo", "active"
                 m.flash(request, "Zapisano. SMS-y wychodzą z konta Sygnavo. Wyślij testowy SMS na swój numer.")

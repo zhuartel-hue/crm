@@ -46,6 +46,29 @@ const { chromium, devices } = require('playwright');
                smsVisible: !!h && h.checkVisibility(), hint: document.body.innerText.includes('Bramka SMS nie jest jeszcze podłączona'),
                lastRow: row ? row.innerText.split('\n').slice(0, 3).join(' | ') : '' }; });
     if (shots) await p.screenshot({ path: `${shots}/3-karta-kontrahenta-po-wyslaniu-${name}.png` });
+    // Wlasne konto klienta (decyzja wlasciciela 5.12: „Oba sposoby”): wybor dostawcy i klucz, co widac po kliknieciu
+    await p.goto(base + '/ustawienia/sms');
+    r.ownHiddenAtStart = await p.evaluate(() => document.getElementById('sms-own').hidden);
+    await p.check('input[name=mode][value=own]');
+    await p.check('input[name=provider][value=smsapi]');
+    r.ownAfterClick = await p.evaluate(() => ({ own: !document.getElementById('sms-own').hidden,
+      keys: [...document.querySelectorAll('[data-sms-key]')].filter(e => !e.hidden).map(e => e.dataset.smsKey),
+      tokenVisible: document.querySelector('input[name=smsapi_token]').checkVisibility(),
+      wide: document.documentElement.scrollWidth <= window.innerWidth }));
+    if (shots) await p.screenshot({ path: `${shots}/4-wlasne-konto-smsapi-${name}.png`, fullPage: true });
+    await p.fill('input[name=smsapi_token]', 'token-testowy-smsapi-1234');
+    await Promise.all([p.waitForNavigation(), p.click('button:has-text("Zapisz")')]);
+    r.ownSaved = await p.evaluate(() => ({ flash: (document.querySelector('.flash') || {}).textContent || '',
+      h1: document.querySelector('h1').textContent.trim(), own: !document.getElementById('sms-own').hidden,
+      provider: (document.querySelector('input[name=provider]:checked') || {}).value,
+      masked: document.body.innerText.includes('(zapisany'), leaked: document.documentElement.innerHTML.includes('token-testowy-smsapi-1234') }));
+    if (shots) await p.screenshot({ path: `${shots}/5-wlasne-konto-zapisane-${name}.png`, fullPage: true });
+    // powrot do konta Sygnavo: zapisany token zostaje, ale SMS-y znow ida z konta Sygnavo
+    await p.check('input[name=mode][value=sygnavo]');
+    r.backHidden = await p.evaluate(() => document.getElementById('sms-own').hidden);
+    await Promise.all([p.waitForNavigation(), p.click('button:has-text("Zapisz")')]);
+    r.backSaved = await p.evaluate(() => ({ flash: (document.querySelector('.flash') || {}).textContent || '',
+      own: !document.getElementById('sms-own').hidden }));
     out[name] = r;
     await ctx.close();
   }

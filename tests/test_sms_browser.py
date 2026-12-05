@@ -58,7 +58,7 @@ def test_sms_settings_and_card_in_browser(tmp_path):
         assert not r["errors"], (name, r["errors"])
         st = r["settings"]
         assert r["menu"], name
-        assert st["back"] and st["remind"] and st["draftTest"] == (name != "komputer") and st["wide"] and st["modeRadios"] == 0, (name, st)
+        assert st["back"] and st["remind"] and st["draftTest"] == (name != "komputer") and st["wide"] and st["modeRadios"] == 2, (name, st)
         assert st["h1"] == "SMS · Konto SMS Sygnavo", (name, st)
         assert "SMS-y wychodzą z konta Sygnavo" in r["afterSave"]["flash"] and r["afterSave"]["sender"] == "SalonDemo"
         assert r["afterSave"]["remindOn"], name
@@ -67,3 +67,12 @@ def test_sms_settings_and_card_in_browser(tmp_path):
         c = r["card"]
         assert "naprawdę nie wyszedł" in c["flash"] and c["hash"] == "#sms" and c["smsVisible"] and not c["hint"], (name, c)
         assert "zapraszamy na wizytę" in c["lastRow"] and "wysłany (test)" in c["lastRow"], (name, c)
+        # wlasne konto u dostawcy (5.12): po kliknieciu widac tylko pole wybranego dostawcy, klucz nie wraca do strony
+        assert r["ownHiddenAtStart"], name
+        oc = r["ownAfterClick"]
+        assert oc["own"] and oc["keys"] == ["smsapi"] and oc["tokenVisible"] and oc["wide"], (name, oc)
+        sv = r["ownSaved"]
+        assert "Konto SMSAPI odpowiada" in sv["flash"] and sv["own"] and sv["provider"] == "smsapi", (name, sv)
+        assert sv["masked"] and not sv["leaked"] and sv["h1"] == "SMS · Własne konto SMSAPI", (name, sv)
+        assert r["backHidden"] and not r["backSaved"]["own"], (name, r["backSaved"])
+        assert "SMS-y wychodzą z konta Sygnavo" in r["backSaved"]["flash"], (name, r["backSaved"])
