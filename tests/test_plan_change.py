@@ -139,3 +139,42 @@ def test_second_firm_same_price_list(anon, client, seller, monkeypatch):  # noqa
         inv = db.scalar(sa.select(Invoice).where(Invoice.source_ref == f"sygnavo-org:{oid}"))
         assert inv.total_net == Decimal("278.00")  # 139 zl x 1 osoba x 2 firmy
         assert "1 osoba w 1 firmie" in inv.items[0].name
+
+
+def test_reception_price_variant_b():
+    """Wlasciciel 5.12.2026: Recepcja 49 zl za pierwszego specjaliste, 29 zl za kolejnych, max 299 zl za firme."""
+    from app.appointments import reception_price
+    assert [reception_price(n) for n in (0, 1, 2, 3, 9, 10, 30)] == [
+        Decimal("0"), Decimal("49"), Decimal("78"), Decimal("107"), Decimal("281"), Decimal("299"), Decimal("299")]
+
+
+def test_upgrade_bills_reception_per_specialist(anon, client, seller, monkeypatch):  # noqa: F811
+    from app.db import SessionLocal
+    from app.models import Company, Invoice, Organisation, RecurringInvoice, Resource
+
+    _register(anon, monkeypatch, plan="firma", okres="miesiac")
+    oid = _new_org_id()
+    page = anon.get("/ustawienia/plan").text
+    assert "Moduł Recepcja" not in page  # bez modulu nic nie doliczamy
+    with SessionLocal() as db:
+        db.get(Organisation, oid).features = "wizyty"
+        cid = db.scalar(sa.select(Company.id).where(Company.organisation_id == oid))
+        db.add_all([Resource(company_id=cid, kind="person", name=n) for n in ("Anna", "Ewa", "Ola")]
+                   + [Resource(company_id=cid, kind="person", name="Była", active=False),
+                      Resource(company_id=cid, kind="room", name="Gabinet 1")])
+        db.commit()
+    page = anon.get("/ustawienia/plan").text
+    assert "Moduł Recepcja: 3 specjalistów w grafiku = 107,00 zł netto miesięcznie" in page
+    assert "w tym moduł Recepcja: 107,00 zł" in page
+    grafik = anon.get("/ustawienia/grafik").text
+    assert "Teraz: 3 osoby = 107,00 zł" in grafik
+    assert "Recepcja kosztuje" not in client.get("/ustawienia/grafik").text  # plan wewnetrzny (Margot) nie placi
+    anon.post("/ustawienia/plan", data={"plan": "handel"}, follow_redirects=True)
+    with SessionLocal() as db:
+        inv = db.scalar(sa.select(Invoice).where(Invoice.source_ref == f"sygnavo-org:{oid}"))
+        assert inv.total_net == Decimal("246.00")  # 139 zl plan + 49 + 29 + 29 Recepcja
+        names = [i.name for i in inv.items]
+        assert any("moduł Recepcja" in n and "3 specjalistów w grafiku" in n for n in names), names
+        r = db.scalar(sa.select(RecurringInvoice).where(RecurringInvoice.source_ref == f"sygnavo-org:{oid}"))
+        rec = json.loads(r.items_json)
+        assert rec[-1]["unit_price"] == "107.00" and "Recepcja" in rec[-1]["name"]

@@ -13,6 +13,7 @@
   {% elif not paid %}<p class="muted" style="margin:0">Masz darmowy plan Start. Wybierz plan poniżej, żeby odblokować więcej modułów.</p>{% endif %}
   <p class="muted" style="margin:4px 0 0">Płatność: {{ 'rocznie (12 miesięcy −10%)' if org.billing_period == 'rok' else 'miesięcznie' }}.</p>
   {% if feature('pracownicy') %}<p class="muted" style="margin:4px 0 0">Moduł Pracownicy: {{ employees }} {{ 'pracownik' if employees == 1 else 'pracowników' }} w kartotece × 9 zł netto miesięcznie. Konta pracowników do ich panelu nie płacą ceny planu.</p>{% endif %}
+  {% if feature('wizyty') %}<p class="muted" style="margin:4px 0 0">Moduł Recepcja: {{ reception.specialists }} {{ 'specjalista' if reception.specialists == 1 else 'specjalistów' }} w grafiku = {{ '%.2f'|format(reception.rec_month)|replace('.', ',') }} zł netto miesięcznie (49 zł za pierwszego, 29 zł za każdego kolejnego, najwyżej 299 zł za firmę). Gabinety i urządzenia są bez opłat.</p>{% endif %}
 </div>
 
 <h2>Zmień plan</h2>
@@ -27,7 +28,7 @@
     <b style="font-size:calc(16px*var(--fs,1))">{{ o.name }}</b>
     <span class="muted">{{ o.month }} zł / os. / mies.{% if o.yearly %} · rocznie {{ '%.2f'|format(o.year)|replace('.', ',') }} zł / os.{% endif %}</span>
     <span>Do zapłaty teraz: <b>{{ '%.2f'|format(o.amount)|replace('.', ',') }} zł netto</b> + VAT</span>
-    <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if o.prorated %}Dopłata za {{ o.days }} dni do {{ o.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ o.until.strftime('%d.%m.%Y') }}{% endif %}, {% if o.firms > 1 %}{{ o.people }} {{ 'osoba' if o.people == 1 else 'osoby' }} × {{ o.firms }} firmy = {{ o.users }} {{ 'konta' if o.users % 10 in (2, 3, 4) and o.users % 100 not in (12, 13, 14) else 'kont' }}{% else %}{{ o.users }} {{ 'osoba' if o.users == 1 else 'osoby' }}{% endif %}{% if o.emp_amount %}, w tym moduł Pracownicy: {{ o.employees }} × {{ '%.2f'|format(o.emp_unit)|replace('.', ',') }} zł{% endif %}</span>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">{% if o.prorated %}Dopłata za {{ o.days }} dni do {{ o.until.strftime('%d.%m.%Y') }}{% else %}Okres do {{ o.until.strftime('%d.%m.%Y') }}{% endif %}, {% if o.firms > 1 %}{{ o.people }} {{ 'osoba' if o.people == 1 else 'osoby' }} × {{ o.firms }} firmy = {{ o.users }} {{ 'konta' if o.users % 10 in (2, 3, 4) and o.users % 100 not in (12, 13, 14) else 'kont' }}{% else %}{{ o.users }} {{ 'osoba' if o.users == 1 else 'osoby' }}{% endif %}{% if o.emp_amount %}, w tym moduł Pracownicy: {{ o.employees }} × {{ '%.2f'|format(o.emp_unit)|replace('.', ',') }} zł{% endif %}{% if o.rec_amount %}, w tym moduł Recepcja: {{ '%.2f'|format(o.rec_unit)|replace('.', ',') }} zł{% endif %}</span>
     <button class="btn primary">Przejdź na {{ o.name }}</button>
   </form>
 {% endfor %}
