@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session, defer, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
+from . import migracje
 from . import clock
 from . import dashboard as dash
 from . import doc_items
@@ -6684,16 +6685,53 @@ def call_delete(call_id: int, request: Request, db: Session = Depends(get_db)):
 
 IMPORT_HOME = "/ustawienia/import"
 IMPORT_FIRMAO = "/ustawienia/import/firmao"
-# Zrodla importu danych z innych programow (Ustawienia -> Import danych). Kolejne zrodla dopisujemy tutaj.
+IMPORT_IFIRMA = "/ustawienia/import/ifirma"
+# Przeniesienie danych z innych programow (Ustawienia -> Przeniesienie danych). Tylko w jedna strone: w starym
+# programie niczego nie zmieniamy. Kolejny program = kolejny wpis tutaj i jego strona z instrukcja.
 IMPORT_SOURCES = (
+    {"key": "ifirma", "name": "iFirma", "url": IMPORT_IFIRMA,
+     "what": "Faktury sprzedaży z płatnościami i terminami, kontrahenci z pełnymi danymi, pozycje faktur z KSeF.",
+     "how": "Wklejasz klucz z iFirma. Około 2 minut pracy, resztę robi Sygnavo."},
     {"key": "firmao", "name": "Firmao", "url": IMPORT_FIRMAO,
-     "what": "Klienci, produkty i osoby kontaktowe z plików eksportu Firmao (JSON)."},
+     "what": "Faktury sprzedaży i kosztów z pozycjami i płatnościami, oferty, zamówienia, WZ i PZ, umowy, klienci, "
+             "osoby kontaktowe, produkty, notatki i zadania.",
+     "how": "Wpisujesz dane dostępu do API Firmao. Około 3 minut pracy, resztę robi Sygnavo."},
 )
 
 
 @app.get(IMPORT_HOME, response_class=HTMLResponse)
 def import_home(request: Request, db: Session = Depends(get_db)):
-    return render(request, db, "import_home.html", sources=IMPORT_SOURCES)
+    cid = current_company(request, db).id
+    state = {s["key"]: migracje.latest(db, cid, s["key"]) for s in IMPORT_SOURCES}
+    return render(request, db, "import_home.html", sources=IMPORT_SOURCES, state=state)
+
+
+@app.get(IMPORT_IFIRMA, response_class=HTMLResponse)
+def ifirma_import_page(request: Request, db: Session = Depends(get_db)):
+    company = current_company(request, db)
+    m = migracje.latest(db, company.id, "ifirma")
+    result = json.loads(m.result) if m is not None and m.result else {}
+    return render(request, db, "import_ifirma.html", m=m, result=result, ksef_on=ksef.enabled(company),
+                  default_from=dt.date(dt.date.today().year - 1, 1, 1), form=request.session.pop("ifirma_form", {}),
+                  mig_error=request.session.pop("ifirma_error", ""))
+
+
+@app.post(IMPORT_IFIRMA)
+async def ifirma_import_start(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    company = current_company(request, db)
+    login, key = str(form.get("login") or ""), str(form.get("key") or "")
+    try:
+        try:
+            date_from = dt.date.fromisoformat(str(form.get("date_from") or ""))
+        except ValueError:
+            raise ValueError("Wybierz datę „Od dnia”.") from None
+        migracje.start_ifirma(db, company, login, key, date_from, web_actor(request))
+    except ValueError as e:
+        db.rollback()
+        request.session["ifirma_error"] = str(e)
+        request.session["ifirma_form"] = {"login": login, "date_from": str(form.get("date_from") or "")}
+    return redirect(IMPORT_IFIRMA)
 
 
 @app.get("/import")
@@ -6713,7 +6751,25 @@ def firmao_import_page(request: Request, db: Session = Depends(get_db)):
               "contacts": db.scalar(select(func.count(Contact.id)).where(Contact.company_id == cid)),
               "products_firmao": db.scalar(select(func.count(Product.id)).where(
                   Product.company_id == cid, Product.source_ref.like("firmao:%")))}
-    return render(request, db, "firmao_import.html", counts=counts, result=request.session.pop("firmao_result", None))
+    m = migracje.latest(db, cid, "firmao")
+    return render(request, db, "firmao_import.html", counts=counts, result=request.session.pop("firmao_result", None),
+                  m=m, mresult=json.loads(m.result) if m is not None and m.result else {},
+                  names=migracje.NAMES, form=request.session.pop("firmao_form", {}),
+                  mig_error=request.session.pop("firmao_error", ""))
+
+
+@app.post(IMPORT_FIRMAO + "/api")
+async def firmao_api_start(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    org, login = str(form.get("org") or ""), str(form.get("login") or "")
+    try:
+        migracje.start_firmao(db, current_company(request, db), org, login, str(form.get("password") or ""),
+                              web_actor(request))
+    except ValueError as e:
+        db.rollback()
+        request.session["firmao_error"] = str(e)
+        request.session["firmao_form"] = {"org": org, "login": login}
+    return redirect(IMPORT_FIRMAO)
 
 
 @app.post(IMPORT_FIRMAO)

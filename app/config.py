@@ -51,6 +51,8 @@ SMS_PROVIDER = os.environ.get("SMS_DOSTAWCA", "justsend").strip().lower()
 JUSTSEND_APP_KEY = os.environ.get("JUSTSEND_APP_KEY", "").strip()
 JUSTSEND_VARIANT = os.environ.get("JUSTSEND_WARIANT", "FULL").strip().upper()  # wlasna nazwa nadawcy (DYNAMIC)
 SMS_STATUS_MINUTES = int(os.environ.get("SMS_STATUS_MINUTY", "5"))
+# Przeniesienie danych z innego programu (app/migracje.py): co ile sekund zadanie sprawdza zlecenia (0 = wylaczone).
+DATA_MIGRATION_SECONDS = int(os.environ.get("PRZENIESIENIE_SEKUNDY", "15"))
 TEST_PANEL_MSG = "Panel testowy: ta operacja jest wyłączona (bez maili, KSeF i banku)."
 # Wersja kodu (skrot commita), ustawiana przez skrypt wdrozenia; widoczna w /health.
 APP_VERSION = os.environ.get("APP_VERSION", "")

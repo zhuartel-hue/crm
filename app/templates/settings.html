@@ -2,7 +2,7 @@
 {% block title %}Ustawienia{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Ustawienia · {{ company.short_name }}</h1><form method="post" action="/logout"><button class="btn">Wyloguj</button></form></div>
-<p class="row" style="gap:8px">{% if role == 'wlasciciel' %}<a class="btn" href="/ustawienia/plan">Plan i płatność →</a>{% endif %}<a class="btn" href="/ustawienia/poczta">Skrzynki pocztowe →</a><a class="btn" href="/oferty/wzory">Wzory ofert →</a><a class="btn" href="/ustawienia/statusy-ofert">Statusy ofert →</a><a class="btn" href="/ustawienia/statusy-umow">Statusy umów →</a><a class="btn" href="/ustawienia/statusy-zamowien">Statusy zamówień →</a>{% if can_open is not defined or can_open('/ustawienia/import') %}<a class="btn" href="/ustawienia/import">Import danych →</a>{% endif %}</p>
+<p class="row" style="gap:8px">{% if role == 'wlasciciel' %}<a class="btn" href="/ustawienia/plan">Plan i płatność →</a>{% endif %}<a class="btn" href="/ustawienia/poczta">Skrzynki pocztowe →</a><a class="btn" href="/oferty/wzory">Wzory ofert →</a><a class="btn" href="/ustawienia/statusy-ofert">Statusy ofert →</a><a class="btn" href="/ustawienia/statusy-umow">Statusy umów →</a><a class="btn" href="/ustawienia/statusy-zamowien">Statusy zamówień →</a>{% if can_open is not defined or can_open('/ustawienia/import') %}<a class="btn" href="/ustawienia/import">Przeniesienie danych →</a>{% endif %}</p>
 <form method="post" class="card">
 <h2 style="margin-top:0">Dane na fakturze</h2>
 <div class="grid">

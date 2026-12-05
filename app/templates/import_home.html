@@ -1,15 +1,19 @@
 {% extends "base.html" %}
 {% from "_doc_nav.html" import back_nav with context %}
-{% block title %}Import danych{% endblock %}
+{% block title %}Przeniesienie danych{% endblock %}
 {% block content %}
-{{ back_nav('/ustawienia', 'Ustawienia', 'Import danych') }}
-<h1>Import danych · {{ company.short_name }}</h1>
-<div class="card tbl"><table>
-<tr><th>Z programu</th><th>Co przenosi</th><th></th></tr>
-{% for s in sources %}
-<tr><td><a href="{{ s.url }}">{{ s.name }}</a></td><td>{{ s.what }}</td>
-<td><a class="btn small" href="{{ s.url }}">Otwórz</a></td></tr>
+{{ back_nav('/ustawienia', 'Ustawienia', 'Przeniesienie danych') }}
+<h1>Przeniesienie danych · {{ company.short_name }}</h1>
+<p class="muted">Wybierz program, z którego przechodzisz. Sygnavo tylko odczytuje dane ze starego programu i niczego w nim nie zmienia.</p>
+<div class="tiles">
+{% for s in sources %}{% set m = state.get(s.key) %}
+<div class="card tile mig-tile">
+  <div class="tile-h"><h2>{{ s.name }}</h2>{% if m %}<span class="badge {{ 'ok' if m.status == 'done' else ('warn' if m.status == 'error' else 'm') }}">{{ {'done': 'przeniesione', 'error': 'błąd', 'running': 'w trakcie', 'queued': 'w trakcie'}[m.status] }}</span>{% endif %}</div>
+  <p>{{ s.what }}</p>
+  <p class="muted">{{ s.how }}</p>
+  <a class="btn primary" href="{{ s.url }}">Przenieś dane z {{ s.name }} →</a>
+</div>
 {% endfor %}
-</table></div>
-<p class="muted">Import tylko czyta dane z pliku i dopisuje je do tej firmy. Do starego programu nic nie jest wysyłane.</p>
+</div>
+<p class="mig-help">Potrzebujesz pomocy przy przenoszeniu albo nie ma tu Twojego programu? Napisz do nas: <a href="mailto:info@sygnavo.com">info@sygnavo.com</a>.</p>
 {% endblock %}

@@ -234,6 +234,18 @@ class KsefClient:
         return self._call("POST", f"/invoices/query/metadata?pageOffset={page_offset}&pageSize={page_size}&sortOrder=Asc",
                           bearer=self.access_token, json={"subjectType": "Subject2", "dateRange": rng})
 
+    def query_issued(self, date_from: str, date_to: str | None = None, page_offset: int = 0,
+                     page_size: int = 100) -> dict:
+        """Metadane faktur wystawionych przez firme (Podmiot 1), po dacie trwalego zapisu w KSeF, rosnaco.
+        Do przeniesienia danych z innego programu (app/ksef/sales.py)."""
+        if not self.access_token:
+            self.authenticate()
+        rng = {"dateType": "PermanentStorage", "from": date_from}
+        if date_to:
+            rng["to"] = date_to
+        return self._call("POST", f"/invoices/query/metadata?pageOffset={page_offset}&pageSize={page_size}&sortOrder=Asc",
+                          bearer=self.access_token, json={"subjectType": "Subject1", "dateRange": rng})
+
     def download(self, ksef_number: str) -> bytes:
         if not self.access_token:
             self.authenticate()
