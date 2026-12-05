@@ -518,8 +518,9 @@ def test_calendar_add_absence_from_clicked_day_and_year_view(client):
     _enable()
     eid = _new(client)
     page = client.get("/pracownicy/kalendarz?m=2026-07").text
-    assert "+ Dodaj nieobecność" in page
-    assert f"/pracownicy/nieobecnosc/nowa?pracownik={eid}&amp;od=2026-07-06" in page  # klik w dzien
+    assert "+ Dodaj nieobecność" in page and "/pracownicy/nieobecnosc/nowa?od=2026-07-06" in page  # klik w dzien
+    page = client.get(f"/pracownicy/kalendarz?m=2026-07&p={eid}").text  # wybrany pracownik
+    assert f"/pracownicy/nieobecnosc/nowa?pracownik={eid}&amp;od=2026-07-06" in page
     form = client.get(f"/pracownicy/nieobecnosc/nowa?pracownik={eid}&od=2026-07-06"
                       "&back=%2Fpracownicy%2Fkalendarz%3Fm%3D2026-07").text
     assert 'value="2026-07-06"' in form and f'<option value="{eid}" selected>' in form and "← Wróć" in form
@@ -538,9 +539,10 @@ def test_calendar_add_absence_from_clicked_day_and_year_view(client):
     # nakladajacy sie wpis: blad na tej samej stronie, z wybranym pracownikiem
     r = client.post("/pracownicy/nieobecnosc", data={"employee_id": str(eid), "kind": "l4", "od": "2026-07-07"})
     assert "W tym czasie jest już wpis" in r.text and f'<option value="{eid}" selected>' in r.text
-    year = client.get("/pracownicy/kalendarz/rok?r=2026").text
-    assert "rok 2026" in year and "Urlop wypoczynkowy: <b>3</b> dni" in year
-    assert year.count("<td class=\"mo\">") == 12
+    year = client.get("/pracownicy/kalendarz/rok?r=2026").text  # wszyscy: zestawienie dni wg rodzaju
+    assert "rok 2026" in year and "Urlop wypoczynkowy</th>" in year and f"?r=2026&amp;p={eid}" in year
+    year = client.get(f"/pracownicy/kalendarz/rok?r=2026&p={eid}").text  # jedna osoba: 12 kalendarzy miesiecy
+    assert "Urlop wypoczynkowy: <b>3</b> dni" in year and year.count('class="card py-mon"') == 12
     assert f"/pracownicy/nieobecnosc/nowa?pracownik={eid}&amp;od=2026-07-09" in year
     assert "Brak nieobecności w 2027." in client.get(f"/pracownicy/kalendarz/rok?r=2027&p={eid}").text
 
@@ -975,3 +977,20 @@ def test_task_calendar_overlay_with_employee_absences(client):
     # pracownik nie ma kalendarza firmy
     emp = _login_employee(client, eid)
     assert emp.get("/kalendarz", follow_redirects=False).status_code in (302, 303, 403, 404)
+
+
+def test_leave_calendar_is_month_grid_with_full_words(client):
+    """Wlasciciel 5.12: kalendarz urlopow "malo czytelny jest w jednej linijce" -> siatka tygodni i pelne nazwy."""
+    _enable()
+    eid = _new(client, first_name="Krystian", last_name="Leper", email="k@example.com")
+    client.post(f"/pracownicy/{eid}/nieobecnosc", data={"kind": "wypoczynkowy", "od": "2026-12-14", "do": "2026-12-16"})
+    page = client.get("/pracownicy/kalendarz?m=2026-12").text
+    assert 'class="card prac-month"' in page and 'class="card prac-cal"' not in page  # bez wiersza 31 dni
+    assert page.count('class="pm-day') == 35  # 5 tygodni po 7 dni
+    assert page.count("<span>Krystian Leper</span>") == 3  # pn-sr
+    assert "Boże Narodzenie (1. dzień)" in page and "Urlop wypoczynkowy</td>" in page  # lista pelnymi slowami
+    one = client.get(f"/pracownicy/kalendarz?m=2026-12&p={eid}").text
+    assert one.count("<span>Urlop wypoczynkowy</span>") == 3
+    assert "&amp;amp;" not in one and "&amp;amp;" not in client.get(f"/pracownicy/kalendarz/rok?r=2026&p={eid}").text
+    # legenda tylko z rodzajami, ktore sa w miesiacu
+    assert "Krwiodawstwo" not in page.split('class="prac-legend"')[1]

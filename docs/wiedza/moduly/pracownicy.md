@@ -131,12 +131,16 @@ Lista jest w Pracownicy → Ustawienia i w Moim panelu. Raz w tygodniu program s
 alarm do Sygnavo.
 
 ## Kalendarz urlopów
-**Pracownicy → Kalendarz urlopów**: cały zespół w miesiącu, kto kiedy jest nieobecny. Obramowany znak oznacza
-wniosek, który czeka na decyzję. Weekendy i święta są wyróżnione.
-- **+ Dodaj nieobecność** (u góry) otwiera formularz z wyborem pracownika. Klik w pusty dzień w wierszu pracownika
-  otwiera ten sam formularz z wybraną osobą i datą. Wpis jest od razu zaakceptowany, po zapisie wracasz do kalendarza.
-- **Rok**: cały rok do wglądu. Dla każdej osoby 12 wierszy (miesiące) po 31 dni i suma dni według rodzaju
-  (np. urlop wypoczynkowy, L4). Można wybrać jednego pracownika albo wszystkich; przełącznik **Miesiąc / Rok**.
+**Pracownicy → Kalendarz urlopów** to zwykły kalendarz miesiąca: tygodnie w wierszach, w każdym dniu nieobecności
+z imieniem i nazwiskiem (albo, gdy wybierzesz jedną osobę, z pełną nazwą rodzaju, np. „Urlop wypoczynkowy”).
+Soboty, niedziele i święta są na czerwono, przy święcie jest jego nazwa. Przerywana ramka = wniosek czeka na decyzję.
+Pod kalendarzem lista nieobecności w miesiącu pełnymi słowami (pracownik, rodzaj, kiedy, status) i legenda tylko
+z rodzajami, które w tym miesiącu są. Wszystko mieści się w szerokości okna, także na telefonie.
+- Pole **Pracownik** (wpisz nazwisko): wszyscy albo jedna osoba.
+- **+ Dodaj nieobecność** (u góry) albo klik w numer dnia otwiera formularz z tą datą (i wybraną osobą).
+  Wpis jest od razu zaakceptowany, po zapisie wracasz do kalendarza.
+- **Rok**: dla wybranej osoby 12 małych kalendarzy miesięcy (dni nieobecności w kolorze rodzaju) i suma dni według
+  rodzaju. Dla „Wszyscy” zestawienie: ile dni każdej nieobecności miała każda osoba w roku.
 
 ## Koniec współpracy
 Na karcie pracownika: **Zakończ** z datą. Konto pracownika zostaje wyłączone, a dane i ewidencja zostają do wglądu.

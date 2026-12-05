@@ -660,10 +660,13 @@ def request_file(aid: int, fid: int, request: Request, pobierz: int = 0, db: Ses
 
 
 @router.get("/pracownicy/kalendarz", response_class=HTMLResponse)
-def team_calendar(request: Request, m: str = "", db: Session = Depends(get_db)):
+def team_calendar(request: Request, m: str = "", p: int = 0, db: Session = Depends(get_db)):
     company = _company(request, db)
     y, mo = P.month_arg(m)
-    return _render(request, db, "pracownicy_kalendarz.html", cal=P.team_calendar(db, company.id, y, mo),
+    people = P.employees(db, company.id, active=None)
+    sel = p if any(e.id == p for e in people) else 0
+    return _render(request, db, "pracownicy_kalendarz.html", cal=P.team_calendar(db, company.id, y, mo, sel or None),
+                   people=people, sel=sel,
                    y=y, mo=mo, m=f"{y}-{mo:02d}", prev=P.month_shift(y, mo, -1), next=P.month_shift(y, mo, 1),
                    today=clock.today_local(), norm=swieta.month_norm(y, mo), pending=P.pending_count(db, company.id))
 
@@ -674,9 +677,11 @@ def team_calendar_year(request: Request, r: int = 0, p: int = 0, db: Session = D
     company = _company(request, db)
     today = clock.today_local()
     y = r if 2000 <= r <= 2100 else today.year
-    return _render(request, db, "pracownicy_kalendarz_rok.html", y=y, today=today, sel=p,
-                   cal=P.year_calendar(db, company.id, y, p or None),
-                   people=P.employees(db, company.id, active=None), pending=P.pending_count(db, company.id))
+    people = P.employees(db, company.id, active=None)
+    sel = p if any(e.id == p for e in people) else 0
+    return _render(request, db, "pracownicy_kalendarz_rok.html", y=y, today=today, sel=sel,
+                   cal=P.year_calendar(db, company.id, y, sel or None),
+                   people=people, pending=P.pending_count(db, company.id))
 
 
 def _back_to_calendar(back: str, start) -> str:

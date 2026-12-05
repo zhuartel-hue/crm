@@ -952,11 +952,12 @@ def overview_csv(db: Session, company_id: int, year: int, month: int) -> bytes:
                  "Nieusprawiedliwione (dni)", "Inne nieobecności (dni)"], lines)
 
 
-def team_calendar(db: Session, company_id: int, year: int, month: int) -> dict:
+def team_calendar(db: Session, company_id: int, year: int, month: int, employee_id: int | None = None) -> dict:
+    """Miesiac: siatka tygodni (wlasciciel 5.12: wiersz z 31 dniami byl nieczytelny) i lista nieobecnosci."""
     first, last = swieta.month_bounds(year, month)
     people = [e for e in db.scalars(select(Employee).where(Employee.company_id == company_id, or_(
         Employee.active.is_(True), and_(Employee.ended_on.is_not(None), Employee.ended_on >= first)))
-        .order_by(Employee.last_name, Employee.first_name))]
+        .order_by(Employee.last_name, Employee.first_name)) if not employee_id or e.id == employee_id]
     rows = absences(db, company_id, start=first, end=last)
     grid = []
     for e in people:
@@ -969,8 +970,20 @@ def team_calendar(db: Session, company_id: int, year: int, month: int) -> dict:
                 hit = None
             cells.append(hit)
         grid.append({"e": e, "cells": cells})
-    return {"days": list(swieta.days(first, last)), "grid": grid, "first": first,
-            "holidays": swieta.holidays(year)}
+    days = list(swieta.days(first, last))
+    by_day: dict = {}
+    for g in grid:
+        for d, a in zip(days, g["cells"]):
+            if a is not None:
+                by_day.setdefault(d, []).append((g["e"], a))
+    start = first - dt.timedelta(days=first.weekday())
+    end = last + dt.timedelta(days=6 - last.weekday())
+    span_days = [start + dt.timedelta(days=i) for i in range((end - start).days + 1)]
+    weeks = [span_days[i:i + 7] for i in range(0, len(span_days), 7)]
+    listed = sorted({id(a): a for g in grid for a in g["cells"] if a is not None}.values(),
+                    key=lambda a: (a.date_from, a.employee.last_name, a.id))
+    return {"days": days, "grid": grid, "first": first, "holidays": swieta.holidays(year), "weeks": weeks,
+            "by_day": by_day, "list": listed, "kinds": sorted({a.kind for a in listed})}
 
 
 def year_calendar(db: Session, company_id: int, year: int, employee_id: int | None = None) -> dict:
@@ -1003,7 +1016,18 @@ def year_calendar(db: Session, company_id: int, year: int, employee_id: int | No
                     totals[hit.kind] = totals.get(hit.kind, 0) + 1
                 cells.append((d, hit))
             months.append(cells)
-        out.append({"e": e, "months": months, "totals": totals,
+        grids = []
+        for mo in range(1, 13):
+            mfirst, mlast = swieta.month_bounds(year, mo)
+            start = mfirst - dt.timedelta(days=mfirst.weekday())
+            hits = {d: a for d, a in months[mo - 1] if d}
+            weeks, d = [], start
+            while d <= mlast:
+                weeks.append([(x, hits.get(x)) if x.month == mo else (None, None)
+                              for x in (d + dt.timedelta(days=i) for i in range(7))])
+                d += dt.timedelta(days=7)
+            grids.append(weeks)
+        out.append({"e": e, "months": months, "grids": grids, "totals": totals,
                     "hours": sum(a.hours for a in mine if a.hours)})
     return {"people": out, "holidays": swieta.holidays(year)}
 
