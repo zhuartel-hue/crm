@@ -5951,7 +5951,9 @@ def schedule_settings(request: Request, db: Session = Depends(get_db), error: st
                   rooms=appt.resources(db, company.id, "room", active_only=False), hours_of=appt.hours_of,
                   DAYS=appt.DAYS, error=error, services=appt.services(db, company.id),
                   absences=appt.absence_list(db, company.id, appt.today_local()), ABSENCE_KINDS=ABSENCE_KINDS,
-                  today=appt.today_local())
+                  today=appt.today_local(), price=appt.reception_price,
+                  billed=getattr(db.get(users_mod.Organisation, request.session.get("org_id") or 0), "plan", features.INTERNAL)
+                  != features.INTERNAL)
 
 
 @app.post("/ustawienia/grafik/urlop")

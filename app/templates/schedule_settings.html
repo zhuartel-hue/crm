@@ -11,6 +11,7 @@ document.querySelectorAll('.appt-hrs').forEach(i => i.addEventListener('input', 
 <p class="muted appt-help">Osoby przyjmujące klientów i ich godziny pracy, gabinety i urządzenia oraz czas usług. Godziny wpisz jak <b>9:00-17:00</b>, z przerwą jak <b>9:00-13:00, 14:00-17:00</b>; puste pole = dzień wolny.</p>
 <form method="post" action="/ustawienia/grafik" data-dn-form>
 <div class="card"><h2 class="appt-h2">Osoby</h2>
+  {% if billed and can_open('/ustawienia/plan') %}{% set n = people|selectattr('active')|list|length %}<p class="muted appt-help">Recepcja kosztuje 49 zł netto miesięcznie za pierwszą aktywną osobę i 29 zł za każdą kolejną, najwyżej 299 zł za firmę. Teraz: {{ n }} {{ 'osoba' if n == 1 else ('osoby' if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else 'osób') }} = {{ '%.2f'|format(price(n))|replace('.', ',') }} zł. Gabinety i urządzenia są bez opłat.</p>{% endif %}
   <div class="tbl-scroll"><table class="appt-staff">
   <thead><tr><th>Imię i nazwisko</th><th>Kolor</th>{% for d in DAYS %}<th>{{ d }}</th>{% endfor %}<th>Aktywna</th></tr></thead>
   <tbody>

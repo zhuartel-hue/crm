@@ -27,6 +27,40 @@ MOVABLE = ("planned", "confirmed")  # przeciaganie w kalendarzu (odbyte, nieobec
 WARSAW = ZoneInfo("Europe/Warsaw")
 
 
+# Cena modulu Recepcja (wlasciciel 5.12.2026, wariant B): 49 zl netto miesiecznie za pierwsza osobe z grafiku,
+# 29 zl za kazda kolejna, najwyzej 299 zl za firme (NIP). Gabinety i urzadzenia sa bezplatne.
+RECEPTION_FIRST = Decimal("49")
+RECEPTION_NEXT = Decimal("29")
+RECEPTION_CAP = Decimal("299")
+
+
+def reception_price(people: int) -> Decimal:
+    """Miesieczna cena Recepcji dla jednej firmy z `people` aktywnymi specjalistami w grafiku."""
+    if people <= 0:
+        return Decimal("0")
+    return min(RECEPTION_CAP, RECEPTION_FIRST + RECEPTION_NEXT * (people - 1))
+
+
+def org_specialists(db: Session, org_id: int) -> list[int]:
+    """Liczba aktywnych specjalistow (osob z grafiku) w kazdej firmie organizacji, ktora ich ma."""
+    from sqlalchemy import func
+
+    from . import tenancy
+    from .models import Company
+
+    with tenancy.scope(None):
+        rows = db.execute(select(Resource.company_id, func.count(Resource.id))
+                          .join(Company, Company.id == Resource.company_id)
+                          .where(Company.organisation_id == org_id, Resource.kind == "person",
+                                 Resource.active.is_(True))
+                          .group_by(Resource.company_id).order_by(Resource.company_id)).all()
+    return [n for _, n in rows if n]
+
+
+def org_reception_price(db: Session, org_id: int) -> Decimal:
+    return sum((reception_price(n) for n in org_specialists(db, org_id)), Decimal("0"))
+
+
 def now_local() -> dt.datetime:
     """Teraz w czasie polskim (bez strefy, jak godziny wizyt). Serwer moze dzialac w UTC (blad z 4.12.2026:
     Wolne terminy proponowaly godziny, ktore juz minely)."""
