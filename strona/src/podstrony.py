@@ -333,3 +333,40 @@ PODSTRONY += [
         ("Oferty i zadania", "Oferta w PDF z gotowego wzoru, zadania i kalendarz dla zespołu.", [])],
        [("Który plan wybrać?", "Plan Firma: umowy, oferty, zadania, kalendarz i sprzęt.")], "branze"),
 ]
+
+# SEO 5.12.2026: strona pod frazy „darmowy program do faktur” (Ubersuggest PL: 1900/mies., z KSeF 1000/mies.).
+# Fakty z app/features.py: plan Start 0 zl, 1 osoba, limit 5 faktur w miesiacu (PLAN_INVOICES), 1 GB, koszty z KSeF.
+PODSTRONY += [
+    _s("darmowy-program-do-faktur", "Darmowy program do faktur",
+       "Darmowy program do faktur online, bez karty · Sygnavo",
+       "Plan Start za 0 zł na zawsze: do 5 faktur w miesiącu, wysyłka do KSeF, faktury kosztowe, dane klienta "
+       "po NIP. Bez karty i bez okresu próbnego, który się kończy.",
+       "Plan Start za 0 zł", "Darmowy program do faktur",
+       "Wystawiasz faktury w przeglądarce, na komputerze albo w telefonie. Plan Start kosztuje 0 zł na zawsze, "
+       "a gdy firma urośnie, przechodzisz na wyższy plan i nic nie tracisz.", "k2",
+       [("Co jest w planie Start za 0 zł", "Plan dla jednej osoby i małej działalności. Nie podajesz karty, "
+         "nie instalujesz programu i nie ma okresu próbnego, który się kończy.", [
+           "Do 5 faktur w miesiącu",
+           "Wysyłka faktur do KSeF i faktury kosztowe pobierane z KSeF",
+           "Dane nabywcy uzupełniane po NIP z GUS i białej listy VAT",
+           "Lista produktów i kontrahentów",
+           "1 GB miejsca na dane",
+       ]),
+        ("Kiedy warto przejść na płatny plan", "Gdy wystawiasz więcej niż 5 faktur w miesiącu albo potrzebujesz "
+         "czegoś więcej niż samych faktur. Każdy płatny plan sprawdzisz najpierw przez 14 dni za darmo, bez karty.", [
+           "Faktury (24 zł netto za osobę miesięcznie): faktury bez limitu, faktura VAT marża, płatności online BLIK, "
+           "przypomnienia o płatności i raport dla księgowej",
+           "Firma (89 zł netto za osobę miesięcznie): do tego klienci, oferty, zamówienia, magazyn i faktury cykliczne",
+           "Jeśli po 14 dniach nie wybierzesz płatnego planu, firma przechodzi na Start za 0 zł, a dane zostają",
+       ]),
+        ("Online, bez instalowania", "Sygnavo działa w przeglądarce. Dane są na serwerze z kopią zapasową, więc "
+         "fakturę wystawisz z komputera w biurze i z telefonu w drodze.", [])],
+       [("Czy plan Start jest naprawdę darmowy?",
+         "Tak. Jedna osoba może wystawić do 5 faktur w miesiącu, z KSeF, bez opłat i bez karty."),
+        ("Co się stanie, gdy wystawię więcej niż 5 faktur w miesiącu?",
+         "Program pokaże, że miesięczny limit jest wykorzystany, i podpowie zmianę planu. Wystawione faktury "
+         "i dane zostają bez zmian. Proformy nie liczą się do limitu."),
+        ("Czy muszę podać kartę przy rejestracji?",
+         "Nie. Ani w planie Start, ani w 14-dniowym okresie próbnym płatnych planów.")],
+       "funkcje"),
+]

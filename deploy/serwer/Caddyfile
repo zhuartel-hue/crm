@@ -43,6 +43,9 @@
 	@www host www.sygnavo.com
 	redir @www https://sygnavo.com{uri} 308
 	encode gzip
+	# Adres z ukosnikiem na koncu (np. /cennik/) przekierowuje na adres bez niego zamiast bledu 404 (SEO, 5.12.2026).
+	@ukosnik path_regexp ukosnik ^(/.+)/$
+	redir @ukosnik {re.ukosnik.1} 301
 	root * /srv/strona
 	try_files {path} {path}.html {path}/index.html
 	file_server
