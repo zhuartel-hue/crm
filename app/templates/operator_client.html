@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% set o = r.org %}
+{% block title %}{{ o.name }} · Panel Sygnavo{% endblock %}
+{% macro toggle(m) -%}
+<div class="op-mod" id="m-{{ m.key }}">
+  <span class="nm">{{ m.label }}<small>{% if m.source == 'recznie' %}{{ 'włączone ręcznie' if m.on else 'wyłączone ręcznie' }}{% elif m.in_plan %}w planie{% elif m.where %}w planach: {{ m.where|join(', ') }}{% else %}płatny dodatek{% endif %}</small></span>
+  {% if m.source == 'recznie' %}<form method="post" action="/operator/{{ o.id }}/modul"><input type="hidden" name="key" value="{{ m.key }}"><input type="hidden" name="state" value="plan"><button class="op-reset" title="Wróć do ustawienia z planu">jak w planie</button></form>{% endif %}
+  <form method="post" action="/operator/{{ o.id }}/modul"><input type="hidden" name="key" value="{{ m.key }}"><input type="hidden" name="state" value="{{ 'off' if m.on else 'on' }}">
+    <button class="tg {{ 'on' if m.on }}" aria-label="{{ m.label }}: {{ 'wyłącz' if m.on else 'włącz' }}" title="{{ 'Wyłącz' if m.on else 'Włącz' }}"></button></form>
+</div>
+{%- endmacro %}
+{% block content %}
+<style>
+.op-space.warn{color:var(--warn,#b45309);font-weight:600}.op-space.over{color:var(--danger);font-weight:600}
+.op-sec{padding:10px 12px;margin-bottom:10px;scroll-margin-top:90px}
+.op-sec>h2{margin:0 0 2px;font-size:calc(15px*var(--fs,1))}
+.op-sec>p.hint{margin:0 0 8px;color:var(--muted);font-size:calc(12px*var(--fs,1))}
+.op-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 14px}
+.op-mod{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line2);font-size:calc(14px*var(--fs,1));scroll-margin-top:120px}
+.op-mod form{margin:0}
+.op-mod .nm{flex:1;min-width:0}
+.op-mod .nm small{display:block;color:var(--muted);font-size:calc(12px*var(--fs,1))}
+.tg{width:38px;height:22px;border-radius:11px;border:0;background:var(--line);position:relative;cursor:pointer;flex:0 0 auto;padding:0}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);transition:left .15s}
+.tg.on{background:var(--ok)}
+.tg.on::after{left:19px}
+.op-sec .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.op-users td,.op-users th{font-size:calc(13px*var(--fs,1));vertical-align:top}
+.op-reset{border:0;background:none;color:var(--accent);font:inherit;font-size:calc(12px*var(--fs,1));cursor:pointer;padding:0}
+.op-facts{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;font-size:calc(13px*var(--fs,1))}
+.op-facts span b{font-weight:600}
+</style>
+{{ back_nav('/operator', 'Panel Sygnavo', o.name) }}
+<div class="row" style="gap:8px;align-items:center;margin-bottom:6px">
+  <h1 style="margin:0">{{ o.name }}</h1>
+  <span class="badge {{ 'ok' if o.plan != 'start' }}">{{ plans[o.plan][0] if o.plan in plans else o.plan }}</span>
+  {% if r.in_trial %}<span class="badge" title="Okres próbny: pełna wersja">próbny do {{ (o.trial_ends_at|lokalnie).strftime('%d.%m') }}</span>{% endif %}
+  {% if o.status != 'active' %}<span class="badge" style="background:var(--danger-weak);color:var(--danger)">zablokowana</span>{% endif %}
+  {% if own %}<span class="badge">Twoje konto</span>{% endif %}
+</div>
+{% if own %}<p class="flash" data-testid="own-note" style="font-weight:400;margin:0 0 8px">To Twoje własne konto (firmy, w których pracujesz na co dzień), a nie klient. Klientów masz na liście w <a href="/operator">Panelu Sygnavo</a>.</p>{% endif %}
+<div class="op-facts muted">
+  <span>Firmy: <b>{% for n, nip in r.firms %}{{ n }}{% if nip %} (NIP {{ nip }}){% endif %}{% if not loop.last %}, {% endif %}{% else %}bez firmy{% endfor %}</b></span>
+  <span>Osoby: <b>{{ r.users }}</b></span>
+  {% if r.monthly is not none %}<span>Płaci: <b>{% if r.pay_state == 'probny' %}0 zł teraz, po okresie próbnym {{ r.after_trial|money }} zł / mies.{% else %}{{ r.monthly|money }} zł / mies. netto{% endif %}</b>{% if o.paid_until %} · opłacone do {{ o.paid_until.strftime('%d.%m.%Y') }}{% endif %}{% if o.billing_period == 'rok' %} · rocznie{% endif %}</span>{% endif %}
+  {% if o.chosen_plan and o.chosen_plan != o.plan %}<span>Wybrany przy rejestracji: <b>{{ plans[o.chosen_plan][0] if o.chosen_plan in plans else o.chosen_plan }}</b></span>{% endif %}
+  <span class="op-space {{ r.space_level }}">Miejsce: <b>{{ human_size(r.space) }}{% if r.space_limit %} z {{ human_size(r.space_limit) }} ({{ r.space_pct }}%){% if r.space_extra %}, +{{ r.space_extra }} GB dokupione{% endif %}{% else %} (bez limitu){% endif %}</b></span>
+  <span>Ostatnio: <b>{{ (r.last_login|lokalnie).strftime('%d.%m.%Y') if r.last_login else 'nie logował się' }}</b></span>
+  {% if o.created_at %}<span>Od: <b>{{ (o.created_at|lokalnie).strftime('%d.%m.%Y') }}</b></span>{% endif %}
+</div>
+
+<section class="card op-sec" id="plan">
+  <h2>Plan i dostęp</h2>
+  <p class="hint">Plan decyduje, które funkcje klient ma w cenie. „Zablokowana” wyłącza klientowi logowanie.</p>
+  <form method="post" action="/operator/{{ o.id }}/plan" class="row" style="gap:8px;align-items:flex-end;margin-bottom:10px">
+    <div><label>Plan</label><select name="plan">{% for k, (name, price) in plans.items() %}<option value="{{ k }}" {{ 'selected' if o.plan == k }}>{{ name }} · {{ price }}</option>{% endfor %}</select></div>
+    <div><label>Dostęp</label><select name="status"><option value="active" {{ 'selected' if o.status == 'active' }}>aktywna</option><option value="blocked" {{ 'selected' if o.status != 'active' }}>zablokowana</option></select></div>
+    <button class="btn primary">Zapisz plan</button>
+  </form>
+  <form method="post" action="/operator/{{ o.id }}/odczyty" class="row" style="gap:8px;align-items:flex-end;margin:0">
+    <div><label for="ocr-{{ o.id }}">Pakiet odczytów AI / mies.</label><input id="ocr-{{ o.id }}" name="extra" type="number" min="0" max="100000" value="{{ r.ocr.extra }}" style="max-width:110px"></div>
+    <button class="btn">Zapisz odczyty</button>
+    <span class="muted" style="font-size:calc(12px*var(--fs,1))">Koszt ze zdjęcia: {{ r.ocr.reads }} z {{ r.ocr.limit }} w tym miesiącu ({{ r.ocr.all }} prób), koszt {{ r.ocr.cost|money }} USD.</span>
+  </form>
+</section>
+
+{% set extra = r.modules|rejectattr('in_plan')|list %}
+{% set inplan = r.modules|selectattr('in_plan')|list %}
+<section class="card op-sec" id="dodatki" data-testid="addons">
+  <h2>Funkcje dodatkowe</h2>
+  <p class="hint">{% if own %}Funkcje spoza planu. Włącz, jeśli chcesz z nich korzystać w swoich firmach.{% else %}Funkcje spoza planu tego klienta. Włącz to, co klient chce albo dokupił. Klient od razu widzi je w menu.{% endif %}</p>
+  {% if extra %}<div class="op-mods">{% for m in extra %}{{ toggle(m) }}{% endfor %}</div>
+  {% else %}<p class="muted" style="margin:0;font-size:calc(13px*var(--fs,1))">Plan tego klienta ma już wszystkie funkcje.</p>{% endif %}
+</section>
+
+<section class="card op-sec" id="w-planie" data-testid="in-plan">
+  <h2>W planie {{ plans[o.plan][0] if o.plan in plans else o.plan }}</h2>
+  <p class="hint">Te funkcje klient ma w cenie planu. Wyłącz, tylko jeśli klient ich nie chce. Faktury, KSeF, kontrahenci, produkty i Start są zawsze.</p>
+  <div class="op-mods">{% for m in inplan %}{{ toggle(m) }}{% endfor %}</div>
+</section>
+
+<section class="card op-sec" id="osoby">
+  <h2>Osoby z dostępem</h2>
+  <p class="hint">Konta osób z tej firmy. Tu przywrócisz komuś dostęp w wyjątkowej sytuacji (np. zgubiony telefon).</p>
+  {% if temp_password and temp_password.org == o.id %}
+  <div class="flash warn" style="font-weight:400">Hasło tymczasowe dla <b>{{ temp_password.login }}</b>: <code style="font-size:calc(15px*var(--fs,1));user-select:all">{{ temp_password.password }}</code><br>Pokazujemy je tylko raz. Przekaż je tej osobie bezpiecznie (telefon, SMS). Przy logowaniu ustawi własne.</div>
+  {% endif %}
+  <div class="tbl-wrap"><table class="op-users">
+  <thead><tr><th>Login</th><th>Rola</th><th>2FA</th><th>Ostatnio</th><th>Przywróć dostęp (sytuacje wyjątkowe)</th></tr></thead>
+  <tbody>
+  {% for u in r.people %}
+  <tr{% if not u.active %} class="muted"{% endif %}>
+    <td>{{ u.login }}{% if u.recovery_email %}<br><small class="muted">zapasowy: {{ u.recovery_email }}</small>{% endif %}{% if u.locked_until %}<br><small style="color:var(--danger)">zablokowane</small>{% endif %}</td>
+    <td>{{ u.role }}</td>
+    <td>{{ 'tak' if u.totp_secret_enc else 'nie' }}</td>
+    <td class="muted">{{ (u.last_login_at|lokalnie).strftime('%Y-%m-%d') if u.last_login_at else '–' }}</td>
+    <td><form method="post" action="/operator/{{ o.id }}/uzytkownik/{{ u.id }}/dostep" class="row" style="gap:4px;flex-wrap:wrap">
+      <select name="action" style="max-width:190px"><option value="link">Wyślij link do zmiany hasła</option><option value="haslo">Ustaw hasło tymczasowe</option>{% if u.totp_secret_enc %}<option value="2fa">Wyłącz 2FA</option>{% endif %}</select>
+      <input name="reason" placeholder="powód (np. telefon od klienta)" minlength="5" maxlength="300" required style="max-width:200px">
+      <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Twój kod 2FA" maxlength="7" required style="max-width:110px">
+      <button class="btn">Wykonaj</button>
+    </form></td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  <p class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0 0">Wymaga Twojego kodu 2FA i powodu. Wpis trafia do dziennika Sygnavo i dziennika klienta, a osoba dostaje e-mail. Obecnych haseł nikt nie widzi.</p>
+</section>
+
+{% if r.betas %}
+<section class="card op-sec" id="probne">
+  <h2>Funkcje próbne</h2>
+  <p class="hint">Nowe funkcje w fazie testów. Włączasz je pojedynczym klientom.</p>
+  <div class="op-mods">
+  {% for m in r.betas %}
+    <div class="op-mod" id="m-{{ m.key }}">
+      <span class="nm">{{ m.label }}<small>{{ 'dla wszystkich' if m.stage == 'all' else 'w fazie próbnej' }}</small></span>
+      <form method="post" action="/operator/{{ o.id }}/modul"><input type="hidden" name="key" value="{{ m.key }}"><input type="hidden" name="state" value="{{ 'off' if m.on else 'on' }}">
+        <button class="tg {{ 'on' if m.on }}" aria-label="{{ m.label }}: {{ 'wyłącz' if m.on else 'włącz' }}"></button></form>
+    </div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if r.self_signup %}
+<details class="op-delete" style="margin-top:4px"><summary class="muted" style="font-size:calc(13px*var(--fs,1))">Usuń tę firmę całkowicie (firma z rejestracji)</summary>
+<form method="post" action="/operator/{{ o.id }}/usun" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">
+  <p class="muted" style="font-size:calc(12px*var(--fs,1));margin:0;width:100%">Usuwa organizację, jej firmy, konta, faktury, kontrahentów, maile i wszystkie inne dane. Nie da się tego cofnąć (zostaje tylko godzinowa kopia bazy). Wpisz dokładnie nazwę: <b>{{ o.name }}</b></p>
+  <input name="confirm" placeholder="Nazwa organizacji" style="max-width:260px" autocomplete="off" required>
+  {% if me_2fa %}<input name="code" placeholder="Kod 2FA" inputmode="numeric" style="max-width:110px" autocomplete="one-time-code" required>{% endif %}
+  <button class="btn danger">Usuń na zawsze</button>
+</form></details>
+{% endif %}
+{% endblock %}

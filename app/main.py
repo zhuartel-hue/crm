@@ -1744,6 +1744,19 @@ def search_suggestions(request: Request, q: str = "", typ: str = "kontrahent", k
         items = [{"id": p.id, "label": p.name, "sub": " · ".join(x for x in (p.code, p.ean) if x),
                   "url": f"/produkty/{p.id}"} for p in rows]
         model, owner = Product, Product.company_id
+    elif typ == "klient":
+        # Panel Sygnavo: klienci abonamentu (organizacje) po nazwie, firmie albo NIP-ie. Tylko operator.
+        from . import operator_panel
+
+        if not operator_panel.is_operator(db, request):
+            return JSONResponse({"items": [], "inne": [], "firma": company.short_name})
+        rows = [r for r in operator_panel._org_rows(db) if operator_panel._match(r, q)]
+        rows = sorted(rows, key=lambda r: rank(r["org"].name))[:10]
+        plans = features.plan_names(db)
+        items = [{"id": r["org"].id, "label": r["org"].name, "url": f"/operator/klient/{r['org'].id}",
+                  "sub": " · ".join(x for x in (", ".join(f"{n} NIP {nip}" if nip else n for n, nip in r["firms"]),
+                                                plans.get(r["org"].plan, (r["org"].plan,))[0]) if x)} for r in rows]
+        return JSONResponse({"items": items, "inne": [], "firma": company.short_name})
     elif typ == "pracownik":
         # Kartoteka pracownikow (modul Pracownicy): tylko dla rol, ktore moga ja otworzyc.
         from .models import Employee

@@ -237,7 +237,9 @@ def test_operator_panel_shows_usage(client, key, monkeypatch):
     monkeypatch.setattr(koszty_ai, "call_model", _fake([]))
     _read(client)
     page = client.get("/operator").text
-    assert "odczyty AI: 1 z" in page and 'data-testid="ocr-total"' in page and "0,03 USD" in page and "0.03 USD" not in page
+    assert 'data-testid="ocr-total"' in page and "0,03 USD" in page and "0.03 USD" not in page
+    card = client.get("/operator/klient/1").text  # strona klienta: zuzycie tej firmy
+    assert "Koszt ze zdjęcia: 1 z" in card and "0.03 USD" not in card
 
 
 def test_anthropic_spend_limit_tells_client_and_owner_once(client, key, monkeypatch):
