@@ -1,0 +1,8 @@
+[Unit]
+Description=Sygnavo: straz serwera co 5 minut
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+Persistent=true
+[Install]
+WantedBy=timers.target

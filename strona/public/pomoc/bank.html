@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bank: wpłaty i rozliczanie faktur · Sygnavo</title>
+<meta name="description" content="Gdzie: Finanse → Bank (/bank), połączenie: Bank → Połączenie z bankiem.">
+<link rel="canonical" href="https://sygnavo.com/pomoc/bank">
+<meta property="og:title" content="Bank: wpłaty i rozliczanie faktur · Sygnavo">
+<meta property="og:description" content="Gdzie: Finanse → Bank (/bank), połączenie: Bank → Połączenie z bankiem.">
+<meta property="og:image" content="https://sygnavo.com/img/og-sygnavo-2.jpg?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sygnavo. Cała firma w jednym miejscu.">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sygnavo">
+<meta property="og:url" content="https://sygnavo.com/pomoc/bank">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0d12">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/img/sygnavo-znak.svg">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="stylesheet" href="/styl.css?v=10">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Centrum pomocy", "item": "https://sygnavo.com/pomoc"}, {"@type": "ListItem", "position": 2, "name": "Bank: wpłaty i rozliczanie faktur", "item": "https://sygnavo.com/pomoc/bank"}]}</script>
+
+</head>
+<body>
+<header class="top" id="top">
+ <div class="wrap">
+  <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
+  <nav>
+   <a href="/#funkcje">Funkcje</a>
+   <a href="/#cennik">Cennik</a>
+   <a href="/blog">Blog</a>
+   <a href="/pomoc">Pomoc</a>
+   <a href="https://app.sygnavo.com/login">Zaloguj się</a>
+  </nav>
+  <div class="act">
+   <a class="btn sm login" href="https://app.sygnavo.com/login">Zaloguj</a>
+   <a class="btn sm ink" href="https://app.sygnavo.com/rejestracja">Wypróbuj za darmo</a>
+   <button class="btn menu-btn" aria-label="Menu" onclick="document.getElementById('top').classList.toggle('open')">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+   </button>
+  </div>
+ </div>
+</header>
+<article class="doc pomoc">
+ <div class="eyebrow"><a href="/pomoc">Centrum pomocy</a></div>
+ <h1>Bank: wpłaty i rozliczanie faktur</h1>
+ <p class="sub">Aktualizacja: 2026-12-02</p>
+ <p>Gdzie: <strong>Finanse → Bank</strong> (<code>/bank</code>),
+połączenie: <strong>Bank → Połączenie z bankiem</strong>.</p>
+<h2 id="skąd-program-bierze-wpłaty">Skąd program bierze wpłaty</h2>
+<ul>
+<li><strong>Połączenie z bankiem</strong> (Enable Banking, dostęp tylko
+do odczytu, zgoda w banku ważna do ok. 180 dni). Każda firma podłącza
+swój rachunek osobno.</li>
+<li>Program pobiera operacje <strong>co 6 godzin</strong> (oraz chwilę
+po każdym uruchomieniu programu). Bierze tylko operacje już zaksięgowane
+przez bank, więc wpłata pojawia się najpóźniej ok. 6 godzin po
+zaksięgowaniu.</li>
+<li><strong>Historia wstecz:</strong> zaraz po podłączeniu (albo
+ponownym podłączeniu) banku program pobiera całą historię, jaką bank
+udostępni, do 2 lat wstecz. Banki dają pełną historię zwykle tylko przez
+ok. godzinę po wydaniu zgody, później tylko ostatnie 90 dni. Wpłaty
+starsze niż 90 dni nie księgują się same, pojawiają się jako propozycje
+do zatwierdzenia.</li>
+<li>Zamiast połączenia można wczytać plik <strong>MT940</strong> z banku
+(np. iPKO → Raporty → MT940).</li>
+<li>14 dni przed końcem zgody program ostrzega na Start i w Banku.</li>
+</ul>
+<h2 id="jak-wpłata-trafia-na-fakturę">Jak wpłata trafia na fakturę</h2>
+<ol type="1">
+<li><strong>Numer faktury w tytule</strong> przelewu: wpłata księguje
+się sama (także częściowa). Program rozumie też zapisy skrócone, np.
+„2026/10/003,004”, „10,11/09/2026”, „F-a:2026/09/07”, „fakt.26/10/029”,
+oraz numer sklejony z numerem KSeF. Przy zapisie skróconym musi się
+zgadzać kwota albo nadawca musi być nabywcą faktury.</li>
+<li><strong>Jeden przelew na kilka faktur</strong> („Faktura
+2026/11/004,003”): gdy kwota równa się sumie faktur, przelew dzieli się
+na wszystkie. Faktura z tytułu oznaczona już wcześniej jako zapłacona
+wlicza się do sumy.</li>
+<li><strong>Bez numeru</strong>: ta sama kwota i nazwa albo NIP nabywcy
+→ księguje się sama. Abonament (np. co miesiąc 123 zł z tytułem „FAK
+VAT”, kilka otwartych faktur tego klienta na tę samą kwotę): wpłata
+idzie na fakturę z miesiąca wpłaty. Gdy faktury z tego miesiąca nie ma,
+program tylko proponuje najstarszą otwartą z ostatnich 90 dni.</li>
+<li><strong>Rozpoznane bez księgowania</strong> (nie czekają „do
+sprawdzenia”):
+<ul>
+<li>tytuł wskazuje fakturę już oznaczoną jako zapłaconą (np. z importu z
+innego programu) i kwota się zgadza → „faktura już zapłacona”, wpłata
+przypięta do faktury bez ponownego liczenia,</li>
+<li>przelew z własnego rachunku firmy albo od samej firmy (np. z
+rachunku VAT) → „własny przelew”,</li>
+<li>wypłaty z Allegro, Przelewy24, PayU, Stripe, Shopify, PayPal i
+podobnych → „wypłata z platformy”. Widać je w zakładce <strong>Własne i
+platformy</strong>. Przycisk <strong>To wpłata klienta</strong> przenosi
+wpłatę z powrotem do sprawdzenia i program już jej sam nie przestawia.
+Wiersz zostaje na ekranie z opisem „przeniesione do „Do sprawdzenia”” i
+przyciskiem <strong>Cofnij</strong>. W „Do sprawdzenia” każdą wpłatę
+można też oznaczyć ręcznie jako <strong>Własny przelew</strong> albo
+<strong>Wypłata z platformy</strong>.</li>
+</ul></li>
+<li><strong>Propozycja</strong> do zatwierdzenia jednym kliknięciem:
+tylko kwota albo tylko nabywca (faktura z ostatnich 90 dni). Nie ma
+propozycji, gdy tytuł wskazuje fakturę już zapłaconą albo gdy przelew
+wysłał wyraźnie inny klient.</li>
+<li>Reszta zostaje „bez dopasowania”: można przypisać ręcznie (pole
+„Numer faktury”) albo pominąć.</li>
+</ol>
+<p>Program co pobranie sprawdza jeszcze raz wpłaty i propozycje z
+ostatnich 120 dni (np. gdy faktura powstała po wpłacie). Każde
+zaksięgowanie można cofnąć (<strong>Cofnij</strong>); kwota wraca do „do
+zapłaty”.</p>
+<h2 id="czego-program-nie-rozliczy-sam">Czego program nie rozliczy
+sam</h2>
+<ul>
+<li>Przedpłata za kilka miesięcy bez numerów faktur.</li>
+<li>Tytuł bez roku i miesiąca, np. „FAKTURY 8,9”.</li>
+<li>Przelew „wg zestawienia” bez numerów.</li>
+<li>Niedopłata (np. 408,32 zamiast 408,36): faktura zostaje z kwotą do
+zapłaty. Takie wpłaty widać w Banku jako „bez dopasowania” i przypisuje
+się je ręcznie.</li>
+</ul>
+
+ <div class="final" style="margin-top:40px"><h2>Nie znalazłeś odpowiedzi?</h2><p>Napisz do nas, odpowiadamy w dni robocze.</p><a class="btn" href="/kontakt">Napisz do nas</a></div>
+</article>
+<footer>
+ <div class="wrap cols">
+  <div>
+   <a class="logo" href="/"><img src="/img/sygnavo-znak.svg" width="28" height="28" alt="">Sygnavo</a>
+   <p>Cała firma w jednym miejscu.</p>
+   <p style="margin-top:10px">ARI ERDMANN WORLDS sp. z o.o. · ul. Prochowa 5, 89-600 Chojnice · NIP 5552144076 · KRS 0001179031 · e-mail: info&#64;sygnavo&#46;com</p>
+  </div>
+  <div>
+   <h4>Program</h4>
+   <a href="/#funkcje">Funkcje</a>
+   <a href="/cennik">Cennik</a>
+   <a href="/pomoc">Centrum pomocy</a>
+   <a href="/narzedzia/kalkulator-vat">Kalkulator VAT</a>
+   <a href="/blog">Blog</a>
+   <a href="/porownanie/firmao">Sygnavo czy Firmao</a>
+   <a href="/porownanie/fakturownia">Sygnavo czy Fakturownia</a>
+   <a href="/o-nas">O nas</a>
+   <a href="/kontakt">Kontakt</a>
+   <a href="https://app.sygnavo.com/login">Zaloguj się</a>
+  </div>
+  <div>
+   <h4>Funkcje</h4>
+   <a href="/funkcje/faktury-ksef">Faktury i KSeF</a>
+   <a href="/funkcje/koszty-ksef">Faktury kosztowe z KSeF</a>
+   <a href="/funkcje/crm">CRM i karta klienta</a>
+   <a href="/funkcje/magazyn">Magazyn, WZ i PZ</a>
+   <a href="/funkcje/oferty-zamowienia">Oferty i zamówienia</a>
+   <a href="/przejscie-z-firmao">Przejście z Firmao</a>
+  </div>
+  <div>
+   <h4>Integracje</h4>
+   <a href="/integracje/ksef">KSeF</a>
+   <a href="/integracje/gus-biala-lista">GUS i biała lista VAT</a>
+   <a href="/integracje/shopify">Shopify</a>
+   <a href="/integracje/allegro">Allegro</a>
+   <a href="/integracje/apaczka">Kurierzy (Apaczka)</a>
+   <a href="/integracje/poczta">Poczta e-mail (Gmail, IMAP)</a>
+   <h4 style="margin-top:18px">Branże</h4>
+   <a href="/branze/autokomis">Autokomis i handel autami</a>
+   <a href="/branze/sklep-internetowy">Sklep internetowy</a>
+   <a href="/branze/hurtownia">Hurtownia i dystrybucja</a>
+   <a href="/branze/uslugi">Firma usługowa</a>
+  </div>
+  <div>
+   <h4>Dokumenty</h4>
+   <a href="/regulamin">Regulamin</a>
+   <a href="/polityka-prywatnosci">Polityka prywatności</a>
+   <a href="/umowa-powierzenia">Umowa powierzenia (RODO)</a>
+   <a href="/regulamin-platnosci">Regulamin płatności</a>
+   <a href="/wsparcie-sla">Wsparcie i SLA</a>
+   <a href="/prace-na-zamowienie">Prace na zamówienie</a>
+   <a href="/cookies">Polityka cookies</a>
+  </div>
+ </div>
+</footer>
+<script>document.querySelectorAll('.top nav a').forEach(a=>a.addEventListener('click',()=>document.getElementById('top').classList.remove('open')))</script>
+</body>
+</html>

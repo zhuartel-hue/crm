@@ -12,6 +12,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import numbering, wz
 from .models import OFFER_OPEN, OFFER_PDF_TEMPLATES, OFFER_STATUSES, Delivery, DeliveryItem, Invoice, Offer, OfferItem, OfferTemplate
 
@@ -20,7 +21,7 @@ EXPIRY_WARN_DAYS = 3
 
 
 def new(company_id: int, actor: str = "") -> Offer:
-    today = dt.date.today()
+    today = clock.today_local()
     return Offer(company_id=company_id, status="new", issue_date=today,
                  valid_until=today + dt.timedelta(days=DEFAULT_VALID_DAYS), title="", heading="", recipient_name="",
                  recipient_address="", contact_person="", email="", prices_gross=False, notes="", internal_notes="",
@@ -59,7 +60,7 @@ def set_status(o: Offer, status: str) -> None:
 
 
 def mark_sent(o: Offer) -> None:
-    o.sent_at = dt.datetime.now().replace(microsecond=0)
+    o.sent_at = clock.now_local().replace(microsecond=0)
     if o.status == "new":
         o.status = "sent"
 
@@ -83,13 +84,15 @@ def to_invoice(db: Session, actor: str, o: Offer) -> Invoice:
             row["product_id"] = it.product_id
         items.append(row)
     buyer = {"contractor_id": o.contractor_id} if o.contractor_id else \
-        {"name": o.recipient_name, "address": o.recipient_address}
+        {"name": o.recipient_name, "address": o.recipient_address, "country": o.recipient_country}
     try:
         inv = create_invoice_draft(db, actor, dict(company=o.company_id, kind="vat", buyer=buyer, items=items,
                                                    prices_gross=bool(o.prices_gross),
                                                    notes=f"Do oferty {o.number}"))
     except ServiceError as e:
         raise ValueError(str(e)) from None
+    from . import bank_accounts
+    bank_accounts.copy_if_current(db, o, inv)  # konto z oferty, gdy firma wciaz je ma
     o.invoice_id = inv.id
     _accept(o)
     db.commit()
@@ -100,9 +103,9 @@ def to_wz(db: Session, o: Offer) -> Delivery:
     """Szkic WZ z pozycji oferty (z cenami, zeby potem z WZ tez dalo sie wystawic fakture)."""
     if o.delivery_id:
         raise ValueError("Z tej oferty jest już WZ.")
-    d = Delivery(company_id=o.company_id, kind="wz", status="draft", issue_date=dt.date.today(),
+    d = Delivery(company_id=o.company_id, kind="wz", status="draft", issue_date=clock.today_local(),
                  contractor_id=o.contractor_id, recipient_name=o.recipient_name,
-                 recipient_address=o.recipient_address, notes=f"Do oferty {o.number}", signed_by="",
+                 recipient_address=o.recipient_address, recipient_country=o.recipient_country, notes=f"Do oferty {o.number}", signed_by="",
                  prices_gross=o.prices_gross)
     for it in o.items:
         d.items.append(DeliveryItem(position=it.position, product_id=it.product_id, code=it.code, name=it.name,
@@ -122,8 +125,8 @@ def duplicate(o: Offer, actor: str = "") -> Offer:
     c = new(o.company_id, actor)
     if o.valid_until:
         c.valid_until = c.issue_date + (o.valid_until - o.issue_date)
-    for f in ("title", "heading", "contractor_id", "recipient_name", "recipient_address", "contact_person", "email",
-              "prices_gross", "notes", "probability"):
+    for f in ("title", "heading", "contractor_id", "recipient_name", "recipient_address", "recipient_country", "contact_person", "email",
+              "prices_gross", "notes", "probability", "bank_account", "bank_name"):
         setattr(c, f, getattr(o, f))
     for it in o.items:
         c.items.append(OfferItem(position=it.position, product_id=it.product_id, code=it.code, name=it.name,
@@ -144,7 +147,7 @@ def _open_keys(db: Session, company_id: int) -> list[str]:
 def expiring(db: Session, company_id: int, days: int = EXPIRY_WARN_DAYS, limit: int = 8) -> list[Offer]:
     """Otwarte oferty, ktorym konczy sie waznosc albo minela w ostatnim tygodniu – do przypomnienia na Start
     (starsze, np. z archiwum Firmao, nie zasmiecaja pulpitu)."""
-    today = dt.date.today()
+    today = clock.today_local()
     return list(db.scalars(select(Offer).where(
         Offer.company_id == company_id, Offer.status.in_(_open_keys(db, company_id)), Offer.valid_until.is_not(None),
         Offer.valid_until <= today + dt.timedelta(days=days),
@@ -172,7 +175,7 @@ def render_html(o: Offer, template: str | None = None) -> str:
 
     tpl = template if template in OFFER_PDF_TEMPLATES else (o.pdf_template if o.pdf_template in OFFER_PDF_TEMPLATES
                                                             else "katalog")
-    return _env.get_template("offer_pdf.html").render(o=o, tpl=tpl, extras=_extras(o), logo_uri=logo_uri(o.company))
+    return _env.get_template("offer_pdf.html").render(o=o, tpl=tpl, extras=_extras(o), logo_uri=logo_uri(o.company, o.brand))
 
 
 def render_pdf(o: Offer, template: str | None = None) -> bytes:

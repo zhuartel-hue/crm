@@ -67,9 +67,8 @@
     }
     let row = skip || rows().find((r) => !r.querySelector('[name=item_name]').value.trim());
     if (!row) {
-      const add = document.getElementById('add');
-      if (add) add.click();
-      row = rows()[rows().length - 1];
+      if (window.sygItemRows) row = window.sygItemRows.blank(items);
+      else { const add = document.getElementById('add'); if (add) add.click(); row = rows()[rows().length - 1]; }
     }
     const name = row.querySelector('[name=item_name]');
     const q = row.querySelector('[name=item_qty]');
@@ -122,9 +121,10 @@
       }
       if (!PRODUCTS[el.value] && /^\d{8,14}$/.test(code)) { unknown(code); return; }
     }
-    const f = [...el.closest('.item').querySelectorAll('input:not([type=hidden]), select')];
+    const f = [...el.closest('.item').querySelectorAll('input:not([type=hidden]), select')].filter((x) => x.getClientRects().length);
     const nx = f[f.indexOf(el) + 1];
     if (nx) nx.focus();
+    else if (window.sygItemRows) window.sygItemRows.next(el.closest('.item'));
   }, true);
 
   // Czytnik bez Entera (niektore ustawienia wysylaja Tab): kod wpisany w pole skanu i opuszczenie pola.

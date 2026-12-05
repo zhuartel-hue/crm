@@ -1,12 +1,18 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
+{% from "_doc_items.html" import inline_items with context %}
 {% block title %}{{ d.display_number }}{% endblock %}
 {% block content %}
+{{ doc_nav('wz', d.contractor_id, d.display_number) }}
 <div class="row"><h1>{{ d.kind_short }} {{ d.display_number }}</h1>
 {% if d.status == 'draft' %}<span class="badge warn">szkic</span>{% elif d.signature_png %}<span class="badge ok">podpisana</span>{% endif %}</div>
 <div class="row" style="margin-bottom:16px">
   <a class="btn small" href="/wz/{{ d.id }}/pdf" target="_blank" title="Otwórz PDF (stamtąd można go też zapisać)">PDF</a>
+  {% if d.items|selectattr('unit_price', 'ne', none)|list %}<a class="btn small" href="/wz/{{ d.id }}/pdf?ceny=0" target="_blank" title="Sam towar i ilości, bez cen i wartości">PDF bez cen</a>{% endif %}
+  {% if d.status == 'issued' %}<a class="btn small" href="/wz/{{ d.id }}/edytuj">Edytuj</a>{% endif %}
   {% if d.status == 'issued' and d.kind == 'wz' and not d.invoice_id %}
-  <form method="post" action="/wz/{{ d.id }}/faktura"><button class="btn small primary">Wystaw fakturę z WZ</button></form>
+  <form id="wz-inv" method="post" action="/wz/{{ d.id }}/faktura"><button class="btn small primary">Wystaw fakturę z WZ</button></form>
+  {% with fid='wz-inv' %}{% include "_wz_invoice_opts.html" %}{% endwith %}
   {% endif %}
   {% if d.status == 'draft' %}
   <a class="btn small" href="/wz/{{ d.id }}/edytuj">Edytuj</a>
@@ -15,19 +21,20 @@
   {% endif %}
 </div>
 <div class="grid">
-  <div class="card"><div class="muted">{{ 'Dostawca' if d.kind == 'pz' else 'Odbiorca' }}</div><b>{{ klink(d.contractor_id, d.recipient_name) }}</b><br><span style="white-space:pre-line">{{ d.recipient_address }}</span></div>
-  <div class="card">{{ 'Data przyjęcia' if d.kind == 'pz' else 'Data wydania' }} {{ d.issue_date|date }}
-    {% if d.invoice %}<br>Faktura: <a href="/faktury/{{ d.invoice_id }}">{{ d.invoice.display_number }}</a>{% endif %}
+  <div class="card"><div class="muted">{{ 'Dostawca' if d.kind == 'pz' else 'Odbiorca' }}</div><b>{{ klink(d.contractor_id, d.recipient_name) }}</b><br><span style="white-space:pre-line">{{ d.recipient_address }}</span>{% if d.recipient_country and d.recipient_country != 'PL' %}<br>{{ country_name(d.recipient_country) }}{% endif %}</div>
+  <div class="card">{% if d.title and d.title not in (d.notes or '') %}<b title="Opis dla nas, nie drukuje się">{{ d.title }}</b><br>{% endif %}{{ 'Data przyjęcia' if d.kind == 'pz' else 'Data wydania' }} {{ d.issue_date|date }}
+    {% if d.invoice %}<br>Zafakturowano: <a href="/faktury/{{ d.invoice_id }}">{{ d.invoice.display_number }}</a>{% if d.invoice.status != 'issued' %} <span class="badge warn">szkic faktury</span>{% endif %}{% endif %}
     {% if d.notes %}<br><span style="white-space:pre-line">{{ d.notes }}</span>{% endif %}</div>
 </div>
-<div class="card tbl"><table>
+{% if d.status == 'draft' %}{{ inline_items("/wz/%d/pozycje" % d.id, d.items, d.prices_gross, require_price=False) }}
+{% else %}<div class="card tbl"><table>
 {% set priced = d.items|selectattr('unit_price', 'ne', none)|list %}
-<tr><th>Lp.</th><th>Kod</th><th>Nazwa</th><th class="n">Ilość</th><th>Jedn.</th>{% if priced %}<th class="n">Cena {{ 'brutto' if d.prices_gross else 'netto' }}</th><th class="n hide-sm">VAT</th><th class="n">Brutto</th>{% endif %}</tr>
-{% for it in d.items %}<tr><td>{{ it.position }}</td><td class="muted" style="white-space:nowrap">{{ it.code }}</td><td>{{ it.name }}</td>
+<tr><th>Lp.</th><th>Nazwa</th><th>Kod</th><th class="n">Ilość</th><th>Jedn.</th>{% if priced %}<th class="n">Cena {{ 'brutto' if d.prices_gross else 'netto' }}</th><th class="n hide-sm">VAT</th><th class="n">Brutto</th>{% endif %}</tr>
+{% for it in d.items %}<tr><td>{{ it.position }}</td><td>{{ plink(it.product_id, it.name) }}</td><td class="muted" style="white-space:nowrap">{{ it.code }}</td>
 <td class="n">{{ it.quantity|qty }}</td><td>{{ it.unit }}</td>
 {% if priced %}<td class="n">{{ it.unit_price|money if it.unit_price is not none }}</td><td class="n hide-sm">{{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</td><td class="n">{{ it.gross|money if it.unit_price is not none }}</td>{% endif %}</tr>{% endfor %}
 {% if priced %}<tr><td colspan="5"></td><td class="n" colspan="2">Netto {{ d.total_net|money }} · VAT {{ d.total_vat|money }}</td><td class="n"><b>{{ d.total_gross|money }} zł</b></td></tr>{% endif %}
-</table></div>
+</table></div>{% endif %}
 {% if d.status == 'issued' and d.kind == 'wz' %}
 <div class="card">
   <h2 style="margin-top:0">Podpis odbiorcy</h2>
@@ -46,6 +53,8 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
+<script>const PRODUCTS = {{ products_json|safe }};</script>
+<script src="/static/docitems.js?v=4"></script>
 <script>
 (function () {
   const c = document.getElementById('pad'); if (!c) return;

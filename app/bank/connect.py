@@ -19,6 +19,7 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import clock
 from ..models import BankConnection, Company
 from ..services import audit
 from . import service
@@ -27,6 +28,9 @@ from .enablebanking import BankApiError, Client
 log = logging.getLogger("sygnavo.bank")
 DEFAULT_VALIDITY = 90 * 86400
 FIRST_SYNC_DAYS = 90
+# Pierwsze pobranie po nowej zgodzie: cala historia, jaka bank udostepni (do 2 lat wstecz). Operacje starsze niz
+# FIRST_SYNC_DAYS nie ksieguja sie same, zostaja propozycjami do zatwierdzenia.
+HISTORY_DAYS = 730
 OVERLAP_DAYS = 5
 WARN_DAYS = 14
 
@@ -159,7 +163,7 @@ def to_row(account: dict, tx: dict) -> dict | None:
 
 
 def sync(db: Session, actor: str, client: Client, conn: BankConnection, today: dt.date | None = None) -> dict:
-    today = today or dt.date.today()
+    today = today or clock.today_local()
     total = {"added": 0, "skipped": 0, "auto": 0, "suggested": 0}
     if conn.state != "active":
         return total
@@ -167,12 +171,15 @@ def sync(db: Session, actor: str, client: Client, conn: BankConnection, today: d
         conn.state = "expired"
         conn.last_error = "Zgoda w banku wygasła. Odnów połączenie."
         return total
-    since = (conn.synced_until - dt.timedelta(days=OVERLAP_DAYS)) if conn.synced_until \
-        else today - dt.timedelta(days=FIRST_SYNC_DAYS)
+    first = conn.synced_until is None
+    since = today - dt.timedelta(days=HISTORY_DAYS) if first \
+        else conn.synced_until - dt.timedelta(days=OVERLAP_DAYS)
     company = db.get(Company, conn.company_id)
     for acc in conn.accounts:
-        rows = [r for r in (to_row(acc, t) for t in client.transactions(acc["uid"], since, today)) if r]
-        for k, v in service.store(db, actor, company, rows, f"bank {conn.aspsp_name}").items():
+        txs = client.transactions(acc["uid"], since, today, strategy="longest" if first else None)
+        rows = [r for r in (to_row(acc, t) for t in txs) if r]
+        for k, v in service.store(db, actor, company, rows, f"bank {conn.aspsp_name}",
+                                  auto_from=today - dt.timedelta(days=service.AUTO_DAYS)).items():
             total[k] += v
     conn.synced_until = today
     conn.last_sync = now()

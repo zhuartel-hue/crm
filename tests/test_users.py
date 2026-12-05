@@ -174,7 +174,7 @@ def test_two_factor_login(client):
     secret = page.split("<code>")[1].split("</code>")[0]
     assert "nie zgadza" in c2.post("/konto/2fa/wlacz", data={"code": "000000"}).text or True
     r = c2.post("/konto/2fa/wlacz", data={"code": totp.now_code(secret)}, follow_redirects=False)
-    assert r.status_code == 303
+    assert r.status_code == 200 and "Pobierz kody" in r.text  # kody zapasowe pokazane raz
     assert "Włączona" in c2.get("/konto").text
     # logowanie: haslo nie wystarcza
     c3 = TestClient(app)

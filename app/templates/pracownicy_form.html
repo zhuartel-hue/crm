@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}{{ e.name if e.id else 'Nowy pracownik' }}{% endblock %}
+{% block content %}
+{% set back = '/pracownicy/%d' % e.id if e.id else '/pracownicy' %}
+{{ back_nav(back, e.name if e.id else 'Pracownicy', 'Edycja danych' if e.id else 'Nowy pracownik') }}
+<h1>{{ 'Dane pracownika' if e.id else 'Nowy pracownik' }}</h1>
+{% macro val(k, default='') %}{{ f.get(k, '') if f else default }}{% endmacro %}
+<form method="post" action="{{ '/pracownicy/%d/edytuj' % e.id if e.id else '/pracownicy/nowy' }}" data-dn-form>
+<div class="card"><h2 style="margin-top:0">Osoba</h2><div class="grid">
+  <div><label for="p-fn">Imię</label><input id="p-fn" name="first_name" value="{{ val('first_name', e.first_name or '') }}" required maxlength="100" autocomplete="off"></div>
+  <div><label for="p-ln">Nazwisko</label><input id="p-ln" name="last_name" value="{{ val('last_name', e.last_name or '') }}" required maxlength="100" autocomplete="off"></div>
+  <div><label for="p-pos">Stanowisko</label><input id="p-pos" name="position" value="{{ val('position', e.position or '') }}" maxlength="120"></div>
+  <div><label for="p-em">E-mail</label><input id="p-em" type="email" name="email" value="{{ val('email', e.email or '') }}" maxlength="200" autocomplete="off"></div>
+  <div><label for="p-ph">Telefon</label><input id="p-ph" type="tel" name="phone" value="{{ val('phone', e.phone or '') }}" maxlength="40"></div>
+  <div style="grid-column:1/-1"><label for="p-adr">Adres</label><input id="p-adr" name="address" value="{{ val('address', e.address or '') }}" maxlength="1000"></div>
+</div></div>
+<div class="card"><h2 style="margin-top:0">Umowa i czas pracy</h2><div class="grid">
+  <div><label for="p-ck">Rodzaj umowy</label><select id="p-ck" name="contract_kind">{% for k, v in CONTRACT_KINDS.items() %}<option value="{{ k }}" {{ 'selected' if (f.get('contract_kind') if f else e.contract_kind) == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="p-cf">Od</label><input id="p-cf" type="date" name="contract_from" value="{{ val('contract_from', e.contract_from.isoformat() if e.contract_from else '') }}"></div>
+  <div><label for="p-ct">Do (puste = bezterminowo)</label><input id="p-ct" type="date" name="contract_to" value="{{ val('contract_to', e.contract_to.isoformat() if e.contract_to else '') }}"></div>
+  <div><label for="p-fte">Wymiar etatu</label><input id="p-fte" name="fte" inputmode="decimal" value="{{ val('fte', ('%g'|format(e.fte|float))|replace('.', ',')) }}" placeholder="1"><div class="muted prac-help">1 = pełny etat, 0,5 = pół etatu</div></div>
+  <div><label for="p-dh">Norma dzienna (godziny)</label><input id="p-dh" name="daily_hours" inputmode="decimal" value="{{ val('daily_hours', ('%g'|format((e.daily_minutes or 480) / 60))|replace('.', ',')) }}"><div class="muted prac-help">pełny etat: 8</div></div>
+  <div style="grid-column:1/-1"><label><input type="checkbox" name="no_hours" value="1" {{ 'checked' if (f.get('no_hours') if f else e.no_hours) }}> Bez ewidencji godzin (zadaniowy czas pracy, kadra kierownicza, ryczałt za nadgodziny, art. 149 § 2 KP)</label></div>
+</div></div>
+<div class="card"><h2 style="margin-top:0">Staż do urlopu</h2><div class="grid">
+  <div><label for="p-py">Wcześniejszy staż: lata</label><input id="p-py" type="number" min="0" max="60" name="prior_years" value="{{ val('prior_years', prior_years) }}"></div>
+  <div><label for="p-pr">i miesiące</label><input id="p-pr" type="number" min="0" max="11" name="prior_rest" value="{{ val('prior_rest', prior_rest) }}"></div>
+</div>
+<div class="muted prac-help">Praca u poprzednich pracodawców i szkoła (np. studia = 8 lat) ze świadectw pracy i dyplomów. Od stażu zależy urlop: 20 dni, a od 10 lat 26 dni. Program liczy wymiar sam; na karcie pracownika możesz go poprawić.</div></div>
+<div class="card"><label for="p-no">Notatki (widzi tylko szef)</label><textarea id="p-no" name="notes" rows="3" maxlength="5000">{{ val('notes', e.notes or '') }}</textarea>
+<div class="muted prac-help">Nie wpisuj tu danych o zdrowiu.</div></div>
+<p class="row" style="margin-bottom:16px"><button class="btn primary">{{ 'Zapisz' if e.id else 'Dodaj pracownika' }}</button></p>
+</form>
+{% endblock %}

@@ -7,6 +7,10 @@ Jedno źródło wiedzy o programie. Z tych plików powstaną później:
 
 Dlatego piszemy ją od pierwszego dnia, na naszych prawdziwych doświadczeniach (Margot i ARI jako pierwszy klient).
 
+## Publikacja
+Strony z `moduly/` i `faq/` są publikowane na sygnavo.com/pomoc (`strona/build.py`, funkcja `pomoc()`).
+Strona z `Dla klientów: nie` w pierwszych 4 wierszach nie trafia na stronę ani do asystenta.
+
 ## Zasady (obowiązkowe przy każdej zmianie, patrz CLAUDE.md)
 
 1. Każdy nowy lub zmieniony moduł ma stronę w `moduly/<modul>.md`: do czego służy, jak go użyć krok po kroku, typowe błędy.

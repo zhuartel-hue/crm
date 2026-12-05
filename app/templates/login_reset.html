@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nowe hasło · Sygnavo</title><link rel="icon" href="/static/brand/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/app.css?v=106"></head>
+<body>{% if TEST_PANEL %}<div style="background:#b45309;color:#fff;text-align:center;font-size:12px;padding:3px 8px">PANEL TESTOWY · kopia danych</div>{% endif %}<div class="login-bg" aria-hidden="true"><i style="left:6%;top:12%;background:#2563eb"></i><i style="right:8%;top:60%;background:#d4f56b"></i><i style="left:18%;bottom:8%;background:#db2777"></i></div><main class="login"><div class="card">
+<picture><source srcset="/static/brand/sygnavo-logo-biale.svg" media="(prefers-color-scheme: dark)"><img class="login-logo" src="/static/brand/sygnavo-logo.svg" alt="Sygnavo"></picture>
+{% if ok %}
+<p class="muted">Nowe hasło dla <b>{{ login }}</b> (min. 10 znaków).</p>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="post" action="/login/haslo/{{ token }}">
+<input type="hidden" name="username" value="{{ login }}" autocomplete="username">
+<p><label>Nowe hasło</label><input type="password" name="new" autocomplete="new-password" minlength="10" required autofocus></p>
+<p><label>Powtórz nowe hasło</label><input type="password" name="repeat" autocomplete="new-password" minlength="10" required></p>
+<button class="btn primary" style="width:100%">Ustaw hasło</button>
+</form>
+{% else %}
+<p>Ten link już nie działa: został użyty albo minęło 30 minut.</p>
+<p><a class="btn primary" href="/login/haslo">Wyślij nowy link</a></p>
+{% endif %}
+<p style="margin-top:12px"><a href="/login">Wróć do logowania</a></p>
+</div></main></body></html>

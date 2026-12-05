@@ -1,0 +1,63 @@
+{# Wspolny przycisk "Zaplanuj" (data i godzina wysylki, czas polski) do kazdego formularza wysylki maila,
+   ktory wysyla na /poczta/nowa. Parametry: sd (RRRR-MM-DD albo DD.MM.RRRR), st (GG:MM), sched_open (panel otwarty po bledzie),
+   sbtn (napis przycisku), sfrom (skrzynka, gdy formularz nie ma pola account_id). #}
+{% macro _pl(v) %}{{ v[8:10] ~ '.' ~ v[5:7] ~ '.' ~ v[0:4] if v and v|length == 10 and v[4] == '-' else v }}{% endmacro %}
+{% set _dw = sched_default() %}
+<button type="button" class="btn sched-open" aria-haspopup="dialog">🕓 {{ sbtn or "Zaplanuj" }}</button>
+<div class="sched" role="dialog" aria-label="Kiedy wysłać?" {{ '' if sched_open else 'hidden' }}>
+  <div class="sched-scrim"></div>
+  <div class="sched-box">
+    <div class="sched-h">Kiedy wysłać?</div>
+    <div class="sched-chips">{% for p in sched_presets() %}<button type="button" class="chip" data-d="{{ _pl(p.date) }}" data-t="{{ p.time }}" title="{{ p.label }}">{{ p.name }}</button>{% endfor %}</div>
+    <div class="sched-grid">
+      <div><label>Data</label><input type="text" name="send_date" data-datepick autocomplete="off" placeholder="dd.mm.rrrr" value="{{ _pl(sd or _dw.strftime('%Y-%m-%d')) }}"></div>
+      <div><label>Godzina</label><input type="text" name="send_time" data-timepick autocomplete="off" inputmode="numeric" placeholder="gg:mm" value="{{ st or _dw.strftime('%H:%M') }}"></div>
+    </div>
+    <p class="sched-tz muted">Czas polski. Mail wyjdzie ze skrzynki <b class="sched-from">{{ sfrom or "" }}</b>.</p>
+    <div class="sched-bar"><button type="button" class="btn sched-close">Anuluj</button><span class="spacer"></span>
+      <button class="btn primary sched-go" name="action" value="schedule">Zaplanuj</button></div>
+  </div>
+</div>
+<script>
+(function () {
+  var s = document.currentScript, box = s.previousElementSibling, open = box.previousElementSibling, form = s.closest('form');
+  var d = box.querySelector('[name=send_date]'), t = box.querySelector('[name=send_time]'), go = box.querySelector('.sched-go');
+  var from = box.querySelector('.sched-from'), acc = form.querySelector('[name=account_id]');
+  // Panel przenosimy do <body>: rodzic (np. przyklejony pasek przyciskow) moze miec wlasny z-index i wtedy dolny
+  // pasek telefonu zaslanialby "Zaplanuj". Pola i przyciski zostaja w formularzu przez atrybut form="...".
+  if (!form.id) form.id = 'f-sched-' + Math.random().toString(36).slice(2, 8);
+  box.querySelectorAll('input, button, select, textarea').forEach(function (x) { x.setAttribute('form', form.id); });
+  document.body.appendChild(box);
+  var DAYS = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'], MON = ['sty','lut','mar','kwi','maj','cze','lip','sie','wrz','paź','lis','gru'];
+  function upd() {
+    var m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec((d.value || '').trim()), h = /^(\d{1,2}):(\d\d)$/.exec((t.value || '').trim());
+    if (m && h) { var x = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+      go.textContent = 'Zaplanuj: ' + DAYS[x.getUTCDay()] + ' ' + (+m[1]) + ' ' + MON[+m[2] - 1] + ', ' + (+h[1]) + ':' + h[2];
+    } else go.textContent = 'Zaplanuj';
+    box.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c.dataset.d === d.value && c.dataset.t === t.value); });
+    if (acc && from) { var o = acc.options[acc.selectedIndex]; from.textContent = o ? (o.textContent.match(/<([^>]+)>/) || [0, o.textContent])[1].trim() : ''; }
+  }
+  function show(v) {
+    box.hidden = !v; d.required = t.required = v;
+    document.documentElement.classList.toggle('sched-on', v);  // telefon: dolny pasek menu nie zaslania panelu
+    if (v) upd();
+  }
+  function fixTime() { var n = window.sygnavoTime && window.sygnavoTime(t.value); if (n && n !== t.value) { t.value = n; upd(); } }
+  go.addEventListener('click', fixTime);  // "830" wpisane i od razu Zaplanuj: zapisze 08:30
+  [d, t].forEach(function (x) {
+    x.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();  // Enter w dacie/godzinie nie wysyla formularza domyslnym przyciskiem (Zapisz robocza)
+      fixTime();
+      if (form.requestSubmit) form.requestSubmit(go); else go.click();
+    });
+  });
+  open.addEventListener('click', function () { show(true); });
+  box.querySelector('.sched-close').addEventListener('click', function () { show(false); });
+  box.querySelector('.sched-scrim').addEventListener('click', function () { show(false); });
+  box.querySelectorAll('.chip').forEach(function (c) { c.addEventListener('click', function () { d.value = c.dataset.d; t.value = c.dataset.t; upd(); }); });
+  ['input', 'change'].forEach(function (ev) { d.addEventListener(ev, upd); t.addEventListener(ev, upd); }); if (acc) acc.addEventListener('change', upd);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) show(false); });
+  show(!box.hidden);
+})();
+</script>

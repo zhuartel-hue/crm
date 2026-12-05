@@ -1,6 +1,7 @@
 """WZ: wydanie towaru, numeracja, podpis, PDF; aplikacja na telefon (manifest)."""
 import base64
 import io
+from decimal import Decimal
 
 from PIL import Image, ImageDraw
 
@@ -29,6 +30,8 @@ def test_wz_from_invoice_sign_pdf(client):
     wid = int(r.headers["location"].rsplit("/", 1)[1])
     page = client.get(f"/wz/{wid}").text
     assert "WZ/1/01/2027" in page and "Podpis odbiorcy" in page
+    # pozycje: najpierw nazwa, potem kod (wlasciciel 2026-11-30)
+    assert page.index("<th>Nazwa</th>") < page.index("<th>Kod</th>")
     r = client.post(f"/wz/{wid}/podpis", data={"signature": _signature(), "signed_by": "Jan Kowalski"})
     assert "Zapisano podpis" in r.text and "podpisana" in r.text
     pdf = client.get(f"/wz/{wid}/pdf")
@@ -40,9 +43,9 @@ def test_wz_from_invoice_sign_pdf(client):
     r = client.post(f"/wz/{wid}/podpis", data={"signature": "data:image/png;base64," + base64.b64encode(out.getvalue()).decode(),
                                               "signed_by": "X"})
     assert "Podpis jest pusty" in r.text
-    # wystawionej nie mozna usunac ani edytowac
+    # wystawionej nie mozna usunac; edytowac mozna (wlasciciel 2026-12-03, tests/test_wz_edit.py)
     assert "nie można usunąć" in client.post(f"/wz/{wid}/usun").text
-    assert client.get(f"/wz/{wid}/edytuj").status_code == 409
+    assert "Zapisz zmiany" in client.get(f"/wz/{wid}/edytuj").text
 
 
 def test_wz_draft_validation_and_company_scope(client):
@@ -195,3 +198,87 @@ def test_invoice_from_several_wz_and_payment_column(client):
     client.post("/firma/2")
     assert "Nie znaleziono" in client.post("/wz/faktura", data={"ids": [str(w3)]}).text
     client.post("/firma/1")
+
+
+def test_invoice_from_wz_one_summary_line_annotation_history_and_pdf_without_prices(client):
+    """Wlasciciel 2026-11-30: kilka WZ jednego kontrahenta -> faktura z jedna pozycja zbiorcza, adnotacja z numerami WZ
+    na fakturze (PDF), historia WZ <-> faktura w obie strony, wydruk WZ bez cen."""
+    import io as _io
+
+    from pypdf import PdfReader
+
+    from app.db import SessionLocal
+    from app.models import Contractor, Delivery, Invoice
+    r = client.post("/kontrahenci/nowy", data={"name": "Odbiorca Zbiorczy", "is_company": "1"}, follow_redirects=False)
+    with SessionLocal() as db:
+        cid = db.query(Contractor).filter_by(name="Odbiorca Zbiorczy").one().id
+    pid = _new_product(client, stock="200", code="ZB-1", name="Profil ZB")
+
+    def wz_for(qty, price, extra=None):
+        data = {"kind": "wz", "issue_date": "2027-03-02", "contractor_id": str(cid), "recipient_name": "Odbiorca Zbiorczy",
+                "recipient_address": "", "item_name": ["Profil ZB"], "item_qty": [qty], "item_unit": ["szt."],
+                "item_product": [str(pid)], "item_price": [price], "item_rate": ["23"], "notes": "", "action": "issue"}
+        if extra:
+            for k, v in extra.items():
+                data[k] = data[k] + [v]
+        r = client.post("/wz/nowa", data=data, follow_redirects=False)
+        assert r.status_code == 303, r.text
+        return int(r.headers["location"].rsplit("/", 1)[1])
+
+    w1 = wz_for("10", "2,00")
+    w2 = wz_for("5", "3,00", {"item_name": "Montaż", "item_qty": "2", "item_unit": "h", "item_product": "",
+                              "item_price": "50,00", "item_rate": "8"})
+    w3 = wz_for("1", "0,10")
+    # karta kontrahenta: WZ do zaznaczenia i wybor pozycji
+    card = client.get(f"/kontrahenci/{cid}").text
+    assert f'name="ids" value="{w1}" form="wz-inv"' in card and 'id="wz-inv"' in card and "jedna pozycja zbiorcza" in card
+    assert "jedna pozycja zbiorcza" in client.get("/wz").text and "jedna pozycja zbiorcza" in client.get(f"/wz/{w1}").text
+    r = client.post("/wz/faktura", data={"ids": [str(w1), str(w2), str(w3)], "pozycje": "zbiorcza",
+                                         "nazwa_zbiorcza": "  Materiały   wg WZ ", "back": f"/kontrahenci/{cid}#wz"},
+                    follow_redirects=False)
+    assert r.status_code == 303 and "/faktury/" in r.headers["location"], r.text
+    with SessionLocal() as db:
+        docs = [db.get(Delivery, w) for w in (w1, w2, w3)]
+        inv = db.get(Invoice, docs[0].invoice_id)
+        assert all(d.invoice_id == inv.id for d in docs)
+        # jedna pozycja na stawke VAT (23% i 8% nie wolno polaczyc)
+        assert [(it.name, it.quantity, it.unit, it.vat_rate) for it in inv.items] == [
+            ("Materiały wg WZ – VAT 23%", 1, "kpl.", "23"), ("Materiały wg WZ – VAT 8%", 1, "kpl.", "8")]
+        # 10*2 + 5*3 + 0,10 = 35,10 netto 23%; 2*50 = 100 netto 8%
+        assert [it.unit_price for it in inv.items] == [Decimal("35.10"), Decimal("100.00")]
+        assert inv.total_net == Decimal("135.10")
+        numbers = [d.number for d in docs]
+        assert inv.notes == "Wystawiono na podstawie dokumentów WZ: " + ", ".join(numbers)
+        inv_id = inv.id
+    # faktura -> WZ (linki) i WZ -> faktura
+    page = client.get(f"/faktury/{inv_id}").text
+    assert "Na podstawie WZ (3)" in page and all(f'href="/wz/{w}"' in page for w in (w1, w2, w3))
+    wpage = client.get(f"/wz/{w2}").text
+    assert f'href="/faktury/{inv_id}"' in wpage and "Zafakturowano" in wpage and "szkic faktury" in wpage
+    # adnotacja na PDF faktury
+    pdf = client.get(f"/faktury/{inv_id}/pdf")
+    text = "".join(p.extract_text() for p in PdfReader(_io.BytesIO(pdf.content)).pages)
+    assert "na podstawie dokumentów WZ" in text and numbers[0] in text and numbers[2] in text
+    # WZ: PDF z cenami i bez cen
+    assert "PDF bez cen" in wpage
+    with_prices = "".join(p.extract_text() for p in PdfReader(_io.BytesIO(client.get(f"/wz/{w2}/pdf").content)).pages)
+    r = client.get(f"/wz/{w2}/pdf?ceny=0")
+    assert r.status_code == 200 and "bez-cen" in r.headers["content-disposition"]
+    no_prices = "".join(p.extract_text() for p in PdfReader(_io.BytesIO(r.content)).pages)
+    assert "50,00" in with_prices and "Brutto" in with_prices
+    assert "Profil ZB" in no_prices and "Montaż" in no_prices and "50,00" not in no_prices and "Brutto" not in no_prices
+    assert "Cena" not in no_prices and "Razem" not in no_prices
+
+
+def test_invoice_from_single_wz_all_lines_default(client):
+    from app.db import SessionLocal
+    from app.models import Delivery, Invoice
+    pid = _new_product(client, stock="50")
+    w = _doc(client, "wz", pid, "4", extra_names=["Dojazd"], extra_qty=["10"], extra_units=["km"], extra_prices=["1,00"])
+    r = client.post(f"/wz/{w}/faktura", data={"pozycje": "wszystkie", "nazwa_zbiorcza": "X"}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    with SessionLocal() as db:
+        d = db.get(Delivery, w)
+        inv = db.get(Invoice, d.invoice_id)
+        assert [it.name for it in inv.items] == ["Kabel C6", "Dojazd"]
+        assert inv.notes == f"Wystawiono na podstawie dokumentu WZ: {d.number}"

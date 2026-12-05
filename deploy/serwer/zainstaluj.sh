@@ -22,6 +22,14 @@ echo "APP_DOMAIN=$APP_DOMAIN" >> "$APP_DIR/.env"
 echo "APP_VERSION=$WERSJA" >> "$APP_DIR/.env"
 mkdir -p /var/lib/sygnavo/stan
 install -D -m 644 "$SERWER_DIR/Caddyfile" /etc/sygnavo/caddy/Caddyfile
+# Strona sygnavo.com: pliki kopiowane do stalego katalogu (Caddy montuje go raz; montowanie katalogu
+# w /opt/crm wskazywaloby po podmianie kodu na stary katalog). Podmieniamy zawartosc, nie katalog.
+STRONA=/var/lib/sygnavo/strona
+mkdir -p "$STRONA"
+if [ -d "$APP_DIR/strona/public" ]; then
+  if command -v rsync >/dev/null 2>&1; then rsync -a --delete "$APP_DIR/strona/public/" "$STRONA/"
+  else find "$STRONA" -mindepth 1 -delete && cp -a "$APP_DIR/strona/public/." "$STRONA/"; fi
+fi
 
 if dc ps --status running --services 2>/dev/null | grep -qx db; then
   log "Kopia bazy przed zmiana"
@@ -53,9 +61,11 @@ log "Harmonogram kopii i testu odtwarzania"
 install -m 644 "$SERWER_DIR/systemd/"*.service "$SERWER_DIR/systemd/"*.timer /etc/systemd/system/
 sed -i "s#@SERWER_DIR@#$SERWER_DIR#g" /etc/systemd/system/sygnavo-*.service
 systemctl daemon-reload
+# Straz serwera dziala zawsze (sprawdzanie co 5 min, restart programu po 3 nieudanych sprawdzeniach).
+systemctl enable --now sygnavo-straz.timer
 if grep -q '^RESTIC_REPOSITORY=.' /etc/sygnavo/serwer.env; then
-  systemctl enable --now sygnavo-kopia.timer sygnavo-test-odtwarzania.timer
-  echo "Kopie wlaczone (co godzine), test odtwarzania co niedziele."
+  systemctl enable --now sygnavo-kopia.timer sygnavo-test-odtwarzania.timer sygnavo-kopia-plikow.timer
+  echo "Kopie wlaczone (baza co godzine, pliki z magazynu co noc), test odtwarzania co niedziele."
 else
   echo "UWAGA: Storage Box nie jest jeszcze ustawiony (RESTIC_REPOSITORY). Kopie poza serwerem NIE dzialaja."
 fi

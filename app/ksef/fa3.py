@@ -1,6 +1,7 @@
 """Faktura w strukturze FA(3) (schemat 1-0E, przestrzen nazw http://crd.gov.pl/wzor/2025/06/25/13775/).
 
 Obslugiwane rodzaje: VAT, KOR (i KOR_ROZ), ZAL, ROZ. Proforma nie jest faktura i nie idzie do KSeF.
+Procedura marzy (faktura VAT marza i jej korekta): P_13_11, P_PMarzy z rodzajem procedury, wiersze bez stawki.
 Kolejnosc elementow jak w XSD; testy waliduja wynik schematem MF (tests/ksef_xsd).
 """
 from __future__ import annotations
@@ -26,7 +27,7 @@ RATES = {
     "np": ("np I", "P_13_8", None),
 }
 # kolejnosc pol P_13/P_14 w XSD
-SUM_ORDER = ["P_13_1", "P_14_1", "P_13_2", "P_14_2", "P_13_3", "P_14_3", "P_13_6_1", "P_13_7", "P_13_8"]
+SUM_ORDER = ["P_13_1", "P_14_1", "P_13_2", "P_14_2", "P_13_3", "P_14_3", "P_13_6_1", "P_13_7", "P_13_8", "P_13_11"]
 PAYMENT = {"cash": 1, "card": 2, "transfer": 6}
 EU = {"AT", "BE", "BG", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "EL", "HR", "HU", "IE", "IT", "LV", "LT",
       "LU", "MT", "NL", "PT", "RO", "SK", "SI", "ES", "SE", "XI"}
@@ -84,11 +85,14 @@ def _address(parent, tag, lines: list[str], country: str = "PL"):
 
 def _buyer_id(parent, inv):
     nip = re.sub(r"[\s-]", "", inv.buyer_nip or "")
-    country = (inv.contractor.country if inv.contractor is not None else "PL") or "PL"
+    # Kraj nabywcy z faktury (kopia z chwili wystawienia); stare faktury bez niego: z karty kontrahenta.
+    country = (getattr(inv, "buyer_country", None) or (inv.contractor.country if inv.contractor is not None else "")
+               or "PL").upper()
     di = _sub(parent, "DaneIdentyfikacyjne")
     if re.fullmatch(r"\d{10}", nip):
         _sub(di, "NIP", nip)
-    elif re.fullmatch(r"[A-Z]{2}[0-9A-Z+*]{2,13}", nip) and nip[:2] in EU:
+    elif re.fullmatch(r"[A-Z]{2}[0-9A-Z+*]{2,13}", nip) and nip[:2] in EU and \
+            (country in ("PL", nip[:2]) or (country, nip[:2]) == ("GR", "EL")):
         _sub(di, "KodUE", nip[:2])
         _sub(di, "NrVatUE", nip[2:])
     elif nip:
@@ -101,9 +105,38 @@ def _buyer_id(parent, inv):
     return country
 
 
+def _podmiot3(root, inv, role: str) -> None:
+    from .. import recipient
+
+    err = recipient.problem(inv)
+    if err:
+        raise Fa3Error(err)
+    p3 = _sub(root, "Podmiot3")
+    di = _sub(p3, "DaneIdentyfikacyjne")
+    nip = re.sub(r"[\s-]", "", inv.recipient_nip or "")
+    country = (inv.recipient_country or "PL").upper()
+    if re.fullmatch(r"\d{10}", nip):
+        _sub(di, "NIP", nip)
+    elif nip:
+        if country != "PL":
+            _sub(di, "KodKraju", country)
+        _sub(di, "NrID", nip[:50])
+    else:
+        _sub(di, "BrakID", "1")
+    _sub(di, "Nazwa", _clean(inv.recipient_name, 512))
+    lines = [x for x in (inv.recipient_address or "").splitlines() if x.strip()]
+    if lines:
+        _address(p3, "Adres", lines, country)
+    _sub(p3, "Rola", role)
+
+
 def _sums(fa, rows: list[dict]):
     vals: dict[str, Decimal] = {}
     for r in rows:
+        if r["rate"].startswith("m"):
+            # P_13_11: suma wartosci sprzedazy w procedurze marzy (kwota brutto od nabywcy; korekta: roznica).
+            vals["P_13_11"] = vals.get("P_13_11", Decimal("0")) + r["gross"]
+            continue
         if r["rate"] not in RATES:
             raise Fa3Error(f"Stawka VAT „{r['rate']}” nie jest obsługiwana w KSeF.")
         _, p13, p14 = RATES[r["rate"]]
@@ -138,10 +171,17 @@ def _adnotacje(fa, inv, items):
     _sub(nst, "P_22N", "1")  # brak wewnatrzwspolnotowej dostawy nowych srodkow transportu
     _sub(a, "P_23", "2")  # procedura trojstronna: nie
     pm = _sub(a, "PMarzy")
-    _sub(pm, "P_PMarzyN", "1")  # bez procedury marzy
+    proc = getattr(inv, "margin_procedure", "") or ""
+    if proc:
+        if proc not in ("2", "3_1", "3_2", "3_3"):
+            raise Fa3Error("Nieznana procedura marży.")
+        _sub(pm, "P_PMarzy", "1")
+        _sub(pm, f"P_PMarzy_{proc}", "1")
+    else:
+        _sub(pm, "P_PMarzyN", "1")  # bez procedury marzy
 
 
-def _row(fa, n: int, it, prices_gross: bool, before: bool = False):
+def _row(fa, n: int, it, prices_gross: bool, before: bool = False, margin: bool = False):
     w = _sub(fa, "FaWiersz")
     _sub(w, "NrWierszaFa", n)
     _sub(w, "P_7", _clean(it.name, 512))
@@ -149,13 +189,18 @@ def _row(fa, n: int, it, prices_gross: bool, before: bool = False):
         _sub(w, "Indeks", _clean(it.product.code, 50))
     _sub(w, "P_8A", _clean(it.unit or "szt.", 256))
     _sub(w, "P_8B", plain(it.quantity, 6))
-    if prices_gross:
+    if margin:
+        # Procedura marzy: faktura nie zawiera ceny netto, wartosci netto, stawki ani kwoty VAT (art. 106e ust. 3).
+        _sub(w, "P_9B", plain(it.unit_price, 8))
+        _sub(w, "P_11A", amount(it.gross))
+    elif prices_gross:
         _sub(w, "P_9B", plain(it.unit_price, 8))
         _sub(w, "P_11A", amount(it.gross))
     else:
         _sub(w, "P_9A", plain(it.unit_price, 8))
         _sub(w, "P_11", amount(it.net))
-    _sub(w, "P_12", RATES[it.vat_rate][0])
+    if not margin:
+        _sub(w, "P_12", RATES[it.vat_rate][0])
     if before:
         _sub(w, "StanPrzed", "1")
 
@@ -165,6 +210,9 @@ def build(inv, *, now: dt.datetime | None = None, ksef_number_of=None) -> bytes:
     if inv.status != "issued" or not inv.number:
         raise Fa3Error("Do KSeF wysyła się tylko wystawioną fakturę z numerem.")
     rodzaj = kod_rodzaju(inv)
+    margin = bool(getattr(inv, "margin_procedure", ""))
+    if margin and rodzaj not in ("VAT", "KOR"):
+        raise Fa3Error("Procedura marży: do KSeF idzie faktura VAT marża i jej korekta.")
     c = inv.company
     if not re.fullmatch(r"\d{10}", c.nip or ""):
         raise Fa3Error(f"Firma {c.short_name}: brak poprawnego NIP w Ustawieniach.")
@@ -193,8 +241,12 @@ def build(inv, *, now: dt.datetime | None = None, ksef_number_of=None) -> bytes:
     p2 = _sub(root, "Podmiot2")
     country = _buyer_id(p2, inv)
     _address(p2, "Adres", (inv.buyer_address or "").splitlines(), country)
-    _sub(p2, "JST", "2")
-    _sub(p2, "GV", "2")
+    # Odbiorca inny niz nabywca (app/recipient.py): JST/GV "1" i Podmiot3 z rola (broszura MF FA(3), s. 17-18, 27-28).
+    role = (getattr(inv, "recipient_role", "") or "") if (getattr(inv, "recipient_name", "") or "").strip() else ""
+    _sub(p2, "JST", "1" if role == "8" else "2")
+    _sub(p2, "GV", "1" if role == "10" else "2")
+    if role:
+        _podmiot3(root, inv, role)
 
     fa = _sub(root, "Fa")
     _sub(fa, "KodWaluty", "PLN")
@@ -243,12 +295,12 @@ def build(inv, *, now: dt.datetime | None = None, ksef_number_of=None) -> bytes:
         pass  # pozycje zamowienia ida do Zamowienie (nizej), FaWiersz nie wystepuje
     elif rodzaj in ("KOR", "KOR_ROZ"):
         for n, it in enumerate(inv.before_items, start=1):
-            _row(fa, n, it, inv.prices_gross, before=True)
+            _row(fa, n, it, inv.prices_gross, before=True, margin=margin)
         for n, it in enumerate(items, start=1):
-            _row(fa, n, it, inv.prices_gross)
+            _row(fa, n, it, inv.prices_gross, margin=margin)
     else:
         for n, it in enumerate(items, start=1):
-            _row(fa, n, it, inv.prices_gross)
+            _row(fa, n, it, inv.prices_gross, margin=margin)
 
     _platnosc(fa, inv)
 
@@ -290,9 +342,9 @@ def _platnosc(fa, inv):
     else:
         _sub(p, "PlatnoscInna", "1")
         _sub(p, "OpisPlatnosci", inv.payment_label)
-    nrb = re.sub(r"[\s-]", "", inv.company.bank_account or "")
+    nrb = re.sub(r"[\s-]", "", inv.pay_account or "")
     if inv.payment_method == "transfer" and 10 <= len(nrb) <= 34:
         rb = _sub(p, "RachunekBankowy")
         _sub(rb, "NrRB", nrb[2:] if nrb[:2] == "PL" else nrb)
-        if inv.company.bank_name:
-            _sub(rb, "NazwaBanku", _clean(inv.company.bank_name))
+        if inv.pay_bank_name:
+            _sub(rb, "NazwaBanku", _clean(inv.pay_bank_name))

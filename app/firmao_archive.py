@@ -19,6 +19,7 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import firmao_import, numbering
 from .models import (VAT_RATES, Company, Contact, Contractor, ContractorNote, Delivery, DeliveryItem, Equipment, Invoice,
                      InvoiceItem, NumberSequence, Offer, OfferItem, Order, OrderItem, Product, PurchaseInvoice, RecurringInvoice, Task)
@@ -194,7 +195,7 @@ def import_invoices(ctx: Ctx, transactions: list[dict], entries: dict) -> dict:
             out["updated"] += 1
             inv.items.clear()
         issue = _date(t.get("invoiceDate")) or _date(t.get("documentDate")) or _date(t.get("transactionDate")) \
-            or dt.date.today()
+            or clock.today_local()
         gross, rest = _d(t.get("transactionBruttoPrice")), _d(t.get("restOfPaidValue"))
         inv.kind, inv.status = kind, "issued"
         inv.issue_date, inv.sale_date = issue, _date(t.get("transactionDate")) or issue
@@ -206,8 +207,9 @@ def import_invoices(ctx: Ctx, transactions: list[dict], entries: dict) -> dict:
         inv.buyer_name = (t.get("customerName") or (t.get("customer") or {}).get("label") or "")[:300]
         inv.buyer_nip = re.sub(r"[^0-9A-Za-z]", "", str(t.get("nipNumber") or ""))[:20]
         inv.buyer_address = _addr(t.get("customerAddress"))
-        notes = [x for x in (t.get("invoiceAnnotations"), t.get("description")) if x]
-        inv.notes = "\n".join(str(x) for x in notes)
+        # Firmao: "Uwagi" (invoiceAnnotations) sa na fakturze, "Opis" (description) tylko w programie.
+        inv.notes = str(t.get("invoiceAnnotations") or "")
+        inv.internal_notes = str(t.get("description") or "")
         inv.correction_reason = (t.get("correctionCause") or "") if kind == "correction" else ""
         inv.total_net, inv.total_vat, inv.total_gross = _d(t.get("transactionNettoPrice")), \
             _d(t.get("transactionVatPrice")), gross
@@ -240,6 +242,27 @@ def import_invoices(ctx: Ctx, transactions: list[dict], entries: dict) -> dict:
                 break
     out["skipped_types"] = dict(out["skipped_types"])
     out["_map"] = {k: v.id for k, v in by_firmao.items()}
+    return out
+
+
+def split_invoice_notes(db: Session, company: Company, transactions: list[dict]) -> dict:
+    """Naprawa faktur z wczesniejszego importu, ktory dopisywal opis z Firmao (description, w Firmao niewidoczny
+    na dokumencie) do uwag drukowanych na fakturze. Przenosi go do informacji niewidocznych na dokumencie.
+    Rusza tylko faktury, w ktorych uwagi to nadal dokladnie "uwagi z Firmao + opis" (nie zmienione w Sygnavo)."""
+    out = {"przeniesione": 0, "bez_zmian": 0}
+    existing = _existing(db, Invoice, company.id)
+    for t in transactions:
+        if t.get("mode") != "SALE" or not t.get("description"):
+            continue
+        inv = existing.get(f"firmao:{t['id']}")
+        if inv is None:
+            continue
+        desc, ann = str(t["description"]), str(t.get("invoiceAnnotations") or "")
+        if inv.notes == "\n".join(x for x in (ann, desc) if x):
+            inv.notes, inv.internal_notes = ann, desc
+            out["przeniesione"] += 1
+        else:
+            out["bez_zmian"] += 1
     return out
 
 
@@ -310,11 +333,12 @@ def import_deliveries(ctx: Ctx, docs: list[dict], entries: dict, invoices: dict[
             out["updated"] += 1
             d.items.clear()
         d.kind, d.status = kind, "issued"
-        d.issue_date = _date(s.get("storagedocDate")) or _date(s.get("documentDate")) or dt.date.today()
+        d.issue_date = _date(s.get("storagedocDate")) or _date(s.get("documentDate")) or clock.today_local()
         d.contractor_id = ctx.contractor(s)
         d.recipient_name = (s.get("customerName") or (s.get("customer") or {}).get("label") or "")[:300]
         d.recipient_address = _addr(s.get("customerAddress"))
         d.notes = "\n".join(str(x) for x in (s.get("name"), s.get("description")) if x)
+        d.title = next((ln.strip() for ln in d.notes.splitlines() if ln.strip()), "")[:300]
         d.prices_gross = bool(s.get("calculateFromGross"))
         d.total_net, d.total_vat, d.total_gross = _d(s.get("storageDocNettoPrice")), _d(s.get("storageDocVatPrice")), \
             _d(s.get("storageDocBruttoPrice"))
@@ -366,7 +390,7 @@ def import_offers(ctx: Ctx, offers: list[dict], entries: dict) -> dict:
             of.items.clear()
         status = (o.get("offerStatus") or {}).get("key") if isinstance(o.get("offerStatus"), dict) else o.get("offerStatus")
         of.status = OFFER_STATUS.get(str(status or "").upper(), "new")
-        of.issue_date = _date(o.get("offerDate")) or _date(o.get("documentDate")) or dt.date.today()
+        of.issue_date = _date(o.get("offerDate")) or _date(o.get("documentDate")) or clock.today_local()
         of.valid_until = _date(o.get("paymentDate"))
         if of.valid_until and of.valid_until < of.issue_date:
             of.valid_until = None
@@ -424,8 +448,13 @@ def _dt(v) -> dt.datetime | None:
         return None
 
 
-def import_notes(db: Session, company: Company, notes: list[dict]) -> dict:
-    """Notatki handlowe z Firmao przy kontrahentach (bez klienta - pomijane)."""
+def import_notes(db: Session, company: Company, notes: list[dict], tasks: list[dict] | None = None) -> dict:
+    """Notatki handlowe z Firmao przy kontrahentach (bez klienta - pomijane).
+
+    Linia „Zadanie: …” tylko wtedy, gdy zadanie z Firmao nalezy do tego samego klienta co notatka. Firmao samo
+    podpina nowa notatke pod ostatnie zadanie uzytkownika, nawet zadanie innego klienta (np. 8 notatek roznych
+    klientow pod „Sytek Ewa wymiana akumulatora”), wiec bez tego sprawdzenia na karcie widac obce zadanie."""
+    task_client = {str(t.get("id")): _id(t.get("customer")) for t in tasks or [] if isinstance(t, dict)}
     firms = {c.source_ref: c.id for c in db.scalars(select(Contractor).where(Contractor.company_id == company.id, Contractor.source_ref != ""))}
     people = {c.source_ref: c.id for c in db.scalars(select(Contact).where(Contact.company_id == company.id, Contact.source_ref != ""))}
     have = {n.source_ref: n for n in db.scalars(select(ContractorNote).join(Contractor, Contractor.id == ContractorNote.contractor_id).where(Contractor.company_id == company.id, ContractorNote.source_ref != ""))}
@@ -447,11 +476,45 @@ def import_notes(db: Session, company: Company, notes: list[dict]) -> dict:
             out["updated"] += 1
         n.contractor_id = cid
         n.contact_id = people.get(f"firmao:{_id(r.get('contact'))}") if _id(r.get("contact")) else None
-        n.at = _dt(r.get("date")) or _dt(r.get("creationDate")) or dt.datetime.now().replace(microsecond=0)
+        n.at = _dt(r.get("date")) or _dt(r.get("creationDate")) or clock.now_local().replace(microsecond=0)
         n.author = str((r.get("createdBy") or {}).get("label") or "Firmao")[:100]
-        extra = [f"Zadanie: {r['task']['name']}" if isinstance(r.get("task"), dict) and r["task"].get("name") else "",
+        task = r.get("task") if isinstance(r.get("task"), dict) else {}
+        own_task = bool(task.get("name")) and task_client.get(str(task.get("id"))) == _id(r.get("customer"))
+        extra = [f"Zadanie: {task['name']}" if own_task else "",
                  f"Oferta: {r['offer']['number']}" if isinstance(r.get("offer"), dict) and r["offer"].get("number") else ""]
         n.text = "\n".join([("❗ " if r.get("important") else "") + text, *[x for x in extra if x]])
+    db.flush()
+    return out
+
+
+def strip_foreign_task_lines(db: Session, company: Company) -> dict:
+    """Naprawa po imporcie notatek: usuwa dopisana linie „Zadanie: X”, gdy X nie jest zadaniem tego kontrahenta.
+
+    Rusza tylko notatki z Firmao i tylko linie dopisane przez import na koncu notatki (po tresci, przed ewentualna
+    linia „Oferta: …”), i tylko gdy w firmie jest zadanie o takim tytule (czyli linia na pewno pochodzi z importu).
+    Zwraca liczby i liste zmienionych notatek (id, kontrahent, tytul zadania) do sprawdzenia."""
+    titles: dict[str, set[int | None]] = {}
+    for title, cid in db.execute(select(Task.title, Task.contractor_id).where(Task.company_id == company.id)):
+        titles.setdefault(title, set()).add(cid)
+    out: dict = {"checked": 0, "removed": 0, "kept": 0, "changed": []}
+    rows = db.scalars(select(ContractorNote).join(Contractor, Contractor.id == ContractorNote.contractor_id)
+                      .where(Contractor.company_id == company.id, ContractorNote.source_ref.like("firmao:%"),
+                             ContractorNote.text.contains("\nZadanie: ")))
+    for n in rows:
+        lines = n.text.split("\n")
+        tail = 2 if len(lines) > 2 and lines[-1].startswith("Oferta: ") else 1
+        i = len(lines) - tail
+        if i < 1 or not lines[i].startswith("Zadanie: "):
+            continue
+        out["checked"] += 1
+        name = lines[i][len("Zadanie: "):]
+        owners = titles.get(name)
+        if owners is None or n.contractor_id in owners:
+            out["kept"] += 1
+            continue
+        n.text = "\n".join(lines[:i] + lines[i + 1:])
+        out["removed"] += 1
+        out["changed"].append((n.id, n.contractor_id, name))
     db.flush()
     return out
 
@@ -582,7 +645,7 @@ def import_agreements(db: Session, company: Company, agreements: list[dict], ent
     alwaysSendToKsef zaznacza u kontrahenta automatyczna wysylke do KSeF."""
     from . import recurring
 
-    today = today or dt.date.today()
+    today = today or clock.today_local()
     firms = {c.source_ref: c for c in db.scalars(select(Contractor).where(Contractor.company_id == company.id, Contractor.source_ref != ""))}
     products = {p.source_ref: p.id for p in db.scalars(select(Product).where(Product.company_id == company.id, Product.source_ref != ""))}
     have = _existing(db, RecurringInvoice, company.id)
@@ -804,7 +867,8 @@ def import_tasks(db: Session, company: Company, tasks: list[dict]) -> dict:
 
 
 SECTIONS = ("klienci", "osoby", "produkty", "faktury", "zakupy", "wz", "oferty", "notatki", "umowy", "sprzet", "zadania",
-            "statusy_ofert", "tytuly_ofert", "zamowienia", "polaczenia")
+            "statusy_ofert", "tytuly_ofert", "zamowienia", "polaczenia", "uwagi_faktur",
+            "obce_zadania_w_notatkach")
 ORDER_STATUS = {"NEW": "new", "INCOMPLETE": "new", "PREPARED": "new", "SENT": "sent", "ACCEPTED": "confirmed",
                 "ORDERED": "confirmed", "IN_PROGRESS": "in_progress", "DURING_CALCULATIONS": "in_progress",
                 "DURING_NEGOTIATIONS": "in_progress", "WAITING_FOR_PAYMENT": "waiting", "EXECUTED": "done",
@@ -844,7 +908,7 @@ def import_orders(ctx: Ctx, offers: list[dict], entries: dict) -> dict:
         out["statuses"][z.status] += 1
         z.direction = "purchase" if str(o.get("mode") or "").upper() == "PURCHASE" else "sale"
         out["purchase"] += z.direction == "purchase"
-        z.issue_date = _date(o.get("offerDate")) or _date(o.get("documentDate")) or dt.date.today()
+        z.issue_date = _date(o.get("offerDate")) or _date(o.get("documentDate")) or clock.today_local()
         z.due_date = _date(o.get("paymentDate")) or _date(o.get("validFrom"))
         if z.due_date and z.due_date < z.issue_date:
             z.due_date = None
@@ -940,7 +1004,7 @@ def import_all(db: Session, data: dict[str, list], company: Company, log=print, 
         summary["produkty"] = firmao_import.import_products(db, data["products"], company.id)
         log(f"produkty: {summary['produkty']}")
     if want("notatki") and data.get("salesnotes"):
-        summary["notatki"] = import_notes(db, company, data["salesnotes"])
+        summary["notatki"] = import_notes(db, company, data["salesnotes"], data.get("tasks"))
         log(f"notatki: {summary['notatki']}")
     if want("zadania") and data.get("tasks"):
         summary["zadania"] = import_tasks(db, company, data["tasks"])
@@ -951,6 +1015,12 @@ def import_all(db: Session, data: dict[str, list], company: Company, log=print, 
     if only and "statusy_ofert" in only and data.get("offers"):
         summary["statusy_ofert"] = update_offer_statuses(db, company, data["offers"])
         log(f"statusy_ofert: {summary['statusy_ofert']}")
+    if only and "obce_zadania_w_notatkach" in only:
+        summary["obce_zadania_w_notatkach"] = strip_foreign_task_lines(db, company)
+        log(f"obce_zadania_w_notatkach: {summary['obce_zadania_w_notatkach']}")
+    if only and "uwagi_faktur" in only and data.get("transactions"):
+        summary["uwagi_faktur"] = split_invoice_notes(db, company, data["transactions"])
+        log(f"uwagi_faktur: {summary['uwagi_faktur']}")
     if only and "tytuly_ofert" in only and data.get("offers"):
         summary["tytuly_ofert"] = update_offer_titles(db, company, data["offers"])
         log(f"tytuly_ofert: {summary['tytuly_ofert']}")

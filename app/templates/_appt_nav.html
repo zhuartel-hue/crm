@@ -1,0 +1,6 @@
+{# Wspolny pasek modulu Wizyty: Dzien | Tydzien (ten sam przelacznik co okres na Starcie) i Wolne terminy
+   (wlasciciel 4.12.2026: recepcja ma latwo znalezc termin i przegladac caly tydzien). #}
+{% macro appt_switch(mode, day, staff_id=none) %}
+<nav class="st-seg" aria-label="Widok"><a class="{{ 'on' if mode == 'day' }}" href="/wizyty?dzien={{ day.isoformat() }}">Dzień</a><a class="{{ 'on' if mode == 'week' }}" href="/wizyty/tydzien?dzien={{ day.isoformat() }}{{ '&osoba=%d' % staff_id if staff_id }}">Tydzień</a></nav>
+<a class="btn{{ ' primary' if mode == 'free' }}" href="/wizyty/wolne{{ '?osoba=%d' % staff_id if staff_id }}" title="Najbliższe wolne godziny osoby albo gabinetu">Wolne terminy</a>
+{% endmacro %}

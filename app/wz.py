@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from PIL import Image
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import calc, numbering
 from .models import DELIVERY_KINDS, VAT_RATES, Delivery, DeliveryItem, Invoice, Product, StockMovement
 
@@ -21,8 +22,9 @@ MAX_SIGNATURE = 2 * 1024 * 1024
 
 
 def from_invoice(inv: Invoice) -> Delivery:
-    d = Delivery(company_id=inv.company_id, kind="wz", status="draft", issue_date=dt.date.today(),
+    d = Delivery(company_id=inv.company_id, kind="wz", status="draft", issue_date=clock.today_local(),
                  contractor_id=inv.contractor_id, recipient_name=inv.buyer_name, recipient_address=inv.buyer_address,
+                 recipient_country=inv.buyer_country or "PL",
                  invoice_id=inv.id, notes="", signed_by="", prices_gross=inv.prices_gross)
     for i, it in enumerate(inv.after_items, start=1):
         d.items.append(DeliveryItem(position=i, product_id=it.product_id, code=it.product.code if it.product else "",
@@ -109,19 +111,112 @@ def issue(db: Session, d: Delivery) -> None:
                              note=number[:200]))
 
 
+def snapshot(d: Delivery) -> dict:
+    """Stan wystawionego dokumentu przed edycja: data i wplyw na magazyn wg produktu."""
+    return {"date": d.issue_date, "stock": _stock_effect(None, d)}
+
+
+def _stock_effect(db: Session | None, d: Delivery) -> dict[int, Decimal]:
+    """Ile dokument zmienia stan kazdego produktu (WZ minus, PZ plus; uslug nie liczy)."""
+    sign_ = -1 if d.kind == "wz" else 1
+    out: dict[int, Decimal] = {}
+    for it in d.items:
+        if not it.product_id:
+            continue
+        product = it.product if it.product is not None and it.product.id == it.product_id else \
+            (db.get(Product, it.product_id) if db is not None else None)
+        if product is None or product.is_service:
+            continue
+        out[product.id] = out.get(product.id, Decimal("0")) + sign_ * Decimal(it.quantity)
+    return out
+
+
+def apply_issued_edit(db: Session, d: Delivery, before: dict) -> list[str]:
+    """Po zmianie wystawionej WZ/PZ: numer zostaje, stan magazynu dostaje roznice, podpis odbiorcy zostaje.
+
+    Zwraca liste zmian do dziennika zmian i komunikatu. Bledy (ValueError) = nic sie nie zapisuje.
+    """
+    from . import numbering
+
+    if not d.items:
+        raise ValueError(f"{d.kind_short} nie ma pozycji.")
+    if not d.recipient_name.strip():
+        raise ValueError("Podaj odbiorcę." if d.kind == "wz" else "Podaj dostawcę.")
+    old_date = before["date"]
+    if numbering.period_for(d.company, d.issue_date) != numbering.period_for(d.company, old_date):
+        okres = "miesiącu" if d.company.numbering_reset == "month" else "roku"
+        raise ValueError(f"Datę można zmienić tylko w tym samym {okres}, z którego jest numer {d.number} "
+                         f"(inaczej numer nie pasowałby do daty).")
+    notes = []
+    db.flush()
+    new_effect = _stock_effect(db, d)
+    old_effect = before["stock"]
+    for pid in sorted(set(old_effect) | set(new_effect)):
+        diff = new_effect.get(pid, Decimal("0")) - old_effect.get(pid, Decimal("0"))
+        if diff == 0:
+            continue
+        product = db.get(Product, pid)
+        if product is None:
+            continue
+        product.stock = (product.stock or Decimal("0")) + diff
+        db.add(StockMovement(product_id=pid, delivery=d, date=d.issue_date, quantity=diff,
+                             note=f"Zmiana {d.number}"[:200]))
+    if any(old_effect.get(p, 0) != new_effect.get(p, 0) for p in set(old_effect) | set(new_effect)):
+        notes.append("stan magazynu poprawiony o różnicę")
+    # Podpis odbiorcy zostaje takze po zmianie towaru lub ilosci (wlasciciel 2026-12-03 11:27, karta decyzji).
+    return notes
+
+
 def adjust_stock(db: Session, product: Product, new_stock: Decimal, note: str = "") -> None:
     """Reczna korekta stanu (inwentaryzacja): zapisuje roznice jako ruch."""
     diff = new_stock - (product.stock or Decimal("0"))
     if diff == 0:
         return
     product.stock = new_stock
-    db.add(StockMovement(product_id=product.id, date=dt.date.today(), quantity=diff,
+    db.add(StockMovement(product_id=product.id, date=clock.today_local(), quantity=diff,
                          note=(note or "Korekta stanu")[:200]))
 
 
-def to_invoice(db: Session, actor: str, d: Delivery) -> Invoice:
+SUMMARY_NAME = "Sprzedaż towarów wg dokumentów WZ"
+
+
+def to_invoice(db: Session, actor: str, d: Delivery, summary_name: str | None = None) -> Invoice:
     """Szkic faktury VAT z pozycji jednej WZ."""
-    return to_invoice_many(db, actor, [d])
+    return to_invoice_many(db, actor, [d], summary_name)
+
+
+def summary_name_from_form(form) -> str | None:
+    """Tryb pozycji z formularza: None = wszystkie pozycje z WZ, tekst = jedna pozycja zbiorcza o tej nazwie."""
+    if form.get("pozycje") != "zbiorcza":
+        return None
+    return " ".join((form.get("nazwa_zbiorcza") or "").split())[:500] or SUMMARY_NAME
+
+
+def basis_note(docs: list[Delivery]) -> str:
+    """Adnotacja na fakturze (widoczna na PDF i w KSeF): z jakich WZ ja wystawiono."""
+    numbers = ", ".join(d.number for d in docs)
+    return ("Wystawiono na podstawie dokumentu WZ: " if len(docs) == 1 else
+            "Wystawiono na podstawie dokumentów WZ: ") + numbers
+
+
+def _summarize(db: Session, company_id: int, items: list[dict], prices_gross: bool, name: str) -> list[dict]:
+    """Wszystkie pozycje WZ jako jedna pozycja (po jednej na kazda stawke VAT, bo stawek nie wolno laczyc).
+
+    Ceny liczone jak na zwyklej fakturze (z WZ albo z katalogu), suma wartosci w cenach netto albo brutto WZ.
+    """
+    from .services import _parse_items
+
+    parsed = _parse_items(items, db=db, prices_gross=prices_gross, company_id=company_id)
+    sums: dict[str, Decimal] = {}
+    for it in parsed:
+        line = calc.vat_line(it.quantity, it.unit_price, it.vat_rate, prices_gross)
+        sums[it.vat_rate] = sums.get(it.vat_rate, Decimal("0")) + (line.gross if prices_gross else line.net)
+    order = [r for r in VAT_RATES if r in sums] + [r for r in sums if r not in VAT_RATES]
+    out = []
+    for rate in order:
+        label = name if len(order) == 1 else f"{name} – VAT {rate}{'%' if rate.isdigit() else ''}"
+        out.append(dict(name=label[:500], quantity="1", unit="kpl.", unit_price=str(sums[rate]), vat_rate=rate))
+    return out
 
 
 def _buyer_key(d: Delivery):
@@ -130,10 +225,12 @@ def _buyer_key(d: Delivery):
     return ("n", " ".join(d.recipient_name.lower().split()))
 
 
-def to_invoice_many(db: Session, actor: str, docs: list[Delivery]) -> Invoice:
+def to_invoice_many(db: Session, actor: str, docs: list[Delivery], summary_name: str | None = None) -> Invoice:
     """Jeden szkic faktury VAT z kilku WZ tego samego odbiorcy i tej samej firmy.
 
     Ceny z WZ, a gdy brak, z katalogu produktow. Na fakturze sama nazwa pozycji (bez kodu produktu).
+    summary_name: zamiast wszystkich pozycji jedna pozycja zbiorcza o tej nazwie (po jednej na stawke VAT).
+    W informacjach widocznych na fakturze adnotacja z numerami WZ.
     Po utworzeniu szkicu kazda WZ wskazuje te fakture (jest „zafakturowana”); usuniecie szkicu to zwalnia.
     """
     from .services import ServiceError, create_invoice_draft
@@ -168,12 +265,13 @@ def to_invoice_many(db: Session, actor: str, docs: list[Delivery]) -> Invoice:
             items.append(row)
     first = docs[0]
     buyer = {"contractor_id": first.contractor_id} if first.contractor_id else \
-        {"name": first.recipient_name, "address": first.recipient_address}
-    numbers = ", ".join(d.number for d in docs)
+        {"name": first.recipient_name, "address": first.recipient_address, "country": first.recipient_country}
     try:
+        if summary_name:
+            items = _summarize(db, first.company_id, items, bool(first.prices_gross), summary_name)
         inv = create_invoice_draft(db, actor, dict(company=first.company_id, kind="vat", buyer=buyer, items=items,
                                                    prices_gross=bool(first.prices_gross),
-                                                   notes=f"Do {numbers}"[:2000]))
+                                                   notes=basis_note(docs)[:2000]))
     except ServiceError as e:
         raise ValueError(str(e)) from None
     for d in docs:
@@ -192,6 +290,23 @@ def payment_state(d: Delivery) -> str:
     if inv.to_pay <= 0:
         return "paid"
     return "partial" if (inv.paid or 0) > 0 else "unpaid"
+
+
+def paid_checked(d: Delivery) -> bool:
+    """Ptaszek w kolumnie "Zaplacone": reczny wybor uzytkownika, a bez niego automatycznie, gdy faktura do WZ
+    jest wystawiona (wlasciciel 2026-12-03). Szkic faktury nie zaznacza."""
+    if d.paid_mark is not None:
+        return bool(d.paid_mark)
+    return d.invoice is not None and d.invoice.status == "issued"
+
+
+def paid_hint(d: Delivery) -> str:
+    """Podpowiedz przy ptaszku: skad sie wzial (recznie / z faktury)."""
+    if d.paid_mark is not None:
+        return "Zaznaczone ręcznie" if d.paid_mark else "Odznaczone ręcznie"
+    if d.invoice is not None and d.invoice.status == "issued":
+        return f"Automatycznie: wystawiono fakturę {d.invoice.display_number}"
+    return "Kliknij, aby zaznaczyć jako zapłacone"
 
 
 def sign(d: Delivery, data_url: str, name: str) -> None:
@@ -225,10 +340,10 @@ def signature_data_url(d: Delivery) -> str:
     return "data:image/png;base64," + base64.b64encode(d.signature_png).decode() if d.signature_png else ""
 
 
-def render_pdf(d: Delivery) -> bytes:
+def render_pdf(d: Delivery, prices: bool = True) -> bytes:
     from weasyprint import HTML
 
     from .pdf import HERE, _env
 
-    html = _env.get_template("wz_pdf.html").render(d=d, signature=signature_data_url(d))
+    html = _env.get_template("wz_pdf.html").render(d=d, signature=signature_data_url(d), show_prices=prices)
     return HTML(string=html, base_url=str(HERE)).write_pdf()

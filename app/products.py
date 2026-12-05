@@ -5,9 +5,10 @@ import io
 from decimal import Decimal
 
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import search as textsearch
 from .models import VAT_RATES, Product, ProductPhoto
 
 MAX_SIDE = 1600
@@ -48,7 +49,7 @@ def make_photo(raw: bytes, filename: str = "") -> ProductPhoto:
         img = img.convert("RGB")
     data = _jpeg(img, MAX_SIDE, 85)
     w, h = Image.open(io.BytesIO(data)).size
-    return ProductPhoto(filename=(filename or "")[:200], width=w, height=h, data=data, thumb=_jpeg(img, THUMB_SIDE, 80))
+    return ProductPhoto(filename=(filename or "")[:200], width=w, height=h, size=len(data), data=data, thumb=_jpeg(img, THUMB_SIDE, 80))
 
 
 def add_photos(product: Product, files: list[tuple[str, bytes]]) -> list[str]:
@@ -79,14 +80,13 @@ def set_main_photo(product: Product, photo_id: int) -> None:
 
 
 def search(db: Session, company_id: int, query: str = "", active_only: bool = False,
-           limit: int | None = None) -> list[Product]:
+           limit: int | None = None, order: list | None = None) -> list[Product]:
     stmt = select(Product).where(Product.company_id == company_id)
     if active_only:
         stmt = stmt.where(Product.active.is_(True))
-    for word in (query or "").split():
-        like = f"%{word}%"
-        stmt = stmt.where(or_(Product.code.ilike(like), Product.name.ilike(like), Product.ean.ilike(like)))
-    stmt = stmt.order_by(Product.active.desc(), Product.code, Product.name)
+    if (query or "").strip():
+        stmt = stmt.where(textsearch.match(query, Product.code, Product.name, Product.ean))
+    stmt = stmt.order_by(Product.active.desc(), *(order or (Product.code, Product.name)))
     if limit:
         stmt = stmt.limit(limit)
     return list(db.scalars(stmt).all())

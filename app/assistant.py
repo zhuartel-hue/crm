@@ -30,6 +30,7 @@ from markupsafe import Markup, escape
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import features
 from .db import get_db
 from .models import AssistantMessage, BankConnection, Company, MailAccount, Organisation, User
@@ -341,7 +342,7 @@ def is_enabled(db: Session, request: Request) -> bool:
 
 
 def _today_count(db: Session, org_id: int) -> int:
-    start = dt.datetime.combine(dt.date.today(), dt.time.min)
+    start = clock.local_to_utc(dt.datetime.combine(clock.today_local(), dt.time.min))  # created_at jest w UTC
     return db.scalar(select(func.count()).select_from(AssistantMessage).where(
         AssistantMessage.organisation_id == org_id, AssistantMessage.created_at >= start)) or 0
 
@@ -372,7 +373,7 @@ def _purge(db: Session, org_id: int) -> None:
     # Pytania moga zawierac dane wpisane przez klienta: trzymamy je tylko przez KEEP_DAYS dni.
     db.execute(delete(AssistantMessage).where(
         AssistantMessage.organisation_id == org_id,
-        AssistantMessage.created_at < dt.datetime.now() - dt.timedelta(days=KEEP_DAYS)))
+        AssistantMessage.created_at < clock.now_utc() - dt.timedelta(days=KEEP_DAYS)))
 
 
 def _reply(text: str, **extra) -> dict:
@@ -511,7 +512,7 @@ def article(slug: str, request: Request, db: Session = Depends(get_db)):
     screens = {s["id"]: s for s in load_screens()}
     html, used = render_answer(body, screens, max_screens=50)
     return render(request, db, "assistant_article.html", title=title, body=Markup(html),
-                  screens_json=json.dumps(_screens_payload(screens, used), ensure_ascii=False)
+                  screens_json=json.dumps(_screens_payload(screens, used), ensure_ascii=False).replace("<", "\\u003c")
                   .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
 
 
@@ -525,7 +526,7 @@ def history(request: Request, db: Session = Depends(get_db)):
     org_id = request.session.get("org_id")
     rows = db.scalars(select(AssistantMessage).where(AssistantMessage.organisation_id == org_id)
                       .order_by(AssistantMessage.id.desc()).limit(200)).all()
-    month = dt.datetime.combine(dt.date.today().replace(day=1), dt.time.min)
+    month = clock.local_to_utc(dt.datetime.combine(clock.today_local().replace(day=1), dt.time.min))
     cost, count = db.execute(select(func.coalesce(func.sum(AssistantMessage.cost_usd), 0), func.count())
                              .where(AssistantMessage.organisation_id == org_id,
                                     AssistantMessage.created_at >= month)).one()

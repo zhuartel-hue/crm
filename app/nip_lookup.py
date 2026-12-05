@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import gus
 from .models import NipRegistry, PurchaseInvoice
 
@@ -45,7 +46,8 @@ def _now() -> dt.datetime:
 
 # Do testow mozna podmienic: http_get(url) -> httpx.Response
 def http_get(url: str) -> httpx.Response:
-    return httpx.get(url, timeout=8.0, headers={"Accept": "application/json"})
+    from . import net
+    return net.send("GET", lambda: httpx.get(url, timeout=8.0, headers={"Accept": "application/json"}), retries=2)
 
 
 class NipLookupError(ValueError):
@@ -89,7 +91,7 @@ def split_address(text: str) -> tuple[str, str, str]:
 
 
 def _today() -> str:
-    return dt.date.today().isoformat()
+    return clock.today_local().isoformat()
 
 
 def _mf(url: str) -> dict:

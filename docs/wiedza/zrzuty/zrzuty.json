@@ -1,6 +1,6 @@
 {
- "generated": "2026-11-29",
- "commit": "5c3afe4",
+ "generated": "2026-11-30",
+ "commit": "4318b59",
  "screens": [
   {
    "id": "start-pulpit",
@@ -83,8 +83,16 @@
      "label": "Pobierz po NIP (dane z GUS i białej listy VAT; po wpisaniu NIP-u pobierają się same)"
     },
     {
-     "css": "#add",
-     "label": "+ Pozycja (kolejny towar lub usługa)"
+     "css": "#buyer_address_street",
+     "label": "adres w trzech polach: ulica i numer, kod pocztowy, miejscowość"
+    },
+    {
+     "css": "#buyer_phone",
+     "label": "telefon nabywcy (zapisuje się na karcie kontrahenta, tak jak e-mail)"
+    },
+    {
+     "css": "#items .item:last-of-type [name=item_name]",
+     "label": "pusty wiersz na następną pozycję (pojawia się sam)"
     },
     {
      "css": "button[value=issue]",
@@ -137,11 +145,11 @@
    "page": "/ustawienia",
    "steps": [
     {
-     "css": "select[name=ksef_env]",
+     "css": "select[name=ksef_env] + .picker input",
      "label": "Środowisko KSeF (testowe albo produkcyjne)"
     },
     {
-     "css": "select[name=ksef_auth]",
+     "css": "select[name=ksef_auth] + .picker input",
      "label": "Logowanie: certyfikat albo token"
     },
     {
@@ -196,7 +204,7 @@
      "label": "e-mail nowej osoby (to jej login)"
     },
     {
-     "css": "form:has(input[type=email]) select[name=role]",
+     "css": "form:has(input[type=email]) select[name=role] + .picker input",
      "label": "rola (co widzi w programie)"
     },
     {
@@ -239,6 +247,27 @@
     }
    ],
    "image": "kontrahent-notatki.png"
+  },
+  {
+   "id": "kontrahent-umowa-pdf",
+   "title": "Karta kontrahenta: podpisana umowa PDF",
+   "page": "/kontrahenci/1#umowy",
+   "steps": [
+    {
+     "css": "#umowa-pdf input[name=file]",
+     "label": "wybierz plik umowy (PDF albo zdjęcie, do 25 MB)"
+    },
+    {
+     "css": "#umowa-pdf input[name=number]",
+     "label": "numer, data zawarcia i okres umowy (od, do)"
+    },
+    {
+     "css": "#umowa-pdf button",
+     "text": "Dodaj umowę",
+     "label": "Dodaj umowę: umowa trafia też do modułu Umowy"
+    }
+   ],
+   "image": "kontrahent-umowa-pdf.png"
   },
   {
    "id": "kontrahent-gus",
@@ -323,8 +352,13 @@
    "page": "/wz",
    "steps": [
     {
-     "css": "select[name=rodzaj]",
+     "css": "select[name=rodzaj] + .picker input",
      "label": "filtr: wybierz WZ bez faktury"
+    },
+    {
+     "css": ".wz-opts label",
+     "text": "pozycja zbiorcza",
+     "label": "na fakturze: wszystkie pozycje z WZ albo jedna pozycja zbiorcza (nazwa do wpisania)"
     },
     {
      "css": "button",

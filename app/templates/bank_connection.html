@@ -15,8 +15,8 @@
   {% elif c.state == 'expired' %}<span class="badge warn">zgoda wygasła</span>
   {% else %}<span class="badge warn">błąd</span>{% endif %}
   <br><span class="muted">
-  {% if c.valid_until %}Zgoda do {{ c.valid_until|date }}{% if c.days_left is not none and c.state == 'active' %} (zostało {{ c.days_left }} dni){% endif %} · {% endif %}
-  Ostatnie pobranie: {{ c.last_sync|date if c.last_sync else 'jeszcze nie' }}
+  {% if c.valid_until %}Zgoda do {{ c.valid_until|lokalnie|date }}{% if c.days_left is not none and c.state == 'active' %} (zostało {{ c.days_left }} dni){% endif %} · {% endif %}
+  Ostatnie pobranie: {{ c.last_sync|lokalnie|date if c.last_sync else 'jeszcze nie' }}
   {% for a in c.accounts %}<br>{{ a.name or 'Rachunek' }} {{ a.iban }} {{ a.currency }}{% endfor %}
   {% if c.last_error %}<br><span style="color:var(--warn)">{{ c.last_error }}</span>{% endif %}</span></div>
   <span class="spacer"></span>

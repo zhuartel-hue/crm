@@ -27,6 +27,10 @@ ROLES = {
     "handlowiec": "Handlowiec",
     "magazyn": "Magazyn / serwis",
 }
+# Rola konta zakladanego z karty pracownika (modul Pracownicy). Nie ma jej w ROLES: nie wybiera sie jej na liscie
+# uzytkownikow i nie da sie na nia zmienic innego konta; konto "Pracownik" nie placi ceny planu (app/plan_change.py).
+EMPLOYEE_ROLE = "pracownik"
+ROLE_LABELS = {**ROLES, EMPLOYEE_ROLE: "Pracownik (tylko własny panel)"}
 ROLE_HINTS = {
     "wlasciciel": "Wszystko, także użytkownicy, Claude i ustawienia.",
     "ksiegowosc": "Faktury, koszty, bank, należności i ustawienia firmy. Bez zarządzania użytkownikami.",
@@ -35,15 +39,21 @@ ROLE_HINTS = {
 }
 
 # Sciezki zawsze dostepne po zalogowaniu.
-_COMMON = ("/konto", "/logout", "/firma/", "/static", "/zdjecia", "/sw.js", "/pomoc/")
+_COMMON = ("/konto", "/logout", "/firma/", "/static", "/zdjecia", "/sw.js", "/pomoc/", "/operator", "/szukaj/")
 # Czego rola NIE moze (prefiksy sciezek). Wlasciciel moze wszystko.
 _DENY = {
     "ksiegowosc": ("/ustawienia/uzytkownicy", "/dostep", "/import"),
-    "handlowiec": ("/ustawienia", "/dostep", "/import", "/bank", "/koszty", "/dziennik", "/naleznosci", "/raporty"),
+    "handlowiec": ("/ustawienia", "/dostep", "/import", "/bank", "/koszty", "/dziennik", "/naleznosci", "/raporty",
+                   "/pracownicy"),
 }
 # Magazyn: tylko to, co jest tu wymienione.
 _ALLOW_ONLY = {
-    "magazyn": ("/start", "/wz", "/produkty", "/sprzet", "/zadania", "/kalendarz", "/zamowienia"),
+    "magazyn": ("/start", "/wz", "/produkty", "/sprzet", "/zadania", "/kalendarz", "/zamowienia", "/moj"),
+}
+# Pracownik: tylko wlasny panel i konto; zadnych wspolnych stron z danymi firmy (wyszukiwarka, zdjecia, zmiana firmy).
+_ONLY = {
+    EMPLOYEE_ROLE: ("/moj", "/konto", "/logout", "/static", "/sw.js", "/pomoc/", "/firma/logo",
+                    "/ustawienia/kolumny"),  # szerokosci kolumn tabel: zapis tylko dla tej osoby
 }
 
 MAX_FAILED = 5
@@ -60,6 +70,8 @@ def now() -> dt.datetime:
 def can_open(role: str | None, path: str) -> bool:
     """Czy rola moze otworzyc te strone programu."""
     role = role or "wlasciciel"
+    if role in _ONLY:
+        return path == "/" or path.startswith(_ONLY[role])
     if role == "wlasciciel" or path == "/" or path.startswith(_COMMON):
         return True
     if role in _ALLOW_ONLY:
@@ -107,6 +119,18 @@ def _by_login(db: Session, login: str) -> User | None:
 
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$")
+
+
+def _operator_address(email: str) -> bool:
+    """Adres operatora Sygnavo: konto z takim loginem lub e-mailem widzi Panel Sygnavo (dane wszystkich firm)."""
+    return email.strip().lower() in set(config.OPERATORS) | {config.ADMIN_LOGIN.lower()}
+
+
+def _blocked_operator_address(db: Session, request: Request, email: str) -> bool:
+    """Klient (nie operator) nie moze dac adresu operatora zadnemu kontu w swojej organizacji."""
+    from .operator_panel import is_operator  # unikamy importu cyklicznego
+
+    return _operator_address(email) and not is_operator(db, request)
 
 
 def _email_taken(db: Session, email: str, without: int | None = None) -> bool:
@@ -239,7 +263,8 @@ def _page(request: Request, db: Session, owner: User, **ctx):
     from .main import render  # unikamy importu cyklicznego
 
     people = db.scalars(select(User).where(User.organisation_id == owner.organisation_id).order_by(User.login)).all()
-    return render(request, db, "users.html", people=people, roles=ROLES, role_hints=ROLE_HINTS, me=owner, **ctx)
+    return render(request, db, "users.html", people=people, roles=ROLES, role_hints=ROLE_HINTS, me=owner,
+                  role_labels=ROLE_LABELS, **ctx)
 
 
 @router.get("/ustawienia/uzytkownicy")
@@ -257,7 +282,7 @@ def users_add(request: Request, login: str = Form(""), name: str = Form(""), ema
     error = None
     if not EMAIL_RE.match(email) or len(email) > 80:
         error = "Podaj poprawny adres e-mail: to będzie login tej osoby."
-    elif _email_taken(db, email):
+    elif _email_taken(db, email) or _blocked_operator_address(db, request, email):
         error = "Ten adres e-mail ma już konto."
     elif role not in ROLES:
         error = "Wybierz rolę."
@@ -279,16 +304,18 @@ def users_edit(user_id: int, request: Request, name: str = Form(""), email: str 
     owner = _owner(request, db)
     u = _member(db, owner, user_id)
     email = email.strip().lower()
-    if email and (not EMAIL_RE.match(email) or _email_taken(db, email, without=u.id)):
+    if email and (not EMAIL_RE.match(email) or _email_taken(db, email, without=u.id)
+                  or (email != (u.email or "").lower() and _blocked_operator_address(db, request, email))):
         return _page(request, db, owner, error="Ten adres e-mail jest niepoprawny albo ma już inne konto.")
-    new_role = role if role in ROLES else u.role
+    # Konto pracownika zostaje kontem pracownika (zarzadza nim karta pracownika), innego konta nie da sie nim zrobic.
+    new_role = u.role if u.role == EMPLOYEE_ROLE else (role if role in ROLES else u.role)
     new_active = active == "1"
     if (u.role == "wlasciciel" and (new_role != "wlasciciel" or not new_active)
             and _owners_left(db, owner.organisation_id, u.id) == 0):
         return _page(request, db, owner, error="Organizacja musi mieć co najmniej jednego aktywnego właściciela.")
     u.name, u.email, u.role, u.active = name.strip()[:200], email[:200], new_role, new_active
     audit(db, f"www ({owner.login})", "user.edit",
-          f"Użytkownik {u.login}: rola {ROLES[u.role]}, {'aktywny' if u.active else 'wyłączony'}")
+          f"Użytkownik {u.login}: rola {ROLE_LABELS.get(u.role, u.role)}, {'aktywny' if u.active else 'wyłączony'}")
     db.commit()
     request.session["flash"] = f"Zapisano: {u.login}."
     return RedirectResponse("/ustawienia/uzytkownicy", status_code=303)
@@ -303,6 +330,9 @@ def users_reset_password(user_id: int, request: Request, password: str = Form(""
     u.password_hash = pw.hash_password(password)
     u.must_change_password = u.id != owner.id
     u.failed_logins, u.locked_until = 0, None
+    if u.id != owner.id:
+        from . import recovery
+        recovery.notify_access_change(u, "Nadano nowe hasło", f"właściciel firmy {owner.login}")
     audit(db, f"www ({owner.login})", "user.password", f"Nadano nowe hasło użytkownikowi {u.login}")
     db.commit()
     request.session["flash"] = f"Nowe hasło dla {u.login} zapisane."
@@ -355,9 +385,11 @@ def login_code(request: Request, code: str = Form(""), db: Session = Depends(get
     if user is None or not user.active or not fresh or (user.locked_until and user.locked_until > now()):
         request.session.clear()
         return RedirectResponse("/login", status_code=303)
-    from . import totp
+    from . import recovery, totp
 
-    if not totp.verify(_secret(user), code):
+    backup = recovery.looks_like_backup_code(code)
+    ok = recovery.use_code(user, code) if backup else totp.verify(_secret(user), code)
+    if not ok:
         user.failed_logins = (user.failed_logins or 0) + 1
         if user.failed_logins >= MAX_FAILED:
             user.locked_until, user.failed_logins = now() + LOCK_TIME, 0
@@ -368,10 +400,18 @@ def login_code(request: Request, code: str = Form(""), db: Session = Depends(get
         return templates.TemplateResponse(request, "login_code.html", {"error": "Zły kod. Spróbuj ponownie."},
                                           status_code=401)
     user.failed_logins, user.last_login_at = 0, now()
+    if backup:
+        audit(db, f"www ({user.login})", "user.2fa_backup",
+              f"Logowanie kodem zapasowym, zostało {recovery.codes_left(user)}")
     db.commit()
     nxt = request.session.get("next")
     request.session.clear()
     start_session(request, user)
+    if backup:
+        left = recovery.codes_left(user)
+        request.session["flash"] = (f"Zalogowano kodem zapasowym. Zostało kodów: {left}. "
+                                    "Jeśli zgubiłeś telefon, wyłącz i włącz ponownie weryfikację dwuetapową w Konto.")
+        return RedirectResponse("/konto#2fa", status_code=303)
     if user.must_change_password:
         request.session["must_change"] = True
         return RedirectResponse("/konto", status_code=303)
@@ -383,7 +423,10 @@ def account_context(request: Request, db: Session) -> dict:
     from . import totp
 
     user = db.get(User, request.session.get("user_id") or 0)
-    ctx = {"me": user, "has_2fa": bool(user and has_2fa(user)), "totp_qr": None, "totp_secret": None}
+    from . import recovery
+
+    ctx = {"me": user, "has_2fa": bool(user and has_2fa(user)), "totp_qr": None, "totp_secret": None,
+           "codes_left": recovery.codes_left(user) if user else 0, "new_codes": None, "codes_txt": ""}
     pending = request.session.get("totp_pending")
     if user is not None and pending and not has_2fa(user):
         ctx["totp_qr"] = totp.qr_svg(totp.uri(pending, user.login))
@@ -394,7 +437,7 @@ def account_context(request: Request, db: Session) -> dict:
 def _account_page(request: Request, db: Session, **extra):
     from .main import render
 
-    return render(request, db, "account.html", **account_context(request, db), **extra)
+    return render(request, db, "account.html", **{**account_context(request, db), **extra})
 
 
 @router.post("/konto/2fa/start")
@@ -415,12 +458,49 @@ def two_fa_enable(request: Request, code: str = Form(""), db: Session = Depends(
         return RedirectResponse("/konto", status_code=303)
     if not totp.verify(pending, code):
         return _account_page(request, db, error_2fa="Kod się nie zgadza. Sprawdź, czy zegar w telefonie jest dobrze ustawiony.")
+    from . import recovery
+
     user.totp_secret_enc = secretbox.seal(pending)
     request.session.pop("totp_pending", None)
+    codes = recovery.new_codes(user)
     audit(db, f"www ({user.login})", "user.2fa", "Włączono weryfikację dwuetapową")
     db.commit()
-    request.session["flash"] = "Weryfikacja dwuetapowa włączona. Od teraz przy logowaniu podasz też kod z telefonu."
-    return RedirectResponse("/konto", status_code=303)
+    # Kody pokazujemy tylko w tej odpowiedzi (nie w sesji i nie w bazie).
+    request.session["flash"] = "Weryfikacja dwuetapowa włączona. Zapisz kody zapasowe poniżej."
+    return _account_page(request, db, new_codes=codes, codes_txt=recovery.codes_txt(user, codes))
+
+
+@router.post("/konto/2fa/kody")
+def two_fa_new_codes(request: Request, code: str = Form(""), db: Session = Depends(get_db)):
+    """Nowy komplet kodow zapasowych (stare przestaja dzialac). Wymaga kodu z telefonu."""
+    from . import recovery, totp
+
+    user = db.get(User, request.session.get("user_id") or 0)
+    if user is None or not has_2fa(user):
+        return RedirectResponse("/konto", status_code=303)
+    if not totp.verify(_secret(user), code):
+        return _account_page(request, db, error_2fa="Zły kod z telefonu. Kody zapasowe bez zmian.")
+    codes = recovery.new_codes(user)
+    audit(db, f"www ({user.login})", "user.2fa", "Utworzono nowe kody zapasowe")
+    db.commit()
+    request.session["flash"] = "Nowe kody zapasowe gotowe. Poprzednie już nie działają."
+    return _account_page(request, db, new_codes=codes, codes_txt=recovery.codes_txt(user, codes))
+
+
+@router.post("/konto/email-zapasowy")
+def recovery_email(request: Request, email: str = Form(""), db: Session = Depends(get_db)):
+    user = db.get(User, request.session.get("user_id") or 0)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    email = email.strip().lower()
+    if email and (not EMAIL_RE.match(email) or len(email) > 200):
+        return _account_page(request, db, error_recovery="Podaj poprawny adres e-mail.")
+    user.recovery_email = email
+    audit(db, f"www ({user.login})", "user.recovery_email",
+          "Ustawiono zapasowy e-mail" if email else "Usunięto zapasowy e-mail")
+    db.commit()
+    request.session["flash"] = "Zapisano zapasowy e-mail." if email else "Usunięto zapasowy e-mail."
+    return RedirectResponse("/konto#odzyskiwanie", status_code=303)
 
 
 @router.post("/konto/2fa/wylacz")
@@ -432,7 +512,7 @@ def two_fa_disable(request: Request, code: str = Form(""), db: Session = Depends
         return RedirectResponse("/konto", status_code=303)
     if not totp.verify(_secret(user), code):
         return _account_page(request, db, error_2fa="Zły kod. Weryfikacja dwuetapowa nadal jest włączona.")
-    user.totp_secret_enc = ""
+    user.totp_secret_enc, user.recovery_codes = "", ""
     audit(db, f"www ({user.login})", "user.2fa", "Wyłączono weryfikację dwuetapową")
     db.commit()
     request.session["flash"] = "Weryfikacja dwuetapowa wyłączona."
@@ -444,8 +524,27 @@ def users_reset_2fa(user_id: int, request: Request, db: Session = Depends(get_db
     """Zgubiony telefon: wlasciciel wylacza 2FA tej osobie, ona wlacza ja ponownie na nowym telefonie."""
     owner = _owner(request, db)
     u = _member(db, owner, user_id)
-    u.totp_secret_enc = ""
+    u.totp_secret_enc, u.recovery_codes = "", ""
+    if u.id != owner.id:
+        from . import recovery
+        recovery.notify_access_change(u, "Wyłączono weryfikację dwuetapową", f"właściciel firmy {owner.login}")
     audit(db, f"www ({owner.login})", "user.2fa", f"Wyłączono weryfikację dwuetapową użytkownikowi {u.login}")
     db.commit()
     request.session["flash"] = f"Weryfikacja dwuetapowa dla {u.login} wyłączona."
+    return RedirectResponse("/ustawienia/uzytkownicy", status_code=303)
+
+
+@router.post("/ustawienia/uzytkownicy/{user_id}/link")
+def users_send_reset_link(user_id: int, request: Request, db: Session = Depends(get_db)):
+    """Wlasciciel wysyla osobie z firmy link do ustawienia nowego hasla (nie zna i nie widzi jej hasla)."""
+    from . import recovery
+
+    owner = _owner(request, db)
+    u = _member(db, owner, user_id)
+    if not recovery.recipients(u):
+        return _page(request, db, owner, error=f"{u.login} nie ma adresu e-mail. Ustaw hasło ręcznie.")
+    recovery.start_reset(db, u)
+    audit(db, f"www ({owner.login})", "user.reset_request", f"Wysłano link do zmiany hasła: {u.login}")
+    db.commit()
+    request.session["flash"] = f"Link do zmiany hasła wyjdzie do {u.login} w ciągu minuty."
     return RedirectResponse("/ustawienia/uzytkownicy", status_code=303)

@@ -49,15 +49,16 @@
 <section class="card st-queue" id="st-queue">
   <div class="st-hero-h"><h2>Czeka na Ciebie</h2>{% if waiting.total %}<span class="st-count">{{ waiting.total }}</span>{% endif %}
     <span class="spacer"></span>
-    <span class="st-chips">{% if waiting.costs %}<a href="/koszty">Koszty {{ waiting.costs }}</a>{% endif %}{% if waiting.orders %}<a href="/zamowienia?status=new">Zamówienia {{ waiting.orders }}</a>{% endif %}{% if waiting.overdue %}<a href="/naleznosci?filtr=po-terminie">Po terminie {{ waiting.overdue }}</a>{% endif %}</span>
+    <span class="st-chips">{% if waiting.costs %}<a href="/koszty">Koszty {{ waiting.costs }}</a>{% endif %}{% if waiting.orders %}<a href="/zamowienia?status=new">Zamówienia {{ waiting.orders }}</a>{% endif %}{% if waiting.overdue %}<a href="/naleznosci?filtr=po-terminie">Po terminie {{ waiting.overdue }}</a>{% endif %}{% if waiting.staff %}<a href="/pracownicy/wnioski">Pracownicy {{ waiting.staff }}</a>{% endif %}</span>
   </div>
   {% for it in waiting['items'] %}<div class="st-item {{ 'first' if loop.first }}" data-kind="{{ it.kind }}">
     <div class="st-item-h"><span class="st-tag {{ it.kind }}">{{ it.tag }}</span><span class="spacer"></span><span class="muted st-age">{{ it.age }}</span></div>
-    <a class="st-item-t" href="{{ it.href }}"><b>{{ it.title }}</b><span class="n">{{ it.amount|money }}{{ '' if it.currency == 'PLN' else ' ' ~ it.currency }}</span></a>
+    <a class="st-item-t" href="{{ it.href }}"><b>{{ klink(it.cid, it.title, inner=True) }}</b>{% if it.amount is not none %}<span class="n">{{ it.amount|money }}{{ '' if it.currency == 'PLN' else ' ' ~ it.currency }}</span>{% endif %}</a>
     <div class="muted st-item-s">{{ it.sub }}</div>
     <div class="st-act">
     {% if it.kind == 'cost' %}<form method="post" action="/start/koszt/{{ it.id }}"><button class="btn small st-ink" name="action" value="accepted" data-key="ok">Zatwierdź{% if loop.first %} <kbd>↵</kbd>{% endif %}</button><button class="btn small" name="action" value="rejected" data-key="no">Odrzuć{% if loop.first %} <kbd>Esc</kbd>{% endif %}</button></form>
     {% elif it.kind == 'order' %}<form method="post" action="/start/zamowienie/{{ it.id }}"><button class="btn small st-ink" data-key="ok">Potwierdź{% if loop.first %} <kbd>↵</kbd>{% endif %}</button></form>
+    {% elif it.kind == 'staff' %}<a class="btn small st-ink" href="{{ it.href }}" data-key="ok">Otwórz{% if loop.first %} <kbd>↵</kbd>{% endif %}</a>
     {% else %}<a class="btn small st-ink" href="/poczta/nowa?faktura={{ it.id }}&amp;przypomnienie=1" data-key="ok" title="Otwiera szkic maila, nic nie wysyła się samo">Przypomnij{% if loop.first %} <kbd>↵</kbd>{% endif %}</a>{% endif %}
     </div>
   </div>{% else %}<p class="muted st-empty">Nic nie czeka. Wszystko załatwione.</p>{% endfor %}

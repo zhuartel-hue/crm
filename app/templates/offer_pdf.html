@@ -43,7 +43,6 @@ body { margin: 0; font-family: Inter, "DejaVu Sans", sans-serif; font-size: 8.6p
 .card .ph.empty span { font-family: "Inter Display", Inter, sans-serif; font-size: 13pt; color: #c3cad4; font-weight: 500; letter-spacing: .02em; }
 .card .body { flex: 1; min-width: 0; }
 .card .nm { font-size: 10pt; font-weight: 600; line-height: 1.3; }
-.card .code { font-size: 7pt; color: #8a93a1; margin-top: .4mm; }
 ul.spec { margin: 2mm 0 0; padding: 0; list-style: none; columns: 2; column-gap: 6mm; }
 ul.spec li { position: relative; padding-left: 3mm; margin-bottom: .6mm; font-size: 7.8pt; color: #4b5563; break-inside: avoid; }
 ul.spec li:before { content: ""; position: absolute; left: 0; top: 1.5mm; width: 1.1mm; height: 1.1mm; border-radius: 50%; background: #0a8fdc; }
@@ -151,7 +150,7 @@ table.t .lp { color: #9aa3af; width: 7mm; }
   <div><div class="lbl">Sprzedawca</div><div class="nm">{{ c.name }}</div>
     {% for l in c.address_lines %}{{ l }}<br>{% endfor %}{% if c.nip %}<span class="mut">NIP {{ c.nip }}</span>{% endif %}</div>
   <div><div class="lbl">Nabywca</div><div class="nm">{{ o.recipient_name }}</div>
-    <span style="white-space:pre-line">{{ o.recipient_address }}</span>{% if o.contractor and o.contractor.nip %}<br><span class="mut">NIP {{ o.contractor.nip }}</span>{% endif %}</div>
+    <span style="white-space:pre-line">{{ o.recipient_address }}</span>{% if o.recipient_country and o.recipient_country != 'PL' %}<br>{{ country_name(o.recipient_country) }}{% endif %}{% if o.contractor and o.contractor.nip %}<br><span class="mut">NIP {{ o.contractor.nip }}</span>{% endif %}</div>
 </div>
 
 {% if tpl == 'katalog' %}
@@ -159,7 +158,7 @@ table.t .lp { color: #9aa3af; width: 7mm; }
 {% for it in o.items %}{% set x = extras.get(it.id or loop.index0, {}) %}
 <div class="card {{ 'svc' if not (x.photo or x.bullets) }}">
   <div class="ph {{ 'empty' if not x.photo }}">{% if x.photo %}<img src="{{ x.photo }}" alt="">{% else %}<span>{{ '%02d' % loop.index }}</span>{% endif %}</div>
-  <div class="body"><div class="nm">{{ it.name }}</div>{% if it.code %}<div class="code">{{ it.code }}</div>{% endif %}{{ bullets(x) }}</div>
+  <div class="body"><div class="nm">{{ it.name }}</div>{{ bullets(x) }}</div>
   <div class="price"><div class="lbl">Wartość brutto</div><div class="g">{{ it.gross|money }} zł</div>
     <div class="calc">{{ it.quantity|qty }} {{ it.unit }} × {{ it.unit_price|money if it.unit_price is not none }} zł {{ unit_word }}<br>netto {{ it.net|money }} · VAT {{ it.vat_rate }}{{ '%' if it.vat_rate.isdigit() }}</div></div>
 </div>
@@ -197,7 +196,7 @@ table.t .lp { color: #9aa3af; width: 7mm; }
   </div>
 </div>
 <div class="pay">
-  {% if c.bank_account %}<div><div class="lbl">Rachunek</div>{{ c.bank_account }}{% if c.bank_name %}<br><span class="mut">{{ c.bank_name }}</span>{% endif %}</div>{% endif %}
+  {% if o.pay_account %}<div><div class="lbl">Rachunek</div>{{ o.pay_account }}{% if o.pay_bank_name %}<br><span class="mut">{{ o.pay_bank_name }}</span>{% endif %}</div>{% endif %}
   <div><div class="lbl">Kontakt</div>{% if c.phone %}{{ c.phone }}<br>{% endif %}{{ c.email }}</div>
   {% if o.valid_until %}<div><div class="lbl">Ważność</div>Oferta ważna do {{ o.valid_until|date }}</div>{% endif %}
 </div>

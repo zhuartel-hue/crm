@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_doc_nav.html" import back_nav with context %}
+{% block title %}Grafik{% endblock %}
+{% block content %}
+{{ back_nav('/wizyty', 'Wizyty', 'Grafik') }}
+<div class="row"><h1>Grafik</h1><span class="spacer"></span><a class="btn" href="/wizyty">Wizyty</a></div>
+<p class="muted appt-help">Osoby przyjmujące klientów i ich godziny pracy, gabinety i urządzenia oraz czas usług. Godziny wpisz jak <b>9:00-17:00</b>; puste pole = dzień wolny.</p>
+<form method="post" action="/ustawienia/grafik" data-dn-form>
+<div class="card"><h2 class="appt-h2">Osoby</h2>
+  <div class="tbl-scroll"><table class="appt-staff">
+  <thead><tr><th>Imię i nazwisko</th><th>Kolor</th>{% for d in DAYS %}<th>{{ d }}</th>{% endfor %}<th>Aktywna</th></tr></thead>
+  <tbody>
+  {% for r in people %}{% set h = hours_of(r) %}
+  <tr><td><input type="hidden" name="person_id" value="{{ r.id }}"><input name="person_name" value="{{ r.name }}" aria-label="Imię i nazwisko"></td>
+    <td><input type="color" name="person_color" value="{{ r.color }}" aria-label="Kolor"></td>
+    {% for d in range(7) %}<td><input name="person_h_{{ r.id }}_{{ d }}" value="{{ h.get(d, '') }}" placeholder="wolne" aria-label="{{ DAYS[d] }}" class="appt-hrs"></td>{% endfor %}
+    <td><input type="checkbox" name="person_active" value="{{ r.id }}" {{ 'checked' if r.active }} aria-label="Aktywna"></td></tr>
+  {% endfor %}
+  <tr class="appt-new"><td><input type="hidden" name="person_id" value=""><input name="person_name" placeholder="+ nowa osoba, np. Anna Kowalska" aria-label="Nowa osoba"></td>
+    <td><input type="color" name="person_color" value="#2563eb" aria-label="Kolor"></td>
+    {% for d in range(7) %}<td><input name="person_h_new{{ people|length }}_{{ d }}" value="{{ '9:00-17:00' if d < 5 else '' }}" placeholder="wolne" aria-label="{{ DAYS[d] }}" class="appt-hrs"></td>{% endfor %}
+    <td></td></tr>
+  </tbody></table></div>
+</div>
+<div class="card"><h2 class="appt-h2">Gabinety i urządzenia</h2>
+  <p class="muted appt-help">Opcjonalnie. Gdy wybierzesz gabinet przy wizycie, program pilnuje, żeby nie był zajęty dwa razy.</p>
+  <table class="appt-rooms"><tbody>
+  {% for r in rooms %}<tr><td><input type="hidden" name="room_id" value="{{ r.id }}"><input name="room_name" value="{{ r.name }}" aria-label="Nazwa gabinetu"><input type="hidden" name="room_color" value="{{ r.color }}"></td>
+    <td><label class="appt-chk"><input type="checkbox" name="room_active" value="{{ r.id }}" {{ 'checked' if r.active }}>aktywny</label></td></tr>{% endfor %}
+  <tr><td><input type="hidden" name="room_id" value=""><input name="room_name" placeholder="+ nowy gabinet, np. Gabinet 1, Laser" aria-label="Nowy gabinet"><input type="hidden" name="room_color" value=""></td><td></td></tr>
+  </tbody></table>
+</div>
+<div class="card"><h2 class="appt-h2">Czas usług</h2>
+  {% if services %}<table class="appt-svc"><tbody>
+  {% for p in services %}<tr><td><a href="/produkty/{{ p.id }}">{{ p.name }}</a></td><td class="n">{{ p.price_gross|money if p.price_gross is not none }}{{ ' zł' if p.price_gross is not none }}</td>
+    <td class="n"><input type="number" name="svc_{{ p.id }}" min="0" max="720" step="5" value="{{ p.duration_minutes or '' }}" placeholder="min" aria-label="Czas usługi {{ p.name }} w minutach"></td><td class="muted">min</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">Nie ma jeszcze usług. Dodaj je w <a href="/produkty/nowy">Produktach</a> jako „usługa” (np. „Mezoterapia igłowa”, cena brutto), a potem wpisz tu, ile trwają.</p>{% endif %}
+</div>
+<div class="row" style="margin-bottom:16px"><button class="btn primary">Zapisz grafik</button></div>
+</form>
+{% endblock %}

@@ -1,6 +1,8 @@
 """Osoby kontaktowe: dodawanie przy kontrahencie, wyszukiwanie, poczta rozpoznaje firme po mailu osoby, import z Firmao."""
 import json
 
+from tests.test_list_width import live_app  # noqa: F401  (serwer dla testu w przegladarce)
+
 
 def _contractor(client, name="Hurt Sp. z o.o.", nip="5260250995"):
     r = client.post("/kontrahenci/nowy", data={"name": name, "nip": nip, "is_company": "1", "street": "Długa 2",
@@ -124,15 +126,23 @@ def test_contractor_mail_history_per_contact(client):
             MailMessage(account_id=acc.id, direction="in", subject="Zamówienie od Anny", from_addr="anna@hurt.pl", date=now),
             MailMessage(account_id=acc.id, direction="out", subject="Oferta dla Bartka", to_addrs="Bartek <bartek@hurt.pl>",
                         date=now),
-            MailMessage(account_id=acc.id, direction="in", subject="Obcy mail", from_addr="ktos@inny.pl", date=now)])
+            MailMessage(account_id=acc.id, direction="in", subject="Obcy mail", from_addr="ktos@inny.pl", date=now),
+            MailMessage(account_id=acc.id, direction="in", subject="Od księgowej", from_addr="ksiegowa@hurt.pl", date=now),
+            MailMessage(account_id=acc.id, direction="in", subject="Z gmaila", from_addr="ktos@gmail.com", date=now)])
         db.commit()
         aid = a.id
     page = client.get(f"/kontrahenci/{cid}/maile").text
     assert "Zamówienie od Anny" in page and "Oferta dla Bartka" in page and "Obcy mail" not in page
+    assert "Od księgowej" in page and "Z gmaila" not in page  # cała domena firmy, bez darmowych poczt
     page = client.get(f"/kontrahenci/{cid}/maile?osoba={aid}").text
     assert "Zamówienie od Anny" in page and "Oferta dla Bartka" not in page
     card = client.get(f"/kontrahenci/{cid}").text
     assert "Cała historia" in card and "Oferta dla Bartka" in card
+    person = client.get(f"/kontakty/{aid}").text
+    assert "Maile z tą osobą (1)" in person and "Zamówienie od Anny" in person
+    assert "Oferta dla Bartka" not in person and "Obcy mail" not in person and "Od księgowej" not in person
+    assert f'href="/kontrahenci/{cid}"' in person  # firma jako link do karty
+    assert "wroc=/kontakty/" in person
 
 
 def test_contractor_links_and_full_card(client):
@@ -178,3 +188,166 @@ def test_contractor_files(client):
     assert client.get(f"/kontrahenci/{cid}/pliki/{fid}").status_code == 404
     client.post("/firma/1")
     assert "Plik usunięty" in client.post(f"/kontrahenci/{cid}/pliki/{fid}/usun").text
+
+
+def test_contact_edit_form_shows_person(client):
+    """Klik w osobę na liście otwiera jej dane, nie pusty formularz nowej osoby."""
+    from app.db import SessionLocal
+    from app.models import Contact
+
+    cid = _contractor(client)
+    client.post("/kontakty/nowy", data={"first_name": "Andrzej", "last_name": "Bruski", "position": "Prezes",
+                                       "email": "andrzej@hurt.pl", "phone": "600300400", "contractor_id": str(cid)})
+    with SessionLocal() as db:
+        pid = db.query(Contact).one().id
+    assert f'href="/kontakty/{pid}"' in client.get("/kontakty").text
+    page = client.get(f"/kontakty/{pid}").text
+    assert "Nowa osoba kontaktowa</h1>" not in page
+    assert "<h1>Andrzej Bruski</h1>" in page
+    assert 'value="Andrzej"' in page and 'value="Bruski"' in page and 'value="600300400"' in page
+    assert f'action="/kontakty/{pid}"' in page and "Usuń osobę" in page
+    r = client.post(f"/kontakty/{pid}", data={"first_name": "Andrzej", "last_name": "Bruski", "position": "Dyrektor",
+                                            "contractor_id": str(cid)}, follow_redirects=False)
+    assert r.status_code in (302, 303)
+    with SessionLocal() as db:
+        assert db.query(Contact).count() == 1 and db.get(Contact, pid).position == "Dyrektor"
+
+
+def test_contractor_tabs_mails_after_notes(client):
+    """Zakładka Maile stoi zaraz za Notatkami, przed Fakturami."""
+    cid = _contractor(client)
+    card = client.get(f"/kontrahenci/{cid}").text
+    tabs = card[card.index('id="ktabs"'):]
+    assert tabs.index('href="#notatki"') < tabs.index('href="#maile"') < tabs.index('href="#faktury"')
+
+
+def test_klink_inside_row_link_is_span():
+    from app.main import _klink
+    s = str(_klink(7, "Hurt & Co", inner=True))
+    assert s.startswith('<span class="klink"') and 'data-href="/kontrahenci/7"' in s and "Hurt &amp; Co" in s
+    assert str(_klink(None, "X", inner=True)) == "X"
+
+
+def test_contractor_mail_list_whole_row_opens_mail(client):
+    """Wlasciciel 2.12.2026: na liscie maili kontrahenta otwieral sie mail tylko po kliknieciu w temat;
+    caly wiersz ma prowadzic do maila, a podglad tresci bez gwiazdek z Firmao ("**Adres:**")."""
+    import datetime as dt
+
+    from app.db import SessionLocal
+    from app.models import MailAccount, MailMessage
+
+    cid = _contractor(client, name="Gmina Test", nip="5551908755")
+    with SessionLocal() as db:
+        acc = MailAccount(company_id=1, email="biuro2@margot.pl")
+        db.add(acc)
+        db.flush()
+        m = MailMessage(account_id=acc.id, direction="in", subject="dane do faktury", from_addr="d@gminatest.pl",
+                        body_text="**Nabywca:** Gmina **Adres:** ul. Prosta 1", date=dt.datetime(2026, 3, 26, 11, 59))
+        db.add(m)
+        from app.models import Contractor
+        db.get(Contractor, cid).email = "urzad@gminatest.pl"
+        db.commit()
+        mid = m.id
+    page = client.get(f"/kontrahenci/{cid}/maile").text
+    assert f'data-href="/poczta/{mid}"' in page and "mrow-link" in page
+    assert "Nabywca: Gmina Adres: ul. Prosta 1" in page and "**" not in page.split("dane do faktury", 1)[1][:400]
+    assert client.get(f"/poczta/{mid}").status_code == 200
+
+
+def test_contact_mail_list_in_columns(client):
+    """Wlasciciel 2.12.2026: lista "Maile z ta osoba" ma miec rowne kolumny (Data, rodzaj, Od / do, Temat)
+    jak "Cala historia"; wiersze nadal sie rozwijaja (podglad, Odpowiedz, Otworz)."""
+    import datetime as dt
+
+    from app.db import SessionLocal
+    from app.models import Contact, MailAccount, MailMessage
+
+    cid = _contractor(client, name="Polipol Test", nip="7811851577")
+    with SessionLocal() as db:
+        acc = MailAccount(company_id=1, email="biuro3@margot.pl")
+        db.add(acc)
+        p = Contact(company_id=1, contractor_id=cid, first_name="Honorata", email="h@polipoltest.pl")
+        db.add(p)
+        db.flush()
+        db.add(MailMessage(account_id=acc.id, direction="in", subject="Wymiana kamer", from_addr="h@polipoltest.pl",
+                           from_name="Karnecka, Honorata", date=dt.datetime(2026, 11, 3, 11, 51)))
+        db.commit()
+        pid = p.id
+    page = client.get(f"/kontakty/{pid}").text
+    head = page.split('class="ml-row ml-head"', 1)[1][:200]
+    assert head.index("Data") < head.index("Od / do") < head.index("Temat")
+    row = page.split('<summary class="ml-row"', 1)[1].split("</summary>", 1)[0]
+    assert row.index("03.11.2026") < row.index("odebrany") < row.index("Karnecka") < row.index("Wymiana kamer")
+    assert "Otwórz" in page and "Odpowiedz" in page
+
+
+def test_contact_firm_field_next_to_last_name(live_app, tmp_path):
+    """Wlasciciel 2.12.2026: pole Firma na karcie osoby w pierwszym wierszu obok nazwiska, bez osobnego wiersza
+    i bez dwukrotnej nazwy. Prawdziwa przegladarka: uklad (komputer, 1000 px, telefon), zmiana firmy z podpowiedzi
+    (fragment bez polskich znakow), zapis z firma i bez firmy, ekran po kazdym kliknieciu."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    import pytest
+
+    from tests.test_list_width import _node_playwright
+
+    if not _node_playwright():
+        pytest.skip("brak node + playwright")
+    base, c = live_app
+    long = "POLIPOL MEBLE POLSKA SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ SPÓŁKA KOMANDYTOWA"
+    for name, nip in ((long, "5260250995"), ("Żółta Łódź Sp. z o.o.", "7740001454")):
+        r = c.post("/kontrahenci/nowy", data={"name": name, "nip": nip, "is_company": "1", "street": "Długa 2",
+                                             "postal_code": "00-002", "city": "Warszawa", "country": "PL"})
+        assert r.status_code in (200, 303)
+    page = c.get("/kontrahenci?q=polipol").text
+    import re
+    cid = int(re.findall(r'href="/kontrahenci/(\d+)"', page)[0])
+    r = c.post("/kontakty/nowy", data={"first_name": "Honorata", "last_name": "Karnecka", "email": "h@polipol.pl",
+                                     "contractor_id": str(cid)})
+    assert r.status_code in (200, 303)
+    pid = int(re.findall(r'href="/kontakty/(\d+)"', c.get("/kontakty").text)[0])
+    root = Path(__file__).parent.parent
+    res = subprocess.run(["node", str(root / "tests" / "js" / "contact_firm.js"), base, "test-haslo", str(pid),
+                          "zolta lodz", str(tmp_path)], cwd=root / "tests" / "js", capture_output=True, text=True,
+                         timeout=120)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert not out["errors"], out["errors"]
+    d = out["desk"]
+    assert d["firma"]["top"] == d["nazwisko"]["top"] == d["imie"]["top"], d          # jeden wiersz
+    assert d["firma"]["left"] > d["nazwisko"]["right"], d                             # po prawej od nazwiska
+    assert d["stanowisko"]["top"] > d["imie"]["top"] and d["telefon2"]["top"] == d["stanowisko"]["top"], d
+    assert d["firma"]["w"] > 1.8 * d["nazwisko"]["w"], d                              # zajmuje wolne miejsce
+    assert d["value"] == long and d["selectHidden"], d                                # wspolna wyszukiwarka
+    assert d["label"] == "Firma · karta firmy" and d["link"].endswith(f"/kontrahenci/{cid}"), d  # nazwa tylko raz
+    assert d["pageW"] <= d["viewW"], d
+    assert out["sugg"] == ["Żółta Łódź Sp. z o.o."], out["sugg"]
+    assert out["afterPick"]["value"] == "Żółta Łódź Sp. z o.o.", out["afterPick"]
+    a = out["afterSave"]  # jak dotad: wraca na karte firmy osoby, teraz nowej, z komunikatem i osoba na liscie
+    assert a["url"].startswith("/kontrahenci/") and a["url"] != f"/kontrahenci/{cid}", a["url"]
+    assert "Zapisano: Honorata Karnecka." in a["text"] and "Żółta Łódź" in a["text"], a["text"][:300]
+    assert out["reopened"]["value"] == "Żółta Łódź Sp. z o.o." and "karta firmy" in out["reopened"]["label"]
+    assert out["afterClear"]["url"] == "/kontakty" and "Zapisano: Honorata Karnecka." in out["afterClear"]["text"]
+    n = out["noFirm"]
+    assert n["value"] == "" and n["label"] == "Firma" and n["firma"]["top"] == n["nazwisko"]["top"], n
+    m = out["w1000"]  # dwie kolumny: Imie, Nazwisko / Firma na cala szerokosc
+    assert m["imie"]["top"] == m["nazwisko"]["top"] < m["firma"]["top"] < m["stanowisko"]["top"], m
+    t = out["w390"]  # telefon: jedna kolumna, bez przewijania w bok
+    assert t["imie"]["top"] < t["nazwisko"]["top"] < t["firma"]["top"] < t["stanowisko"]["top"], t
+    assert t["firma"]["w"] == t["nazwisko"]["w"] and t["pageW"] <= t["viewW"], t
+
+
+def test_contractor_actions_under_tabs_on_left(client):
+    """Wlasciciel 3.12.2026 ("trzeba przeniesc je"): +Faktura, +WZ, +Oferta, E-mail, SMS nie stoja w prawym
+    gornym rogu przy nazwie, tylko w wierszu pod zakladkami, po lewej."""
+    cid = _contractor(client)
+    card = client.get(f"/kontrahenci/{cid}").text
+    head = card[:card.index('id="ktabs"')]
+    assert f'href="/faktury/nowa?kontrahent={cid}"' not in head and f'href="/wz/nowa?kontrahent={cid}"' not in head
+    acts = card[card.index('id="kactions"'):]
+    acts = acts[:acts.index("</div>")]
+    order = [f'/faktury/nowa?kontrahent={cid}', f'/wz/nowa?kontrahent={cid}', f'/oferty/nowa?kontrahent={cid}', '>E-mail<', 'href="#sms"']
+    pos = [acts.index(x) for x in order]
+    assert pos == sorted(pos) and "spacer" not in acts

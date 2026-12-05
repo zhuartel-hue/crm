@@ -37,4 +37,5 @@ def status() -> dict:
         log = []
     return {"this_app": {"version": config.APP_VERSION, "test_panel": config.TEST_PANEL},
             "production": _json("produkcja.json"), "test_panel": _json("test.json"),
-            "github": _json("github.json"), "deploy_log": log}
+            "github": _json("github.json"), "monitoring": _json("straz.json"),
+            "backup_restore_test": _json("test-odtwarzania.json"), "deploy_log": log}

@@ -182,3 +182,25 @@ def test_nip_requires_login():
     from app.main import app
     with TestClient(app) as anon:
         assert anon.get("/nip/5551859956", follow_redirects=False).status_code == 303
+
+
+def test_contractor_suggestions_by_nip(client):
+    """Pole NIP podpowiada kontrahentow z bazy po cyfrach (myslniki ignorowane), tylko z biezacej firmy."""
+    client.post("/kontrahenci/nowy", data={"name": "Auto Nip Sp. z o.o.", "nip": "555-185-99-56", "is_company": "1", "city": "Chojnice"})
+    client.post("/kontrahenci/nowy", data={"name": "Inny Klient", "nip": "1234567890", "is_company": "1"})
+    rows = client.get("/kontrahenci/po-nip", params={"nip": "5551859"}).json()
+    assert [r["name"] for r in rows] == ["Auto Nip Sp. z o.o."]
+    assert rows[0]["city"] == "Chojnice"
+    assert client.get("/kontrahenci/po-nip", params={"nip": "PL 555-18"}).json()[0]["name"] == "Auto Nip Sp. z o.o."
+    assert client.get("/kontrahenci/po-nip", params={"nip": "55"}).json() == []
+    assert client.get("/kontrahenci/po-nip", params={"nip": "5551859956", "pomin": rows[0]["id"]}).json() == []
+    # Formularze maja pola NIP z podpowiedziami.
+    assert 'data-client-nip="contractor"' in client.get("/faktury/nowa").text
+    assert "data-client-nip-remote" in client.get("/kontrahenci/nowy").text
+    assert "data-client-nip-remote" in client.get("/koszty/nowa").text
+
+
+def test_contractor_suggestions_by_nip_isolated(client):
+    client.post("/kontrahenci/nowy", data={"name": "Tylko Margot", "nip": "5551859956", "is_company": "1"})
+    client.post("/firma/2")
+    assert client.get("/kontrahenci/po-nip", params={"nip": "5551859956"}).json() == []

@@ -3,7 +3,7 @@
 Przebieg (uwierzytelnianie.md, sesja-interaktywna.md):
 1. POST /auth/challenge -> challenge, timestampMs
 2. POST /auth/ksef-token z "token|timestampMs" zaszyfrowanym RSA-OAEP (klucz KsefTokenEncryption)
-3. GET /auth/rev2/{ref} (Bearer authenticationToken) az status 200
+3. GET /auth/{ref} (Bearer authenticationToken) az status 200
 4. POST /auth/token/redeem -> accessToken
 5. POST /sessions/online (FA(3), klucz AES zaszyfrowany kluczem SymmetricKeyEncryption)
 6. POST /sessions/online/{ref}/invoices -> numer referencyjny faktury
@@ -17,10 +17,15 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from .. import net
 from . import ENVIRONMENTS
 from .crypto import SessionKey, encrypt_token, sha256_b64
 
 FORM_CODE_FA3 = {"systemCode": "FA (3)", "schemaVersion": "1-0E", "value": "FA"}
+
+
+MIN_INTERVAL = 0.5  # s miedzy zadaniami: 2 na sekunde, z duzym zapasem do limitu KSeF (8 na sekunde)
+RETRIES_429 = 5
 
 
 class KsefError(Exception):
@@ -60,6 +65,10 @@ class KsefClient:
         self.poll_timeout = poll_timeout
         self.access_token: str | None = None
         self._certs: list[dict] | None = None
+        # KSeF przyjmuje najwyzej 8 zadan na sekunde: odstep miedzy zadaniami i ponowienie po HTTP 429
+        self.min_interval = MIN_INTERVAL
+        self.sleep = time.sleep
+        self._last_call = 0.0
 
     # --- HTTP ---------------------------------------------------------------
 
@@ -67,10 +76,19 @@ class KsefClient:
         headers = {"Accept": "application/xml" if accept_xml else "application/json"}
         if bearer:
             headers["Authorization"] = f"Bearer {bearer}"
-        try:
-            r = self.http.request(method, path, json=json, headers=headers)
-        except httpx.HTTPError as e:
-            raise KsefError(f"Brak połączenia z KSeF ({self.env}): {e}") from e
+        for attempt in range(RETRIES_429 + 1):
+            wait = self._last_call + self.min_interval - time.monotonic()
+            if wait > 0:
+                self.sleep(wait)
+            try:
+                r = self.http.request(method, path, json=json, headers=headers)
+            except httpx.HTTPError as e:
+                raise KsefError(f"Brak połączenia z KSeF ({self.env}): {e}") from e
+            finally:
+                self._last_call = time.monotonic()
+            if attempt == RETRIES_429 or not net.should_retry(method, r.status_code):
+                break
+            self.sleep(net.retry_after(r, attempt))
         if r.status_code >= 400:
             raise KsefError(*_error_from(r))
         if raw:
@@ -136,7 +154,7 @@ class KsefClient:
     def _finish_auth(self, init: dict) -> str:
         auth_token = init["authenticationToken"]["token"]
         ref = init["referenceNumber"]
-        st = self._poll(lambda: self._call("GET", f"/auth/rev2/{ref}", bearer=auth_token),
+        st = self._poll(lambda: self._call("GET", f"/auth/{ref}", bearer=auth_token),
                         lambda d: d["status"]["code"] != 100)
         code = st["status"]["code"]
         if code != 200:

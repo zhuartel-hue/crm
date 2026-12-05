@@ -1,15 +1,19 @@
 {% extends "base.html" %}
+{% from "_doc_nav.html" import doc_nav, back_nav with context %}
+{% from "_address.html" import address_fields %}
+{% from "_recipient.html" import recipient_fields with context %}
 {% block title %}{{ r.name or 'Nowa umowa' }}{% endblock %}
 {% block content %}
+{{ doc_nav('contract', r.contractor_id, r.name if r.id else 'Nowa umowa') }}
 <div class="row"><h1>{{ r.name if r.id else 'Nowa umowa' }}</h1>
-{% if r.id %}<span class="badge {{ 'm' if r.status == 'active' }}">{{ r.status_label }}</span><span class="muted" style="font-size:13px">{{ r.status_hint }}</span>{% endif %}<span class="spacer"></span>
+{% if r.id %}<span class="badge {{ 'm' if r.status == 'active' }}">{{ r.status_label }}</span><span class="muted" style="font-size:calc(13px*var(--fs,1))">{{ r.status_hint }}</span>{% endif %}<span class="spacer"></span>
 {% if r.id and r.active and r.invoicing %}<form method="post" action="/umowy/{{ r.id }}/teraz" onsubmit="return confirm('Utworzyć teraz fakturę za {{ r.next_date|date }}?')"><button class="btn">Utwórz teraz</button></form>{% endif %}
 {% if r.id and r.active %}<form method="post" action="/umowy/{{ r.id }}/zakoncz" onsubmit="return confirm('Zakończyć umowę z dniem dzisiejszym? Kolejne faktury nie będą tworzone.')"><button class="btn">Zakończ umowę</button></form>{% endif %}
 {% if r.id and not r.active %}<form method="post" action="/umowy/{{ r.id }}/wznow"><button class="btn">Wznów umowę</button></form>{% endif %}
 <a class="btn" href="/umowy">Wróć</a></div>
 {% if r.last_error %}<div class="error">Ostatnia próba się nie udała: {{ r.last_error }}</div>{% endif %}
 <div class="split">
-<form method="post" action="{{ '/umowy/%d' % r.id if r.id else '/umowy/nowa' }}">
+<form method="post" data-dn-form action="{{ '/umowy/%d' % r.id if r.id else '/umowy/nowa' }}">
 <div class="card">
   <div class="grid">
     <div><label>Numer umowy (drukowany na fakturach)</label><input name="number" value="{{ r.number or '' }}" placeholder="np. 12/2026"></div>
@@ -18,44 +22,108 @@
     <div><label>Data zawarcia</label><input type="date" name="signed_date" value="{{ r.signed_date.isoformat() if r.signed_date }}"></div>
     <div><label>Obowiązuje od</label><input type="date" name="start_date" value="{{ r.start_date.isoformat() if r.start_date }}"></div>
     <div><label>Obowiązuje do</label><input type="date" name="end_date" value="{{ r.end_date.isoformat() if r.end_date }}">
-      <div class="muted" style="font-size:12px">Puste = bezterminowo: faktury idą, dopóki nie zakończysz umowy.</div></div>
+      <div class="muted" style="font-size:calc(12px*var(--fs,1))">Puste = bezterminowo: faktury idą, dopóki nie zakończysz umowy.</div></div>
     <div><label>Kontrahent z bazy</label><select name="contractor_id" id="contractor"><option value="">— wpisz ręcznie —</option>
-      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-email="{{ (c.email or '').split(',')[0] }}" {{ 'selected' if c.id == r.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
-    <div><label>NIP</label><input name="buyer_nip" value="{{ r.buyer_nip }}" inputmode="numeric"></div>
-    <div style="grid-column:1/-1"><label>Nabywca</label><input name="recipient_name" id="recipient_name" value="{{ r.buyer_name }}"></div>
-    <div style="grid-column:1/-1"><label>Adres</label><textarea name="recipient_address" id="recipient_address" rows="2">{{ r.buyer_address }}</textarea></div>
+      {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" data-payer="{{ c.invoice_buyer_id or '' }}" data-nip="{{ c.nip }}" data-city="{{ c.city }}" data-name="{{ c.name }}" data-address="{{ c.address_lines|join('\n') }}" data-country="{{ c.country or 'PL' }}" data-email="{{ c.invoice_to }}" {{ 'selected' if c.id == r.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div><label>NIP</label><input name="buyer_nip" id="buyer_nip" data-client-nip="contractor" value="{{ r.buyer_nip }}" inputmode="numeric"></div>
+    <div style="grid-column:1/-1"><label>Nabywca</label><input name="recipient_name" id="recipient_name" data-client="contractor" value="{{ r.buyer_name }}"></div>
+    {{ address_fields("recipient_address", r.buyer_address, "Adres", "recipient_country", r.buyer_country) }}
+    <div style="grid-column:1/-1">{{ recipient_fields(r, contractors) }}</div>
     <div style="grid-column:1/-1"><label>Adnotacje do umowy (tylko w programie)</label><textarea name="contract_notes" rows="2" placeholder="np. warunki, zakres serwisu, aneksy">{{ r.contract_notes or '' }}</textarea></div>
   </div>
 </div>
-<div class="card">
-  <h2 style="margin-top:0">Faktury cykliczne</h2>
-  <p><label><input type="checkbox" name="invoicing" value="1" id="invoicing" {{ 'checked' if r.invoicing }}> Wystawiaj faktury cykliczne z tej umowy</label></p>
+<div class="card rec" id="rec-card">
+  <style>
+  /* Faktury cykliczne: tylko wyglad i uklad (kroki), nazwy pol i dzialanie bez zmian. Rozmiary liter przez var(--fs,1). */
+  .rec-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+  .rec-head h2{margin:0}
+  .rec-sum{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:4px;background:var(--accent-weak);color:var(--accent);font-size:calc(13px*var(--fs,1));font-weight:600;line-height:1.4}
+  .rec-sum.off{background:var(--line2);color:var(--muted)}
+  .rec-sum svg{width:14px;height:14px;flex:none}
+  .rec-toggle{display:inline-flex;align-items:center;gap:8px;margin:10px 0 0;color:var(--text);font-size:calc(14px*var(--fs,1));font-weight:500;cursor:pointer}
+  .rec-toggle input{appearance:none;-webkit-appearance:none;width:34px;height:20px;margin:0;border-radius:10px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .15s}
+  .rec-toggle input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+  .rec-toggle input:checked{background:var(--accent)}
+  .rec-toggle input:checked::after{transform:translateX(14px)}
+  .rec-toggle input:focus-visible{outline:0;box-shadow:0 0 0 3px var(--accent-weak)}
+  .rec-step{border-top:1px solid var(--line2);margin-top:12px;padding-top:12px}
+  .rec-st{display:flex;align-items:baseline;gap:8px;margin:0 0 10px}
+  .rec-no{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--accent-weak);color:var(--accent);font-size:calc(12px*var(--fs,1));font-weight:700;flex:none;align-self:center}
+  .rec-st b{font-size:calc(15px*var(--fs,1));font-weight:650;color:var(--text)}
+  .rec-st span.muted{font-size:calc(13px*var(--fs,1))}
+  .rec-g{display:grid;gap:10px 14px;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .rec-g>div{grid-column:span 2;min-width:0}
+  .rec-g>.w3{grid-column:span 3}.rec-g>.w4{grid-column:span 4}.rec-g>.w6{grid-column:1/-1}
+  .rec-g label{margin-bottom:4px}
+  .rec-hint{color:var(--muted);font-size:calc(12px*var(--fs,1));line-height:1.4;margin-top:4px}
+  .rec-modes{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rec-modes .choice{align-items:flex-start;gap:8px;padding:9px 11px}
+  .rec-modes .choice input{margin:3px 0 0}
+  .rec-modes .choice span{display:block}
+  .rec-mode-t{font-weight:600;font-size:calc(14px*var(--fs,1))}
+  .rec-mode-d{color:var(--muted);font-size:calc(12px*var(--fs,1));line-height:1.4;margin-top:1px}
+  .rec-save{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+  .rec-save .choice{border:0;padding:0;background:none;font-size:calc(13px*var(--fs,1))}
+  .rec-save .choice:has(input:checked){background:none}
+  .rec-save input[name=tpl_name]{flex:1 1 220px;width:auto}
+  @media (max-width:700px){.rec-g{grid-template-columns:1fr 1fr}.rec-g>div,.rec-g>.w3,.rec-g>.w4{grid-column:1/-1}
+    .rec-g>.half{grid-column:span 1}.rec-modes{grid-template-columns:1fr}}
+  </style>
+  <div class="rec-head"><h2>Faktury cykliczne</h2>
+    <span class="rec-sum{{ '' if r.invoicing else ' off' }}" id="rec-sum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="rec-sum-t">{% if r.invoicing and r.next_date %}Najbliższa faktura: {{ r.next_date|date }}{% elif not r.invoicing %}wyłączone{% endif %}</span></span></div>
+  <label class="rec-toggle"><input type="checkbox" name="invoicing" value="1" id="invoicing" {{ 'checked' if r.invoicing }}> Wystawiaj faktury cykliczne z tej umowy</label>
   <div id="inv-opts">
-  <div class="grid">
-    <div><label>Co ile</label><select name="interval_months">{% for k, v in INTERVALS.items() %}<option value="{{ k }}" {{ 'selected' if r.interval_months == k }}>{{ v }}</option>{% endfor %}</select></div>
-    <div><label>Dzień miesiąca (0 = ostatni)</label><input name="day_of_month" type="number" min="0" max="28" value="{{ r.day_of_month }}"></div>
-    <div><label>Najbliższa faktura</label><input type="date" name="next_date" value="{{ r.next_date.isoformat() if r.next_date }}" required></div>
-    <div><label>Termin płatności (dni)</label><input name="due_days" type="number" min="0" value="{{ r.due_days }}"></div>
-    <div><label>Płatność</label><select name="payment_method">{% for k, v in PAYMENT_METHODS.items() %}<option value="{{ k }}" {{ 'selected' if r.payment_method == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="rec-step">
+    <div class="rec-st"><span class="rec-no">1</span><b>Kiedy</b><span class="muted">termin pierwszej i kolejnych faktur</span></div>
+    <div class="rec-g">
+      <div class="half"><label>Co ile</label><select name="interval_months">{% for k, v in INTERVALS.items() %}<option value="{{ k }}" {{ 'selected' if r.interval_months == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="half"><label>Dzień miesiąca</label><input name="day_of_month" type="number" min="0" max="28" value="{{ r.day_of_month }}">
+        <div class="rec-hint">0 = ostatni dzień miesiąca</div></div>
+      <div><label>Najbliższa faktura</label><input type="date" name="next_date" value="{{ r.next_date.isoformat() if r.next_date }}" required></div>
+    </div>
   </div>
-  <h2>Co program ma zrobić w tym dniu</h2>
-  <div class="grid">
-    {% for k, v in MODES.items() %}<label class="choice"><input type="radio" name="mode" value="{{ k }}" {{ 'checked' if r.mode == k }}> {{ v[:1]|upper }}{{ v[1:] }}</label>{% endfor %}
+  <div class="rec-step">
+    <div class="rec-st"><span class="rec-no">2</span><b>Płatność</b><span class="muted">co trafi na fakturę</span></div>
+    {% set bl = brands() %}{% set kb = bank_accounts() %}
+    <div class="rec-g">
+      <div class="half"><label>Płatność</label><select name="payment_method">{% for k, v in PAYMENT_METHODS.items() %}<option value="{{ k }}" {{ 'selected' if r.payment_method == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="half"><label>Termin płatności (dni)</label><input name="due_days" type="number" min="0" value="{{ r.due_days }}"></div>
+      {% if bl %}<div><label>Marka (logo na fakturze i w mailu)</label><select name="brand_id"><option value="">logo firmy</option>
+        {% for b in bl %}<option value="{{ b.id }}" {{ 'selected' if r.brand_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
+      {% if kb|length > 1 %}<div class="w4"><label>Konto do przelewu</label><select name="bank_account_id">
+        <option value="">konto domyślne firmy</option>
+        {% for a in kb %}<option value="{{ a.id }}" {{ 'selected' if r.bank_account_id == a.id }}>{{ a.title }}{{ ' (domyślne)' if a.is_default }}</option>{% endfor %}</select></div>{% endif %}
+    </div>
   </div>
-  <div class="grid" id="send-opts" style="margin-top:12px">
-    <div><label>E-mail klienta</label><input name="email_to" id="email_to" value="{{ r.email_to }}" inputmode="email"></div>
-    <div><label>Wysyłaj z adresu</label><select name="mail_account_id"><option value="">pierwsza skrzynka firmy</option>
-      {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == r.mail_account_id }}>{{ a.email }}</option>{% endfor %}</select></div>
-    <div style="grid-column:1/-1"><label>Szablon maila</label><select name="template_id" id="tpl">
-      {% for t in tpls %}<option value="{{ t.id }}" data-subject="{{ t.subject }}" data-body="{{ t.body }}" {{ 'selected' if t.id == (r.template_id or default_tpl_id) }}>{{ t.name }}{{ ' (domyślny)' if t.id == default_tpl_id }}</option>{% endfor %}</select></div>
-    <div style="grid-column:1/-1"><label>Temat maila</label><input name="mail_subject" id="mail_subject"></div>
-    <div style="grid-column:1/-1"><label>Treść maila</label><textarea name="mail_body" id="mail_body" rows="6"></textarea>
-      <div class="muted" style="font-size:12px">Program wstawi: <code>{numer}</code> faktury, <code>{kwota}</code>, <code>{termin}</code> płatności, <code>{konto}</code>, <code>{nabywca}</code>, <code>{firma}</code>, <code>{miesiac}</code> ({{ period.miesiac }}), <code>{okres}</code> ({{ period.okres }}). Faktura w PDF idzie w załączniku.</div></div>
-    <div style="grid-column:1/-1"><label class="choice"><input type="radio" name="tpl_save" value="update" checked> Zmiany zapisz w tym szablonie (dotyczy wszystkich umów z tym szablonem)</label>
-      <label class="choice"><input type="radio" name="tpl_save" value="new"> Zapisz jako nowy szablon o nazwie:</label>
-      <input name="tpl_name" placeholder="np. Rozliczenie usługi – klienci prywatni"></div>
+  <div class="rec-step">
+    <div class="rec-st"><span class="rec-no">3</span><b>Co program ma zrobić w tym dniu</b></div>
+    {% set MODE_HINTS = {'draft': 'Faktura czeka, aż ją sprawdzisz i wystawisz.', 'issue': 'Faktura wystawiona, bez maila do klienta.', 'send': 'Faktura wystawiona, PDF idzie mailem do klienta.'} %}
+    <div class="rec-modes">
+      {% for k, v in MODES.items() %}<label class="choice"><input type="radio" name="mode" value="{{ k }}" {{ 'checked' if r.mode == k }}><span><span class="rec-mode-t">{{ v[:1]|upper }}{{ v[1:] }}</span>{% if MODE_HINTS[k] %}<span class="rec-mode-d">{{ MODE_HINTS[k] }}</span>{% endif %}</span></label>{% endfor %}
+    </div>
   </div>
-  {% if not has_mail %}<p class="muted">Wysyłka mailem wymaga skrzynki w <a href="/ustawienia/poczta">Ustawieniach poczty</a>.</p>{% endif %}
+  <div class="rec-step">
+    <div class="rec-st"><span class="rec-no">4</span><b>Wysyłka mailem</b><span class="muted">używana, gdy wybierzesz „wystawia i wysyła mailem”</span></div>
+    <div class="rec-g">
+    {% if accounts %}<div class="w3"><label>Wysyłaj z adresu (skrzynka)</label><select name="mail_account_id" id="tpl-acc"><option value="">pierwsza skrzynka firmy{{ ' (' ~ (accounts|sort(attribute='id')|first).email ~ ')' if accounts }}</option>
+        {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == r.mail_account_id }}>{{ mail_label(a) }}{{ ' · ' ~ a.email if mail_label(a) != a.email }}</option>{% endfor %}</select>
+        <div class="rec-hint">Lista szablonów obok pokazuje szablony tej skrzynki i wspólne.</div></div>{% endif %}
+    <div class="w3"><label>Szablon maila (treść i stopka)</label><select name="template_id" id="tpl">
+        {% for t in tpls %}<option value="{{ t.id }}" data-acc="{{ t.account_id or '' }}" data-html="{{ '1' if t.body_html }}" data-name="{{ t.name }}" data-subject="{{ t.subject }}" data-body="{{ t.body }}" {{ 'selected' if t.id == (r.template_id or default_tpl_id) }}>{{ t.name }}</option>{% endfor %}</select></div>
+    </div>
+    <input type="hidden" id="tpl-explicit" value="{{ '1' if r.template_id }}">
+    <div class="rec-g" id="send-opts" style="margin-top:10px">
+      <div class="w6"><label>Wyślij fakturę na e-mail</label><input name="email_to" id="email_to" value="{{ r.email_to }}" inputmode="email">
+        <div class="rec-hint">Podpowiada się e-mail do faktur z karty klienta. Możesz wpisać inny tylko dla tej umowy.</div></div>
+      <div class="w6"><label>Temat maila</label><input name="mail_subject" id="mail_subject"></div>
+      <div class="w6"><label>Treść maila</label><textarea name="mail_body" id="mail_body" rows="6"></textarea>
+        <div class="rec-hint">Program wstawi: <code>{numer}</code> faktury, <code>{kwota}</code>, <code>{termin}</code> płatności, <code>{konto}</code>, <code>{nabywca}</code>, <code>{firma}</code>, <code>{miesiac}</code> ({{ period.miesiac }}), <code>{okres}</code> ({{ period.okres }}). Faktura w PDF idzie w załączniku.</div></div>
+      <div class="w6 rec-save"><label class="choice"><input type="radio" name="tpl_save" value="update" checked> Zmiany zapisz w tym szablonie (dotyczy wszystkich umów z tym szablonem)</label>
+        <label class="choice"><input type="radio" name="tpl_save" value="new"> Zapisz jako nowy szablon o nazwie:</label>
+        <input name="tpl_name" placeholder="np. Rozliczenie usługi – klienci prywatni"></div>
+    </div>
+    {% if not has_mail %}<p class="muted" style="margin-bottom:0">Wysyłka mailem wymaga skrzynki w <a href="/ustawienia/poczta">Ustawieniach poczty</a>.</p>{% endif %}
+  </div>
   </div>
 </div>
 <div class="card">
@@ -65,7 +133,7 @@
   <div id="items">
   {% for it in rows %}
     <div class="item grid">
-      <div class="name" style="grid-column:1/-1"><label>Nazwa</label>
+      <div class="name" style="grid-column:1/-1"><label>Nazwa{% if it and it.product_id %}<a class="plink" href="/produkty/{{ it.product_id|int }}" target="_blank" rel="noopener" tabindex="-1" title="Karta produktu (nowa karta)" aria-label="Karta produktu">↗</a>{% endif %}</label>
         <input name="item_name" list="product-list" autocomplete="off" value="{{ it.name if it else '' }}" placeholder="np. Abonament serwisowy za {miesiac}">
         <input type="hidden" name="item_product" value="{{ (it.product_id or '') if it else '' }}"></div>
       <div><label>Ilość</label><input name="item_qty" inputmode="decimal" value="{{ it.quantity if it else '1' }}"></div>
@@ -77,48 +145,64 @@
   {% endfor %}
   </div>
   <datalist id="product-list">{% for pr in products %}<option value="{{ pr.label }}"></option>{% endfor %}</datalist>
-  <p class="row"><button type="button" class="btn" id="add">+ Pozycja</button><span class="spacer"></span><b id="total"></b></p>
+  <p class="row"><span class="spacer"></span><b id="total"></b></p>
   <p class="muted" style="margin-bottom:4px">Na fakturze program sam dopisze: „Na podstawie umowy nr …{{ ' z dnia …' }}”.</p>
-  <div><label>Uwagi na fakturze</label><textarea name="notes" rows="2" placeholder="np. Okres rozliczeniowy: {okres}">{{ r.notes }}</textarea></div>
+  <div><label>Informacje na fakturze (widoczne na dokumencie)</label><textarea name="notes" rows="2" placeholder="np. Okres rozliczeniowy: {okres}">{{ r.notes }}</textarea></div>
 </div>
-<div class="row" style="margin-bottom:16px"><button class="btn primary">Zapisz</button><a class="btn" href="/umowy">Anuluj</a></div>
+<div class="row" style="margin-bottom:16px"><button class="btn primary" data-dn-save>Zapisz</button><a class="btn" href="/umowy">Anuluj</a></div>
 </form>
 <div>
-  <div class="card preview">
-    <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd</div>
-    <div style="font-size:22px;font-weight:700">{{ totals.gross|money }} zł <span class="muted" style="font-size:14px;font-weight:400">brutto · netto {{ totals.net|money }}</span></div>
-    <p>{{ r.interval_label|capitalize }}{% if r.day_of_month %}, {{ r.day_of_month }}. dnia miesiąca{% else %}, ostatniego dnia miesiąca{% endif %}. {{ r.mode_label|capitalize }}.</p>
-    {% if schedule %}<div class="muted" style="font-size:13px">Najbliższe terminy</div>
-    <ul style="margin:6px 0 0;padding-left:18px">{% for d in schedule %}<li>{{ d|date }}</li>{% endfor %}</ul>{% endif %}
+  <div class="card" id="inv-preview">
+    <div class="muted" style="font-size:calc(12px*var(--fs,1));text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Podgląd faktury</div>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1))">Pierwsza faktura</div>
+    <div style="font-size:calc(16px*var(--fs,1));font-weight:700" id="pv-date">{{ r.next_date|date if r.next_date else '—' }}</div>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1))" id="pv-rule">{{ r.interval_label|capitalize }}. {{ r.mode_label|capitalize }}.</div>
+    <div style="margin-top:8px"><div class="muted" style="font-size:calc(12px*var(--fs,1))">Nabywca</div>
+      <b id="pv-buyer">{{ r.buyer_name or '—' }}</b><div id="pv-nip" class="muted" style="font-size:calc(12px*var(--fs,1))"></div>
+      <div id="pv-addr" style="white-space:pre-line;font-size:calc(13px*var(--fs,1))">{{ r.buyer_address }}</div></div>
+    <table style="width:100%;margin-top:8px;font-size:calc(13px*var(--fs,1))"><tbody id="pv-items"></tbody></table>
+    <div style="margin-top:8px;border-top:1px solid var(--line);padding-top:6px">
+      <div class="row" style="justify-content:space-between"><span class="muted">Netto</span><span id="pv-net">{{ totals.net|money }}</span></div>
+      <div class="row" style="justify-content:space-between"><span class="muted">VAT</span><span id="pv-vat">{{ (totals.gross - totals.net)|money }}</span></div>
+      <div class="row" style="justify-content:space-between;font-size:calc(18px*var(--fs,1));font-weight:700"><span>Do zapłaty</span><span id="pv-gross">{{ totals.gross|money }} zł</span></div>
+      <div class="muted" style="font-size:calc(12px*var(--fs,1))" id="pv-due"></div>
+    </div>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px" id="pv-note">Numer faktury program nada przy wystawieniu.</div>
   </div>
   {% if r.id %}<div class="card" id="pliki">
-    <div class="row"><h2 style="margin:0">Dokumenty umowy</h2><span class="spacer"></span><span class="muted" style="font-size:12px">{{ files|length }}</span></div>
+    <div class="row"><h2 style="margin:0">Dokumenty umowy</h2><span class="spacer"></span><span class="muted" style="font-size:calc(12px*var(--fs,1))">{{ files|length }}</span></div>
     {% for f in files %}<div class="row" style="gap:6px;padding:5px 0;border-bottom:1px solid var(--line)">
       <div style="flex:1;min-width:0"><a href="/umowy/{{ r.id }}/pliki/{{ f.id }}" target="_blank" rel="noopener">{{ f.title }}</a>
-      <br><span class="muted" style="font-size:12px">{{ f.kind_label }}{% if f.doc_date %} z {{ f.doc_date|date }}{% endif %} · {{ (f.size / 1024)|round|int }} KB{% if f.added_by %} · dodał {{ f.added_by }}{% endif %} · {{ f.created_at|date }}</span></div>
+      <br><span class="muted" style="font-size:calc(12px*var(--fs,1))">{{ f.kind_label }}{% if f.doc_date %} z {{ f.doc_date|date }}{% endif %} · {{ (f.size / 1024)|round|int }} KB{% if f.added_by %} · dodał {{ f.added_by }}{% endif %} · {{ f.created_at|lokalnie|date }}</span></div>
       <a class="btn small" href="/umowy/{{ r.id }}/pliki/{{ f.id }}?pobierz=1">Pobierz</a>
       <form method="post" action="/umowy/{{ r.id }}/pliki/{{ f.id }}/usun" style="margin:0" onsubmit="return confirm('Usunąć plik {{ f.title|e }}?')"><button class="btn small danger" aria-label="Usuń plik">×</button></form>
-    </div>{% else %}<p class="muted" style="font-size:13px">Brak plików. Dodaj skan podpisanej umowy, aneksy, wypowiedzenie.</p>{% endfor %}
-    <form method="post" action="/umowy/{{ r.id }}/pliki" enctype="multipart/form-data" style="margin-top:8px">
+    </div>{% else %}<p class="muted" style="font-size:calc(13px*var(--fs,1))">Brak plików. Dodaj skan podpisanej umowy, aneksy, wypowiedzenie.</p>{% endfor %}
+    <form method="post" action="/umowy/{{ r.id }}/pliki" enctype="multipart/form-data" style="margin-top:8px" data-upload>
       <div class="row" style="gap:6px"><select name="kind" style="width:auto">{% for k, v in FILE_KINDS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
       <input type="date" name="doc_date" style="width:auto" title="data dokumentu (np. podpisania aneksu)"></div>
       <input name="title" placeholder="opis, np. Aneks nr 1: zmiana ceny" style="margin-top:6px">
-      <input type="file" name="files" multiple accept=".pdf,image/*,.doc,.docx,.odt" style="margin-top:6px" required>
+      <input type="file" name="files" multiple accept=".pdf,image/*,.doc,.docx,.odt" required aria-label="Pliki">
       <button class="btn primary small" style="margin-top:6px">Dodaj plik</button>
     </form></div>{% endif %}
-  {% if history %}<div class="card"><div class="muted" style="font-size:13px;margin-bottom:6px">Wystawione z tej umowy</div>
-  {% for i in history %}<div><a href="/faktury/{{ i.id }}">{{ i.display_number }}</a> · {{ i.issue_date|date }} · {{ i.total_gross|money }} zł</div>{% endfor %}</div>{% endif %}
+  {% if history %}<div class="card"><div class="muted" style="font-size:calc(13px*var(--fs,1));margin-bottom:6px">Wystawione z tej umowy</div>
+  <table class="mini fit"><tr><th>Numer</th><th>Data</th><th class="n">Brutto zł</th><th>Zapłata</th><th title="KSeF: ✓ przyjęta, ! błąd, – wystawiona poza Sygnavo">KSeF</th></tr>
+  {% for i in history %}<tr><td class="cut" title="{{ i.display_number }}"><a href="/faktury/{{ i.id }}">{{ i.display_number }}</a></td><td>{{ i.issue_date|date }}</td><td class="n">{{ i.total_gross|money }}</td>
+  <td>{% if i.status == 'draft' %}<span class="badge warn">szkic</span>{% elif i.to_pay <= 0 %}<span class="badge ok">zapłacona</span>{% else %}<span class="badge due">do zapłaty</span>{% endif %}</td>
+  <td>{% if i.ksef_status == 'accepted' %}<span class="badge ok" title="W KSeF {{ i.ksef_number }}">✓</span>{% elif i.ksef_status == 'external' %}<span class="muted" title="Wystawiona poza Sygnavo (Firmao)">–</span>{% elif i.ksef_status in ('rejected', 'error') %}<span class="badge due" title="KSeF: {{ ksef_status_label(i) }}">!</span>{% elif i.ksef_status %}<span class="muted" title="KSeF: {{ ksef_status_label(i) }}">…</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>{% endfor %}
+  </table></div>{% endif %}
   {% if r.id %}<form method="post" action="/umowy/{{ r.id }}/usun" onsubmit="return confirm('Usunąć umowę? Wystawione faktury zostaną.')"><button class="btn danger small">Usuń</button></form>{% endif %}
 </div>
 </div>
 {% endblock %}
 {% block scripts %}
 <script>const PRODUCTS = {{ products_json|safe }};</script>
-<script src="/static/wz.js"></script>
+<script src="/static/wz.js?v=5"></script><script src="/static/recipient.js?v=2"></script>
 <script>
 (function () {
   const sel = document.getElementById('contractor'), mail = document.getElementById('email_to');
-  sel.addEventListener('change', () => { const o = sel.selectedOptions[0]; if (o && o.dataset.email && !mail.value) mail.value = o.dataset.email; });
+  // E-mail do faktur z karty klienta; adres wpisany recznie zostaje, chyba ze byl podpowiedzia poprzedniego klienta.
+  let auto = mail.value;
+  sel.addEventListener('change', () => { const o = sel.selectedOptions[0]; if (o && o.dataset.email && (!mail.value || mail.value === auto)) { mail.value = o.dataset.email; auto = mail.value; } });
   const opts = document.getElementById('send-opts');
   const upd = () => { const m = document.querySelector('[name=mode]:checked'); opts.style.display = m && m.value === 'send' ? '' : 'none'; };
   document.querySelectorAll('[name=mode]').forEach((x) => x.addEventListener('change', upd)); upd();
@@ -126,8 +210,104 @@
   const upd2 = () => { io.style.display = inv.checked ? '' : 'none'; };
   inv.addEventListener('change', upd2); upd2();
   const tpl = document.getElementById('tpl'), subj = document.getElementById('mail_subject'), body = document.getElementById('mail_body');
-  const fillTpl = () => { const o = tpl.selectedOptions[0]; if (o) { subj.value = o.dataset.subject || ''; body.value = o.dataset.body || ''; } };
+  const htmlNote = document.createElement('div'); htmlNote.className = 'rec-hint';
+  body.after(htmlNote);
+  const fillTpl = () => { const o = tpl.selectedOptions[0]; if (o) { subj.value = o.dataset.subject || ''; body.value = o.dataset.body || '';
+    const rich = o.dataset.html === '1'; subj.readOnly = body.readOnly = rich;
+    htmlNote.innerHTML = rich ? 'Szablon z grafiką (logo, stopka). Zmieniasz go w <a href="/szablony/' + o.value + '">Szablonach</a>; tu widać wersję tekstową.' : ''; } };
   tpl.addEventListener('change', fillTpl); fillTpl();
+  // szablony innych skrzynek ukryte (marki sie nie mieszaja)
+  const accSel = document.getElementById('tpl-acc');
+  const firstAcc = {{ ((accounts|sort(attribute='id')|first).id if accounts else '')|tojson }};
+  const filterTpl = (refill) => {
+    const acc = String(accSel.value || firstAcc || '');
+    let cur = tpl.selectedOptions[0], ok = null;
+    for (const o of tpl.options) { const hide = !!o.dataset.acc && o.dataset.acc !== acc; o.disabled = hide; o.hidden = hide; }
+    // Dokladnie jeden domyslny szablon na skrzynke (liczony na serwerze: wlasny, potem wspolny).
+    const EFF = {{ eff_default_json|safe }}, defId = String(EFF[acc] || '');
+    for (const o of tpl.options) { o.textContent = o.dataset.name + (o.value === defId ? ' (domyślny)' : ''); }
+    const explicit = document.getElementById('tpl-explicit');
+    if (refill || !(explicit && explicit.value)) {
+      const def = [...tpl.options].find(o => o.value === defId);
+      if (def && def !== cur) { tpl.value = def.value; fillTpl(); tpl.dispatchEvent(new Event('change')); return; }
+    }
+    if (cur && cur.disabled) {
+      ok = [...tpl.options].find(o => !o.disabled && o.dataset.acc === acc) || [...tpl.options].find(o => !o.disabled);
+      if (ok) { tpl.value = ok.value; if (refill) fillTpl(); tpl.dispatchEvent(new Event('change')); }
+    }
+  };
+  if (accSel) { accSel.addEventListener('change', () => filterTpl(true)); filterTpl(false); }
+})();
+// Podglad faktury na zywo: data pierwszej faktury (nie przed "Obowiazuje od", nie po "Obowiazuje do"), nabywca, pozycje, kwoty.
+(function () {
+  const $ = (n) => document.querySelector('[name="' + n + '"]');
+  const MONTHS = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+  const iso = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const dim = (y, m, day) => { const last = new Date(y, m + 1, 0).getDate(); return new Date(y, m, day === 0 ? last : Math.min(day, last)); };
+  const pl = (d) => d ? String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear() : '—';
+  const toIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const num = (v) => { const x = parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')); return isNaN(x) ? 0 : x; };
+  const money = (x) => x.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function firstDate() {
+    const day = Math.max(0, Math.min(28, parseInt($('day_of_month').value || '1', 10) || 0));
+    const nx = iso($('next_date').value), st = iso($('start_date').value);
+    let d = nx ? dim(nx.getFullYear(), nx.getMonth(), day) : null;
+    if (st && (!d || d < st)) { d = dim(st.getFullYear(), st.getMonth(), day); if (d < st) d = dim(st.getFullYear(), st.getMonth() + 1, day); }
+    return d;
+  }
+  function fill(text, d) {
+    if (!d) return text;
+    return text.replace(/\{okres\}/g, String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear())
+      .replace(/\{miesiac\}/g, MONTHS[d.getMonth()] + ' ' + d.getFullYear()).replace(/\{rok\}/g, d.getFullYear());
+  }
+  function render() {
+    const d = firstDate(), end = iso($('end_date').value), inv = document.getElementById('invoicing').checked;
+    const dateEl = document.getElementById('pv-date');
+    if (!inv) dateEl.textContent = 'faktury cykliczne wyłączone';
+    else if (d && end && d > end) dateEl.textContent = 'brak: umowa kończy się ' + pl(end);
+    else dateEl.textContent = pl(d);
+    // Jedno zdanie w naglowku sekcji: najblizsza faktura i rytm (z tych samych wyliczen co podglad).
+    const sum = document.getElementById('rec-sum'), sumT = document.getElementById('rec-sum-t');
+    if (sum) {
+      const ivs = $('interval_months'), dy = Math.max(0, Math.min(28, parseInt($('day_of_month').value || '1', 10) || 0));
+      sum.classList.toggle('off', !inv || !d || !!(end && d > end));
+      if (!inv) sumT.textContent = 'wyłączone';
+      else if (!d) sumT.textContent = 'podaj datę najbliższej faktury';
+      else if (end && d > end) sumT.textContent = 'brak kolejnej faktury: umowa kończy się ' + pl(end);
+      else sumT.textContent = 'Najbliższa faktura: ' + pl(d) + ', potem ' + (ivs ? ivs.selectedOptions[0].textContent : '')
+        + ', ' + (dy === 0 ? 'ostatniego dnia miesiąca' : dy + '. dnia');
+    }
+    const iv = $('interval_months'), md = document.querySelector('[name=mode]:checked');
+    document.getElementById('pv-rule').textContent = (iv ? iv.selectedOptions[0].textContent : '') + (md ? ' · ' + (md.parentNode.querySelector('.rec-mode-t') || md.parentNode).textContent.trim() : '');
+    document.getElementById('pv-buyer').textContent = $('recipient_name').value || '—';
+    const nip = $('buyer_nip').value; document.getElementById('pv-nip').textContent = nip ? 'NIP ' + nip : '';
+    const st = $('recipient_address__street'), pc = $('recipient_address__postal'), ci = $('recipient_address__city');
+    document.getElementById('pv-addr').textContent = [st && st.value, [pc && pc.value, ci && ci.value].filter(Boolean).join(' ')].filter(Boolean).join('\n');
+    const gross = document.getElementById('prices_gross').checked;
+    let tn = 0, tv = 0, tg = 0, rows = '';
+    document.querySelectorAll('#items .item').forEach((it) => {
+      const name = it.querySelector('[name=item_name]').value.trim(); if (!name) return;
+      const q = num(it.querySelector('[name=item_qty]').value), p = num(it.querySelector('[name=item_price]').value);
+      const rt = it.querySelector('[name=item_rate]').value, r = /^\d+$/.test(rt) ? +rt / 100 : 0;
+      let n, g; if (gross) { g = Math.round(q * p * 100) / 100; n = Math.round(g / (1 + r) * 100) / 100; } else { n = Math.round(q * p * 100) / 100; g = Math.round(n * (1 + r) * 100) / 100; }
+      tn += n; tv += g - n; tg += g;
+      rows += '<tr><td style="padding:3px 0">' + esc(fill(name, d)) + '<div class="muted" style="font-size:calc(11px*var(--fs,1))">' + esc(String(q).replace('.', ',')) + ' × ' + money(p) + ' · VAT ' + esc(rt) + (/^\d+$/.test(rt) ? '%' : '') + '</div></td><td style="text-align:right;vertical-align:top">' + money(g) + '</td></tr>';
+    });
+    document.getElementById('pv-items').innerHTML = rows || '<tr><td class="muted">Dodaj pozycje, a pojawią się tutaj.</td></tr>';
+    document.getElementById('pv-net').textContent = money(tn);
+    document.getElementById('pv-vat').textContent = money(tv);
+    document.getElementById('pv-gross').textContent = money(tg) + ' zł';
+    const dd = parseInt($('due_days').value || '0', 10) || 0;
+    document.getElementById('pv-due').textContent = d ? 'Termin płatności ' + pl(new Date(d.getFullYear(), d.getMonth(), d.getDate() + dd)) : '';
+  }
+  // "Obowiazuje od" przesuwa najblizsza fakture, gdy wypadalaby przed poczatkiem umowy
+  $('start_date').addEventListener('change', () => { const st = iso($('start_date').value), nx = iso($('next_date').value); const d = firstDate(); if (st && d && (!nx || nx < st)) $('next_date').value = toIso(d); });
+  const form = document.getElementById('items').closest('form');
+  form.addEventListener('input', render); form.addEventListener('change', render);
+  document.getElementById('items').addEventListener('click', () => setTimeout(render, 0));
+  document.getElementById('add') && document.getElementById('add').addEventListener('click', () => setTimeout(render, 0));
+  setTimeout(render, 0);
 })();
 </script>
 {% endblock %}

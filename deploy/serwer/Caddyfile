@@ -36,3 +36,20 @@
 		Strict-Transport-Security "max-age=31536000"
 	}
 }
+
+# SITE_DOMAIN (opcjonalnie, w /etc/sygnavo/serwer.env): strona sprzedazowa sygnavo.com, statyczne pliki
+# z repozytorium (strona/public, budowane przez strona/build.py). www przekierowuje na adres bez www.
+{$SITE_DOMAIN:http://brak-www.invalid} {
+	@www host www.sygnavo.com
+	redir @www https://sygnavo.com{uri} 308
+	encode gzip
+	root * /srv/strona
+	try_files {path} {path}.html {path}/index.html
+	file_server
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	header /img/* Cache-Control "public, max-age=604800"
+}

@@ -1,0 +1,26 @@
+{# Panel klientki przy wizycie: kontakt, liczniki wizyt, stala notatka i notatki z karty, szybkie dodanie notatki.
+   Ten sam fragment przy pierwszym wyswietleniu i po zmianie klientki (/wizyty/klient/<id>). #}
+{% if c %}
+<div class="card appt-client" id="appt-client-panel" data-cid="{{ c.id }}">
+  <div class="appt-client-n">{{ klink(c.id, c.name) }}</div>
+  {% for ph in [c.phone, c.phone2] if ph %}<div><a href="tel:{{ ph }}">{{ ph }}</a></div>{% endfor %}
+  {% if c.email %}<div class="muted">{{ c.email }}</div>{% endif %}
+  <div class="appt-stats" aria-label="Historia wizyt klientki">
+    <span class="appt-stat"><b>{{ stats.done }}</b> odbyte</span>
+    <span class="appt-stat{{ ' warn' if stats.cancelled }}"><b>{{ stats.cancelled }}</b> odwołane</span>
+    <span class="appt-stat{{ ' bad' if stats.no_show }}"><b>{{ stats.no_show }}</b> nieobecność</span>
+    {% if stats.upcoming %}<span class="appt-stat"><b>{{ stats.upcoming }}</b> zaplanowane</span>{% endif %}
+  </div>
+  {% if c.notes %}<div class="appt-pin" title="Stała notatka z karty klientki">{{ c.notes }}</div>{% endif %}
+  {% set notes = c.note_rows[:3] %}
+  {% if notes %}<div class="appt-notes">{% for n in notes %}<div class="appt-note"><span class="muted">{{ n.at.strftime('%d.%m.%Y') }}{% set who = n.author[5:-1] if n.author.startswith('www (') and n.author.endswith(')') else n.author %}{{ ' · ' ~ who if who }}</span> {{ n.text }}</div>{% endfor %}
+    {% if c.note_rows|length > 3 %}<a class="appt-help" href="/kontrahenci/{{ c.id }}#notatki">Wszystkie notatki ({{ c.note_rows|length }})</a>{% endif %}</div>{% endif %}
+  <form method="post" action="/wizyty/klient/{{ c.id }}/notatka{{ '?pomin=%d' % skip if skip }}" class="appt-addnote" id="appt-addnote">
+    <label for="appt-note-new" class="appt-help muted">Notatka o klientce (zostaje na jej karcie)</label>
+    <textarea name="text" id="appt-note-new" rows="2" placeholder="np. często odwołuje, potwierdzać dzień wcześniej"></textarea>
+    <button class="btn small">Dodaj notatkę</button>
+  </form>
+  {% if history %}<div class="appt-hist"><div class="muted appt-help">Ostatnie wizyty</div>
+    {% for h in history %}<div><a href="/wizyty/{{ h.id }}">{{ h.start_at.strftime('%d.%m.%Y') }}</a> · {{ h.title }} <span class="muted">· {{ h.status_label }}</span></div>{% endfor %}</div>{% endif %}
+</div>
+{% else %}<div id="appt-client-panel"></div>{% endif %}

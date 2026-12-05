@@ -25,14 +25,14 @@
   <div><label>Kategoria</label><input name="category" list="cat-list" value="{{ t.category or '' }}" placeholder="np. serwis, montaż, telefon"></div>
   <div><label>Kto</label><input name="assignee" value="{{ t.assignee or '' }}"></div>
   <div style="grid-column:1/-1"><label>Klient</label><select name="contractor_id"><option value="">—</option>
-    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" {{ 'selected' if c.id == t.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+    {% for c in contractors %}<option value="{{ c.id }}" data-search="{{ c.nip }} {{ c.city }}" data-short="{{ c.short_name }}" {{ 'selected' if c.id == t.contractor_id }}>{{ c.name }}</option>{% endfor %}</select></div>
   {% if contacts %}<div><label>Osoba kontaktowa</label><select name="contact_id"><option value="">—</option>
     {% for p in contacts %}<option value="{{ p.id }}" {{ 'selected' if p.id == t.contact_id }}>{{ p.name }}{{ ' · ' ~ p.phone if p.phone }}</option>{% endfor %}</select></div>{% endif %}
   {% if equipment %}<div><label>Sprzęt</label><select name="equipment_id"><option value="">—</option>
     {% for e in equipment %}<option value="{{ e.id }}" {{ 'selected' if e.id == t.equipment_id }}>{{ e.name }}{{ ' · SN ' ~ e.serial_no if e.serial_no }}</option>{% endfor %}</select></div>
   {% elif t.equipment_id %}<input type="hidden" name="equipment_id" value="{{ t.equipment_id }}">{% endif %}
   <div style="grid-column:1/-1"><label>Adres</label><input name="address" value="{{ t.address or '' }}" placeholder="gdzie jechać">
-    {% if t.address %}<a class="muted" style="font-size:13px" href="https://maps.google.com/?q={{ t.address|urlencode }}" target="_blank" rel="noopener">pokaż na mapie</a>{% endif %}</div>
+    {% if t.address %}<a class="muted" style="font-size:calc(13px*var(--fs,1))" href="https://maps.google.com/?q={{ t.address|urlencode }}" target="_blank" rel="noopener">pokaż na mapie</a>{% endif %}</div>
   {% if t.id %}<div><label>Czas pracy (minuty)</label><input type="number" min="0" name="minutes_spent" value="{{ t.minutes_spent or 0 }}"></div>{% endif %}
 </div></div>
 <datalist id="cat-list">{% for c in categories %}<option value="{{ c }}"></option>{% endfor %}</datalist>
@@ -40,10 +40,10 @@
 </form>
 <div>
 {% if t.id %}
-  <div class="card"><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em">Czas pracy</div>
-    <div style="font-size:22px;font-weight:700">{{ fmt_minutes(t.total_minutes(now)) }}</div>
+  <div class="card"><div class="muted" style="font-size:calc(12px*var(--fs,1));text-transform:uppercase;letter-spacing:.05em">Czas pracy</div>
+    <div style="font-size:calc(22px*var(--fs,1));font-weight:700">{{ fmt_minutes(t.total_minutes(now)) }}</div>
     {% if t.timer_started_at %}<div class="muted">licznik działa od {{ t.timer_started_at.strftime('%H:%M') }}</div>{% endif %}
-    {% if t.contractor %}<p style="margin-bottom:0"><a href="/kontrahenci/{{ t.contractor_id }}">{{ t.contractor.name }}</a>{% if t.contractor.phone %} · <a href="tel:{{ t.contractor.phone }}">{{ t.contractor.phone }}</a>{% endif %}</p>{% endif %}
+    {% if t.contractor %}<p style="margin-bottom:0">{{ klink(t.contractor_id, t.contractor.name) }}{% if t.contractor.phone %} · <a href="tel:{{ t.contractor.phone }}">{{ t.contractor.phone }}</a>{% endif %}</p>{% endif %}
     {% if t.equipment %}<p style="margin-bottom:0">Sprzęt: <a href="/sprzet/{{ t.equipment_id }}">{{ t.equipment.name }}</a></p>{% endif %}
     {% if t.contractor_id %}<p class="row" style="margin-bottom:0"><a class="btn small" href="/wz/nowa?kontrahent={{ t.contractor_id }}">+ WZ</a><a class="btn small" href="/faktury/nowa?kontrahent={{ t.contractor_id }}">+ Faktura</a></p>{% endif %}
   </div>

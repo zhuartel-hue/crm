@@ -88,15 +88,34 @@ def hero(db: Session, company_id: int, period: str, today: dt.date) -> dict:
             "best": best if best["v"] > 0 else None, "dots": DOTS, "today": today}
 
 
-def queue(db: Session, company_id: int, today: dt.date, ksef_on: bool = False) -> dict:
-    """Sprawy czekajace na decyzje: koszty do weryfikacji, nowe zamowienia, faktury po terminie."""
+def queue(db: Session, company_id: int, today: dt.date, ksef_on: bool = False, employees: bool = False) -> dict:
+    """Sprawy czekajace na decyzje: koszty do weryfikacji, nowe zamowienia, faktury po terminie
+    oraz (modul Pracownicy) wnioski pracownikow i prosby o poprawke czasu pracy."""
     items: list[dict] = []
+    staff_n = 0
+    if employees:
+        from . import pracownicy
+        from .models import Absence, TimeCorrection
+
+        staff_n = pracownicy.pending_count(db, company_id)
+        for a in db.scalars(select(Absence).where(Absence.company_id == company_id, Absence.status == "pending")
+                            .order_by(Absence.created_at, Absence.id).limit(QUEUE_PER_KIND)):
+            items.append({"kind": "staff", "id": a.id, "tag": "Wniosek", "href": "/pracownicy/wnioski",
+                          "title": a.employee.name, "cid": None, "amount": None, "currency": "PLN",
+                          "sub": pracownicy.describe(a), "since": a.created_at.date() if a.created_at else None})
+        for c in db.scalars(select(TimeCorrection).where(TimeCorrection.company_id == company_id,
+                                                         TimeCorrection.status == "open")
+                            .order_by(TimeCorrection.created_at, TimeCorrection.id).limit(QUEUE_PER_KIND)):
+            items.append({"kind": "staff", "id": c.id, "tag": "Poprawka czasu",
+                          "href": f"/pracownicy/{c.employee_id}/czas?m={c.day:%Y-%m}", "title": c.employee.name,
+                          "cid": None, "amount": None, "currency": "PLN", "sub": f"{c.day:%d.%m}: {c.text[:120]}",
+                          "since": c.created_at.date() if c.created_at else None})
     costs_q = select(PurchaseInvoice).where(PurchaseInvoice.company_id == company_id, PurchaseInvoice.status == "new")
     costs_n = db.scalar(select(func.count()).select_from(costs_q.subquery())) or 0
     for p in db.scalars(costs_q.order_by(PurchaseInvoice.issue_date.asc(), PurchaseInvoice.id.asc())
                         .limit(QUEUE_PER_KIND)):
         items.append({"kind": "cost", "id": p.id, "tag": "Koszt", "href": f"/koszty/{p.id}",
-                      "title": f"{p.seller_name or p.seller_nip or 'Dostawca'}",
+                      "title": f"{p.seller_name or p.seller_nip or 'Dostawca'}", "cid": p.contractor_id,
                       "amount": p.gross, "currency": p.currency,
                       "sub": f"Faktura {p.invoice_number}" + (f" · termin {p.due_date:%d.%m}" if p.due_date else ""),
                       "since": p.issue_date})
@@ -105,6 +124,7 @@ def queue(db: Session, company_id: int, today: dt.date, ksef_on: bool = False) -
     for o in db.scalars(orders_q.order_by(Order.issue_date.asc(), Order.id.asc()).limit(QUEUE_PER_KIND)):
         items.append({"kind": "order", "id": o.id, "tag": "Zamówienie", "href": f"/zamowienia/{o.id}",
                       "title": o.recipient_name or o.title or o.display_number, "amount": o.total_gross,
+                      "cid": o.contractor_id if o.recipient_name else None,
                       "currency": "PLN",
                       "sub": " · ".join(x for x in (o.display_number, o.channel_label if o.channel else "",
                                                     f"termin {o.due_date:%d.%m}" if o.due_date else "") if x),
@@ -116,7 +136,7 @@ def queue(db: Session, company_id: int, today: dt.date, ksef_on: bool = False) -
     for i in db.scalars(select(Invoice).where(*over_cond).order_by(Invoice.due_date.asc()).limit(QUEUE_PER_KIND)):
         oldest = oldest or i
         items.append({"kind": "overdue", "id": i.id, "tag": "Po terminie", "href": f"/faktury/{i.id}",
-                      "title": i.buyer_name, "amount": i.to_pay, "currency": "PLN",
+                      "title": i.buyer_name, "cid": i.contractor_id, "amount": i.to_pay, "currency": "PLN",
                       "sub": f"{i.display_number} · {i.days_overdue} dni po terminie", "since": i.due_date})
     for it in items:
         it["age"] = age(it["since"], today)
@@ -125,7 +145,8 @@ def queue(db: Session, company_id: int, today: dt.date, ksef_on: bool = False) -
     if ksef_on:
         ksef_todo = db.scalar(select(func.count()).select_from(Invoice).where(
             *_issued(company_id), Invoice.ksef_status.in_(("", "rejected", "error")))) or 0
-    return {"items": items, "total": costs_n + orders_n + over_n, "costs": costs_n, "orders": orders_n,
+    return {"items": items, "total": costs_n + orders_n + over_n + staff_n, "costs": costs_n, "orders": orders_n,
+            "staff": staff_n,
             "overdue": over_n, "overdue_sum": Decimal(over_sum), "oldest": oldest, "ksef_todo": ksef_todo,
             "avg_wait": round(sum(waits) / len(waits)) if waits else None}
 

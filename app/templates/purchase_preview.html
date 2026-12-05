@@ -20,10 +20,11 @@ th{background:#f3f4f6;font-weight:600;font-size:11px;text-align:left}
 .sum{display:flex;justify-content:flex-end}.sum table{width:auto;min-width:50%}
 .total td{font-weight:700;font-size:13px}
 .foot{margin-top:12px;font-size:10px;color:#666;border-top:1px solid #ddd;padding-top:4px}
-.bar{margin-bottom:10px}.bar button{font:inherit;padding:3px 10px;border:1px solid #ccc;border-radius:3px;background:#fff;cursor:pointer}
+/* Drukuj i PDF: dwa takie same przyciski jak w programie (30 px, 13 px, zaokraglenie 4 px), PDF nie jest juz golym linkiem */
+.bar{margin-bottom:10px;display:flex;gap:6px}.bar .btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:30px;padding:0 10px;border:1px solid #e5e7eb;border-radius:4px;background:#fff;color:#111827;font:inherit;font-size:13px;font-weight:550;line-height:1.2;text-decoration:none;cursor:pointer}.bar .btn:hover{background:#eef0f4}.ph .bar .btn{min-height:32px;padding:0 8px}
 @media print{.bar{display:none}body{padding:0}}
 </style></head><body>
-{% if not for_pdf %}<div class="bar"><button type="button" onclick="window.print()">Drukuj</button> <a href="/koszty/{{ pi.id }}/podglad.pdf" target="_blank">PDF</a></div>{% endif %}
+{% if not for_pdf %}<script>/* telefon: przyciski 32 px jak w programie; w ramce liczy sie szerokosc okna programu, nie ramki */try{if((parent!==window?parent:window).innerWidth<=700)document.documentElement.classList.add("ph")}catch(e){}</script><div class="bar"><button type="button" class="btn" onclick="window.print()">Drukuj</button><a class="btn" href="/koszty/{{ pi.id }}/podglad.pdf" target="_blank">PDF</a></div>{% endif %}
 <div class="top">
   <div><h1>Faktura {{ data.get('kind') or pi.invoice_type or 'VAT' }} nr {{ data.get('number') or pi.invoice_number }}</h1>
     <div class="muted">Wystawiona {{ d(data.get('issue_date') or pi.issue_date) }}{% if data.get('place') %}, {{ data.place }}{% endif %}{% if data.get('sale_date') %} · data sprzedaży {{ d(data.sale_date) }}{% endif %}</div></div>

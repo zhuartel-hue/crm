@@ -1,0 +1,288 @@
+"""Panel Sygnavo (/operator): plany i moduly per organizacja, widoczne tylko dla wlasciciela Sygnavo."""
+import re
+
+import sqlalchemy as sa
+from fastapi.testclient import TestClient
+
+from tests.test_users import _login, _second_org
+
+
+def _orgs(db):
+    from app.models import Organisation
+
+    return db.query(Organisation).order_by(Organisation.id).all()
+
+
+def test_plan_modules():
+    from app import features
+    from app.models import Organisation
+
+    start, firma, handel, wew = (Organisation(name=p, plan=p, features="") for p in ("start", "firma", "handel", "wewnetrzny"))
+    assert not features.enabled(start, "oferty") and not features.enabled(start, "naleznosci")
+    assert features.enabled(firma, "oferty") and features.enabled(firma, "naleznosci")
+    assert not features.enabled(firma, "integracje") and features.enabled(handel, "integracje")
+    faktury = Organisation(name="f", plan="faktury", features="")
+    assert not features.enabled(faktury, "umowy") and features.enabled(firma, "umowy")  # cykliczne od Firmy
+    assert all(features.enabled(wew, k) for k in features.MODULES if not features.MODULES[k].optin)
+    assert not features.enabled(wew, "wizyty")  # moduly branzowe (salon) tylko po wlaczeniu dla firmy
+    assert not features.enabled(handel, "auta")  # dodatek: tylko recznie
+    assert "/oferty" in features.blocked_paths(start) and features.blocked_paths(wew) == ("/wizyty", "/ustawienia/grafik",
+                                                                                      "/pracownicy", "/moj")
+    assert not features.enabled(wew, "pracownicy")  # Pracownicy (9 zl za osobe): tylko po wlaczeniu dla firmy
+
+
+def test_manual_switch_and_reset():
+    from app import features
+    from app.models import Organisation
+
+    org = Organisation(name="x", plan="firma", features="czytnik_kodow")
+    features.set_enabled(None, org, "auta", True)
+    features.set_enabled(None, org, "oferty", False)
+    assert features.enabled(org, "auta") and not features.enabled(org, "oferty")
+    assert features.enabled(org, "czytnik_kodow")  # funkcje probne zostaja
+    assert features.source(org, "oferty") == "recznie"
+    features.set_enabled(None, org, "oferty", None)
+    assert features.enabled(org, "oferty") and features.source(org, "oferty") == "plan"
+
+
+def test_operator_panel_lists_all_orgs_and_switches(client):
+    from app.db import SessionLocal
+
+    with SessionLocal() as db:
+        _second_org(db)
+        ours, other = _orgs(db)
+        oid = other.id
+    page = client.get("/operator")
+    assert page.status_code == 200 and "Obca Sp. z o.o." in page.text and "Panel Sygnavo" in page.text
+    assert client.post(f"/operator/{oid}/plan", data={"plan": "start", "status": "active"}).status_code == 200
+    assert client.post(f"/operator/{oid}/modul", data={"key": "oferty", "state": "on"}).status_code == 200
+    with SessionLocal() as db:
+        other = _orgs(db)[1]
+        assert other.plan == "start" and "oferty" in other.features
+    assert client.post(f"/operator/{oid}/plan", data={"plan": "zly", "status": "active"}).status_code == 400
+
+    # klient na planie Start: oferty (wlaczone recznie) dzialaja, zamowienia nie i nie ma ich w menu
+    c2 = TestClient(client.app)
+    assert _login(c2, "obcy", "obce-haslo-123").status_code == 303
+    assert c2.get("/oferty").status_code == 200
+    assert c2.get("/zamowienia").status_code == 403
+    menu = c2.get("/").text
+    assert 'href="/zamowienia"' not in menu and 'href="/oferty"' in menu
+    # wlasciciel organizacji klienta nie widzi Panelu Sygnavo
+    assert "Panel Sygnavo" not in menu
+    assert c2.get("/operator").status_code == 404
+    assert c2.post(f"/operator/{oid}/modul", data={"key": "zamowienia", "state": "on"}).status_code == 404
+    # wpis w dzienniku: u operatora, nie u klienta
+    assert "operator (" not in c2.get("/dziennik").text
+    assert "operator (" in client.get("/dziennik").text
+
+
+def test_operator_cannot_block_own_org(client):
+    from app.db import SessionLocal
+
+    with SessionLocal() as db:
+        oid = _orgs(db)[0].id
+    assert client.post(f"/operator/{oid}/plan", data={"plan": "wewnetrzny", "status": "blocked"}).status_code == 400
+
+
+def test_start_hides_widgets_of_disabled_modules(client):
+    from app import features
+    from app.db import SessionLocal
+
+    with SessionLocal() as db:
+        org = _orgs(db)[0]
+        features.set_enabled(db, org, "oferty", False)
+        db.commit()
+    page = client.get("/").text
+    assert "Oferty do przypomnienia" not in page
+    assert client.get("/oferty").status_code == 403
+
+
+def test_plan_editor_changes_plan_contents(client):
+    from app import features
+    from app.db import SessionLocal
+
+    with SessionLocal() as db:
+        _second_org(db)
+        oid = _orgs(db)[1].id
+    client.post(f"/operator/{oid}/plan", data={"plan": "start", "status": "active"})
+    assert "Zapisz plany" in client.get("/operator/plany").text
+    # dodaj Oferty do planu Start i zmien cene
+    form = {f"name_{p['key']}": p["name"] for p in features.default_plans()}
+    form.update({f"price_{p['key']}": p["price"] for p in features.default_plans()})
+    form["price_start"] = "5 zł"
+    data = dict(form, mod_start=["oferty"], **{f"mod_{p['key']}": p["modules"] for p in features.default_plans()
+                                               if p["key"] != "start"})
+    assert client.post("/operator/plany", data=data).status_code == 200
+    with SessionLocal() as db:
+        other = _orgs(db)[1]
+        assert features.enabled(other, "oferty") and not features.enabled(other, "zamowienia")
+        assert features.plan_names(db)["start"] == ("Start", "5 zł")
+    # nowy plan z modulami jak Firma, potem przypisanie i usuwanie
+    client.post("/operator/plany/nowy", data={"name": "Komis", "price": "99 zł", "kopiuj": "firma"})
+    client.post(f"/operator/{oid}/plan", data={"plan": "komis", "status": "active"})
+    with SessionLocal() as db:
+        other = _orgs(db)[1]
+        assert other.plan == "komis" and features.enabled(other, "magazyn") and not features.enabled(other, "bank")
+    assert "używa 1 firm" in client.post("/operator/plany/komis/usun").text
+    client.post(f"/operator/{oid}/plan", data={"plan": "start", "status": "active"})
+    client.post("/operator/plany/komis/usun")
+    with SessionLocal() as db:
+        assert "komis" not in features.plan_names(db)
+    # klient nie ma dostepu do edytora
+    c2 = TestClient(client.app)
+    _login(c2, "obcy", "obce-haslo-123")
+    assert c2.get("/operator/plany").status_code == 404
+    assert c2.post("/operator/plany/nowy", data={"name": "X"}).status_code == 404
+
+
+def test_operator_restores_client_access(client):
+    """Sytuacja wyjatkowa: obsluga Sygnavo przywraca dostep osobie z firmy klienta (z 2FA operatora i powodem)."""
+    import re
+
+    from app import password as pw
+    from app import recovery, secretbox, totp
+    from app.db import SessionLocal
+    from app.models import User
+
+    with SessionLocal() as db:
+        _second_org(db)
+        oid = _orgs(db)[1].id
+        obcy = db.scalar(sa.select(User).where(User.login == "obcy"))
+        obcy.email, obcy.totp_secret_enc, obcy.recovery_codes = "obcy@obca.pl", secretbox.seal(totp.new_secret()), '["x"]'
+        uid = obcy.id
+        db.commit()
+    url = f"/operator/{oid}/uzytkownik/{uid}/dostep"
+    # bez 2FA operatora: nic sie nie dzieje
+    client.post(url, data={"action": "haslo", "reason": "telefon od klienta", "code": "123456"})
+    with SessionLocal() as db:
+        assert pw._verify_hash("obce-haslo-123", db.get(User, uid).password_hash)
+    secret = totp.new_secret()
+    with SessionLocal() as db:
+        admin = db.scalar(sa.select(User).where(User.login == "admin"))
+        admin.totp_secret_enc = secretbox.seal(secret)
+        db.commit()
+    # zly kod albo brak powodu: bez zmian
+    client.post(url, data={"action": "haslo", "reason": "telefon od klienta", "code": "000000"})
+    client.post(url, data={"action": "haslo", "reason": "x", "code": totp.now_code(secret)})
+    with SessionLocal() as db:
+        assert pw._verify_hash("obce-haslo-123", db.get(User, uid).password_hash)
+    # haslo tymczasowe: pokazane raz, wymuszona zmiana, e-mail do osoby, wpis u klienta
+    page = client.post(url, data={"action": "haslo", "reason": "telefon od klienta", "code": totp.now_code(secret)}).text
+    temp = re.search(r'user-select:all">([A-Za-z0-9]{16})<', page).group(1)
+    assert temp not in client.get("/operator").text
+    with SessionLocal() as db:
+        u = db.get(User, uid)
+        assert pw._verify_hash(temp, u.password_hash) and u.must_change_password
+        assert "hasło tymczasowe" in u.account_notice
+    client.post(url, data={"action": "2fa", "reason": "zgubiony telefon", "code": totp.now_code(secret)})
+    client.post(url, data={"action": "link", "reason": "prośba mailowa", "code": totp.now_code(secret)})
+    with SessionLocal() as db:
+        u = db.get(User, uid)
+        assert u.totp_secret_enc == "" and u.recovery_codes == "" and u.reset_mail_pending
+        assert recovery.notice_mail(u)[1].count("obsługa Sygnavo") == 2
+    c2 = TestClient(client.app)
+    r = _login(c2, "obcy", temp)
+    assert r.status_code == 303 and r.headers["location"] == "/konto"  # bez 2FA, wymuszona zmiana hasla
+    c2.post("/konto/haslo", data={"old": temp, "new": "nowe-haslo-obcego", "repeat": "nowe-haslo-obcego"})
+    log = c2.get("/dziennik").text
+    assert "obsługa Sygnavo" in log and "telefon od klienta" in log
+    # klient nie moze uzyc tej akcji
+    assert c2.post(url, data={"action": "haslo", "reason": "telefon od klienta", "code": "1"}).status_code in (303, 404)
+
+
+def test_operator_panel_shows_space_limit_and_packs(client):
+    """Panel Sygnavo: przy kazdej firmie zajete miejsce z limitem puli i dokupionymi pakietami; plan wewnetrzny bez limitu."""
+    import datetime as dt
+    import re
+
+    from app.db import SessionLocal
+
+    with SessionLocal() as db:
+        _second_org(db)
+        ours, other = _orgs(db)
+        ours.plan = "wewnetrzny"
+        other.plan, other.trial_ends_at = "firma", None
+        other.storage_extra_gb, other.storage_extra_until = 10, dt.date.today() + dt.timedelta(days=20)
+        db.commit()
+        oid, qid = other.id, ours.id
+    page = client.get("/operator").text
+
+    def summary(org_id):
+        return re.search(rf'id="org-{org_id}".*?</summary>', page, re.S).group(0)
+
+    s = summary(oid)
+    # Firma 10 GB na osobe x 1 uzytkownik + 10 GB dokupione = 20 GB
+    assert "z 20,0 GB" in s, s
+    assert "+10 GB dokupione" in s
+    assert "(bez limitu)" in summary(qid)
+
+
+def test_operator_space_levels(monkeypatch):
+    """Kolor przy miejscu: ostrzezenie od 80%, czerwony po przekroczeniu, plan wewnetrzny bez limitu."""
+    from app import operator_panel, quota
+    from app.models import Organisation
+
+    monkeypatch.setattr(quota, "limit_bytes", lambda db, o: None if o.plan == "wewnetrzny" else 1000)
+    firma = Organisation(name="k", plan="firma", features="")
+    assert operator_panel._space(None, firma, 500)["space_level"] == ""
+    assert operator_panel._space(None, firma, 850)["space_level"] == "warn"
+    assert operator_panel._space(None, firma, 1000)["space_level"] == "over"
+    wew = operator_panel._space(None, Organisation(name="w", plan="wewnetrzny", features=""), 10 ** 12)
+    assert wew["space_limit"] is None and wew["space_level"] == ""
+
+
+def test_client_cannot_take_operator_address(client, monkeypatch):
+    """Klient nie moze dodac ani przestawic swojego uzytkownika na adres operatora Sygnavo (SYGNAVO_OPERATORZY):
+    inaczej to konto widzialoby Panel Sygnavo z danymi wszystkich firm. Rejestracja blokowala to juz wczesniej."""
+    from fastapi.testclient import TestClient
+
+    from app import config
+    from app.db import SessionLocal
+    from app.main import app
+    from tests.test_users import _login, _second_org
+
+    monkeypatch.setattr(config, "OPERATORS", ["szef@sygnavo.example"])
+    with SessionLocal() as db:
+        _second_org(db)
+    with TestClient(app) as c2:
+        assert _login(c2, "obcy", "obce-haslo-123").status_code == 303
+        r = c2.post("/ustawienia/uzytkownicy", data={"email": "Szef@Sygnavo.example", "role": "wlasciciel",
+                                                     "password": "dlugie-haslo-123"})
+        assert r.status_code == 200 and "ma już konto" in r.text
+        page = c2.get("/ustawienia/uzytkownicy").text
+        uid = re.search(r'/ustawienia/uzytkownicy/(\d+)', page).group(1)
+        r = c2.post(f"/ustawienia/uzytkownicy/{uid}", data={"email": "szef@sygnavo.example", "role": "wlasciciel",
+                                                             "active": "1", "name": "x"})
+        assert r.status_code == 200 and "ma już inne konto" in r.text
+        assert c2.get("/operator").status_code == 404
+    with SessionLocal() as db:
+        from sqlalchemy import func, select
+
+        from app.models import User
+        assert db.scalar(select(func.count()).select_from(User).where(
+            func.lower(User.email) == "szef@sygnavo.example")) == 0
+
+
+def test_operator_can_still_use_own_operator_address(client, monkeypatch):
+    """Operator (konto admin) dalej moze wpisac sobie swoj adres operatora i logowac sie nim (bez zmian)."""
+    from app import config
+    from app.db import SessionLocal
+    from app.main import app
+    from app.models import User
+
+    monkeypatch.setattr(config, "OPERATORS", ["admin", "szef@sygnavo.example"])
+    with SessionLocal() as db:
+        admin = db.scalar(sa.select(User).where(User.login == "admin"))
+    r = client.post(f"/ustawienia/uzytkownicy/{admin.id}", data={"name": "Szef", "email": "szef@sygnavo.example",
+                                                               "role": "wlasciciel", "active": "1"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    c2 = TestClient(app)
+    assert _login(c2, "szef@sygnavo.example", "test-haslo").headers["location"] == "/"
+    assert c2.get("/operator").status_code == 200
+    # ponowny zapis tego samego adresu tez przechodzi
+    r = client.post(f"/ustawienia/uzytkownicy/{admin.id}", data={"name": "Szef", "email": "szef@sygnavo.example",
+                                                               "role": "wlasciciel", "active": "1"},
+                    follow_redirects=False)
+    assert r.status_code == 303

@@ -8,10 +8,11 @@ import datetime as dt
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import calc
+from . import clock
+from . import calc, search
 from .models import PAYMENT_METHODS, Company, Invoice, InvoicePayment
 
 # Rodzaje, za ktore klient placi (proforma to tylko wezwanie, korekta rozlicza sie z faktura).
@@ -29,7 +30,7 @@ def add_payment(db: Session, inv: Invoice, amount: Decimal, date: dt.date | None
         raise ValueError("Zwrot większy niż dotychczasowe wpłaty.")
     if method not in PAYMENT_METHODS:
         method = "transfer"
-    p = InvoicePayment(date=date or dt.date.today(), amount=calc.money(amount), method=method, note=(note or "")[:200])
+    p = InvoicePayment(date=date or clock.today_local(), amount=calc.money(amount), method=method, note=(note or "")[:200])
     inv.payments.append(p)
     inv.paid = (inv.paid or Decimal("0")) + p.amount
     return p
@@ -45,8 +46,8 @@ def delete_payment(db: Session, inv: Invoice, payment_id: int) -> InvoicePayment
     return p
 
 
-def receivables(db: Session, company: Company, filtr: str = "", q: str = "") -> list[Invoice]:
-    today = dt.date.today()
+def receivables(db: Session, company: Company, filtr: str = "", q: str = "", order: list | None = None) -> list[Invoice]:
+    today = clock.today_local()
     stmt = select(Invoice).where(Invoice.company_id == company.id, Invoice.status == "issued",
                                  Invoice.kind.in_(PAYABLE_KINDS), Invoice.paid < Invoice.total_gross)
     if filtr == "po-terminie":
@@ -54,8 +55,9 @@ def receivables(db: Session, company: Company, filtr: str = "", q: str = "") -> 
     elif filtr == "7-dni":
         stmt = stmt.where(Invoice.due_date >= today, Invoice.due_date <= today + dt.timedelta(days=7))
     if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(Invoice.number.ilike(like), Invoice.buyer_name.ilike(like), Invoice.buyer_nip.ilike(like)))
+        stmt = stmt.where(search.match(q, Invoice.number, Invoice.buyer_name, nip_cols=(Invoice.buyer_nip,)))
+    if order:
+        return list(db.scalars(stmt.order_by(*order)))
     return list(db.scalars(stmt.order_by(Invoice.due_date.is_(None), Invoice.due_date, Invoice.id)))
 
 
@@ -76,8 +78,8 @@ def reminder_draft(inv: Invoice) -> tuple[str, str]:
     if inv.due_date:
         days = inv.days_overdue
         lines.append(f"Termin płatności: {inv.due_date:%d.%m.%Y}" + (f", czyli {days} dni temu." if days else "."))
-    if c.bank_account:
-        lines.append(f"Numer konta: {c.bank_account}" + (f" ({c.bank_name})" if c.bank_name else "") + ".")
+    if inv.pay_account:
+        lines.append(f"Numer konta: {inv.pay_account}" + (f" ({inv.pay_bank_name})" if inv.pay_bank_name else "") + ".")
     lines.append(f"W tytule przelewu prosimy wpisać numer faktury: {inv.display_number}.")
     lines += ["", "Jeśli płatność została już wysłana, prosimy potraktować tę wiadomość jako nieaktualną.", "",
               "Pozdrawiam", c.name]

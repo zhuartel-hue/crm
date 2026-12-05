@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from "_mail_status.html" import mstat %}
 {% block title %}Maile · {{ c.name }}{% endblock %}
 {% block content %}
-<div class="row"><h1>Maile · <a href="/kontrahenci/{{ c.id }}">{{ c.name }}</a></h1><span class="spacer"></span>
+<div class="row"><h1>Maile · {{ klink(c.id, c.name) }}</h1><span class="spacer"></span>
   <a class="btn primary" href="/poczta/nowa?{{ 'kontakt=' ~ contact.id if contact else 'kontrahent=' ~ c.id }}">Napisz e-mail</a></div>
 <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
   <a class="btn small {{ 'primary' if not contact }}" href="/kontrahenci/{{ c.id }}/maile">Cała firma</a>
@@ -17,16 +18,26 @@
 </form>
 <p class="muted">{% if contact %}Korespondencja z {{ contact.name }} ({{ contact.email }}).{% else %}Korespondencja z firmą: adresy kontrahenta i wszystkich jego osób kontaktowych.{% endif %} {{ rows|length }} wiadomości.</p>
 <div class="card tbl"><table>
-<tr><th>Data</th><th></th><th>Od / do</th><th>Temat</th></tr>
-{% for m in rows %}
-<tr style="{{ '' if m.seen or m.direction == 'out' else 'font-weight:600' }}">
+<tr><th>Data</th><th></th><th>Od / do</th><th>Temat</th><th></th></tr>
+{% set mst = mail_statuses(rows) %}{% for m in rows %}
+<tr class="mrow-link" data-href="/poczta/{{ m.id }}" style="cursor:pointer;{{ '' if m.seen or m.direction == 'out' else 'font-weight:600' }}">
 <td style="white-space:nowrap">{{ m.date.strftime('%d.%m.%Y %H:%M') if m.date }}</td>
 <td>{% if m.direction == 'out' %}<span class="badge m">wysłany</span>{% else %}<span class="badge">odebrany</span>{% endif %}</td>
 <td>{% if m.direction == 'out' %}<span class="muted">do</span> {{ m.to_addrs[:60] }}{% else %}{{ m.from_name or m.from_addr }}{% if m.from_name %}<br><span class="muted">{{ m.from_addr }}</span>{% endif %}{% endif %}</td>
-<td><a href="/poczta/{{ m.id }}">{{ m.subject or '(bez tematu)' }}</a>{% if m.attachments %} 📎{% endif %}
+<td><a href="/poczta/{{ m.id }}">{{ m.subject or '(bez tematu)' }}</a>{% if m.files %} 📎{% endif %}
   {% if m.invoice %} <span class="badge">{{ m.invoice.number }}</span>{% endif %}
   <br><span class="muted">{{ m.snippet }}</span></td>
+<td style="text-align:right;white-space:nowrap">{{ mstat(mst.get(m.id)) }}</td>
 </tr>
-{% else %}<tr><td colspan="4" class="muted">Brak wiadomości{{ ' z tą osobą' if contact else ' z adresów tej firmy' }}. Maile pojawiają się, gdy firma ma skrzynkę w Poczcie.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="5" class="muted">Brak wiadomości{{ ' z tą osobą' if contact else ' z adresów tej firmy' }}. Maile pojawiają się, gdy firma ma skrzynkę w Poczcie.</td></tr>{% endfor %}
 </table></div>
+<script>
+// Caly wiersz otwiera mail (nie tylko temat); zaznaczanie tekstu i linki w wierszu dzialaja jak dotad.
+document.querySelectorAll('tr.mrow-link[data-href]').forEach((tr) => {
+  tr.addEventListener('click', (e) => {
+    if (e.target.closest('a') || String(window.getSelection() || '')) return;
+    if (e.metaKey || e.ctrlKey) window.open(tr.dataset.href, '_blank'); else location.href = tr.dataset.href;
+  });
+});
+</script>
 {% endblock %}
